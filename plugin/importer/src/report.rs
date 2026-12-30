@@ -5,6 +5,7 @@
 mod no_part;
 
 use crate::as_drawn::OUT_OF_LINE;
+use crate::choice::Against;
 use crate::doubts;
 use crate::part::Params;
 use crate::points::{LEFT, LOOK, Points, ROW};
@@ -13,7 +14,6 @@ use crate::sizes::Read;
 use crate::texts::only_texts;
 use crate::thoughts::{asked, large};
 use crate::tried::Tried;
-use crate::unit::Against;
 use pdf2sc_plugin::short;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{Aside, Topic};
@@ -144,9 +144,11 @@ impl Report {
         self.asides = others;
         let all: Vec<Aside> = all;
         for a in all {
-            use Topic::{Comments, Hidden, Pictures, Plan, Scales};
-            let look = matches!(a.topic, Hidden | Scales | Plan | Comments)
-                || (a.topic == Pictures && self.small_pictures);
+            use Topic::{Comments, Crowded, Hidden, Pictures, Plan, Scales, Tables};
+            let look = matches!(
+                a.topic,
+                Comments | Crowded | Hidden | Plan | Scales | Tables
+            ) || (a.topic == Pictures && self.small_pictures);
             let severity = if look { LOOK } else { LEFT };
             let (code, more) = behind(a.topic);
             for row in of_topic(&a) {
@@ -331,7 +333,7 @@ mod tests {
     fn points_below_is_not_said_when_there_are_no_points_below() {
         let read = read_in("forms-fractions", None).expect("read");
         let mut made = tried(read, Answers::default(), &[]).1.expect("tried");
-        made.guesses.unit = Some("mm");
+        made.guesses.unit = Some("its unit is not named: it is taken as mm.".into());
         let mut report = Report::of_a_file();
         report.part(&made);
         let out = report.json();

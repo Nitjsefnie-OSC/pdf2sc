@@ -1,0 +1,56 @@
+//! What the way of writing single numbers says about the unit, where a sheet has too few signs for more (unit_signs.rs). It is never
+//! more than a mark.
+//! Provenance: original code (#311); docs/standards/RULES.md, rule 47, and docs/decisions/311-sheet-facts.md for the zeros at the end.
+
+use super::letters::tidy;
+use super::pattern::{Pattern, patterns};
+use super::unit_signs::{COMMA, INCH_ONLY, SIGN, WHOLE, found};
+use super::{Kind, Sizes, Unit};
+
+/// So many sizes with zeros at the end lean to inches.
+const ZEROS: usize = 2;
+
+patterns! {
+    /// 0.7: a length below one with its zero is the mm way.
+    ZERO = new(r"^0\.\d+$");
+    /// 4.00 and 2.50: a sheet in mm leaves such zeros off.
+    AT_THE_END = new(r"^\d*\.\d*0$");
+}
+
+/// The unit in which single numbers are written, when none is written the other way.
+pub fn lean(sizes: &Sizes) -> Option<Unit> {
+    let plain = sizes.sizes.iter().filter(|s| s.kind != Kind::Angle);
+    let texts = plain.filter(|s| s.value.is_some());
+    let texts: Vec<String> = texts.map(|s| SIGN.without(&tidy(&s.text))).collect();
+    of_texts(&texts)
+}
+
+fn of_texts(texts: &[String]) -> Option<Unit> {
+    let count = |all: &[&Pattern]| all.iter().map(|p| found(texts, p).len()).sum::<usize>();
+    let zeros = count(&[&AT_THE_END]);
+    match (count(&[&COMMA, &WHOLE, &ZERO]), count(&[&INCH_ONLY])) {
+        (0, 1..) => Some(Unit::Inch),
+        (1.., 0) => Some(Unit::Mm),
+        (0, 0) if zeros >= ZEROS => Some(Unit::Inch),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Unit, of_texts};
+
+    #[test]
+    fn zeros_at_the_end_lean_to_inches_when_two_sizes_have_them() {
+        let lean =
+            |texts: &[&str]| of_texts(&texts.iter().map(|t| t.to_string()).collect::<Vec<_>>());
+        assert_eq!(lean(&["4.00", "2.50", "1.75"]), Some(Unit::Inch));
+        assert_eq!(lean(&["4.00", "1.75"]), None, "one size alone");
+        assert_eq!(lean(&["4.25", "1.75"]), None);
+        // What is written the way of mm speaks against them.
+        for mm in ["40", "12,5", "0.50"] {
+            assert_eq!(lean(&["4.00", "2.50", mm]), Some(Unit::Mm), "{mm}");
+        }
+        assert_eq!(lean(&["40", ".500", "2.50", "4.00"]), None);
+    }
+}

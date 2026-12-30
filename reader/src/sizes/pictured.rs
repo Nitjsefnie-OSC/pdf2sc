@@ -4,11 +4,11 @@
 use super::doubt::Doubt;
 use super::geometry::box_of;
 use super::said::Said;
-use super::scale::{Scale, State, weigh};
-use super::{Note, Size, Unit};
+use super::scale::{Lines, Scale, State, weigh};
+use super::{Kind, Note, Size, Unit};
 use crate::Page;
 use crate::scan::Doubtful;
-use crate::shapes::Point;
+use crate::shapes::{Point, distance};
 
 /// So many signs of one text are named.
 const MOST: usize = 3;
@@ -71,12 +71,40 @@ pub fn by_words(page: &Page, said: Option<&Said>, unit: Option<Unit>) -> Option<
     scale.seen_on(page, unit).per_words
 }
 
+/// The two ends of the line of a length, also of one that was read as a diameter without a sign (round_or_flat).
+fn line_of(size: &Size) -> Option<[Point; 2]> {
+    let ends = size.doubts.iter().find_map(|d| match d {
+        Doubt::AsDiameter(its) => Some(its.ends),
+        _ => None,
+    });
+    let length = || match size.points.as_slice() {
+        &[a, b] if size.kind == Kind::Length => Some([a, b]),
+        _ => None,
+    };
+    ends.or_else(length)
+}
+
 /// Each size and each note that was read from a picture says so, behind its other doubts. A depth, a thread or a chamfer becomes a
-/// size of the part too.
-pub fn from_picture(sizes: &mut [Size], notes: &mut [Note], page: &Page) {
+/// size of the part too. `lines`: the scale that the lengths agree on. Without one, where two lengths or more have their line,
+/// a number of them is read wrong or the drawing is not to scale, and the lines cannot tell which: each of them says so. So it is
+/// when one is ten, a hundred or a thousand times too small: it kept its point, and those that agree have lost theirs. One that is
+/// too large has lost its own, does not fit, and says so. A number of a PDF is its text, and says nothing of the kind.
+pub fn from_picture(sizes: &mut [Size], notes: &mut [Note], page: &Page, lines: Option<&Lines>) {
     let Some(signs) = &page.scanned else {
         return;
     };
+    let has_line = |s: &Size| line_of(s).is_some() && !s.reference && s.value.is_some();
+    let kept_point = |s: &Size| {
+        let long = line_of(s).map_or(0.0, |[a, b]| distance(a, b)).max(1e-9);
+        let off = lines.zip(s.value).map(|(l, v)| v / long / l.per_point);
+        let tens = off.map_or(0.0, |o| o.max(1e-9).log10());
+        tens.round() < 0.0 && (tens - tens.round()).abs() < 0.01
+    };
+    let with_line = || sizes.iter().filter(|s| has_line(s));
+    if (lines.is_none() && with_line().count() >= 2) || with_line().any(kept_point) {
+        let all = sizes.iter_mut().filter(|s| has_line(s));
+        all.for_each(|s| s.doubts.push(Doubt::NoScale));
+    }
     for note in notes.iter_mut() {
         unclear(&mut note.doubts, &note.text, &note.corners, signs);
     }

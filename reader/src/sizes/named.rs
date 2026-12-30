@@ -10,6 +10,7 @@ use super::main_unit::Sign;
 use super::read_texts::take;
 use super::run::Run;
 use super::second::second_units;
+use super::unit_word::{UnitWord, alone};
 use super::{Both, Unit, unit};
 use std::collections::HashSet;
 
@@ -19,27 +20,39 @@ pub struct Named {
     pub marks: unit::Marks,
     pub foreign: Option<&'static str>,
     pub both: Option<Both>,
+    /// The only word that names the unit (unit_word.rs).
+    pub word: Option<UnitWord>,
     /// Which numbers of the sheet are one size in two units.
     pub dual: Dual,
 }
 
-/// `views`, `tables`: see `Dual::of`.
+/// `views`, `tables`: see `Dual::of`. `is_deaf`: as if the sheet had no such word.
 pub fn named(
     runs: &[Run],
     others: &[Option<Why>],
     views: &[usize],
     tables: &HashSet<usize>,
     ground: &Ground,
+    is_deaf: bool,
 ) -> Named {
-    let sayings: Vec<String> = runs
+    let texts: Vec<(usize, String)> = runs
         .iter()
         .enumerate()
         .filter(|(i, r)| !r.text.starts_with('[') && !tables.contains(i))
-        .map(|(_, r)| upper(&tidy(&r.text)))
+        .map(|(i, r)| (i, upper(&tidy(&r.text))))
         .collect();
+    let sayings: Vec<String> = texts.iter().map(|t| t.1.clone()).collect();
     // The sizes say their unit too. They are asked on a copy: the pieces of a callout are put together for good only when the
     // unit is known, because a size of the other one has no value.
-    let in_words = unit::units_of(&sayings);
+    let mut in_words = unit::units_of(&sayings);
+    let word = match in_words[..] {
+        [one] => alone(runs, &texts, one),
+        _ => None,
+    };
+    let is_deaf = is_deaf && word.is_some();
+    if is_deaf {
+        in_words.clear();
+    }
     let before = match in_words[..] {
         [one] => Some(one),
         _ => None,
@@ -62,12 +75,13 @@ pub fn named(
             units: vec![main.unit],
             marks,
             foreign: None,
+            word: None,
             both: dual.both.clone(),
             dual,
         };
     }
     let (unit, units) = unit::named(&in_words, marks);
-    let foreign = if units.is_empty() {
+    let foreign = if units.is_empty() && !is_deaf {
         unit::foreign_of(&sayings, &asked)
     } else {
         None
@@ -79,6 +93,7 @@ pub fn named(
         units,
         marks,
         foreign,
+        word: word.filter(|_| is_deaf || unit.is_some_and(|u| u.1 == unit::By::Words)),
         dual,
     }
 }

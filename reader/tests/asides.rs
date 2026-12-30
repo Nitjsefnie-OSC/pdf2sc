@@ -224,3 +224,11 @@ fn a_loose_tolerance_that_begins_the_general_one_is_said() {
         assert!(own.1.contains(&format!("\"±{loose}\"")), "{}", own.1);
     }
 }
+
+/// Point 4 of docs/decisions/311-sheet-facts.md.
+#[test]
+fn a_tolerance_for_angles_alone_is_taken_and_told() {
+    let alone = text("ANGLES \\2611\\260", 300.0, 200.0);
+    let words = ["ANGLES ±1°", "stands alone", "all angles"];
+    says(&alone, Topic::Angles, &words);
+}

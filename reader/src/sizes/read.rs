@@ -15,7 +15,7 @@ use super::frames::{frames, joined};
 use super::general::general_of;
 use super::geometry::round;
 use super::kinds::{self, Kinds};
-use super::lost::{missed, only_words};
+use super::lost::{missed, only_words, outside};
 use super::named::Named;
 use super::note::note;
 use super::notes::in_lists;
@@ -24,7 +24,7 @@ use super::own::of_sheet;
 use super::pictured::{by_words, from_picture, is_aside};
 use super::places::{Placed, place};
 use super::read_steps::{Joined, drawn_of, join};
-use super::read_texts::{statements_as, texts_of};
+use super::read_texts::{Try, statements_as, texts_of};
 use super::rings;
 use super::round_or_flat::round_or_flat;
 use super::scale::weigh;
@@ -186,6 +186,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         marks,
         foreign,
         both,
+        word,
         dual: _,
     } = named;
     let unit = taken.unit;
@@ -250,7 +251,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     said.close(unit, taken.is_both);
     (loose.iter()).for_each(|l: &(usize, super::Size)| sheet.others[l.0] = Some(Why::Note));
     round_or_flat(&mut sizes, &pairs, (&ground, &drawn, &runs, &notes));
-    from_picture(&mut sizes, &mut notes, page);
+    from_picture(&mut sizes, &mut notes, page, lines.as_ref());
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
     let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);
@@ -271,10 +272,13 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     let mut left: Vec<Left> = left.collect();
     left.extend(missed(&runs, &sheet.others, &items, &ground));
     left.extend(only_words(&items));
+    left.extend(outside(page));
     if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }
-    let scale = weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref());
+    let views = sheet.views.iter().map(|v| v.text.clone()).collect();
+    let mut scale = weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref());
+    scale.views = views;
     Ok(Sizes {
         unit: by.map(|n| n.0),
         by: by.map(|n| n.1),
@@ -282,6 +286,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         marks,
         foreign,
         both,
+        word,
         kinds: said,
         scale: scale.seen_on(page, unit),
         sizes,
@@ -304,12 +309,12 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
 }
 
 /// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names.
-/// `tried`: the unit of the sizes that name none, when nothing on the sheet says it.
+/// `tried`: what is taken when the sheet is read once more.
 /// `known`: the texts of the page that something else has read.
 pub fn read_as(
     page: &Page,
     chosen: Option<Unit>,
-    tried: Option<Unit>,
+    tried: Try,
     known: &HashSet<usize>,
 ) -> Result<Sizes, Refusal> {
     let said = statements_as(texts_of(page, known), chosen, tried);

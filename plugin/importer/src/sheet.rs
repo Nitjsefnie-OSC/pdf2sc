@@ -3,9 +3,10 @@
 //! Provenance: port of `useLines` and `factorScale` in
 //! `web/page/filled-in.js`, of this repository.
 
+use crate::choice::Choice;
 use pdf2sc_plugin::file::{self, New};
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::{For, Holes, Rule, Sizes, Title};
+use pdf2sc_reader::sizes::{For, Holes, Rule, Sizes, State, Title};
 use pdf2sc_reader::{LineKind, Page};
 use serde_json::{Value, json};
 
@@ -96,4 +97,26 @@ pub fn known(list: &[Value], per_point: f64, page: &Page) -> Value {
         },
         |l| l.1,
     )
+}
+
+/// What is taken for the whole sheet although not all on it agrees or says so in words: the rows of the report, and what stands behind each.
+pub fn assumed(page: &Page, sizes: &Sizes, choice: Option<&Choice>) -> Vec<[String; 2]> {
+    let mut about = Vec::new();
+    let scale = &sizes.scale;
+    // When it fits the lines in the other unit, the unit is what is wrong, and that is said.
+    let plain = choice.map_or(scale, |c| &c.plain.scale);
+    if [scale, plain].iter().all(|s| s.state == State::Differ) {
+        let said = scale.said.as_deref().unwrap_or_default();
+        about.push([
+            format!("The scale {said} does not fit the lines: the sizes were used"),
+            "The scale in the title block is another one than that of the lines.".into(),
+        ]);
+    }
+    if let Some(which) = page.projection().filter(|_| page.projection_is_drawn()) {
+        about.push([
+            format!("Assumed: {which}-angle projection, from the symbol on the sheet"),
+            "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
+        ]);
+    }
+    about
 }

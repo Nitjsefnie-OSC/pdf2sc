@@ -2,7 +2,7 @@
 //! Usage: pdf2sc-unit-probe [--unnamed] <file.pdf>... With `--unnamed` the sheet is asked as if it did not name its unit, as in
 //! reader/tests/unit_signs.rs. Provenance: original code.
 
-use pdf2sc_reader::sizes::{Says, Unit};
+use pdf2sc_reader::sizes::{Says, Unit, sheet_facts};
 use pdf2sc_reader::{Drawing, Refusal};
 use serde_json::{Value, json};
 
@@ -21,6 +21,10 @@ fn read(data: Vec<u8>, unnamed: bool) -> Result<Value, Refusal> {
         ("asked", None)
     } else if let (Some(unit), false) = (named, unnamed) {
         ("taken", Some(unit))
+    } else if sizes.word.is_some() && !unnamed {
+        // One word alone, and the rest of the sheet speaks for the other unit.
+        let unit = sheet_facts(&page, &sizes).unit.value;
+        ("marked", unit.map(|u| u.unit))
     } else if sizes.units.len() > 1 && !unnamed {
         ("asked", None)
     } else {

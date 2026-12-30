@@ -49,7 +49,10 @@ pub fn no_places(found: &mut Found, sheet: &Sheet) {
 pub fn no_cells(pairs: &[Pair], sheet: &mut Sheet) {
     for d in pairs.iter().filter(|d| d.inside && d.gap.is_some()) {
         for r in &d.texts {
-            if matches!(sheet.others[*r], Some(Why::Table | Why::Zone)) {
+            if matches!(
+                sheet.others[*r],
+                Some(Why::Table | Why::Zone | Why::Outside)
+            ) {
                 sheet.others[*r] = None;
             }
         }

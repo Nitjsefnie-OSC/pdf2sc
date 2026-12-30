@@ -75,7 +75,7 @@ DECIMALS // below .XX ±.015 // below .XXX ±.006 | inch | general | places2 0.0
 FRACTIONAL ±1/32 // below ANGULAR ±1/2° | inch | general | fractions 0.03125 -0.03125 + angles 0.5 -0.5 | taken | two rows of a title block
 TOLERANCES: X.X ±0.2 X.XX ±0.08 | mm | general | places1 0.2 -0.2 + places2 0.08 -0.08 | taken | by decimals, in mm
 ANGULAR TOLERANCE ±0.5° | mm | general | angles 0.5 -0.5 | taken | for angles
-ANGLES ±0°30' | mm | general | angles 0.5 -0.5 | asked | one row of a title block
+ANGLES ±0°30' | mm | general | angles 0.5 -0.5 | marked | one row of a title block, and alone: as ANGLES ±1° in general.txt
 
 # --- a tolerance frame as one text
 ⌖ Ø.014 Ⓜ A B C | inch | frame | - | ignored | the place of a hole

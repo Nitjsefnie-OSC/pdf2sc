@@ -3,6 +3,7 @@
 //! Provenance: port of `joined` in `web/page/scan-lines.js`, of this repository; how heavy a line is, is original code.
 
 use super::closed::closed;
+use super::crowd::{framed, longest};
 use super::fit::{Circle, Sums, minus};
 use super::grey::{Grey, Ink};
 use super::heavy::by_weight;
@@ -18,8 +19,8 @@ use std::f64::consts::TAU;
 pub const ALIKE: f64 = 1.45;
 /// What is not so dark, as a part of the paper, is a gap.
 const FAINT: f64 = 0.12;
-/// More lines than this are no drawing of a part, and to put them together would take minutes.
-const MOST: usize = 6000;
+/// More pieces of lines than this are not put together: it would take minutes.
+pub const MOST: usize = 6000;
 
 #[derive(Clone, Debug)]
 pub struct Stroke {
@@ -118,11 +119,17 @@ pub struct Sight<'a> {
     pub paper: f64,
     /// The height of the letters: everything is measured by it.
     pub cap: f64,
+    /// The frame of the sheet, when it has one: left, top, right, bottom.
+    pub frame: Option<[f64; 4]>,
 }
 
 pub struct Found {
     pub strokes: Vec<Stroke>,
     pub bows: Vec<Bow>,
+    /// So many pieces were left out, as there were too many.
+    pub left: usize,
+    /// Among them is all that lies outside of the frame of the sheet.
+    pub margin: bool,
 }
 
 impl Sight<'_> {
@@ -179,8 +186,8 @@ impl Sight<'_> {
         weigh(self.pic, self.paper, 0.6 * self.cap, &on)
     }
 
-    /// All lines and circles. None: far too many.
-    pub fn lines_of(&self, chains: Vec<Chain>) -> Option<Found> {
+    /// All lines and circles. Of far too many pieces only the longest are taken, and `left` says how many are not.
+    pub fn lines_of(&self, chains: Vec<Chain>) -> Found {
         let cap = self.cap;
         let near = 0.42 + 0.008 * cap;
         let chains = through(chains, self, near);
@@ -200,9 +207,14 @@ impl Sight<'_> {
                 }
             }
         }
-        if straight.len() + round.len() > 3 * MOST {
-            return None;
-        }
+        // A sheet full of notes, or one with dust, has more pieces than can be put together. What lies outside of the frame of
+        // the sheet is the edge of a film or the shadow of a scanner; of the rest the longest are the drawing.
+        let is_crowded = straight.len() > MOST || round.len() > MOST;
+        let margin = self.frame.filter(|_| is_crowded);
+        let outside = margin.map_or(0, |f| {
+            framed(&mut straight, &f, 0.5 * cap) + framed(&mut round, &f, 0.5 * cap)
+        });
+        let left = outside + longest(&mut straight, MOST) + longest(&mut round, MOST);
         let mut bows = self.rounded(round);
         let slip = self.slip();
         let lies = |p: &[Point]| {
@@ -224,9 +236,6 @@ impl Sight<'_> {
             }
         });
         let mut strokes: Vec<Stroke> = strokes.collect();
-        if strokes.len() > MOST {
-            return None;
-        }
         // A piece can come before what it touches has grown up to it, so it is done until nothing changes.
         for _ in 0..5 {
             let before = strokes.len();
@@ -243,6 +252,11 @@ impl Sight<'_> {
         for s in &mut strokes {
             s.weight = self.weigh_line(s.a, s.b).or(s.weight);
         }
-        Some(Found { strokes, bows })
+        Found {
+            strokes,
+            bows,
+            left,
+            margin: margin.is_some(),
+        }
     }
 }

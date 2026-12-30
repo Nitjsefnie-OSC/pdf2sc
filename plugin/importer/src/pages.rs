@@ -1,8 +1,13 @@
 //! The pages and sheets of the drawing that nobody has read (#301): only the first page of a file is. What the others show is not in the
 //! part, so its name says "CHECK: ", and a row names them.
-//! Provenance: original code; what the title block says of its sheets, `reader/src/sizes/sheets.rs` reads.
+//! Provenance: original code; what the title block says of its sheets, `reader/src/sizes/facts/sheets.rs` reads.
 
 use crate::points::ROW;
+use pdf2sc_plugin::short;
+use pdf2sc_reader::sizes::{Fact, SheetsSaid, Sure};
+
+/// Letters of a text of the sheet that is shown.
+const LONG: usize = 80;
 
 /// `2 to 4`, `1 and 3`: all numbers from 1 to `of` but this one, and how many they are.
 fn others(number: usize, of: usize) -> (String, usize) {
@@ -40,23 +45,42 @@ fn row(what: &str, number: usize, of: usize) -> String {
 const SHOW: &str = "What the others show is not in the part, and it can change the part: another view, a hole, a cut. Compare the part with them. A parts list or a cover counts as not read too.";
 
 /// The rows, each with what stands behind it: none when the drawing has one page and does not say that there are more. `pages`: how
-/// many the file has; `said`: the number of this sheet and how many there are, as the sheet says it.
-pub fn not_read(pages: usize, said: Option<[u32; 2]>) -> Vec<[String; 2]> {
+/// many the file has; `said`: what the texts of the sheet say about it.
+pub fn not_read(pages: usize, said: &Fact<SheetsSaid>) -> Vec<[String; 2]> {
     let mut out = Vec::new();
     if pages > 1 {
         let more = format!("Only page 1 of the {pages} pages of this file was read. {SHOW}");
         out.push([row("page", 1, pages), more]);
     }
-    let said = said.map(|s| s.map(|n| n as usize));
-    if let Some([number, of]) = said.filter(|s| s[1] > pages) {
-        let has = match pages {
-            1 => "1 page".to_string(),
-            n => format!("{n} pages"),
-        };
-        let more = format!(
-            "The drawing says that it is sheet {number} of {of}, and this file has {has}. {SHOW}"
-        );
-        out.push([row("sheet", number, of), more]);
+    let has = match pages {
+        0 | 1 => "1 page".to_string(),
+        n => format!("{n} pages"),
+    };
+    let text = said.by.first().map_or("", String::as_str);
+    let text = short(text, LONG);
+    match said.value.map(|s| (s.this, s.of as usize)) {
+        Some((_, of)) if of <= pages.max(1) => {}
+        Some((Some(number), of)) => {
+            let more = format!(
+                "The drawing says that it is sheet {number} of {of}, and this file has {has}. {SHOW}"
+            );
+            out.push([row("sheet", number as usize, of), more]);
+        }
+        // SEE SHEET 2: nobody knows which one this is.
+        Some((None, of)) => {
+            let row = format!("Look here: sheet {of} was not read and is not in the part");
+            out.push([row, format!("The drawing says \"{text}\". {SHOW}")]);
+        }
+        None if said.sure == Sure::Asked => {
+            let row = "Look here: the drawing has more sheets, and only this one was read";
+            let texts: Vec<String> = said.by.iter().take(3).map(|t| short(t, LONG)).collect();
+            let more = format!(
+                "It counts them in ways that do not agree: {}. {SHOW}",
+                texts.join("; ")
+            );
+            out.push([row.into(), more]);
+        }
+        None => {}
     }
     out
 }
@@ -65,10 +89,23 @@ pub fn not_read(pages: usize, said: Option<[u32; 2]>) -> Vec<[String; 2]> {
 mod tests {
     use super::*;
 
+    fn fact(said: Option<[u32; 2]>) -> Fact<SheetsSaid> {
+        Fact {
+            value: said.map(|[this, of]| SheetsSaid {
+                this: Some(this),
+                of,
+                at_least: false,
+            }),
+            sure: said.map_or(Sure::Unsaid, |_| Sure::Sure),
+            by: Vec::new(),
+            why: String::new(),
+        }
+    }
+
     #[test]
     fn what_was_not_read_is_named() {
         let rows = |pages, said| -> Vec<String> {
-            let all = not_read(pages, said).into_iter();
+            let all = not_read(pages, &fact(said)).into_iter();
             all.map(|[row, _]| row).collect()
         };
         assert!(rows(1, None).is_empty());
@@ -93,9 +130,34 @@ mod tests {
     }
 
     #[test]
+    fn a_sheet_that_does_not_count_itself_is_said_once_too() {
+        let mut said = fact(None);
+        said.value = Some(SheetsSaid {
+            this: None,
+            of: 2,
+            at_least: true,
+        });
+        let sheet = "Look here: sheet 2 was not read and is not in the part";
+        let rows = not_read(1, &said);
+        assert!(rows.len() == 1 && rows[0][0] == sheet, "{rows:?}");
+        let page = "Look here: page 2 was not read and is not in the part";
+        let rows = not_read(2, &said);
+        assert!(rows.len() == 1 && rows[0][0] == page, "{rows:?}");
+        (said.value, said.sure) = (None, Sure::Asked);
+        said.by = vec!["SHEET 1 OF 2".into(), "SHEET 1 OF 3".into()];
+        let [[row, more]] = &not_read(1, &said)[..] else {
+            panic!("one row")
+        };
+        assert!(row.chars().count() <= ROW && more.contains("SHEET 1 OF 3"));
+    }
+
+    #[test]
     fn a_row_is_short_enough_to_be_read_whole() {
         for said in [[1, 999], [500, 999], [999, 999], [0, 2]] {
-            for [row, more] in not_read(9999, None).iter().chain(&not_read(1, Some(said))) {
+            for [row, more] in not_read(9999, &fact(None))
+                .iter()
+                .chain(&not_read(1, &fact(Some(said))))
+            {
                 assert!(row.chars().count() <= ROW, "{row}");
                 assert!(more.chars().count() < 900, "{more}");
             }

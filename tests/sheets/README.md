@@ -65,6 +65,15 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | `one-pen` | the lines of the sizes are drawn with the pen of the edges: no width tells them apart |
 | `large-arrows` | arrows as long as those of a large sheet that was printed small |
 
+## Troubles of pictures
+
+A trouble that keeps the reader of pictures from finding the lines of real pictures, which may not be shown here, becomes a look of its own ([#163](https://github.com/mkinney/pdf2sc/issues/163)). It is made like a style, `python3 -I tests/sheets/make.py bracket slim-heads`, but it is in no table of the sheets that SolidCraft opens: [reader/tests/made_pictures.rs](../../reader/tests/made_pictures.rs) reads one sheet of each, kept in [../made-pictures](../made-pictures).
+
+| Trouble | What it is |
+|---|---|
+| `slim-heads` | a small, soft picture of the screen, 110 or 130 dots per inch: the dimension lines are nearly as heavy as the edges, and the arrow heads are short and slim. In black and white such a head is a flat bump on its line |
+| `dots` | a clean picture of the screen, 130 to 200 dots per inch: each dimension line ends in a small filled round on its extension line, not in an arrow head |
+
 On an old scan a person must be able to read each size that the truth needs, and the title block. So [aged.py](aged.py) looks at each of them after all the damage and gives back ink where too much is gone, and `test_old.py` measures it. Only `unreadable` has a size that is gone, and its truth says `must_ask`.
 
 Not each part can have each style: a solid pin has no section, a washer is not long enough to be broken, and one hole needs no count. The table has a `–` there.

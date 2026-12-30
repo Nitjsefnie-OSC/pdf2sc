@@ -94,6 +94,8 @@ pub struct Scale {
     /// The same as numbers: so much on the paper for so much of the part.
     pub ratio: Option<[f64; 2]>,
     pub unsure: Vec<String>,
+    /// The scales that stand at a single view, as they are written. None of them is that of the sheet.
+    pub views: Vec<String>,
     /// How many sizes fit the scale of the lengths, and how many have a line.
     pub fit: usize,
     pub of: usize,
@@ -132,6 +134,7 @@ pub fn weigh(
         said: said.map(|s| s.text.clone()),
         ratio: said.map(|s| [s.of, s.to]),
         unsure,
+        views: Vec::new(),
         fit: lines.map_or(0, |l| l.fit),
         of: lines.map_or(0, |l| l.of),
         not: lines.map_or_else(Vec::new, |l| l.not.clone()),

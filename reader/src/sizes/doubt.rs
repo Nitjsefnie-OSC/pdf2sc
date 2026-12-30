@@ -99,6 +99,12 @@ pub enum Doubt {
     Underlined,
     /// Some lines of the page may be hidden, and nobody knows which.
     UnsureLines,
+    /// A picture with more pieces of lines than are followed: the shortest were left out.
+    LinesLeft,
+    /// An arrow head of this size is so slim, small or blurred that only the grey of the picture shows it.
+    FaintHead,
+    /// A picture whose lengths agree on no scale: nothing confirms a number that was read from its letters.
+    NoScale,
     /// The file names a font that it does not have.
     FontMissing,
     AsNear,
@@ -156,87 +162,6 @@ pub enum Doubt {
 pub(super) fn short(n: f64) -> String {
     let out = format!("{n:.4}");
     out.trim_end_matches('0').trim_end_matches('.').into()
-}
-
-impl Doubt {
-    /// The sentences without a part that changes.
-    fn plain(&self) -> Option<&'static str> {
-        Some(match self {
-            Self::Strange => "A letter of this text cannot be read.",
-            Self::OddSign => "Something is drawn before this number that cannot be read.",
-            Self::DrawnText => {
-                "Letters that are drawn as lines stand beside it, and they were not read. They can change this size."
-            }
-            Self::Beside => {
-                "Something is drawn beside this number that cannot be read. Compare it with the drawing."
-            }
-            Self::CrossedBar => {
-                "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction."
-            }
-            Self::TwoSigns => "The signs of a diameter and of a radius stand at the same number.",
-            Self::DrillNumber => {
-                "A whole number at this word can also be the number of a drill, or how many holes there are."
-            }
-            Self::Measured => {
-                "A length, a depth or a drill stands behind this thread. It is not read as a size."
-            }
-            Self::Clearance => {
-                "A hole for this screw to go through, by its words: its size is not said."
-            }
-            Self::Bracket => {
-                "A bracket is drawn beside it, or a curve like one. With brackets it is only for reference."
-            }
-            Self::SquareBrackets => "It stands in square brackets: often the size in another unit.",
-            Self::NotJoined => "Not joined to a line of the drawing.",
-            Self::DoesNotFit => "The number does not fit the length of its line.",
-            Self::Underlined => {
-                "It is underlined: the sheet calls this size not to scale. It was taken as it is written."
-            }
-            Self::UnsureLines => {
-                "The file may hide some lines of this page. Look whether the drawing shows the line of this size."
-            }
-            Self::FontMissing => {
-                "The file names letters that it does not have, so a sign can be missing here. Compare this size with the drawing."
-            }
-            Self::AsNear => "Another dimension line is as near to this number.",
-            Self::OnlyFits => {
-                "The number fits this line, but it also stands at another one, which it does not fit."
-            }
-            Self::Pushed => "Another number stands at this line too, and has no line now.",
-            Self::Twin => {
-                "On the same line stands another place that is just as long, and it has no number. Look which one this number belongs to."
-            }
-            Self::NoSign => "The line leads to a circle, but no Ø or R stands before the number.",
-            Self::LengthOrDiameter => {
-                "No Ø stands before this number, but the part can be round here. Look whether it is a length or a diameter."
-            }
-            Self::LetterN => {
-                "No circle shows that the letter n is the sign Ø here. Look whether that is meant."
-            }
-            Self::OtherCircle => {
-                "Two circles lie one inside the other here, and the arrow ends at the other one. Look which of the two has this size."
-            }
-            Self::Fraction => {
-                "It is a fraction and names no unit, and the sheet is in mm. It was taken in inch, as fractions are written. Look whether that is meant."
-            }
-            Self::WhichUnit => {
-                "Some lines of this sheet fit their numbers in mm, and others in inches. Look in which unit this one is."
-            }
-            Self::DepthUnit => {
-                "This depth names no unit, and that of its hole is not sure. It was taken in the unit of the sheet. Look whether that is meant."
-            }
-            Self::WhichCircle => {
-                "One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is."
-            }
-            Self::Crowd => "So many texts stand around it that nobody can tell which belong to it.",
-            Self::Frame => "A tolerance frame stands at it, and is not read.",
-            Self::Picture => "Check this: it was read from a picture.",
-            Self::MoreComments => {
-                "The file has comments that are not read: they are too many, or their place is not clear. One of them can change this size."
-            }
-            _ => return None,
-        })
-    }
 }
 
 impl fmt::Display for Doubt {

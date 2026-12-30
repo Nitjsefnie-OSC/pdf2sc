@@ -15,8 +15,8 @@ DIMENSIONS IN MM UNLESS NOTED ¦ 22 | unit mm | sure | RULES 46 and 49: single s
 ALLE MASSE IN MM ¦ 45 | unit mm | sure | shop use on German sheets, as RULES 46
 MASSE IN MM ¦ 30 | unit mm | sure | shop use on German sheets
 MAßE IN mm ¦ 16 | unit mm | sure | shop use on German sheets
-DIMENSIONS ARE IN INCHES ¦ 40 ¦ 125 ¦ 60 | unit inch | sure | HARM 4: the note beats the look of the numbers
-ALL DIMENSIONS ARE IN MILLIMETERS ¦ .500 ¦ .250 | unit mm | sure | HARM 4: the note beats the look of the numbers
+DIMENSIONS ARE IN INCHES ¦ 40 ¦ 125 ¦ 60 | unit inch | marked | HARM 4: the note beats the look of the numbers; docs/decisions/311-sheet-facts.md, "One word alone": with a mark, because they plainly look like mm
+ALL DIMENSIONS ARE IN MILLIMETERS ¦ .500 ¦ .250 | unit mm | marked | HARM 4: the note beats the look of the numbers; docs/decisions/311-sheet-facts.md, "One word alone": with a mark, because they plainly look like inches
 DIMENSIONS ARE IN INCHES [MILLIMETERS] ¦ 1.000 [25.40] | unit inch | sure | RULES 78: square brackets hold the second unit, so the first one is that of the sheet
 DIMENSIONS ARE IN MILLIMETERS [INCHES] ¦ 25.40 [1.000] | unit mm | sure | RULES 78
 DIMENSIONS IN CM ¦ 12 | unit ? | asked | shop use: centimetres are neither mm nor inches, and 12 must not be built as 12 mm

@@ -97,6 +97,7 @@ fn why(why: Why) -> &'static str {
         Why::Title => "title",
         Why::Table => "table",
         Why::Zone => "zone",
+        Why::Outside => "outside",
         Why::Frame => "frame",
         Why::Scale => "scale",
         Why::Letter => "letter",
@@ -210,6 +211,8 @@ pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
         | Topic::Hidden
         | Topic::Comments
         | Topic::Scales
+        | Topic::Crowded
+        | Topic::Tables
         | Topic::Drawn => true,
         Topic::Pictures => page.pictured > PICTURE && !picture,
         _ => false,
@@ -245,7 +248,7 @@ pub fn tell(page: &Page, sizes: &Sizes, lost: &[String]) -> Vec<String> {
         let all = asides.iter().filter(|a| topics.contains(&a.topic));
         all.map(|a| a.text.clone()).collect()
     };
-    out.extend(of(&[Topic::General, Topic::Tolerances]));
+    out.extend(of(&[Topic::General, Topic::Angles, Topic::Tolerances]));
     out.extend(lost.iter().cloned());
     out.extend(of(&[Topic::Plan]));
     out

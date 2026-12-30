@@ -138,6 +138,10 @@ class Paper(pen.Sheet):
             if shape:
                 self.path(shape, 0, close=True, fill=True)
             return
+        if form == "dot":  # a small filled round on the end of the line
+            r = 0.24 * long
+            self.path([(x + r * math.cos(math.radians(n)), y + r * math.sin(math.radians(n))) for n in range(0, 360, 15)], 0, close=True, fill=True)
+            return
         if form == "slash":
             b, half = a + math.radians(45), long / 2
             self.path([(x - half * math.cos(b), y - half * math.sin(b)), (x + half * math.cos(b), y + half * math.sin(b))], 1.0)

@@ -2,6 +2,7 @@
 //! scales and marks of the surface. Their numbers are no sizes; each is kept with the reason.
 //! Provenance: port of `web/page/read-sheet.js`, of this repository.
 
+use super::arrows::Arrows;
 use super::balloons::balloons_of;
 use super::blocks::{Parts, parts};
 use super::geometry::{Area, holds};
@@ -10,8 +11,8 @@ use super::letters::upper;
 use super::marks::{at_check, at_surface, in_circle, in_hexagon, stacked_scale};
 use super::parts::in_parts;
 use super::pattern::patterns;
-use super::run::Run;
-use super::said::{Said, scale_of};
+use super::run::{Run, over};
+use super::said::{Said, names_scale, names_view, says_none, scale_of};
 use super::works::Work;
 use super::zones::zones;
 use crate::shapes::Point;
@@ -30,6 +31,8 @@ pub enum Why {
     Title,
     Table,
     Zone,
+    /// Outside of the frame of a sheet that fills only a part of its page.
+    Outside,
     Frame,
     Scale,
     Letter,
@@ -56,6 +59,7 @@ impl Why {
             Self::Title => "in the title block",
             Self::Table => IN_TABLE,
             Self::Zone => "at the edge of the sheet",
+            Self::Outside => "outside of the frame of the sheet",
             Self::Frame => "in a tolerance frame",
             Self::Scale => "a scale",
             Self::Letter => "alone in a circle",
@@ -164,7 +168,7 @@ fn why(
     } else if listed {
         Why::Table
     } else if parts.at_edge(at) {
-        Why::Zone
+        if parts.inner { Why::Outside } else { Why::Zone }
     } else if r.frame.as_ref().is_some_and(|f| f.cells() > 1) {
         Why::Frame
     } else if scale {
@@ -185,28 +189,43 @@ fn why(
     })
 }
 
-/// `tips`: of the arrows of the page.
-pub fn sheet_of(ground: &Ground, runs: &[Run], tips: &[Point]) -> Sheet {
+/// Does this scale stand at the name of one view: in the same text, right below it, or behind it in its row?
+fn of_view(runs: &[Run], i: usize) -> bool {
+    let r = &runs[i];
+    let em = r.size;
+    names_view(&r.text)
+        || runs.iter().any(|o| {
+            let (near_row, same_row) = ((o.y - r.y).abs(), (o.y - r.y).abs() < 0.5 * em);
+            let stacked = near_row > 0.5 * em && near_row < 2.5 * em && over(o, r) > 0.0;
+            let before = same_row && o.x1 <= r.x0 && r.x0 - o.x1 < 3.0 * em;
+            o.same_way(r) && names_view(&o.text) && (stacked || before)
+        })
+}
+
+pub fn sheet_of(ground: &Ground, runs: &[Run], arrows: &Arrows) -> Sheet {
     let way = -way_of(ground).to_radians();
     let turn = [way.cos(), way.sin()];
     let balloons = balloons_of(ground, runs);
-    let parts = parts(runs, ground, turn, &balloons, tips);
+    let parts = parts(runs, ground, turn, &balloons, arrows);
     let stacked = stacked_scale(ground, runs);
     let listed = in_parts(runs);
     let zoned = zones(runs);
     let mut found: Vec<(Said, Point, bool, bool)> = Vec::new();
+    let mut views: Vec<Said> = Vec::new();
     let mut others = Vec::new();
     for (i, r) in runs.iter().enumerate() {
         let at = turned(turn, r.middle());
         let in_title = parts.in_title(at);
         let up = upper(&r.text);
-        let label = up.contains("SCALE") || up.contains("SIZE");
+        let label = names_scale(&up) || up.contains("SIZE");
         let said = scale_of(&r.text);
-        let is_scale = stacked.contains(&i) || (said.is_some() && label);
-        found.extend(
-            said.filter(|_| in_title || label)
-                .map(|s| (s, at, in_title, label)),
-        );
+        let is_scale = stacked.contains(&i) || (said.is_some() && label) || says_none(&r.text);
+        // The scale below or behind the name of a view is that of the view, also when the sheet names no other one.
+        match said.filter(|_| in_title || label) {
+            Some(s) if !in_title && of_view(runs, i) => views.push(s),
+            Some(s) => found.push((s, at, in_title, label)),
+            None => {}
+        }
         others.push(why(
             ground,
             runs,
@@ -248,10 +267,10 @@ pub fn sheet_of(ground: &Ground, runs: &[Run], tips: &[Point]) -> Sheet {
     let scale = one(&in_block)
         .or_else(|| one(&block))
         .or_else(|| one(&named).filter(|_| block.is_empty()));
-    let views = found
+    let beside = found
         .iter()
         .filter(|f| f.3 && !f.2 && Some(&f.0) != scale.as_ref());
-    let views = views.map(|f| f.0.clone()).collect();
+    views.extend(beside.map(|f| f.0.clone()));
     let asked = [in_block, block, named].into_iter().find(|l| !l.is_empty());
     let mut unsure: Vec<String> = Vec::new();
     for s in asked.filter(|_| scale.is_none()).unwrap_or_default() {

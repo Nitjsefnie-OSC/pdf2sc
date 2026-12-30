@@ -27,11 +27,13 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [187-unit-from-the-sheet.md](187-unit-from-the-sheet.md) | The unit that a sheet shows, and why no size was found |
 | [188-letters-of-the-font.md](188-letters-of-the-font.md) | Letters that the PDF does not name |
 | [188-shaded-picture.md](188-shaded-picture.md) | A shaded picture of the part is no view |
+| [143-measured.md](143-measured.md) | Sizes from the lines themselves, for places without a size |
 | [201-ends-and-units.md](201-ends-and-units.md) | Other ends of a dimension line, and the unit from more words |
 | [201-hole-table.md](201-hole-table.md) | A table of holes, and sizes that are measured from the axes of a view |
 | [201-more-sheets-read.md](201-more-sheets-read.md) | Sheets that lie, letters without a table, the projection symbol, and a chamfer around a hole |
 | [301-round-or-flat.md](301-round-or-flat.md) | When a number without the sign Ø is a diameter, a length or a question |
 | [303-assumed-about-the-sheet.md](303-assumed-about-the-sheet.md) | What was assumed about the whole sheet goes with the work |
+| [311-sheet-facts.md](311-sheet-facts.md) | What the texts say about the whole sheet, each fact with how sure it is |
 
 ## Building the part
 

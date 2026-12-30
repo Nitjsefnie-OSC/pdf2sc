@@ -8,9 +8,16 @@
     "drawn": "Letters that are drawn as lines stand beside this size. The library asks about it, once for the letters (#50) and once for what stands in the place of a sign (#301), and the page does not know either. The library only asks more: no size is changed.",
     "hole": "A plate drawn at home: `6mm HOLE`, `6 mm` or `DRILL 6MM THRU` at a leader that ends at a circle, without the sign of a diameter. The page takes a length or asks about the word. The library sees that the leader ends at one circle and takes its diameter; DRILL and HOLE at a round hole say nothing more (#301).",
     "tip": "A leader drawn by hand, whose tip does not point at the middle of the circle. The page finds no line for it. The library takes the one circle that the tip touches (#301).",
-    "date": "A date in a table of changes, such as 2026-01-10. The page takes its year for a length without a line. The library knows a date by its form and takes no size from it (#311)."
+    "date": "A date in a table of changes, such as 2026-01-10. The page takes its year for a length without a line. The library knows a date by its form and takes no size from it (#311).",
+    "alone": "`ANGLES ±0.5°` with no other word about tolerances. The page says nothing about it. The library takes it for all angles, with a mark: it is never sure of it (#311).",
+    "word": "One word alone names the unit: MM, INCH. The page believes it, or does not see it. The library takes it only when the numbers, the tolerances and the lines do not speak for the other unit (#311)."
   },
   "files": {
+    "drawings/05-angles.pdf": [
+      {"size":"the general tolerance","what":"state marked, not none","why":"alone"},
+      {"size":"the general tolerance","what":"text ANGLES ±0.5°, not none","why":"alone"},
+      {"size":"the general tolerance","what":"rules [\"angle any 0.5 -0.5\"], not []","why":"alone"}
+    ],
     "drawings/10-two-units.pdf": [
       {"size":"diameter Ø.750 at 173,178","what":"does not say OtherCircle","why":"circle"}
     ],
@@ -114,12 +121,21 @@
     "unit/forms-tolerance-as-lines.pdf": [
       {"size":"length 100 at 312,392","what":"asks: DrawnText, Beside","why":"drawn"}
     ],
+    "unit/forms-word-alone.pdf": [
+      {"size":"the sheet","what":"unit mm, not null","why":"word"}
+    ],
     "unit/inch-one-size-in-mm.pdf": [
       {"size":"the sheet","what":"unit inch, not null","why":"mixed"},
       {"size":"length 101,6 mm at 297,369","what":"value 4, not 101.6","why":"mixed"},
       {"size":"length 101,6 mm at 297,369","what":"fits true, not false","why":"mixed"},
       {"size":"length 101,6 mm at 297,369","what":"tolerance 0.003937008 -0.003937008, not 0.1 -0.1","why":"mixed"},
       {"size":"length 101,6 mm at 297,369","what":"does not say DoesNotFit","why":"mixed"}
+    ],
+    "unit/word-inch-numbers-mm.pdf": [
+      {"size":"the sheet","what":"unit null, not inch","why":"word"}
+    ],
+    "unit/word-mm-inch-tolerance.pdf": [
+      {"size":"the sheet","what":"unit null, not mm","why":"word"}
     ]
   }
 }

@@ -27,13 +27,16 @@ mod convert;
 mod dates;
 mod depth;
 mod doubt;
+mod doubt_plain;
 mod drawn;
 mod drawn_words;
 mod dual;
 mod dual_text;
 mod ends;
+mod facts;
 mod filled;
 mod finish;
+mod frame;
 mod frame_signs;
 mod frames;
 mod further;
@@ -95,9 +98,9 @@ mod said;
 mod scale;
 mod seams;
 mod second;
-mod sheets;
 mod sign;
 mod sign_beside;
+mod size_table;
 mod slanted;
 mod sound;
 mod speaks;
@@ -123,8 +126,10 @@ mod twin;
 mod two_lines;
 mod underline;
 mod unit;
+mod unit_lean;
 mod unit_scale;
 mod unit_signs;
+mod unit_word;
 mod unsaid;
 mod value;
 mod whole;
@@ -140,6 +145,10 @@ pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use assembly::{Sign, are_several};
 pub use doubt::{Doubt, Taken, Word};
+pub use facts::{
+    About as FactAbout, Asked, Fact, GeneralSaid, PartsSaid, Projection, ScaleSaid, SheetFacts,
+    SheetsSaid, Sure, UnitKind, UnitSaid, sheet_facts, unit_that_fits,
+};
 pub use frames::InFrame;
 pub use general::{General, Open, Question};
 pub use hole_table::{Holes, Off};
@@ -159,7 +168,9 @@ pub use statement::{For, Rule};
 pub use title::{Field, Title};
 pub use tubes::{Tube, tube};
 pub use unit::{By, Marks};
+pub use unit_lean::lean;
 pub use unit_signs::{Says, UnitSigns};
+pub use unit_word::UnitWord;
 pub use value::Tolerance;
 pub use works::Work;
 
@@ -300,6 +311,9 @@ pub struct Sizes {
     /// Sizes stand there in both units, and the sheet does not say itself which one counts, or something is against it. The size with
     /// the largest difference.
     pub both: Option<Both>,
+    /// The only word that names the unit, METRIC or MM alone. When the rest of the sheet speaks against it, it is no answer, and
+    /// `unit` is none.
+    pub word: Option<UnitWord>,
     /// Whether it is in mm, in inches, has both at each size, or mixes them, and what says so.
     pub kinds: Kinds,
     pub scale: Scale,

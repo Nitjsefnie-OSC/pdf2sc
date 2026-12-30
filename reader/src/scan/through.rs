@@ -237,8 +237,9 @@ mod tests {
             ink: &ink,
             paper: 255.0,
             cap: 24.0,
+            frame: None,
         };
-        sight.lines_of(thinned(&ink, |_| true).chains()).unwrap()
+        sight.lines_of(thinned(&ink, |_| true).chains())
     }
 
     /// The corner of a plate with a small round, and a leader that ends in the middle of it.

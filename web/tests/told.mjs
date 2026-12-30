@@ -3,6 +3,7 @@
 // points, y down. Usage: node web/tests/told.mjs <built page>. Original code, no packages.
 
 import assert from "node:assert/strict";
+import { inTime } from "./in-time.mjs";
 import { H, K, L, dimension, put, read, sheet } from "./sheet.mjs";
 
 let count = 0;
@@ -69,12 +70,10 @@ for (const [name, box, on] of [["on", [166, 286, 190, 301], true], ["beside", [1
 check("a page full of texts gives a few hints for each size, and says how many more there are", () => {
   const content = sheet("60");
   for (let i = 0; i < 1600; i += 1) content.texts.push(put(i % 2 ? `W${i}` : `${i}.5`, 171 + (i % 9), 297 + (i % 7)));
-  const start = performance.now();
-  const { result } = read(content);
+  const { result } = inTime("1600 texts at one size", 15_000, () => read(content));
   const most = Math.max(...result.sizes.map((s) => s.hints.length));
   assert.ok(most <= 16, `${most} hints`);
   assert.ok(result.sizes.some((s) => s.hints.some((h) => /^And \d+ more texts stand near it/.test(h))));
-  assert.ok(performance.now() - start < 15_000, `${performance.now() - start} ms`);
 });
 
 // Two units, one over the other, each with its tolerance.

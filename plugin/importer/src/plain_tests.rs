@@ -85,13 +85,12 @@ fn the_plate_with_a_hole_in_its_middle_is_built_and_marked_in_each_of_seven_ways
 }
 
 #[test]
-fn a_hole_that_is_not_drawn_in_the_middle_is_never_put_there() {
+fn a_hole_that_is_not_drawn_in_the_middle_is_measured_and_never_put_there() {
     for name in ELSEWHERE {
-        if let Ok(tried) = made(sheet(name)) {
-            is_the_plate(name, &tried);
-            let its = &tried.guesses;
-            assert!(its.middle == 0 && its.measured > 0, "{name}: {its:?}");
-        }
+        let tried = made(sheet(name)).unwrap_or_else(|why| panic!("{name}: {}", why.rule));
+        is_the_plate(name, &tried);
+        let its = &tried.guesses;
+        assert!(its.middle == 0 && its.measured > 0, "{name}: {its:?}");
     }
 }
 

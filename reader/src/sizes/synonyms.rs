@@ -132,7 +132,8 @@ pub fn plain(text: &str) -> String {
 
 /// Does this word of a size say nothing that a person has to look at? DRILL makes a round hole, and THK is what a length is called.
 pub fn says_no_more(word: &str) -> bool {
-    is_harmless(word) || CUTTING.is(word) || TURN.is(word) || is_name(word)
+    let made = CUTTING.is(word) || word.eq_ignore_ascii_case("HOLE");
+    is_harmless(word) || made || TURN.is(word) || is_name(word)
 }
 
 pub fn is_name(word: &str) -> bool {

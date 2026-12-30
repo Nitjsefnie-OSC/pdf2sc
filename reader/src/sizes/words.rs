@@ -24,6 +24,8 @@ patterns! {
     DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})|[X×]? ?(?<b>{NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
     /// The number at one of these words is the diameter of a hole; not of a tool, a bar or a depth.
     HOLE = new(r"(?<![A-Z-])(?<!\bTAP ){CUT}(?: ?(?:AND|&|\+) ?{CUT})*(?! ?(?:RODS?|BUSH|JIG|POINT|TIP|BITS?|SIZE|DEPTH|DEEP|LENGTH|STOP))");
+    /// One hole, named as such, and no count before it: 6mm HOLE, HOLE 1/4.
+    ONE_HOLE = new(r"(?<![A-Z-])(?<!\d )HOLE(?![A-Z-])");
     /// The depth behind a thread.
     DEEP = new(r"(?<=.)[ ,]*(?:↧ ?{NUMBER}|(?:[X×] ?| ){NUMBER} ?(?:DEEP|DP\.?|DEPTH))$");
     /// A hole that a screw goes through: the thread is the one of the screw.
@@ -141,7 +143,10 @@ fn part(text: &str, from: usize, to: usize) -> String {
 /// A size with one word such as DRILL or REAM in it, and nothing else that is not known: the diameter of a hole. A person looks when
 /// the number can be another one.
 fn cut(r: &Run, text: &str, unit: Option<Unit>) -> Option<Reading> {
-    let found = HOLE.all(&upper(text));
+    let mut found = HOLE.all(&upper(text));
+    if found.is_empty() {
+        found = ONE_HOLE.all(&upper(text));
+    }
     let [word] = &found[..] else { return None };
     let long = text.chars().count();
     let left = part(text, 0, word.start()).trim().to_string();

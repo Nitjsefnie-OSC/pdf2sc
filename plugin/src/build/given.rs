@@ -87,6 +87,8 @@ fn beside(words: &str, kind: Kind) -> Beside {
             "TYP" | "TYPICAL" if round => out.typical = true,
             "COUNTERBORE" | "CBORE" | "C'BORE" | "C-BORE" if round => out.wider = true,
             "ALL" | "HOLE" | "HOLES" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
+            // How a round hole is made, or that it is one, says nothing about its shape (#301).
+            "DRILL" | "DRILLED" | "REAM" | "REAMED" | "BORE" | "BORED" | "HOLE" if round => {}
             // What the role of the size says already.
             "BSC" | "BASIC" => {}
             // A fit says how far the hole may be off, and changes nothing about its shape.

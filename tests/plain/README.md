@@ -17,7 +17,7 @@ A person at home draws a plate with a hole, in a drawing program or a script, an
 | `e` | `1 in`, `DRILL 6MM THRU` | the same |
 | `f` | `25.4`, `25.4`, `1/4"`, `Ø6 THRU`, DIMENSIONS IN MM | the same |
 | `g` | `1`, `1`, `1/4`, `6mm`, no unit and no scale | the same; the hole of 6 mm gives the scale, and then 1 is an inch |
-| `h`, `i` | as `a` and `b`, the hole beside the middle, and no size says where | the plate with the hole where it is drawn, marked, or no part and the reason. **Never the hole in the middle** |
+| `h`, `i` | as `a` and `b`, the hole beside the middle, and no size says where | the plate with the hole where it is drawn: its place is measured from the lines, whose scale two witnesses give, and marked. **Never the hole in the middle** |
 
 [seven/truth.json](seven/truth.json) has the part of each: volume (3917.224 mm3), box, middle of mass and the hole, by school arithmetic. [test_plain.py](../../plugin/importer/ci/test_plain.py) opens the sheets with SolidCraft and compares the part with it, by [the judge of the made-up sheets](../sheets/judge.py). [plain_tests.rs](../../plugin/importer/src/plain_tests.rs) does the same without SolidCraft, by volume and box.
 

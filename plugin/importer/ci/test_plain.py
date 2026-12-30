@@ -4,7 +4,7 @@ python3 test_plain.py <package folder> <empty folder> [solidcraft-cli]
 The sheets of tests/plain/seven are one plate, 1 x 1 x 1/4 inch with a hole of 6 mm, drawn in seven ways, and two more whose hole is
 not in the middle. Each gives the right part: its volume, its box and its hole, as tests/sheets/judge.py compares them. None of them
 says where the hole is, so the part has to say "check this", and the name of the design begins with "CHECK: ". A hole that is not
-drawn in the middle is never put there: it is measured and marked, or there is no part and a reason. Original code."""
+drawn in the middle is never put there: it is measured from the lines, whose scale is certain, and marked. Original code."""
 
 import json
 import pathlib
@@ -14,9 +14,9 @@ sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(ROOT / "tests/sheets")]
+from test_styles import ready  # noqa: E402  (first: it takes make.py of tests/sheets)
 from judge import is_the_part  # noqa: E402
 from test_import import HOLES, LIST, MARK, MEASURE  # noqa: E402
-from test_styles import ready  # noqa: E402
 
 SEVEN = ROOT / "tests/plain/seven"
 CHECK = "CHECK: "  # plugin/src/sketches.rs
@@ -46,7 +46,7 @@ def seven(host):
     for name, truth in json.loads((SEVEN / "truth.json").read_text(encoding="utf-8")).items():
         now, why = one(host, SEVEN / f"{name}.pdf", truth)
         # No sheet says where its hole is: the right part without a mark would be a guess in silence.
-        allowed = ("marked",) if truth["in_the_middle"] else ("marked", "asked")
+        allowed = ("marked",)
         print(f"{name}: {now}. {why}", flush=True)
         if now not in allowed:
             out.append(f"{name}: {now}, and it has to be {' or '.join(allowed)}. {why}")

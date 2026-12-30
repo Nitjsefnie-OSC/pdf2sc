@@ -226,6 +226,53 @@ fn two_sizes_at_one_round_that_differ_a_little_are_a_doubt() {
 }
 
 #[test]
+fn a_doubt_about_a_note_with_a_count_stands_at_each_of_its_holes() {
+    let mut key = given("plate");
+    let mut other = key["readings"][8].clone();
+    other["value"] = json!(0.29);
+    other["text"] = json!("\u{d8}0.290");
+    let n = key["readings"].as_array().expect("readings").len();
+    let mut tie = key["ties"][8].clone();
+    tie["reading"] = json!(n);
+    let list = |key: &mut Value, name: &str, one: Value| {
+        key[name].as_array_mut().expect("a list").push(one);
+    };
+    list(&mut key, "readings", other);
+    list(&mut key, "ties", tie);
+    key["readings"][8]["text"] = json!("4X .281 THRU C/BORE .5 X .1 DEEP");
+    let out = found(&key);
+    for doubt in [
+        Doubt::TwoNumbers { reading: n },
+        Doubt::MouthNotDrawn { reading: 8 },
+    ] {
+        let doubt = What::Doubt(Any::Features(doubt));
+        let has = |i: &usize| out.features[*i].doubts().iter().any(|d| d.what == doubt);
+        assert_eq!((0..5).filter(has).collect::<Vec<_>>(), [0, 1, 2, 3]);
+    }
+}
+
+#[test]
+fn a_size_before_the_name_of_a_mouth_is_that_of_the_mouth_when_the_circles_say_so() {
+    let mut key = given("block");
+    key["readings"][5]["text"] = json!("\u{d8}.406 THRU");
+    key["readings"][6]["text"] = json!(".688 C'BORE X .25 DEEP");
+    key["readings"][7] =
+        json!({"run": 7, "sort": "nothing", "text": "", "holds": "here", "doubts": []});
+    let out = found(&key);
+    assert!(all(&out).is_empty(), "{:?}", all(&out));
+    let kind = Mouth::Counterbore;
+    assert_eq!(out.features[0].value().role, Role::Hole);
+    let role = &out.features[1].value().role;
+    assert!(matches!(role, Role::Mouth { kind: k, of: Some(0), .. } if *k == kind));
+    // One circle does not say so.
+    let mut key = given("bracket");
+    key["readings"][7]["text"] = json!("11 C'BORE X 3 DEEP");
+    let out = found(&key);
+    assert_eq!(out.features[1].value().role, Role::Hole);
+    assert!(has(&out, &Doubt::MouthNotDrawn { reading: 7 }));
+}
+
+#[test]
 fn a_fraction_on_a_sheet_in_mm_is_in_inches_and_says_so() {
     let mut key = given("bracket");
     // Hole 1 is drawn 11 mm wide, which is no 7/16 in, but nearly.

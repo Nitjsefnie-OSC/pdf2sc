@@ -22,9 +22,10 @@ from paper import CAP, Paper, around, pen  # noqa: E402
 from parts import Bar, Long, Part, Rod  # noqa: E402
 from styles import Luck, looks  # noqa: E402
 from title import MARGIN, Title, fields, frame  # noqa: E402
+from unsigned import unsigned  # noqa: E402
 
 PAPER = 1191, 842  # A3
-AT = {"inch": ((1, 0.75), (2.25, 1.25)), "mm": ((25, 18), (50, 28))}  # where the first and the second hole stand
+AT = {"inch": ((1, 0.75), (2.25, 1.25), (2.25, 0.45), (1, 1.55)), "mm": ((25, 18), (50, 28), (50, 10), (25, 36))}  # where the holes stand
 BOX = {"inch": (3, 2, 1.25), "mm": (70, 45, 30)}
 
 
@@ -55,6 +56,7 @@ class Note:
     kind: str = "diameter"
     view: str = "above"
     wide: None = None
+    count: int = 1
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,7 @@ class Form:
     words: str = ""  # a note for all holes
     outside: float = 0  # of the thread, in mm
     asks: str = "part"  # "depth": only how deep it goes is not sure
+    times: int = 1  # the same stands at so many places
 
 
 BIG = f"{CBORE} {DIA}"
@@ -109,12 +112,13 @@ FORMS = {
     "thin-hole": Form("a hole that is drawn as thin as the lines of the sizes, without any size", "mark", "mm", ((10, None),),
                       ((f"{DIA}10 THRU", 10, 0),), second=((7, None),), thin=True),
 }
+FORMS |= unsigned(FORMS, Form)
 
 
 def cuts(form, high):
-    """The rods at both places, from the top down, as they are drawn."""
+    """The rods at each place, from the top down, as they are drawn."""
     out = []
-    for at, some in zip(AT[form.unit], (form.first, form.second)):
+    for at, some in zip(AT[form.unit], (form.first,) * form.times if form.times > 1 else (form.first, form.second)):
         top = high
         for d, deep in some:
             low = 0 if deep is None else high - deep
@@ -128,19 +132,23 @@ def parts_of(form):
     wide, deep, high = BOX[form.unit]
     high = form.high or high
     rods = cuts(form, high)
-    (x, y), (x2, y2) = AT[form.unit]
+    (x, y), (x2, y2), (_, y3), (_, y4) = AT[form.unit]
     sizes = [Long("front", (0, 0, 0), (wide, 0, 0), "below"), Long("front", (0, 0, 0), (0, 0, high), "left"),
              Long("side", (0, 0, 0), (0, deep, 0), "below"), Long("above", (0, 0, 0), (x, y, 0), "left"), Long("above", (0, 0, 0), (x, y, 0), "below")]
+    if form.second and not form.thin or form.times > 1:
+        sizes += [Long("above", (wide, 0, 0), (x2, y2, 0), "right"), Long("above", (0, 0, 0), (x2, y2, 0), "below", 1)]
+    if form.times > 2:
+        sizes += [Long("above", (wide, 0, 0), (x2, y3, 0), "right", 1), Long("above", (0, 0, 0), (x, y4, 0), "left", 1)]
     if form.second and not form.thin:
-        sizes += [Long("above", (wide, 0, 0), (x2, y2, 0), "right"), Long("above", (0, 0, 0), (x2, y2, 0), "below", 1),
-                  Note(rods[len(form.first)], f"{DIA}{form.second[0][0]:g}", form.second[0][0])]
-    sizes += [Note(rods[n], words, value, **(more[0] if more else {})) for words, value, n, *more in form.notes]
+        sizes += [Note(rods[len(form.first)], f"{DIA}{form.second[0][0]:g}", form.second[0][0])]
+    sizes += [Note(rods[n], words, value, count=form.times, **(more[0] if more else {})) for words, value, n, *more in form.notes]
     block = Bar(((0, 0), (wide, 0), (wide, high), (0, high)), deep)
     part = lambda some: Part("BLOCK", form.unit, "STEEL", ("front", "side", "above"), (block,), tuple(some), tuple(sizes), form.about)
     true = list(rods)
     if form.cone:
         n, small = form.cone
-        true[n] = Cone(rods[n].at, rods[n].d, small, rods[n].a, rods[n].b)
+        for i in range(n, len(rods), len(form.first)):
+            true[i] = Cone(rods[i].at, rods[i].d, small, rods[i].a, rods[i].b)
     return part(rods), part(true)
 
 
@@ -166,7 +174,7 @@ class Noted(View):
         x, y = self.leader(one, rows, nth, False, 1)
         x += 3 if one.way == "right" else -3 - s.wide(one.text)
         put = s.put(x, y - CAP / 2 * size, one.text)
-        s.is_size(one.text, one.value, one.kind, put, {"circle": [*s.shown(*self.flat(one.rod.point(one.rod.a))), round(one.rod.d / 2 * self.k, 2)]})
+        s.is_size(one.text, one.value, one.kind, put, {"circle": [*s.shown(*self.flat(one.rod.point(one.rod.a))), round(one.rod.d / 2 * self.k, 2)]}, count=one.count)
 
 
 def views_of(s, part, k, form):
@@ -209,7 +217,7 @@ def sheet(name, seed=0):
     if form.comes == "mark":
         truth |= {"must_ask": form.about, "asks": form.asks}
     if form.outside:
-        truth["threads_mm"] = [form.outside]
+        truth["threads_mm"] = [form.outside] * form.times
     return s, truth, part
 
 
@@ -233,7 +241,7 @@ def main():
     ask.add_argument("--list", action="store_true", help="the forms")
     said = ask.parse_args()
     if said.list:
-        print(*(f"{n:22} {form.about}: a {form.comes}" for n, form in FORMS.items()), sep="\n")
+        print(*(f"{n:34} {form.about}: a {form.comes}" for n, form in FORMS.items()), sep="\n")
     elif said.form:
         print(write(said.out, said.form, said.seed))
     else:

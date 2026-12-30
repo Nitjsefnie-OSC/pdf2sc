@@ -182,6 +182,21 @@ fn a_depth_that_is_a_reading_of_its_own_follows_the_same_rule() {
     );
 }
 
+#[test]
+fn a_hole_without_the_sign_for_diameter_does_not_get_the_depth_of_its_mouth() {
+    for note in [
+        "11 C/BORE 15 X 3 DEEP",
+        "11 DRILL C'BORE 15 X 3 DEEP",
+        "11 C'BORE X 3 DEEP",
+    ] {
+        let (deep, doubts) = bracket(note);
+        assert_eq!(deep, Some(Deep::Through), "{note}");
+        let doubt = Any::Features(Before::MouthNotDrawn { reading: 7 });
+        assert!(doubts.contains(&doubt), "{note}: {doubts:?}");
+        assert!(says(&doubts, &Doubt::ThroughAssumed), "{note}: {doubts:?}");
+    }
+}
+
 /// The plate whose holes have no word for a depth, with a note for all holes. The doubt of each hole about that note.
 fn all_holes(note: &str, marked: Option<&str>) -> Vec<bool> {
     let mut key = given("plate", false);
@@ -212,10 +227,19 @@ fn a_note_for_all_holes_that_says_more_is_a_doubt_at_each_hole() {
     assert_eq!(all_holes("ALL HOLES THRU", None), [false; 5]);
     let usual = "2. ALL HOLES THRU UNLESS OTHERWISE SPECIFIED";
     assert_eq!(all_holes(usual, None), [false; 5]);
+    assert_eq!(all_holes("ALL 5 HOLES THRU", None), [false; 5]);
     for note in [
         "ALL HOLES THRU EXCEPT Ø.875",
         "ALL HOLES THRU ONE WALL",
         "ALL Ø.281 HOLES THRU",
+        "ALL .281 HOLES THRU",
+        "ALL HOLES .281 THRU",
+        ".281 HOLES THRU",
+        "ALL 9/32 HOLES THRU",
+        "2. ALL .281 HOLES THRU",
+        "ALL 8 HOLES THRU",
+        "ALL 8 MM HOLES THRU",
+        "8. HOLES THRU",
     ] {
         assert_eq!(all_holes(note, None), [true; 5], "{note}");
     }

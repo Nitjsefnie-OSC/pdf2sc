@@ -33,6 +33,11 @@ pub struct Row {
     pub mouth: Option<Mouth>,
     pub diameter: Option<f64>,
     pub diameter_unit: Option<Unit>,
+    /// A number stood alone, without the sign for diameter: `.25 DRILL`. It can be the size of the hole, or that of the mouth whose
+    /// name is behind it. Its value is that of the reading.
+    pub bare: bool,
+    /// How often, as the row says it: `4X`, `ALL 8 HOLES`. In mm the 8 can be a size too.
+    pub count: Option<f64>,
     /// It is written as a fraction: nobody writes a fraction of a mm. The same for the depth.
     pub diameter_fraction: bool,
     pub deep: Option<f64>,
@@ -66,6 +71,28 @@ pub fn inch_by_fraction(reading: &Reading, sheet: Unit) -> bool {
 }
 
 impl Row {
+    /// It says nothing yet, or only how often.
+    pub(crate) fn is_empty(&self) -> bool {
+        let same = Self {
+            count: self.count,
+            ..Self::default()
+        };
+        *self == same
+    }
+
+    /// It says how large, and nothing else but how often.
+    pub(crate) fn is_only_a_size(&self) -> bool {
+        let same = Self {
+            bare: self.bare,
+            diameter: self.diameter,
+            diameter_unit: self.diameter_unit,
+            diameter_fraction: self.diameter_fraction,
+            count: self.count,
+            ..Self::default()
+        };
+        !self.is_empty() && *self == same
+    }
+
     /// Its diameter is a fraction without a sign, and `unit`, that of the note, is mm.
     pub(crate) fn is_inch_by_fraction(&self, unit: f64) -> bool {
         self.diameter_fraction && self.diameter_unit.is_none() && unit == mm_of(Unit::Mm)

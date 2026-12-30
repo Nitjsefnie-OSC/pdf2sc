@@ -179,6 +179,8 @@ def is_at_fault(found, truth):
     way to stand fits the box, nothing says what is wrong: then the marks of all that is no plain hole count, and those of the rest."""
     deep, some = {d["feature"]: d for d in found["depths"]}, found["features"]
     marked = lambda f, n: bool(f["doubts"] or deep[n]["doubts"])
+    if not threads_agree(found, truth):  # the outside of a thread is no hole of the truth
+        return bool(found["rest"]["doubts"]) or any(marked(f, n) for n, f in enumerate(some) if f["role"]["is"] == "tapped")
     line = lambda axis, p: (axis, *(n for k, n in enumerate(p) if k != axis))
     pieces = [(line(axis, point(axis, at, 0)), (d, point(axis, at, a), point(axis, at, b))) for axis, at, d, a, b in part_of(found)["pieces"]]
     best = None

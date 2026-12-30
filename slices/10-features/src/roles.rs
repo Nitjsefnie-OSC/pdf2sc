@@ -12,10 +12,31 @@ fn around_same(a: &Draft, b: &Draft) -> bool {
     a.is_round() && b.is_round() && a.view == b.view && a.centre == b.centre
 }
 
+/// `.5 C'BORE X .2 DEEP`: is the size before the name of the mouth that of the mouth? It is when the note stands at the wider one of
+/// two circles. With one circle it can be the hole as well, and the mouth is one that is not drawn.
+fn is_size_of_mouth(drafts: &[Draft], i: usize) -> bool {
+    let [(size, _, n), (mouth, _, of), ..] = &drafts[i].rows[..] else {
+        return false;
+    };
+    let around = |d: &&Draft| around_same(&drafts[i], d);
+    let is_inside = |d: &Draft| d.radius < drafts[i].radius;
+    n == of
+        && size.is_only_a_size()
+        && mouth.mouth.is_some()
+        && mouth.diameter.is_none()
+        && drafts.iter().filter(around).any(is_inside)
+        && !drafts
+            .iter()
+            .any(|d| around_same(&drafts[i], d) && d.radius > drafts[i].radius)
+}
+
 /// The rows of a note that are about a mouth go to the round around the same middle that is as large as the row says, or that
 /// has no note of its own.
 pub(crate) fn mouths(drafts: &mut [Draft]) {
     for i in 0..drafts.len() {
+        if is_size_of_mouth(drafts, i) {
+            drafts[i].rows.remove(0);
+        }
         let moved: Vec<(Row, f64, usize)> = drafts[i]
             .rows
             .iter()

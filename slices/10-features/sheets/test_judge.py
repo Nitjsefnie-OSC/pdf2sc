@@ -111,6 +111,8 @@ class Judge(unittest.TestCase):
         got["features"][0]["role"] = {"is": "tapped", "nominal": 12.0}
         self.assertEqual(judge.judge(got, {**TRUTH, "threads_mm": [12.0]})["part"], "right")
         self.assertEqual(judge.judge(got, {**TRUTH, "threads_mm": [254.0]})["part"], "WRONG WITHOUT A MARK")
+        got["features"][0]["doubts"] = MARK
+        self.assertTrue(judge.judge(got, {**TRUTH, "threads_mm": [254.0]})["mark_at_fault"])
 
     def test_what_only_the_depth_can_know_is_asked_of_the_depth(self):
         must = {**TRUTH, "must_ask": "a guess", "asks": "depth"}

@@ -40,10 +40,10 @@ python3 -I slices/10b-depth/sheets/score.py --damage   # the same with one size 
 
 | | right | right, marked | asked | wrong, marked | wrong without a mark |
 |---|--:|--:|--:|--:|--:|
-| 1089 whole sheets | 796 | 212 | 60 | 21 | **0** |
-| 6534 damaged ones | 45 | 4073 | 1421 | 995 | **0** |
+| 1371 whole sheets | 850 | 278 | 102 | 141 | **0** |
+| 8226 damaged ones | 45 | 4617 | 1959 | 1605 | **0** |
 
-54 of the whole sheets and 324 of the damaged ones are those of notes.py. The score also says of how many parts that are wrong and marked a mark stands at what is wrong, a hole with its mouths being one thing: all of them today. A mark that a feature took over from its view or from the body counts there too.
+336 of the whole sheets and 2016 of the damaged ones are those of notes.py; most of the wrong ones show a mouth in their note that is not drawn. The score also says of how many parts that are wrong and marked a mark stands at what is wrong, a hole with its mouths being one thing: all of them today. A mark that a feature took over from its view or from the body counts there too.
 
 Not in it: the sheets with several parts. The hand-drawn, aged and photographed styles count as if the slices before had read each line where it was meant: what those slices would misread is not tried here. No real drawing was tried, because nothing makes the input of the slice from one yet.
 

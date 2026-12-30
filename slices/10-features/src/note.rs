@@ -18,9 +18,9 @@ const PLAIN: [char; 15] = [
     '(', ')', '[', ']', ',', ';', ':', '.', '-', '×', '#', '"', '”', '″', '°',
 ];
 
-/// A number that no sign and no word before it took. Gives what stands behind all that belongs to it. `alone`: a number of the
-/// row stood by itself already; the first one is the size of the hole, which the reading has as its value.
-fn loose(all: &[Token], i: usize, said: Figure, row: &mut Row, alone: &mut bool) -> usize {
+/// A number that no sign and no word before it took. Gives what stands behind all that belongs to it. The first one of a row that
+/// stands by itself is a size, which the reading has as its value: the row keeps that it was there.
+fn loose(all: &[Token], i: usize, said: Figure, row: &mut Row) -> usize {
     let next = said.next;
     if all.get(next) == Some(&Token::Sign('°')) {
         row.unknown |= row.angle.is_some_and(|a| a != said.value);
@@ -32,7 +32,9 @@ fn loose(all: &[Token], i: usize, said: Figure, row: &mut Row, alone: &mut bool)
         return next + 1;
     }
     if let Some((thread, behind)) = inch_thread(all, &said) {
-        row.unknown |= said.unclear || row.thread.is_some();
+        // `2-1/4-20 UNC` can be two threads of 1/4 inch or one of 2 1/4.
+        let dash = said.fraction && all.get(i + 1) == Some(&Token::Hyphen);
+        row.unknown |= said.unclear || dash || row.thread.is_some();
         row.thread = Some(thread);
         return behind;
     }
@@ -40,11 +42,12 @@ fn loose(all: &[Token], i: usize, said: Figure, row: &mut Row, alone: &mut bool)
     let whole = next == i + 1 && said.value.fract() == 0.0;
     let dash = matches!(all.get(next), Some(Token::Sign('-')));
     let cross = all.get(next) == Some(&Token::Sign('×')) || word(all, next) == Some("X");
-    let first = *row == Row::default() && !*alone;
+    let first = row.is_empty();
     let counts = word(all, next).is_some_and(|w| COUNTS.contains(&w))
         || dash && all.get(next + 1) == Some(&Token::Sign('Ø'))
         || cross && number(all, next + 1).is_none_or(|n| first && n.fract() != 0.0);
     if whole && counts {
+        row.count = Some(said.value);
         return next + 1;
     }
     // Feet: `0'-4 1/2"` has none.
@@ -54,7 +57,7 @@ fn loose(all: &[Token], i: usize, said: Figure, row: &mut Row, alone: &mut bool)
     }
     match (row.mouth, row.diameter) {
         (Some(_), None) => row.across(said),
-        (None, None) if row.thread.is_none() && !*alone => *alone = true,
+        (None, None) if row.thread.is_none() && !row.bare => row.bare = true,
         _ => row.unknown = true,
     }
     next
@@ -133,7 +136,7 @@ fn deep(all: &[Token], i: usize, row: &mut Row) -> usize {
 }
 
 fn begin(out: &mut Vec<Row>, row: &mut Row, kind: Mouth) {
-    if *row != Row::default() {
+    if !row.is_empty() {
         out.push(std::mem::take(row));
     }
     row.mouth = Some(kind);
@@ -143,7 +146,7 @@ fn begin(out: &mut Vec<Row>, row: &mut Row, kind: Mouth) {
 pub fn rows(text: &str) -> Vec<Row> {
     let all = tokens(text);
     let (mut out, mut row, mut i) = (Vec::new(), Row::default(), 0);
-    let (mut alone, mut aside) = (false, false);
+    let mut aside = false;
     while i < all.len() {
         // Behind ± or + stand the limits of the number before, and in square brackets the same size in the other unit.
         aside = match &all[i] {
@@ -182,7 +185,7 @@ pub fn rows(text: &str) -> Vec<Row> {
                 i + 1
             }
             (Token::Number(_), Some(said), _) if aside => said.next,
-            (Token::Number(_), Some(said), _) => loose(&all, i, said, &mut row, &mut alone),
+            (Token::Number(_), Some(said), _) => loose(&all, i, said, &mut row),
             (Token::Number(_), None, _) => i + 1,
             (Token::Word(_), ..) => named(&all, i, &mut out, &mut row),
         };

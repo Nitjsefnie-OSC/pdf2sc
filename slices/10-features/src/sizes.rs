@@ -320,7 +320,7 @@ pub(crate) fn tie<D>(
     out
 }
 
-/// A size with a count holds for the rounds that are drawn alike and have none.
+/// A size with a count holds for the rounds that are drawn alike and have none, and so does each doubt about what its note says.
 pub(crate) fn counts<D>(sheet: &Sheet<D>, drafts: &mut [Draft], out: &mut Ties) {
     for i in 0..drafts.len() {
         // The note of a round is its first reading; a tapped hole has one and no size by a number.
@@ -347,10 +347,20 @@ pub(crate) fn counts<D>(sheet: &Sheet<D>, drafts: &mut [Draft], out: &mut Ties) 
             .collect();
         let drawn = 1 + alike.len() as u32;
         let (rows, told) = (drafts[i].rows.clone(), drafts[i].said.clone());
+        let of_note = |d: &&Doubt| {
+            matches!(
+                d,
+                Doubt::TwoNumbers { .. }
+                    | Doubt::MouthNotDrawn { .. }
+                    | Doubt::InchByFraction { .. }
+            )
+        };
+        let doubts: Vec<Doubt> = drafts[i].doubts.iter().filter(of_note).cloned().collect();
         for &j in &alike {
             drafts[j].size = size;
             drafts[j].rows = rows.clone();
             drafts[j].said = told.clone();
+            drafts[j].doubts.extend(doubts.iter().cloned());
             if said == 1 {
                 drafts[j].doubts.push(Doubt::NoCount { reading: n });
             }

@@ -89,12 +89,26 @@ fn hear<D>(sheet: &Sheet<D>, n: usize, rows: &[&Row], for_all: bool, out: &mut W
     }
 }
 
+/// The number of a note in a list is none of its sizes: `2. ALL HOLES THRU`.
+fn without_item(text: &str) -> &str {
+    let rest = text.trim_start();
+    let behind = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+    match behind.strip_prefix(['.', ')']).map(str::trim_start) {
+        Some(words) if behind.len() < rest.len() && words.to_uppercase().starts_with("ALL ") => {
+            words
+        }
+        _ => text,
+    }
+}
+
 /// Does a note for all holes say more than that they go through or how deep they are? Then it may not mean each of them: ALL HOLES
-/// THRU EXCEPT Ø8 (docs/decisions/201-always-a-file.md; `plugin/src/build/all_through.rs` keeps the mark at each hole too).
-fn says_more(rows: &[Row]) -> bool {
+/// THRU EXCEPT Ø8, ALL .281 HOLES THRU, or a count that is not `holes`, how many there are (docs/decisions/201-always-a-file.md;
+/// `plugin/src/build/all_through.rs` keeps the mark at each hole too).
+fn says_more(rows: &[Row], holes: usize) -> bool {
     let more = |r: &Row| {
-        let named = r.diameter.is_some() || r.thread.is_some() || r.mouth.is_some();
-        named || r.unknown || r.far_side || r.circle
+        let sized = r.diameter.is_some() || r.bare || r.thread.is_some() || r.mouth.is_some();
+        let some = r.count.is_some_and(|n| n != holes as f64);
+        sized || some || r.unknown || r.far_side || r.circle
     };
     rows.iter().any(more)
 }
@@ -130,7 +144,9 @@ pub(crate) fn words<D>(sheet: &Sheet<D>, all: &[&Feature], feature: &Feature) ->
     }
     // A note for all holes speaks to a hole that has no word of its own.
     let silent = !out.through && !out.blind && out.deep.is_none();
-    if silent && matches!(feature.role, Role::Hole | Role::Tapped(_)) {
+    let is_hole = |f: &Feature| matches!(f.role, Role::Hole | Role::Tapped(_));
+    if silent && is_hole(feature) {
+        let holes = all.iter().filter(|f| is_hole(f)).count();
         for tie in sheet.ties.iter().filter(|t| t.value().span.is_none()) {
             let n = tie.value().reading;
             let Some(reading) = sheet.readings.get(n).map(|r| r.value()) else {
@@ -139,10 +155,10 @@ pub(crate) fn words<D>(sheet: &Sheet<D>, all: &[&Feature], feature: &Feature) ->
             let Holds::Each { marked, .. } = &reading.holds else {
                 continue;
             };
-            let said = rows(&reading.text);
+            let said = rows(without_item(&reading.text));
             let own: Vec<&Row> = said.iter().filter(|r| r.mouth.is_none()).collect();
             hear(sheet, n, &own, true, &mut out);
-            if marked.is_some() || says_more(&said) {
+            if marked.is_some() || says_more(&said, holes) {
                 out.doubts.push(Doubt::NotForAll { reading: n });
             }
         }

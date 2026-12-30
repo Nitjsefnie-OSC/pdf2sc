@@ -221,3 +221,11 @@ rule 171; in the tests
 - Example: `Ø.25 C/BORE Ø.5 X .2 DEEP`, and the counterbore is not drawn.
 - Wrong, and nobody sees it: The short words are passed over, and the hole Ø.25 is .2 deep.
 - Must come out: A counterbore Ø.5, .2 deep; what is not drawn is marked, and so is each short word that is not known, as `CS`.
+
+### A size without the sign for diameter
+
+rule 171; in the tests
+
+- Example: `.25 C/BORE .5 X .2 DEEP`, and the counterbore is not drawn. `ALL .281 HOLES THRU` on a sheet with other holes too.
+- Wrong, and nobody sees it: The .25 is not kept, so the hole itself is taken for the counterbore and is .2 deep. Each hole goes through, also those of another size.
+- Must come out: The hole .25 and a counterbore .5, .2 deep; what is not drawn is marked. A note for all holes that names a size is marked at each hole.

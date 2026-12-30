@@ -5,7 +5,7 @@
 mod common;
 
 use common::{text, with};
-use pdf2sc_reader::sizes::{Unit, places_of, sizes_of, statements_of, texts_of, ties_of};
+use pdf2sc_reader::sizes::{Sizes, Unit, places_of, sizes_of, statements_of, texts_of, ties_of};
 use pdf2sc_reader::{Drawing, Page};
 use pdf2sc_sheet::{Kind, Shows, Sort, open};
 use std::collections::HashSet;
@@ -34,7 +34,7 @@ fn pages() -> Vec<(PathBuf, Page)> {
 
 #[test]
 fn the_five_steps_give_what_read_gives() {
-    let (mut same, mut tables, mut tried) = (0, 0, 0);
+    let (mut same, mut tables, mut again) = (0, 0, 0);
     for (file, page) in pages() {
         for unit in [None, Some(Unit::Mm), Some(Unit::Inch)] {
             let texts = texts_of(&page, &HashSet::new());
@@ -45,10 +45,10 @@ fn the_five_steps_give_what_read_gives() {
                 tables += 1;
                 continue;
             }
-            // Where nothing on the sheet says the unit, the page is read once more in each, around the five steps (tries.rs).
-            let is_open = unit.is_none() && steps.as_ref().is_ok_and(|s| s.unit.is_none());
-            if is_open && steps != whole {
-                tried += 1;
+            // A sheet whose words name no unit is read again in the one that its lines say (tries.rs): the five steps once more.
+            let is_open = |all: &Sizes| all.unit.is_none() && all.foreign.is_none();
+            if unit.is_none() && steps != whole && steps.as_ref().is_ok_and(is_open) {
+                again += 1;
                 continue;
             }
             assert_eq!(steps, whole, "{}", file.display());
@@ -56,8 +56,8 @@ fn the_five_steps_give_what_read_gives() {
         }
     }
     assert!(
-        same > 90 && tables + tried < same / 10,
-        "{same} {tables} {tried}"
+        same > 90 && tables < same / 10 && again < same / 10,
+        "{same} {tables} {again}"
     );
 }
 

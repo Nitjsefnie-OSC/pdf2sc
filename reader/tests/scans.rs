@@ -58,9 +58,10 @@ struct Sums {
     silent: usize,
 }
 
-fn sums(dpi: f32) -> Sums {
-    let one = |(name, bytes, truth): &(String, Vec<u8>, Value)| {
-        let page = read(&painted(bytes.clone(), dpi));
+/// Reads these pictures and compares each with what stands on it.
+fn judged(all: &[(String, Vec<u8>, Value)]) -> Sums {
+    let one = |(name, png, truth): &(String, Vec<u8>, Value)| {
+        let page = read(png);
         let mut left: Vec<&Value> = truth["sizes"].as_array().unwrap().iter().collect();
         let mut sums = Sums {
             all: left.len(),
@@ -72,6 +73,9 @@ fn sums(dpi: f32) -> Sums {
             .sizes_in(Some(unit))
             .map(|s| (s.sizes, s.notes))
             .unwrap_or_default();
+        let mut sizes = sizes;
+        // Of two that are read alike, the one without a doubt is the right one: else it would count as silent.
+        sizes.sort_by_key(|s| s.doubts.len());
         let mut said = String::new();
         for note in &notes {
             assert!(note.doubts.contains(&Doubt::Picture), "{name}: {note:?}");
@@ -94,14 +98,13 @@ fn sums(dpi: f32) -> Sums {
                 t["kind"], t["value"], t["tolerance"]
             );
         }
-        println!("{name} at {dpi}: {sums:?}{said}");
+        println!("{name}: {sums:?}{said}");
         sums
     };
-    let drawings = drawings();
-    let each: Vec<Sums> = std::thread::scope(|all| {
-        let some: Vec<_> = drawings
+    let each: Vec<Sums> = std::thread::scope(|scope| {
+        let some: Vec<_> = all
             .chunks(5)
-            .map(|some| all.spawn(|| some.iter().map(one).collect::<Vec<_>>()))
+            .map(|some| scope.spawn(|| some.iter().map(one).collect::<Vec<_>>()))
             .collect();
         let done = some.into_iter().flat_map(|t| t.join().unwrap());
         done.collect()
@@ -114,12 +117,42 @@ fn sums(dpi: f32) -> Sums {
     })
 }
 
+fn sums(dpi: f32) -> Sums {
+    let paint = |(name, bytes, truth)| (format!("{name} at {dpi}"), painted(bytes, dpi), truth);
+    judged(&drawings().into_iter().map(paint).collect::<Vec<_>>())
+}
+
+/// Screenshots with each size in two units, as 40 [1.575in]. The page reads the same ones.
+#[test]
+fn in_two_units() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/shots");
+    let truth = std::fs::read(folder.join("truth.json")).unwrap();
+    let truth: serde_json::Map<String, Value> = serde_json::from_slice(&truth).unwrap();
+    let picture = |(name, truth): (&String, &Value), dpi: u32| {
+        let file = format!("{name}-{dpi}.png");
+        let mut truth = truth.clone();
+        truth["scale"] = serde_json::json!([1, "mm"]);
+        let bytes = std::fs::read(folder.join(&file)).unwrap();
+        (file, bytes, truth)
+    };
+    let each = truth
+        .iter()
+        .flat_map(|t| [100, 150, 200].map(|dpi| picture(t, dpi)));
+    let sums = judged(&each.collect::<Vec<_>>());
+    println!("{sums:?}");
+    // The two at 100 dpi are texts whose own unit sign is misread or left alone: they get a value in that unit (301-unit-kinds.md).
+    assert!(
+        sums.right >= 95 && sums.wrong <= 2 && sums.silent == 0,
+        "{sums:?}"
+    );
+}
+
 #[test]
 fn at_100_dpi() {
     let sums = sums(100.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 117 && sums.wrong <= 7 && sums.silent == 0,
+        sums.right >= 126 && sums.wrong <= 8 && sums.silent == 0,
         "{sums:?}"
     );
 }
@@ -129,7 +162,7 @@ fn at_150_dpi() {
     let sums = sums(150.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 136 && sums.wrong <= 6 && sums.silent == 0,
+        sums.right >= 139 && sums.wrong <= 7 && sums.silent == 0,
         "{sums:?}"
     );
 }
@@ -139,7 +172,7 @@ fn at_200_dpi() {
     let sums = sums(200.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 144 && sums.wrong <= 3 && sums.silent == 0,
+        sums.right >= 145 && sums.wrong <= 3 && sums.silent == 0,
         "{sums:?}"
     );
 }

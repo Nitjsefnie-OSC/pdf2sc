@@ -41,13 +41,14 @@ def one_part(host, name):
 
 
 def full_sheet(host, name):
-    """A base of 30 x 90 x 20 for each rib, the ribs 14 wide, every other one 45 and 60 high, and two rows of holes, one pair for each rib
-    (tests/sheets/full.py). The name says how many ribs: full-14-0-0 has 14, and full-6-2-0 has 6, with two places that are measured (#301)."""
-    ribs = int(name.split("-")[1])
+    """A base 90 deep and 20 high with ribs, 30 long for each: 14 wide, every other one 45 and 60 high, and two rows of holes, one pair for
+    each rib (tests/sheets/full.py). The name says how many ribs: full-14-0-0 has 14 and is 420 long."""
     reply, (measured, listed) = host.open(ROOT / "tests" / name, MEASURE, LIST)
+    ribs = int(pathlib.PurePath(name).stem.split("-")[1])
+    assert ribs % 2 == 0, name  # as many low ribs as high ones
     right = 90 * (30 * ribs * 20 + ribs * 7 * (25 + 40)) - ribs * 20 * math.pi / 4 * (6**2 + 9**2)
     got, box = volume_and_box(name, measured)
     assert near(got, right), (name, got, right)
-    assert all(near(a, b) for a, b in zip(sorted(box), (60, 90, 30 * ribs))), (name, box)
+    assert all(near(a, b) for a, b in zip(sorted(box), sorted((60, 90, 30 * ribs)))), (name, box)
     assert any(p["comment"].startswith(MARK) for p in without_unit(name, listed)), (name, reply["loss_report"])
     print(f"{name}: built with its volume and box, and it asks", flush=True)

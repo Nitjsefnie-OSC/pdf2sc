@@ -21,6 +21,7 @@ Hobby machinists mix units: a 1/2" plate with mm holes, an inch part with a seat
 | is a fraction without a sign on a sheet in mm, `3/8`, and its line does not fit in mm | inch: nobody writes a fraction of a millimeter | "?? check this" |
 | has no sign and no line that says it, and is written as the other unit is: `.500` in mm, `22` between inches such as `1.250` | that of the sheet | "?? check this" |
 | is a depth or a counterbore with its own sign: `X 6 MM DEEP`, `⌴Ø.500" ↧.25"` | that one | none |
+| is a depth without a sign behind a hole whose own unit has a mark: `Ø.500 X .25 DEEP`, `3/8 X .5 DEEP` in mm | that of the sheet | "?? check this", at the depth too |
 
 - **Two readings that fit equally well are a question.** When about as many lines fit in mm as in inches, or the scale in the title block is right only in the other unit, no size changes its unit, and each one without a sign asks.
 - **A fraction has no vote.** It is settled before the lines are counted, so three fractions on a sheet in mm do not make its other sizes ask. When all sizes of a sheet in mm are fractions, their lines agree with each other in any unit: they stay in mm, and each one asks.

@@ -2,15 +2,16 @@
 //! a sign that cannot be read. A row that says nothing is given back: it was lines.
 //! Provenance: original code; how pieces above each other and gaps are taken follows `web/page/scan-letters.js`, of this repository.
 
+use super::is_text::{is_text, sure_for};
 use super::net::{NONE, Net, SIGNS};
 use super::sheet::Doubtful;
 use super::signs::{Frame, Sheet, Span, Way};
 use super::words::Word;
 
 /// A sign is sure when the net gives it at least this much.
-const SURE: f32 = 0.97;
+pub const SURE: f32 = 0.97;
 /// Below this it is not read at all.
-const LEAST: f32 = 0.5;
+pub const LEAST: f32 = 0.5;
 /// So much of a capital letter is a gap between two words, whose letters stand close.
 const WORD_GAP: f64 = 0.33;
 /// The same beside a number.
@@ -24,8 +25,6 @@ const TWINS: [&str; 15] = [
 
 /// Signs that can be wider than they are high.
 const WIDE: &str = "MWmwØ-=±+%&\u{fffd}";
-/// A ring of any size reads as one of these: a hole does.
-const RINGS: &str = "0OoDQCcGU()°.-|";
 
 pub struct Reader {
     net: Net,
@@ -55,6 +54,8 @@ pub struct Said {
     pub cap: f64,
     /// The numbers of its pieces.
     pub ids: Vec<u16>,
+    /// Where each letter of the text ends, from the start of the row.
+    pub ends: Vec<f64>,
 }
 
 impl Said {
@@ -326,20 +327,16 @@ fn meant(signs: &mut [Sign]) {
 }
 
 fn said(signs: &[Sign], row: &Row) -> Option<Said> {
-    let read = signs.iter().filter(|s| s.c != NONE && s.sure >= LEAST);
-    let known = read.clone().filter(|s| s.c.is_alphanumeric()).count();
-    // A bar alone is a dash of a line, and where most is no sign, nothing is.
-    let ring = signs.iter().all(|s| RINGS.contains(s.c));
-    // One or two letters on their side are the ends of a hatching.
-    let digit = signs.iter().any(|s| s.c.is_ascii_digit());
-    let hatched = row.frame.way[0] == 0 && !digit && known < 3;
-    // One stroke or letter alone, and not sure, is more often the end of a line than a text.
-    let stray = matches!(signs, [s] if s.sure < SURE && !('2'..='9').contains(&s.c));
-    if stray || known == 0 || 2 * read.count() <= signs.len() || ring || hatched {
+    let all: Vec<(char, f32)> = signs.iter().map(|s| (s.c, s.sure)).collect();
+    let sideways = row.frame.way[0] == 0;
+    if !is_text(&all, sideways) {
         return None;
     }
+    let sure = sure_for(signs.len(), sideways);
     let mut text = String::new();
     let mut unsure = Vec::new();
+    let start = signs.iter().map(|s| s.span.u0).min()?;
+    let mut ends = Vec::new();
     let mut before: Option<&Sign> = None;
     for (k, s) in signs.iter().enumerate() {
         if let Some(b) = before {
@@ -360,11 +357,13 @@ fn said(signs: &[Sign], row: &Row) -> Option<Said> {
             let fraction = digits && small && signs[k..].iter().any(|s| s.c == '/');
             if fraction || s.span.u0 as f64 - b.span.u1 as f64 - 1.0 > least * row.cap {
                 text.push(' ');
+                ends.push((s.span.u0 - start) as f64);
             }
         }
         let c = if s.sure < LEAST { NONE } else { s.c };
         text.push(c);
-        if s.sure < SURE && c != NONE {
+        ends.push((s.span.u1 + 1 - start) as f64);
+        if s.sure < sure && c != NONE {
             let u = s.span.u0 as f64 + s.span.wide() as f64 / 2.0;
             let v = (row.line[0] + row.line[1]) / 2.0;
             unsure.push(Doubtful {
@@ -384,5 +383,6 @@ fn said(signs: &[Sign], row: &Row) -> Option<Said> {
         long: whole.wide() as f64,
         cap: row.cap,
         ids: signs.iter().flat_map(|s| s.ids.iter().copied()).collect(),
+        ends,
     })
 }

@@ -31,6 +31,8 @@ pub enum Doubt {
     WhichUnit,
     /// It is written as numbers in this unit are, and no line says that it is in the one of the sheet.
     LooksLike(Unit),
+    /// A depth that names no unit, behind a hole whose own unit is not sure.
+    DepthUnit,
     /// A letter of it cannot be read.
     Strange,
     OddSign,
@@ -46,8 +48,6 @@ pub enum Doubt {
     /// A size with other words at it.
     Among(String),
     Word(Word),
-    /// What its own text makes doubtful (odd.rs).
-    Odd(Odd),
     Fit(String),
     /// A word such as DRILL says that it is a diameter.
     ByWord(String),
@@ -143,6 +143,8 @@ pub enum Doubt {
     Hidden(String),
     /// Large and small letters stand in it, which can be two texts.
     TwoHeights(String),
+    /// What it can also be, or what does not go together in it (odd.rs).
+    Odd(Odd),
 }
 
 /// Not more than four places, and no zeros at the end.
@@ -211,6 +213,9 @@ impl Doubt {
             }
             Self::WhichUnit => {
                 "Some lines of this sheet fit their numbers in mm, and others in inches. Look in which unit this one is."
+            }
+            Self::DepthUnit => {
+                "This depth names no unit, and that of its hole is not sure. It was taken in the unit of the sheet. Look whether that is meant."
             }
             Self::WhichCircle => {
                 "One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is."

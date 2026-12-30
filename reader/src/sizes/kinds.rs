@@ -13,7 +13,7 @@ use super::run::over;
 use super::scale::is_off;
 use super::unit::is_bought;
 use super::words::read_drawn;
-use super::{Kind, Size, Unit};
+use super::{Kind, Note, Size, Unit};
 
 patterns! {
     /// What is bought or cut from: its inches say nothing about the unit of a sheet.
@@ -297,6 +297,23 @@ pub fn by_writing(sizes: &mut [Size], is_free: &[bool], unit: Unit) {
         };
         if own(size) && is_other {
             size.doubts.push(Doubt::LooksLike(other(unit)));
+        }
+    }
+}
+
+/// The unit of a hole is not sure, whatever put it in doubt: then that of a depth in the same text that names none is not either. It
+/// keeps the unit of the sheet, and asks.
+pub fn depths_behind(sizes: &[Size], notes: &mut [Note]) {
+    let is_of_unit = |d: &Doubt| {
+        use Doubt::{Fraction, LooksLike, TakenIn, WhichUnit};
+        matches!(d, TakenIn(_) | Fraction | WhichUnit | LooksLike(_))
+    };
+    let open = sizes.iter().filter(|s| s.doubts.iter().any(is_of_unit));
+    let open: Vec<_> = open.map(|s| s.at).collect();
+    let is_bare = |n: &&mut Note| n.about == About::Depth && !OWN_DEPTH.is(&n.text);
+    for note in notes.iter_mut().filter(is_bare) {
+        if open.contains(&note.at) {
+            note.doubts.push(Doubt::DepthUnit);
         }
     }
 }

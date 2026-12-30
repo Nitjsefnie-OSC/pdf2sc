@@ -2,6 +2,7 @@
 //! grows evenly and then ends at once, there is an arrow, filled or open.
 //! Provenance: port of `web/page/scan-arrows.js`, of this repository. Common practice of measuring a profile.
 
+use super::blunt::{Blunt, blunt};
 use super::fit::{dot, minus};
 use super::grey::Ink;
 use super::lines::{Bow, Stroke};
@@ -159,8 +160,31 @@ impl Look<'_> {
     }
 }
 
+fn of_blunt(p: &Profile, b: &Blunt, line: f64) -> Arrow {
+    let tip = (b.at[0] + b.at[1]) as f64 / 2.0;
+    let s = tip - p.over;
+    let sign = if (b.back as f64) < tip { 1.0 } else { -1.0 };
+    Arrow {
+        tip: [0, 1].map(|k| p.a[k] + p.way[k] * s),
+        way: p.way.map(|v| v * sign),
+        long: (tip - b.back as f64).abs(),
+        wide: b.wide,
+        line,
+        stop: true,
+        fit: 0.0,
+        s,
+    }
+}
+
+/// The ink that arrows are looked for in, and the lines of the part, when those have a tone of their own.
+#[derive(Clone, Copy)]
+pub struct Layers<'a> {
+    pub ink: &'a Ink,
+    pub edges: Option<&'a Ink>,
+}
+
 /// The arrows of one line.
-fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
+fn on_line(Layers { ink, edges }: Layers, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
     let p = profile(ink, ends, (0.3 * cap).round(), 1.65 * cap);
     let mut thin: Vec<f64> = p.out.iter().map(|v| v.abs()).collect();
     thin.retain(|v| *v > 0.0 && *v < 0.5 * cap);
@@ -182,6 +206,17 @@ fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
             run.get_or_insert(i);
         } else if let Some(from) = run.take() {
             heaps.push([from, i - 1]);
+        }
+    }
+    if let Some(edges) = edges {
+        let mut from = None;
+        for i in 0..=p.out.len() {
+            let [x, y] = [0, 1].map(|k| p.a[k] + p.way[k] * (i as f64 - p.over));
+            if i < p.out.len() && edges.is(x, y) {
+                from.get_or_insert(i);
+            } else if let Some(from) = from.take() {
+                crossings.push((from + i - 1) as f64 / 2.0);
+            }
         }
     }
     let mut look = Look {
@@ -207,6 +242,12 @@ fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
     let is_new = |o: &Arrow| all.iter().all(|a| (a.s - o.s).abs() > 0.5 * cap);
     let new: Vec<Arrow> = of_open.into_iter().filter(is_new).collect();
     all.extend(new);
+    let blunt = blunt(&p.out, plain, tall, cap).into_iter();
+    let blunt: Vec<Arrow> = blunt
+        .map(|b| of_blunt(&p, &b, plain))
+        .filter(|a| all.iter().all(|o| (o.s - a.s).abs() > 0.5 * cap) && a.ends(ink, cap))
+        .collect();
+    all.extend(blunt);
     // Of two at one tip the better one stays.
     let better = |a: &Arrow, o: &Arrow| {
         (o.s - a.s).abs() < 0.2 * cap
@@ -218,7 +259,7 @@ fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
 }
 
 /// The arrows of all lines. A tip near to a circle is put on it; a line that ends short of its tip is drawn up to it.
-pub fn arrows_on(ink: &Ink, lines: &mut [Stroke], bows: &[Bow], cap: f64) -> Vec<Arrow> {
+pub fn arrows_on(ink: Layers, lines: &mut [Stroke], bows: &[Bow], cap: f64) -> Vec<Arrow> {
     let mut out: Vec<Arrow> = Vec::new();
     for line in lines {
         if line.long() < 0.6 * cap {
@@ -254,7 +295,7 @@ pub fn arrows_on(ink: &Ink, lines: &mut [Stroke], bows: &[Bow], cap: f64) -> Vec
 }
 
 /// The arrows at the ends of arcs: the round lines of angles. Near its end an arc is as good as straight.
-pub fn arrows_on_bows(ink: &Ink, bows: &mut [Bow], cap: f64) -> Vec<Arrow> {
+pub fn arrows_on_bows(ink: Layers, bows: &mut [Bow], cap: f64) -> Vec<Arrow> {
     let mut out = Vec::new();
     for c in bows {
         let r = c.circle.radius;
@@ -289,6 +330,20 @@ pub fn arrows_on_bows(ink: &Ink, bows: &mut [Bow], cap: f64) -> Vec<Arrow> {
 }
 
 impl Arrow {
+    #[cfg(test)]
+    pub fn at(tip: Point, way: Point, long: f64) -> Self {
+        Self {
+            tip,
+            way,
+            long,
+            wide: long / 3.0,
+            line: 2.0,
+            stop: true,
+            fit: 0.0,
+            s: 0.0,
+        }
+    }
+
     /// Behind an arrow there is only its line. Where a line touches a circle the ink grows in the same way, but then both go on.
     fn ends(&self, ink: &Ink, cap: f64) -> bool {
         let half = self.wide / 2.0;

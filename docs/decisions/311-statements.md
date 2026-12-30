@@ -12,7 +12,7 @@
 | only listed as a note | 76 | 76 |
 | wrong, and nothing says so | 83 | 23 |
 
-The 23 are all left-hand threads (`1/4-20 UNC LH`). Another branch works on them.
+The 23 are all left-hand threads (`1/4-20 UNC LH`). [#331](https://github.com/mkinney/pdf2sc/pull/331) marks them. With it and its own rows the table has 6184 texts: 5473 right (89 %), and none is wrong without a mark.
 
 The 64 test PDFs give the same 524 sizes with the same values, 378 of them sure, before and now. Two sizes of one sheet have a new doubt.
 

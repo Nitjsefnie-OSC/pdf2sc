@@ -1,9 +1,2 @@
 # The worst: a wrong value, a wrong kind or a loss, and no mark says so. The most dangerous first.
-
-== Left hand gets lost behind a thread
-why: LH, L.H. and LEFT HAND change the part: a right hand thread does not fit it. The text stays in the note, but nothing says to look.
-repair: threads.rs: a doubt of its own for LH, L.H., LEFT HAND, as EACH is one for TYP.
-unmarked | inch | 5/16-18 UNC-2B LEFT HAND ¦ 1/2-13 UNC L.H. ¦ #6-32 UNC-2B L.H. ¦ #4-40 UNC LH ¦ #10-24 UNC-2B LH ¦ 5/8-11 UNC LEFT HAND
-unmarked | inch | 1/4-20 UNC-2B LEFT HAND ¦ #4-40 UNC L.H. ¦ #10-24 UNC-2B L.H. ¦ 5/8-11 UNC LH ¦ 3/4-10 UNC-2B LH ¦ 3/4-10 UNC-2B LEFT HAND
-unmarked | inch | 5/16-18 UNC-2B L.H. ¦ 1/2-13 UNC LH ¦ 5/16-18 UNC LEFT HAND ¦ 1/4-20 UNC LH ¦ 1/4-20 UNC-LH ¦ 3/8-16 UNC-2A-LH
-unmarked | mm | M16 LH ¦ M4 LH ¦ M10 LH ¦ M6 LH ¦ M12 LH
+# Nothing stands here since #310: the 83 texts of this list are right now, or have a mark. A new one is red, and needs its cause by hand.

@@ -1,5 +1,5 @@
-//! The larger steps of reading a page, which `read.rs` calls: what the free texts say, the places at which a size can stand, and
-//! which text stands at which place. They were in read.rs and are unchanged.
+//! Two larger steps of reading a page, which `read.rs` calls: the places at which a size can stand, and which text stands at which
+//! place. They were in read.rs and are unchanged. The third one, the unit that a drawing names, is in named.rs.
 //! Provenance: port of `readPage` in `web/page/read.js`, of this repository.
 
 use super::angles::fans_of;
@@ -16,20 +16,9 @@ use super::places::at_lines;
 use super::run::Run;
 use super::scale::{Lines, lengths_say};
 use super::twin::twins;
-use super::words::read_drawn;
 use super::{Unit, none};
 use crate::shapes::distance;
 use std::collections::HashSet;
-
-pub fn item(runs: &[Run], id: usize, unit: Option<Unit>) -> Option<Item> {
-    Item::of(id, runs[id].clone(), read_drawn(&runs[id], unit))
-}
-
-/// What the free texts say when the drawing has this unit.
-pub fn take(runs: &[Run], others: &[Option<Why>], unit: Option<Unit>) -> Vec<Item> {
-    let free = (0..runs.len()).filter(|i| others[*i].is_none() && !runs[*i].nil);
-    free.filter_map(|i| item(runs, i, unit)).collect()
-}
 
 pub fn drawn_of(ground: &Ground, arrows: Arrows, runs: &[Run], sheet: &Sheet) -> Drawn {
     let mut found = pairs_of(ground, &arrows, runs);

@@ -5,23 +5,24 @@
 use super::Unit;
 use super::bores::bored;
 use super::brackets::Bracket;
-use super::chamfers::{chamfer, is_chamfer};
 use super::dates::is_date;
 use super::doubt::{Doubt, Word};
 use super::letters::{readable, strange, tidy, upper};
 use super::measure::{BEHIND, NUMBER, SIGN, UNIT, ZERO, limits_form, size};
-use super::odd::Odd;
 use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
+use super::sound::unguess;
 use super::sums::steps;
 use super::synonyms::{is_name, plain};
 use super::threads::{CUT, threads};
 use super::twice::{beside as told, in_unit, rounded, second, square};
+use super::whole::{chamfer, of_note};
 use super::works::work_of;
 
 patterns! {
     DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})(?: ?{UNIT})?|[X×]? ?(?<b>{NUMBER})(?: ?{UNIT})? ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
+    CHAMFER = new(r"^(?:\d{{1,3}} ?[X×] ?)?(?:{NUMBER} ?[X×] ?{NUMBER} ?°|\d*[./,]\d+ ?[X×] ?{NUMBER})(?: .*)?$|CHAM");
     /// The number at one of these words is the diameter of a hole; not of a tool, a bar or a depth.
     HOLE = new(r"(?<![A-Z-])(?<!\bTAP ){CUT}(?: ?(?:AND|&|\+) ?{CUT})*(?! ?(?:RODS?|BUSH|JIG|POINT|TIP|BITS?|SIZE|DEPTH|DEEP|LENGTH|STOP))");
     /// One hole, named as such, and no count before it: 6mm HOLE, HOLE 1/4.
@@ -34,7 +35,8 @@ patterns! {
     AMONG = new(r#"^(?<before>[A-Z][A-Z .]{{1,24}} )?(?<size>(?:\d{{1,3}} ?[X×] ?)?{SIGN}? ?{NUMBER}(?: ?{})?(?: ?(?:°(?: ?\d+ ?')?|"|(?:MM|INCH|IN)(?![A-Z]))(?!\d))?)(?<words>[ ,;(+/±*-].{{0,50}})?$"#, limits_form());
     /// What can stand beside a size as a text of its own: a tolerance, a count, a word such as TYP or a fit.
     APART = new(r"^\(?({}|[+-] ?(?=[\d ]*[.,/]){NUMBER}|\+ ?\d+)( ?(?:°|{UNIT}))?\)?$", limits_form());
-    TIMES = new(r"^\(?(\d{{1,3}}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?)\)?$");
+    /// 4 THRU HOLES says how many; 10 THRU HOLE is one hole and its size.
+    TIMES = new(r"^\(?(\d{{1,3}}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?|THRU HOLES)\)?$");
     /// R10 alone is a radius and M6 a thread, no fit.
     WORD = new(r"^(?!S?R ?\d|M\d)\(?(?:(?:{BEHIND})(?![A-Z])[ ,]*)+\)?$");
     /// How many, and no size: 4 HOLES EQ SP.
@@ -42,8 +44,6 @@ patterns! {
     BORED = new(r"^(?:\d{{1,3}} ?[X×] ?)?[⌴⌵]");
     IN_SQUARE = new(r"^\[ ?([^\[\]]*?) ?\]$");
     NO_LETTERS = new(r"^[^A-Za-z]{{2,20}}$");
-    /// m6 is the fit of a shaft, or a thread.
-    SMALL = new(r"^m\d{{1,2}}$");
     LAST_X = new(r" ?[Xx×]$");
     BLANKS = new(r"\s+");
     LEAD_SIGN = new(r"^([+-]) ");
@@ -158,16 +158,16 @@ fn cut(r: &Run, text: &str, unit: Option<Unit>) -> Option<Reading> {
     let rest = BLANKS.replaced(&format!("{left} {right}"), |_| " ".into());
     let rest = rest.trim_matches([' ', ':', ',', '-']);
     let mut main = size(r, rest, unit).filter(|_| !MANY.is(&upper(rest)))?;
+    // DRILL says more than THRU: it is a hole at any line, and a whole number can be the one of a drill. HOLE does not.
+    if !ONE_HOLE.is(&word.all()) {
+        unguess(&mut main);
+    }
     let of_hole = matches!(main.sort, Sort::Length | Sort::Diameter);
     main.value.filter(|_| of_hole)?;
     let said = part(text, word.start(), word.end());
-    // DRILL says more than THRU does: the hole is round, and nothing is open.
-    let thru = Doubt::ByWord("THRU".into());
-    let by_thru = main.doubts.contains(&thru);
-    main.doubts.retain(|d| *d != thru);
-    if main.sort == Sort::Length || by_thru {
-        // 7 DRILL can also be the number of a drill, or how many.
-        if WHOLE.is(&main.text) && unit != Some(Unit::Mm) {
+    if main.sort == Sort::Length {
+        // 7 DRILL can also be the number of a drill, or how many; HOLE 1 also the name of a hole, in mm too.
+        if WHOLE.is(&main.text) && (unit != Some(Unit::Mm) || ONE_HOLE.is(&word.all())) {
             main.doubt(Doubt::ByWord(said.clone()));
             main.doubt(Doubt::DrillNumber);
         }
@@ -229,14 +229,14 @@ fn with_depth(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Option<Vec
         };
         out.push(hole);
     }
-    let mut deep = Reading::new(Sort::Note(About::Depth), deep);
-    if let Some(limit) = depth.named("more") {
-        deep.doubt(Doubt::Word(match limit.contains("MAX") {
-            true => Word::AtMost,
-            false => Word::AtLeast,
-        }));
-    }
-    out.push(deep);
+    let mut note = Reading::new(Sort::Note(About::Depth), deep);
+    // .75 MIN: the hole can be deeper.
+    let limit = depth.named("more").map(|m| match m.contains("MIN") {
+        true => Word::AtLeast,
+        false => Word::AtMost,
+    });
+    note.doubts.extend(limit.map(Doubt::Word));
+    out.push(note);
     if !limits.is_empty() && !known {
         for read in &mut out {
             read.doubt(Doubt::HoleOrDepth(limits.clone()));
@@ -273,20 +273,13 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
         }
         // Its depth is a part of the note, and no count: M6 X 12 DEEP, M6 ↧12.
         if let Some(thread) = threads(&DEEP.without(&up)) {
-            let mut read = Reading::new(Sort::Note(About::Thread), text);
-            read.count = thread.count;
-            read.range = thread.range.is_some();
-            read.doubts = thread.doubts;
-            if SMALL.is(text) {
-                read.doubt(Doubt::Odd(Odd::SmallLetter));
-            }
-            return vec![read];
+            return vec![of_note(text, thread)];
         }
     }
     if let Some(read) = steps(r, &up, unit) {
         return vec![read];
     }
-    if is_chamfer(&up) {
+    if CHAMFER.is(&up) {
         return vec![chamfer(&up, together(text, &limits))];
     }
     if BORED.is(&up) {

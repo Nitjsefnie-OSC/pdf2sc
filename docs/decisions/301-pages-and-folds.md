@@ -1,6 +1,6 @@
 # 301: Pages that were not read, folds, tubes and thin lines mark the part
 
-**Status:** proposed in the pull request that adds this file.
+**Status:** accepted, with all of its points, in [this comment of #301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8218433510).
 
 The second hunt for a wrong part without a mark ([#301](https://github.com/mkinney/pdf2sc/issues/301)) found parts that were built as if the drawing had said all, though it says that something is missing. Nothing more is built now. But the name of the design says `CHECK: `, and a row of the report says why.
 

@@ -9,6 +9,7 @@ use super::page::{Line, P, dist, near};
 use super::plan::Plan;
 use super::sheet::Shown;
 use super::sides::{place_on, runs, toward};
+use super::straight::is_straight;
 use crate::file::File;
 
 /// Points: how far apart two places of one edge may be drawn in two views.
@@ -111,7 +112,8 @@ pub fn the_one_that_explains(ways: [Res<Plan>; 2]) -> Option<Plan> {
     Some(plan)
 }
 
-/// Whether two plans make the same part, though they take a length from two sizes that say the same number.
+/// Whether two plans make the same part, though they take a length from two sizes that say the same number. Not asked of a straight
+/// part, whose lines have to fit too (straight.rs).
 pub fn same_part(file: &File, one: &Plan, other: &Plan) -> bool {
     let steps = |p: &Plan| {
         let text = serde_json::to_string(&p.steps).ok()?;
@@ -121,7 +123,8 @@ pub fn same_part(file: &File, one: &Plan, other: &Plan) -> bool {
         }))
     };
     // The end view of a turned part has to show one of its ends (which_end.rs).
-    one.sheet.side.is_none() && steps(one).is_some() && steps(one) == steps(other)
+    let is_open = one.sheet.side.is_none() && !is_straight(one);
+    is_open && steps(one).is_some() && steps(one) == steps(other)
 }
 
 /// The one of two plans, for third-angle and for first-angle projection, whose full lines are all seen. None when both fit or

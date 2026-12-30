@@ -171,7 +171,7 @@ fn fits(shown: &Shown, k: usize, edges: &[Edge], bare: bool) -> bool {
         && explained(&shown.hidden, |e| e.hidden.is_some())
 }
 
-/// Whether the part of this plan is one outline, drawn out straight.
+/// Whether this is the plan of a straight part, which this file judges.
 pub fn is_straight(plan: &Plan) -> bool {
     plane_of(&plan.steps).is_some()
 }

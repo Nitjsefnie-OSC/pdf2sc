@@ -5,27 +5,44 @@
 mod arrows;
 mod axes;
 mod beside;
+mod blunt;
 mod closed;
+mod continued;
 mod fit;
+mod floors;
 mod grey;
+mod heavy;
+mod is_text;
 mod joined;
+mod leader;
 mod lines;
+#[cfg(test)]
+mod looks;
 mod meet;
+mod mirror;
 mod net;
 mod open;
 #[cfg(feature = "picture")]
 mod paint;
 mod pens;
 mod profile;
+mod rejoined;
+mod rounds;
 mod shade;
+mod sharp;
 mod sheet;
 mod signs;
 mod split;
+mod square;
 #[doc(hidden)]
 pub mod teach;
 mod text;
 mod thin;
+mod through;
 mod tidy;
+mod tones;
+mod twofold;
+mod walls;
 mod ways;
 mod words;
 
@@ -35,6 +52,8 @@ pub use sheet::Doubtful;
 use crate::{Page, Refusal};
 use grey::{Grey, Ink, Pieces};
 
+/// So many pieces like a square bracket stand on a sheet whose sizes have a second unit in brackets.
+const BRACKETS: usize = 8;
 /// Pixels: letters are made at least this high before they are looked at.
 const CAP: f64 = 24.0;
 /// Pixels of the picture as it came: so far a pale line is seen beside a black one.
@@ -93,10 +112,32 @@ impl Shot {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Look<'a> {
+    pic: &'a Grey,
+    paper: u8,
+    cap: f64,
+}
+
+impl<'a> Look<'a> {
+    fn at(self, ink: &'a Ink) -> lines::Sight<'a> {
+        lines::Sight {
+            pic: self.pic,
+            ink,
+            paper: f64::from(self.paper),
+            cap: self.cap,
+        }
+    }
+}
+
 fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
-    let all = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
+    let tones = tones::Tones::of(pic, &ink, paper, cap);
+    let (mut all, mut dropped) = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
+    if let Some(t) = &tones {
+        dropped.extend(t.without_mixed(&mut all));
+    }
     let mut words = words::words_of(&all.list, cap);
     if words.taken.len() > MOST_LETTERS {
         return Err(Refusal::TooMuch);
@@ -118,18 +159,36 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         }
         said.extend(own);
     }
-    beside::doubted(&mut said, &all.list);
-    let thin = thin::thinned(&ink, |i| !words.taken.contains(&all.id[i]));
-    drop(all);
-    let sight = lines::Sight {
-        pic,
-        ink: &ink,
-        paper: f64::from(paper),
-        cap,
+    twofold::told(&mut said, &all.list, &mut words.taken);
+    beside::doubted(&mut said, &all.list, &dropped);
+    let is_line = |i: usize| !words.taken.contains(&all.id[i]);
+    let look = Look { pic, paper, cap };
+    let follow = |ink: &Ink| {
+        let chains = thin::thinned(ink, is_line).chains();
+        let mut found = look.at(ink).lines_of(chains).ok_or(Refusal::TooMuch)?;
+        continued::completed(&mut found, look.at(ink).slip());
+        Ok::<_, Refusal>(found)
     };
-    let mut found = sight.lines_of(&thin.chains()).ok_or(Refusal::TooMuch)?;
-    let mut arrows = arrows::arrows_on(&ink, &mut found.strokes, &found.bows, cap);
-    arrows.extend(arrows::arrows_on_bows(&ink, &mut found.bows, cap));
+    // Arrows belong to the sizes, so they are in their tone.
+    let (mut found, part, ink) = match &tones {
+        Some(t) => (follow(&t.pale)?, Some(follow(&t.black)?), &t.pale),
+        None => (follow(&ink)?, None, &ink),
+    };
+    let edges = tones.as_ref().map(|t| &t.black);
+    let ink = arrows::Layers { ink, edges };
+    let round = part.iter().flat_map(|p| &p.bows).chain(&found.bows);
+    let round: Vec<lines::Bow> = round.cloned().collect();
+    let slip = look.at(ink.ink).slip();
+    continued::continued(&mut found, &round, slip, cap);
+    let round = [round, found.bows.clone()].concat();
+    let mut arrows = arrows::arrows_on(ink, &mut found.strokes, &round, cap);
+    leader::reached(&mut found.strokes, &arrows, &look.at(ink.ink));
+    arrows.extend(arrows::arrows_on_bows(ink, &mut found.bows, cap));
+    if let Some(p) = part {
+        found.strokes.extend(p.strokes);
+        found.bows.extend(p.bows);
+    }
+    leader::unweighed(&mut found.strokes, &arrows);
     let slack = tidy::Slack::of(cap);
     tidy::levelled(&mut found, &slack);
     tidy::cornered(&mut found.strokes, &slack);
@@ -139,6 +198,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     let pens = pens::Pens::of(&found);
     let mut lines = pens::drawn(&found.strokes, &pens, cap);
     axes::centered(&mut lines, &found.bows, cap);
+    walls::walls(&mut lines, cap);
     Ok(sheet::Trace {
         size: [pic.w, pic.h],
         cap,
@@ -152,22 +212,84 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
 }
 
 /// The pieces that can be letters. A number that touches its line stands free when the long lines are out; of what is cut so, only
-/// pieces as large as a letter are taken, as the rest are ends of lines.
-fn letters(ink: &Ink, whole: Pieces, cap: f64) -> Option<Pieces> {
+/// pieces as large as a letter are taken, as the rest are ends of lines. Behind them those that are as large as a letter and were
+/// taken for the barb of an arrow or the edge of a line: one of them can be a digit all the same (beside.rs).
+fn letters(ink: &Ink, whole: Pieces, cap: f64) -> Option<(Pieces, Vec<grey::Piece>)> {
     let mut cut = ink.without_lines((LINE * cap) as usize).pieces()?;
     let mut from = vec![0_u16; cut.list.len() + 1];
     for (own, old) in cut.id.iter().zip(&whole.id) {
         from[usize::from(*own)] = *old;
     }
+    let id = &cut.id;
+    // 40 [1.575in] stands on its line with the brackets. There an n is a letter too, and so is a bracket.
+    let brackets = cut.list.iter().filter(|p| is_bracket(p, cap)).count();
+    let sizes = if brackets >= BRACKETS {
+        0.65..1.45
+    } else {
+        0.8..1.25
+    };
+    let mut barbs = Vec::new();
     cut.list.retain(|p| {
         let old = usize::from(from[usize::from(p.id)]).checked_sub(1);
         let same = old
             .and_then(|k| whole.list.get(k))
             .is_some_and(|o| o.n == p.n);
         let [w, h] = [p.wide(), p.high()].map(|n| n as f64 / cap);
-        let is_letter = |v: f64| (0.8..1.25).contains(&v);
+        let is_letter = |v: f64| sizes.contains(&v);
         // A point is small.
-        same || w.max(h) < 0.3 || is_letter(w.max(h)) || is_letter(w.min(h))
+        if same || w.max(h) < 0.3 {
+            return true;
+        }
+        let large = is_letter(w.max(h)) || is_letter(w.min(h));
+        let barb = large && is_barb(ink, id, p);
+        if barb {
+            barbs.push(*p);
+        }
+        large && !barb
     });
-    Some(cut)
+    Some((cut, barbs))
+}
+
+/// Higher than a capital, slim, and not one plain stroke.
+fn is_bracket(p: &grey::Piece, cap: f64) -> bool {
+    let (w, h) = (p.wide() as f64, p.high() as f64);
+    let (long, short) = (w.max(h) / cap, w.min(h) / cap);
+    let share = p.n as f64 / (w * h);
+    (1.22..1.5).contains(&long) && (0.15..0.42).contains(&short) && (0.25..0.75).contains(&share)
+}
+
+/// Is this left of an arrow or of a thick line that was taken out? It lies along that line, and it is one pixel thin
+/// (the edge of the line) or narrows to one end (a barb). A 1 beside a line does neither.
+fn is_barb(ink: &Ink, id: &[u16], p: &grey::Piece) -> bool {
+    let (w, h) = (p.wide(), p.high());
+    if 10 * w.min(h) > 4 * w.max(h) {
+        return false;
+    }
+    let at = |along: usize, across: usize| {
+        if w > h {
+            across * ink.w + along
+        } else {
+            along * ink.w + across
+        }
+    };
+    let [[from, to], [low, high]] = if w > h {
+        [[p.x0, p.x1], [p.y0, p.y1]]
+    } else {
+        [[p.y0, p.y1], [p.x0, p.x1]]
+    };
+    let beside = |c: usize| {
+        let gone = |i: usize| ink.b.get(i) == Some(&1) && id[i] == 0;
+        (from..=to).filter(|k| gone(at(*k, c))).count()
+    };
+    let touch = beside(low.saturating_sub(1)).max(beside(high + 1));
+    let third = w.max(h) / 3;
+    let mass = |a: usize, b: usize| {
+        (a..=b)
+            .flat_map(|k| (low..=high).map(move |c| (k, c)))
+            .filter(|(k, c)| id[at(*k, *c)] == p.id)
+            .count()
+    };
+    let (one, two) = (mass(from, from + third), mass(to - third, to));
+    let is_edge = 10 * p.n <= 13 * w.max(h);
+    2 * touch > w.max(h) && (is_edge || 100 * one.max(two) > 135 * one.min(two))
 }

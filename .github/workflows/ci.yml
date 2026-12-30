@@ -13,8 +13,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
+        with: {persist-credentials: false, fetch-depth: 2} # with the commit before, for scripts/ahead.py
       - run: python3 scripts/test_check.py
+      - run: python3 scripts/test_ahead.py
       - run: python3 scripts/test_download.py
       - run: python3 scripts/test_text_only.py
       - run: python3 tests/sheets/test_make.py
@@ -26,6 +27,9 @@ jobs:
       - run: python3 tests/charts/tolerances/test_score.py
       - run: python3 tests/signs/test_signs.py
       - run: python3 scripts/check.py
+      # HEAD^1 is main without the pull request; after a merge, it is main as it was before.
+      - name: No slice uses more of a later slice than slices/ahead.txt says (#328)
+        run: python3 scripts/ahead.py HEAD^1
       # The list of free drawings with a model (#115). The run over the drawings themselves needs their sources: no part of CI.
       - run: python3 tools/roundtrip/test_free_sheets.py
   # "Send a drawing": the page, the Worker and the fetching side in Cloudflare's local simulator, no account.

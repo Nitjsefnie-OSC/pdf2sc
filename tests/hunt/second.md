@@ -4,7 +4,10 @@
 - The first builds the part without what sheet 2 shows (two holes in the rear face). The second builds the blank, not the bracket.
 - 64 made-up sheets were run through the importer of `main` (`af587eb`) with solidcraft-cli 0.76.0: 6 are wrong without a mark (2 faults), 5 are wrong with a mark, 34 are a question, 19 are right (16 of them with a mark).
 - All else holds: turned parts with flats, keyways, cross holes, half sections, knurls, grooves, tapers and threads; hole callouts with two numbers; fractions with a level bar; a plan in first angle; ISO habits; hole patterns, hole tables and families; a gauge.
-- Nothing was repaired. One build job was used. The runner of the first hunt did not read the name of the part, where `CHECK: ` is a mark too: this one does.
+- Nothing was repaired in that run (what came of it since: "After the repair"). One build job was used. The runner of the first hunt did not read the name of the part, where `CHECK: ` is a mark too: this one does.
+
+**After the repair** ([the decision](../../docs/decisions/301-pages-and-folds.md)): the six sheets of the two faults have `CHECK: ` before
+their name now, no part changed its shape, and [known.json](known.json) is empty: none of the 138 sheets gives a wrong part without a mark.
 
 How to run it again, and what is left of it today: [README.md](README.md). What stands below is how it was when it was found, with the lines of
 code of that day.

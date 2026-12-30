@@ -54,6 +54,9 @@ pub struct Plan {
     pub assumed: Vec<String>,
     /// The lines that are passed over, though they could be edges.
     pub over: Vec<String>,
+    /// One of these inside of a view can be an edge (inside.rs).
+    #[serde(skip)]
+    pub can_be_edge: bool,
     /// The diameters that are drawn in another size than their number says.
     pub otherwise: Vec<usize>,
     /// The one closed shape in other lines is the frame of the sheet.
@@ -276,9 +279,10 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     if side.is_none() {
         each_depth_used(&sizes, &draft.steps)?;
     }
-    let [other, by_color] = passed_over(groups, &known, &views, &threads, cut)?;
-    over.extend(other);
-    assumed.extend(by_color);
+    let arrows: Vec<[P; 2]> = file.arrows.iter().map(|a| a.map(|p| turn.at(p))).collect();
+    let inside = passed_over(groups, &known, &views, &threads, cut, (&arrows, side))?;
+    over.extend(inside.told);
+    assumed.extend(inside.by_color);
     if file.plate.is_some() {
         over.extend(views.iter().filter_map(|v| hidden_in_face(v, &threads)));
     }
@@ -331,6 +335,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         not,
         texts,
         over,
+        can_be_edge: inside.can_be_edge,
         otherwise: otherwise.into_iter().map(|o| o.size).collect(),
         assumed,
         taps: taps.collect(),

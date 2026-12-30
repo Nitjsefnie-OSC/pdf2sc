@@ -288,6 +288,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         general,
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
+        arrows: drawn.arrows.before_tips(),
         drawn: strokes,
         unseen: page.unseen + ground.far,
         way: way_of(&ground),

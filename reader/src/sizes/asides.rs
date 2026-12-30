@@ -7,7 +7,7 @@ use super::idle::is_idle;
 use super::letters::tidy;
 use super::pattern::patterns;
 use super::said::{is_month, scale_of};
-use super::speaks::speaks_of_shape;
+use super::speaks::{shows_a_blank, speaks_of_shape};
 use super::unsaid::shown;
 use super::{Left, NoSizes, Sign, Sizes, Unit};
 use crate::Page;
@@ -169,7 +169,7 @@ fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
         return false;
     }
     // What speaks of the shape is looked for in all of it: 1/4 THK looks like a scale too.
-    if speaks_of_shape(&text) {
+    if speaks_of_shape(&text) || shows_a_blank(&text) {
         return true;
     }
     let scale = &sizes.scale;

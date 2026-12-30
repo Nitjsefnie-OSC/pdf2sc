@@ -4,6 +4,7 @@
 
 use super::Unit;
 use super::odd::Odd;
+use super::round_or_flat::AsDiameter;
 pub use super::word_behind::Word;
 use std::fmt;
 
@@ -112,6 +113,10 @@ pub enum Doubt {
     /// A place beside it is just as long and has no number.
     Twin,
     NoSign,
+    /// No sign stands before a number across a view, and the part can be round there (#301).
+    LengthOrDiameter,
+    /// The same, and what is drawn around it makes it a diameter.
+    AsDiameter(AsDiameter),
     /// The letter n is read as Ø, and no circle shows that it is.
     LetterN,
     /// The file does not name this sign: only its shape tells it, and nothing on the sheet confirms it.
@@ -178,6 +183,7 @@ impl fmt::Display for Doubt {
             Self::Among(t) => write!(f, "Other words stand beside it: {t}."),
             Self::Word(word) => word.fmt(f),
             Self::Odd(odd) => odd.fmt(f),
+            Self::AsDiameter(its) => its.fmt(f),
             Self::Fit(t) => write!(f, "A fit stands beside it: {t}. Its limits are not read."),
             Self::ByWord(t) => {
                 write!(

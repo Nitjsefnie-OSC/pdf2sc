@@ -29,6 +29,17 @@ impl Work {
     pub fn is_too_much(&self) -> bool {
         self.0.get() > MOST_LOOKS
     }
+
+    /// Does this, which the page can do without. When it was too much, its work counts no more for the page, and it comes back false.
+    pub fn is_done_in_time(&self, what: impl FnOnce()) -> bool {
+        let before = self.0.get();
+        what();
+        let is_done = !self.is_too_much() || before > MOST_LOOKS;
+        if !is_done {
+            self.0.set(before);
+        }
+        is_done
+    }
 }
 
 /// Finds what lies near a place without going through all of it.
@@ -106,5 +117,24 @@ impl<T: Copy + Eq + Hash> Near<T> {
         self.work.add(self.large.len());
         self.large.iter().for_each(|id| take(*id));
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MOST_LOOKS, Work};
+
+    #[test]
+    fn what_the_page_can_do_without_never_costs_it_its_sizes() {
+        let work = Work::default();
+        let most = MOST_LOOKS as usize;
+        work.add(5);
+        assert!(work.is_done_in_time(|| work.add(5)));
+        assert!(!work.is_done_in_time(|| work.add(most)));
+        assert!(!work.is_too_much() && work.0.get() == 10);
+        // It was too much before: that stays so.
+        work.add(most);
+        work.is_done_in_time(|| ());
+        assert!(work.is_too_much());
     }
 }

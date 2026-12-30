@@ -71,6 +71,19 @@ pub fn by_words(page: &Page, said: Option<&Said>, unit: Option<Unit>) -> Option<
     scale.seen_on(page, unit).per_words
 }
 
+/// The two ends of the line of a length, also of one that was read as a diameter without a sign (round_or_flat).
+fn line_of(size: &Size) -> Option<[Point; 2]> {
+    let ends = size.doubts.iter().find_map(|d| match d {
+        Doubt::AsDiameter(its) => Some(its.ends),
+        _ => None,
+    });
+    let length = || match size.points.as_slice() {
+        &[a, b] if size.kind == Kind::Length => Some([a, b]),
+        _ => None,
+    };
+    ends.or_else(length)
+}
+
 /// Each size and each note that was read from a picture says so, behind its other doubts. A depth, a thread or a chamfer becomes a
 /// size of the part too. `lines`: the scale that the lengths agree on. Without one, where two lengths or more have their line,
 /// a number of them is read wrong or the drawing is not to scale, and the lines cannot tell which: each of them says so. So it is
@@ -80,11 +93,9 @@ pub fn from_picture(sizes: &mut [Size], notes: &mut [Note], page: &Page, lines: 
     let Some(signs) = &page.scanned else {
         return;
     };
-    let has_line = |s: &Size| {
-        s.kind == Kind::Length && s.points.len() == 2 && !s.reference && s.value.is_some()
-    };
+    let has_line = |s: &Size| line_of(s).is_some() && !s.reference && s.value.is_some();
     let kept_point = |s: &Size| {
-        let long = distance(s.points[0], s.points[1]).max(1e-9);
+        let long = line_of(s).map_or(0.0, |[a, b]| distance(a, b)).max(1e-9);
         let off = lines.zip(s.value).map(|(l, v)| v / long / l.per_point);
         let tens = off.map_or(0.0, |o| o.max(1e-9).log10());
         tens.round() < 0.0 && (tens - tens.round()).abs() < 0.01

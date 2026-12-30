@@ -4,6 +4,7 @@ use crate::answers_tests::common::post::{
     ABOVE, AT, shaft_with_end, standing, with_signs, without_signs,
 };
 use crate::answers_tests::common::sheet::Drawing;
+use crate::ask::Question;
 use crate::compare::compare;
 use crate::features::written;
 use crate::part::{Built, Why};
@@ -12,17 +13,28 @@ use crate::rows::assumed;
 use crate::sizes::Read;
 use crate::tests::StandIn;
 use crate::tried::{Answers, Doubt, Tried, tried};
-use pdf2sc_plugin::file::read;
+use pdf2sc_plugin::file::{File, read};
+use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
 fn tried_with(d: &Drawing, doubt: Doubt) -> Result<Tried, Why> {
+    tried_from(d, doubt, &|_| Default::default())
+}
+
+/// `asks`: what the reader is not sure about.
+pub fn tried_from(
+    d: &Drawing,
+    doubt: Doubt,
+    asks: &dyn Fn(&File) -> BTreeMap<usize, Vec<Question>>,
+) -> Result<Tried, Why> {
     let mut file = d.file();
     for size in file["dimensions"].as_array_mut().expect("sizes") {
         size["confirmed"] = true.into();
     }
+    let file = read(file.to_string().as_bytes()).expect("a file");
     let read = Read {
-        file: read(file.to_string().as_bytes()).expect("a file"),
-        doubts: Default::default(),
+        doubts: asks(&file),
+        file,
         unused: Vec::new(),
         unit: None,
         about: Vec::new(),

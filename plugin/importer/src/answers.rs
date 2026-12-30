@@ -4,6 +4,7 @@
 
 use crate::ask::Question;
 use crate::measured::measured;
+use crate::no_sign;
 use crate::one_plate::{one_plate, says_thickness};
 use crate::part::{Why, refusal};
 use crate::sizes::Read;
@@ -119,7 +120,11 @@ fn round_by_length(file: &File) -> Option<Why> {
 
 /// Why there is no part when only a guess makes it a round one, and nobody may guess.
 fn is_it_round(file: &File, its: &Round) -> Why {
-    let text = |i: &usize| Some(short(file.dimensions.get(*i)?.text.as_deref()?, TEXT));
+    // The reader puts the sign before what it reads as a diameter, and the sheet has none there.
+    let text = |i: &usize| {
+        let text = file.dimensions.get(*i)?.text.as_deref()?;
+        Some(short(text.trim_start_matches('\u{d8}'), TEXT))
+    };
     let signs: Vec<String> = its.signs.iter().filter_map(text).collect();
     let mut about = Vec::new();
     if !signs.is_empty() {
@@ -153,7 +158,7 @@ fn as_thick(read: &mut Read) -> Option<String> {
 /// Comes back with what was taken for a round part.
 fn through(read: &mut Read) -> Option<Round> {
     let plan = plan_with(&read.file, Which::None).ok()?;
-    let round = Round::taken(&plan.assumed);
+    let round = no_sign::taken(read, &plan.assumed);
     if let Some(its) = &round {
         read.guesses.steps += 1;
         (read.guesses.signs, read.guesses.end) = (its.signs.len(), its.end);
@@ -178,7 +183,7 @@ fn through(read: &mut Read) -> Option<Round> {
         } else if text.contains(HAS_FLOOR) {
             "The drawing shows its floor, and the note ALL HOLES THROUGH says that it goes through."
         } else if text.ends_with(NO_SIGN) {
-            ask = "is it a diameter?";
+            ask = no_sign::DIAMETER;
             "No sign for a diameter was read beside it. It goes across the middle of the part from edge to edge."
         } else if text.ends_with(AS_THE_EDGE) {
             ask = "is it as deep as its edge?";
@@ -196,6 +201,9 @@ fn through(read: &mut Read) -> Option<Round> {
             continue;
         };
         if let Some(i) = sizes_in(text).next() {
+            if text.ends_with(NO_SIGN) || text.ends_with(OVER_ROUND) {
+                no_sign::answered(read, i);
+            }
             let ask = Question::new(ask, whole);
             read.doubts.entry(i).or_default().push(ask);
         }
@@ -335,8 +343,11 @@ pub fn answered(
             {
                 return (rows, Err(why));
             }
-            if let Some(its) = through(&mut read).filter(|_| way == Way::Ask) {
-                return (rows, Err(is_it_round(&read.file, &its)));
+            let round = through(&mut read).map(|its| is_it_round(&read.file, &its));
+            if way == Way::Ask
+                && let Some(why) = round.or_else(|| no_sign::undecided(&read))
+            {
+                return (rows, Err(why));
             }
             if read.guesses.plate.is_some() {
                 read.guesses.plate = as_thick(&mut read);

@@ -3,7 +3,7 @@
 //! Provenance: port of `useLines` and `factorScale` in
 //! `web/page/filled-in.js`, of this repository.
 
-use crate::unit::Choice;
+use crate::choice::Choice;
 use pdf2sc_plugin::file::{self, New};
 use pdf2sc_plugin::short;
 use pdf2sc_reader::sizes::{For, Holes, Rule, Sizes, State, Title};

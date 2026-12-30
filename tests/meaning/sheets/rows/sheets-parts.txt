@@ -22,3 +22,4 @@ BRACKET ASSEMBLY | parts several | marked | shop use: one word alone; the name o
 ITEM 3 ¦ Ø10 | parts several | marked | shop use: a part with a number of its own belongs to a list of several
 MOUNTING PLATE ¦ 4X Ø6 ¦ 80 | parts one | sure | shop use: nothing on the sheet speaks of a second part
 SPACER ¦ Ø20 ¦ 12 ¦ SHEET 1 OF 1 | parts one + sheets 1 | sure | shop use
+TAPPED HOLE // below 4 REQD ¦ REAMED HOLE // below 2 REQD | parts one | sure | shop use: the names are those of features, each with how often it is there

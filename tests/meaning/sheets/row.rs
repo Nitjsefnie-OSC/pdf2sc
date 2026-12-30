@@ -120,7 +120,7 @@ pub fn number(text: &str) -> Option<f64> {
     let text = text.trim().replace(',', ".");
     if let Some((over, under)) = text.split_once('/') {
         let (over, under) = (over.parse::<f64>().ok()?, under.parse::<f64>().ok()?);
-        return (under != 0.0).then(|| over / under);
+        return (under != 0.0).then_some(over / under);
     }
     let has_digit = text.contains(|c: char| c.is_ascii_digit());
     let is_plain = text

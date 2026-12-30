@@ -31,7 +31,9 @@ patterns! {
 pub type Said = (usize, Statement);
 
 pub fn is_strong(s: &Statement) -> bool {
-    s.speaks || s.unless || s.standard.is_some() || is_placed(s)
+    // A value for a whole class of lengths, FRACTIONS ±1/64 or LINEAR ±0.5, is for no single place. ANGLES ±1° can be.
+    let classed = s.classed && !s.rules.is_empty() && s.rules.iter().all(|r| r.of != For::Angles);
+    s.speaks || s.unless || s.standard.is_some() || is_placed(s) || classed
 }
 
 pub fn short(text: &str) -> String {

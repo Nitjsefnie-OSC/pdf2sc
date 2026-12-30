@@ -45,8 +45,10 @@ fn the_five_steps_give_what_read_gives() {
                 tables += 1;
                 continue;
             }
-            // A sheet whose words name no unit is read again in the one that its lines say (tries.rs): the five steps once more.
-            let is_open = |all: &Sizes| all.unit.is_none() && all.foreign.is_none();
+            // A sheet whose words name no unit is read again in the one that its lines say (tries.rs): the five steps once more. So is
+            // one on which a single word names it, without that word.
+            let is_open =
+                |all: &Sizes| (all.unit.is_none() || all.word.is_some()) && all.foreign.is_none();
             if unit.is_none() && steps != whole && steps.as_ref().is_ok_and(is_open) {
                 again += 1;
                 continue;

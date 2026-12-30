@@ -75,6 +75,8 @@ pub struct General {
     pub in_part: bool,
     /// Texts about angles that are not clear, while the rest is.
     pub angles: Vec<String>,
+    /// ANGLES ±1° far from each other word about tolerances: taken for all angles, and a person has to look if it is of one place.
+    pub alone: Vec<String>,
     pub questions: Vec<Question>,
     /// The texts that it was read from, or that it asks about, by their number on the page.
     pub(super) from: Vec<usize>,
@@ -148,7 +150,7 @@ pub fn general_of(
         .filter(|(i, _)| !named.contains(i) && near(*i))
         .map(|(i, s)| (*i, s.label))
         .collect();
-    let sure_ids: HashSet<usize> = finder
+    let mut sure_ids: HashSet<usize> = finder
         .used
         .iter()
         .chain(&finder.weak)
@@ -170,9 +172,20 @@ pub fn general_of(
         finder.ask(u.id, Open::Alone);
     }
     let weak = std::mem::take(&mut finder.weak);
+    let has_angle = |u: &&Used| u.s.rules.iter().any(|r| r.of == For::Angles);
+    // ANGLES ±1° with no other word about tolerances near it is the one of all angles, marked, unless the sheet has another one.
+    let is_open = |u: &&Used| u.s.classed && !sure_ids.contains(&u.id);
+    let alone: Vec<&Used> = weak.iter().filter(is_open).collect();
+    let mut named = used.iter().chain(&weak);
+    let mut alone: Vec<usize> = alone.iter().map(|u| u.id).collect();
+    if named.any(|u| sure_ids.contains(&u.id) && has_angle(&u)) {
+        for i in std::mem::take(&mut alone) {
+            finder.ask(i, Open::Alone);
+        }
+    }
+    sure_ids.extend(&alone);
     let sure = used.iter().chain(&weak);
     let sure: Vec<&Used> = sure.filter(|u| sure_ids.contains(&u.id)).collect();
-    let has_angle = |u: &&Used| u.s.rules.iter().any(|r| r.of == For::Angles);
     if sure.is_empty() || sure.iter().any(has_angle) {
         for i in std::mem::take(&mut finder.angles) {
             finder.ask(i, Open::Words);
@@ -183,6 +196,7 @@ pub fn general_of(
     let mut out = General {
         from: angles.clone().filter(whole).copied().collect(),
         angles: angles.map(|i| short(&tidy(&runs[*i].text))).collect(),
+        alone: alone.iter().map(|i| short(&tidy(&runs[*i].text))).collect(),
         ..General::default()
     };
     if sure.is_empty() {

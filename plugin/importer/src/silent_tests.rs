@@ -94,6 +94,14 @@ fn a_sheet_that_says_there_are_more_is_marked() {
     let (is, rows) = with("SHEET 1 OF 2");
     let row = "Look here: sheet 2 was not read and is not in the part";
     assert!(is && rows[0][0] == row, "{rows:#?}");
+    let looks = |rows: &[[String; 2]]| {
+        rows.iter()
+            .filter(|r| r[0].starts_with("Look here"))
+            .count()
+    };
+    assert_eq!(looks(&rows), 1, "one row for one thing: {rows:#?}");
+    let (is, rows) = with("CONTINUED ON SHEET 2");
+    assert!(is && rows[0][0] == row && looks(&rows) == 1, "{rows:#?}");
     let (is, rows) = with("SHEET 1 OF 1");
     assert!(!is, "{rows:#?}");
     assert!(rows.iter().all(|r| !r[0].starts_with("Look here")));

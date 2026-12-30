@@ -248,7 +248,7 @@ pub fn tell(page: &Page, sizes: &Sizes, lost: &[String]) -> Vec<String> {
         let all = asides.iter().filter(|a| topics.contains(&a.topic));
         all.map(|a| a.text.clone()).collect()
     };
-    out.extend(of(&[Topic::General, Topic::Tolerances]));
+    out.extend(of(&[Topic::General, Topic::Angles, Topic::Tolerances]));
     out.extend(lost.iter().cloned());
     out.extend(of(&[Topic::Plan]));
     out

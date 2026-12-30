@@ -10,9 +10,9 @@ GENERAL TOLERANCE ±0.2 | tol all .2 -.2 | sure | shop use
 ALL DIMENSIONS ±.010 | tol all .01 -.01 | sure | shop use
 UNLESS OTHERWISE SPECIFIED TOLERANCES ARE ±0.5 | tol all .5 -.5 | sure | shop use
 LINEAR ±0.5 ¦ ANGULAR ±1° | tol all .5 -.5 + tol angles 1 -1 | sure | shop use
-ANGLES ±1° | tol angles 1 -1 | sure | shop use
-ANGULAR: ±0.5° | tol angles .5 -.5 | sure | shop use
-ANGULAR ±0°30' | tol angles .5 -.5 | sure | shop use: thirty minutes are half a degree
+ANGLES ±1° | tol angles 1 -1 | marked | docs/decisions/311-sheet-facts.md, point 4: alone it is the one of all angles, with a mark
+ANGULAR: ±0.5° | tol angles .5 -.5 | marked | docs/decisions/311-sheet-facts.md, point 4
+ANGULAR ±0°30' | tol angles .5 -.5 | marked | docs/decisions/311-sheet-facts.md, point 4; thirty minutes are half a degree
 FRACTIONS ±1/64 | tol fractions .015625 -.015625 | sure | shop use: for sizes written as fractions
 FRACTIONAL ±1/32 | tol fractions .03125 -.03125 | sure | shop use
 DECIMALS ±.005 | tol decimals .005 -.005 | sure | shop use: for sizes written with a point, however many places

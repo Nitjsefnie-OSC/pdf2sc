@@ -3,12 +3,13 @@
 //! likely here, and each size says "?? check this:".
 //! Provenance: original code; how the views are found and how large they are stands in `plugin/src/sketches.rs`.
 
+use crate::choice::Choice;
 use crate::kept::Kept;
 use crate::part::review;
 use crate::sheet::all_lines;
 use crate::sizes::{Read, Source, read_in};
 use crate::tried::Doubt;
-use crate::unit::{self, Choice, Taken, word};
+use crate::unit::{self, Taken, word};
 use pdf2sc_plugin::file::{self, File, Kind};
 use pdf2sc_plugin::sketches::Sketches;
 use pdf2sc_plugin::unit::is_known;
@@ -151,7 +152,7 @@ fn guess(unit: Unit) -> Taken {
         from: "default",
         doubt: Some(text),
         told: Some([row, more.into()]),
-        is_guess: false,
+        guess: None,
         is_said: false,
     }
 }

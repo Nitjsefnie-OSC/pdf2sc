@@ -1,25 +1,27 @@
 //! What a person has to know about a size that was read from a picture.
 //! Provenance: port of the plain part of `web/page/scan-doubt.js`, of this repository.
 
-use super::Size;
 use super::doubt::Doubt;
 use super::geometry::box_of;
+use super::scale::{Scale, State};
+use super::{Note, Size, Unit};
 use crate::Page;
 use crate::scan::Doubtful;
+use crate::shapes::Point;
 
 /// So many signs of one text are named.
 const MOST: usize = 3;
 
-/// The signs of its text that were not clear.
-pub fn unclear(size: &mut Size, signs: &[Doubtful]) {
-    let [x0, y0, x1, y1] = box_of(&size.corners);
+/// The signs of the text of a size or a note that were not clear.
+pub fn unclear(doubts: &mut Vec<Doubt>, text: &str, corners: &[Point; 4], signs: &[Doubtful]) {
+    let [x0, y0, x1, y1] = box_of(corners);
     let on = |d: &&Doubtful| (x0..=x1).contains(&d.at[0]) && (y0..=y1).contains(&d.at[1]);
     let all = signs.iter().filter(on);
     let mut out: Vec<Doubt> = all.map(|d| Doubt::Sign(d.sign, d.other)).collect();
     out.dedup();
-    size.doubts.extend(out.into_iter().take(MOST));
-    if is_lost_space(&size.text) {
-        size.doubts.push(Doubt::Sign('/', None));
+    doubts.extend(out.into_iter().take(MOST));
+    if is_lost_space(text) {
+        doubts.push(Doubt::Sign('/', None));
     }
 }
 
@@ -44,11 +46,32 @@ pub fn is_loose(points: usize, text: &str) -> bool {
             .all(|c| c.is_ascii_digit() || " .,-".contains(c))
 }
 
-/// Each size that was read from a picture says so, behind its other doubts.
-pub fn from_picture(sizes: &mut [Size], page: &Page) {
-    if page.scanned.is_some() {
-        for size in sizes {
-            size.doubts.push(Doubt::Picture);
+/// Each size and each note that was read from a picture says so, behind its other doubts. A depth, a thread or a chamfer becomes a
+/// size of the part too.
+pub fn from_picture(sizes: &mut [Size], notes: &mut [Note], page: &Page) {
+    let Some(signs) = &page.scanned else {
+        return;
+    };
+    for note in notes.iter_mut() {
+        unclear(&mut note.doubts, &note.text, &note.corners, signs);
+    }
+    let notes = notes.iter_mut().map(|n| &mut n.doubts);
+    let all = sizes.iter_mut().map(|s| &mut s.doubts).chain(notes);
+    all.for_each(|doubts| doubts.push(Doubt::Picture));
+}
+
+impl Scale {
+    /// A picture does not show how large its paper was: the title block says nothing about how long its lines are, nor in which unit.
+    pub fn seen_on(self, page: &Page, unit: Option<Unit>) -> Self {
+        if page.scanned.is_none() {
+            return self;
+        }
+        let state = self.per_point.map_or(State::None, |_| State::Lines);
+        Self {
+            state,
+            unit,
+            per_words: None,
+            ..self
         }
     }
 }

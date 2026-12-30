@@ -333,11 +333,11 @@ pub fn read_page(
         let (mut size, round_at) = finish(item, got.as_ref(), &whole);
         doubt_file(page, &mut size);
         if let Some(signs) = &page.scanned {
+            unclear(&mut size.doubts, &size.text, &size.corners, signs);
             if is_loose(size.points.len(), &size.text) {
-                loose.push(item.id);
+                loose.push((item.id, size));
                 continue;
             }
-            unclear(&mut size, signs);
         }
         let odd = |w: &&String| !is_harmless(w);
         if size.doubts.is_empty()
@@ -348,8 +348,8 @@ pub fn read_page(
         sizes.push(size);
         at.push(round_at);
     }
-    (loose.into_iter()).for_each(|i: usize| sheet.others[i] = Some(Why::Note));
-    from_picture(&mut sizes, page);
+    (loose.iter()).for_each(|l: &(usize, super::Size)| sheet.others[l.0] = Some(Why::Note));
+    from_picture(&mut sizes, &mut notes, page);
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
     let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);
@@ -372,6 +372,7 @@ pub fn read_page(
     if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }
+    let scale = weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref());
     Ok(Sizes {
         unit: by.map(|n| n.0),
         by: by.map(|n| n.1),
@@ -379,8 +380,9 @@ pub fn read_page(
         marks,
         foreign,
         both,
-        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref()),
+        scale: scale.seen_on(page, unit),
         sizes,
+        loose: loose.into_iter().map(|l| l.1).collect(),
         notes,
         left,
         plan,

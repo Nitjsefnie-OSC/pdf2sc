@@ -68,11 +68,14 @@ fn sums(dpi: f32) -> Sums {
         };
         let inches = truth["scale"][1] == "inch";
         let unit = if inches { Unit::Inch } else { Unit::Mm };
-        let sizes = page
+        let (sizes, notes) = page
             .sizes_in(Some(unit))
-            .map(|s| s.sizes)
+            .map(|s| (s.sizes, s.notes))
             .unwrap_or_default();
         let mut said = String::new();
+        for note in &notes {
+            assert!(note.doubts.contains(&Doubt::Picture), "{name}: {note:?}");
+        }
         for size in &sizes {
             assert!(size.doubts.contains(&Doubt::Picture), "{name}: {size:?}");
             if let Some(at) = left.iter().position(|t| is_it(size, t)) {

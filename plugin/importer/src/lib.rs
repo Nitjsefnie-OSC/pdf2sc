@@ -63,6 +63,8 @@ mod one_plate_tests;
 mod opened;
 mod part;
 mod path;
+#[cfg(test)]
+mod pictured_tests;
 mod points;
 mod report;
 mod rows;

@@ -131,6 +131,11 @@ impl List {
         self.unused.push([short(&size.text, 80), why.into()]);
         self.lost.push(size.text.clone());
         self.lost.extend(size.words.iter().cloned());
+        self.against(size);
+    }
+
+    /// It can be the size that is missing somewhere, so nothing is measured in its place (docs/decisions/201-assumed.md).
+    fn against(&mut self, size: &Size) {
         // That it has no line, or stands at an odd place or by a word, says nothing against its number. Digits, a point or a unit
         // beside it can.
         let is_word = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() > 3;
@@ -317,6 +322,7 @@ pub fn read_in(
             holes.push((size.at, before));
         }
     }
+    sizes.loose.iter().for_each(|size| list.against(size));
     for note in &sizes.notes {
         list.note(note, &holes);
     }

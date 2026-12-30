@@ -134,6 +134,13 @@ jobs:
         run: python3 -I ci/flat.py target/pdf2sc "$RUNNER_TEMP/flat"
       - name: The page, with the reader and the rules that `pack` has built
         run: PDF2SC_READER="$PWD/target/reader.bin" PDF2SC_RULES="$PWD/target/rules.bin" sh ../web/build.sh "$RUNNER_TEMP/page"
+      - name: The whole way of a part
+        run: |
+          PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_whole.py
+          PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_smooth.py
+          PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_same.py
+          PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_evidence.py
+          PAGE="$RUNNER_TEMP/page" python3 ../tools/roundtrip/test_small_views.py
       - name: Each size as precise as on the drawing, and its tolerance
         run: python3 ../tools/roundtrip/test_precision.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/precision" target/pdf2sc
       - name: The test drawings through the page and the plugin
@@ -189,13 +196,6 @@ jobs:
       - run: python3 ../tools/roundtrip/test_roundtrip.py
       - name: The page, with the reader and the rules that `pack` has built
         run: PDF2SC_READER="$PWD/target/reader.bin" PDF2SC_RULES="$PWD/target/rules.bin" sh ../web/build.sh "$RUNNER_TEMP/page"
-      - name: The whole way of a part
-        run: |
-          PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_whole.py
-          PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_smooth.py
-          PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_same.py
-          PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_evidence.py
-          PAGE="$RUNNER_TEMP/page" python3 ../tools/roundtrip/test_small_views.py
       - run: python3 ../tools/roundtrip/test_another.py
       # STEP file, drawing, the page's own reader and file, the plugin, and the part compared with the STEP file by number.
       # The two plain plates are a question: their two views would also fit a wedge (#78).

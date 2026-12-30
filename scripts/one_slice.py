@@ -8,7 +8,7 @@ A line that only names a module (`mod x;`) does not count. No workflow runs this
 import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-FOLDERS = ("reader/src", "reader/src/sizes", "plugin/src/build", "plugin/importer/src")
+FOLDERS = ("reader/src", "reader/src/scan", "reader/src/sizes", "plugin/src/build", "plugin/importer/src")
 MOD = re.compile(r"[+-]\s*(#\[cfg\(test\)\]|(pub(\(crate\))? )?mod \w+;)?\s*")
 LATER = re.compile(r"slices/0?(\d+b?)-[a-z]+/")
 ORDER = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "10b", "11", "12", "road", "seam")

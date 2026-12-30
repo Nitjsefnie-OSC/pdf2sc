@@ -2,6 +2,7 @@
 //! Provenance: port of `scaleOf` in `web/page/read-words.js`, of this repository.
 
 use super::pattern::patterns;
+use super::rows::is_month;
 
 patterns! {
     FULL = any_case(r"\b(?:FULL SIZE|FULL SCALE)\b");
@@ -16,8 +17,6 @@ patterns! {
     BARE = new(r"^\d+(?:\.\d+)? ?: ?\d+(?:\.\d+)?$");
     /// The name of one view: DETAIL A, SECTION B-B, VIEW C, SCHNITT A-A.
     VIEW = any_case(r"^(?:DETAIL|SECTION|VIEW|SCHNITT|ANSICHT|EINZELHEIT)S? [A-Z\d]{{1,2}}(?: ?- ?[A-Z\d]{{1,2}})?\b");
-    /// 12/2026 says when a sheet was drawn (#115). Behind the word SCALE the same numbers are a scale.
-    MONTH = new(r"^(?:0?[1-9]|1[0-2]) ?/ ?(?:19|20)\d\d$");
     SLASH = new(r"^\(?\d+(?:\.\d+)? ?/");
 }
 
@@ -49,11 +48,6 @@ pub fn is_bare(text: &str) -> bool {
 /// Does the text begin with the name of one view?
 pub fn names_view(text: &str) -> bool {
     VIEW.is(text.trim())
-}
-
-/// A month and its year, and nothing else.
-pub fn is_month(text: &str) -> bool {
-    MONTH.is(text.trim())
 }
 
 pub fn scale_of(text: &str) -> Option<Said> {

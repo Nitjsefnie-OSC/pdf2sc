@@ -76,13 +76,14 @@ fn has_flats(rows: &Rows, b: &Body, axis: bool) -> bool {
         .filter(|r| !(axis && (r.at - b.middle()).abs() < 1.0 && !alike(r.part, b.v)))
         .map(|r| r.at - b.middle())
         .collect();
+    // In their order, as the sides are.
     let all = at.clone();
-    rows.work.add(all.len() * all.len());
-    if rows.work.is_too_much() {
-        return false;
-    }
-    let is_thread =
-        |off: f64| off.abs() > 0.35 * b.long() && all.iter().any(|o| (o + off).abs() < 1.0);
+    rows.work.add(all.len());
+    let has = |place: f64| {
+        let next = all.partition_point(|o| *o <= place - 1.0);
+        all.get(next).is_some_and(|o| *o < place + 1.0)
+    };
+    let is_thread = |off: f64| off.abs() > 0.35 * b.long() && has(-off);
     at.retain(|off| !is_thread(*off));
     // The bore of a part that is cut open.
     let ends = at.first().zip(at.last());

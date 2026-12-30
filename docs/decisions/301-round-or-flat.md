@@ -59,7 +59,7 @@ The first set was made by the same hand as the rule. The last 7 cases of it were
 
 **Where it stands.** In the Rust library, so in the plugin and, for a PDF, on the web page ([#303](https://github.com/mkinney/pdf2sc/issues/303)). Scans and photos on the page are still read in JavaScript, which does not have the rule. What differs from the page's reader before #303 on our drawings is in [differences.json](../../reader/tests/differences.json).
 
-**A hostile page.** What the rule looks at counts for the page's one limit of work, and too much is the same refusal as before. Of dimension lines in more than 12 directions the rest are asked about.
+**A hostile page.** What the rule looks at is counted with the page's one limit of work. When that is too much, the page keeps its sizes, and each length across a view asks: the rule only adds questions, and it never costs a page its sizes. Of dimension lines in more than 12 directions the rest are asked about.
 
 **Dropped**
 - *A diameter whenever there is a centre line.* Plates and blocks have centre lines through their holes and slots.

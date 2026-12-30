@@ -5,7 +5,7 @@ use super::super::arrows::{Arrows, far_end};
 use super::super::geometry::{Area, around, box_of, cross, grown, minus, to_segment, unit};
 use super::super::ground::{Ground, Ink, Shape};
 use crate::shapes::{Point, distance};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Points: so far an extension line goes on behind the arrow.
 const BEHIND: f64 = 14.0;
@@ -128,6 +128,18 @@ pub fn view_of(ground: &Ground, aside: &HashSet<usize>, from: &[usize]) -> Area 
         Shape::Arc(i) => box_of(&ground.arcs[i].points(8)),
     };
     let most = 0.8 * ground.width.min(ground.height);
+    // Whether a line is one of a view says nothing about its neighbour, so each is looked at once.
+    let mut is_edge: HashMap<usize, bool> = HashMap::new();
+    let mut is_part = |next: Shape| match next {
+        Shape::Line(i) => *is_edge.entry(i).or_insert_with(|| {
+            let l = &ground.lines[i];
+            l.ink == Ink::Full
+                && !aside.contains(&i)
+                && distance(l.ends[0], l.ends[1]) < most
+                && l.ends.iter().any(|e| is_corner(ground, i, *e))
+        }),
+        Shape::Arc(i) => !ground.arcs[i].dash,
+    };
     while let Some(s) = open.pop() {
         let b = box_at(s);
         out = Some(out.map_or(b, |o| {
@@ -142,18 +154,7 @@ pub fn view_of(ground: &Ground, aside: &HashSet<usize>, from: &[usize]) -> Area 
             break;
         }
         for next in ground.near.within(grown(b, TOUCH)) {
-            let is_part = match next {
-                Shape::Line(i) => {
-                    let l = &ground.lines[i];
-                    l.ink == Ink::Full
-                        && !aside.contains(&i)
-                        && distance(l.ends[0], l.ends[1]) < most
-                        && !seen.contains(&next)
-                        && l.ends.iter().any(|e| is_corner(ground, i, *e))
-                }
-                Shape::Arc(i) => !ground.arcs[i].dash,
-            };
-            if is_part && !seen.contains(&next) && touch(ground, s, next) {
+            if !seen.contains(&next) && touch(ground, s, next) && is_part(next) {
                 seen.insert(next);
                 open.push(next);
             }

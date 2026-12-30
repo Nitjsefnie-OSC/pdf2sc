@@ -76,14 +76,20 @@ fn a_square_end_keeps_the_length() {
     is_length(one(&view(&more), "30"));
 }
 
-/// Thousands of lines within one view: a clear refusal, and soon.
-#[test]
-fn a_page_that_is_too_much_work_has_a_refusal() {
+/// A view with so many lines within it.
+fn dense(lines: u32) -> String {
     let mut content = length("30", 100.0, 240.0, 60.0) + &block(100.0, 110.0, 60.0, 100.0);
-    for i in 0..8_000 {
-        let x = 105.0 + f64::from(i) * 0.006;
+    for i in 0..lines {
+        let x = 105.0 + f64::from(i) * 48.0 / f64::from(lines);
         content += &format!("{x:.3} 115 m {x:.3} 205 l S\n");
     }
-    let page = with(&content).read().unwrap();
+    content
+}
+
+/// Thousands of lines within one view cost no page its sizes. Beyond that the page has a clear refusal, as without this rule.
+#[test]
+fn a_page_with_many_lines_keeps_its_sizes() {
+    is_length(one(&read(&dense(6_000)), "30"));
+    let page = with(&dense(8_000)).read().unwrap();
     assert!(matches!(page.sizes(), Err(Refusal::Crowded)));
 }

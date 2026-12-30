@@ -159,8 +159,28 @@ fn place_at(pair: usize) -> Place {
     }
 }
 
-/// Looks at each length once more. `pairs`: the dimension at each size, in their order.
+/// Looks at each length once more. `pairs`: the dimension at each size, in their order. A page with too many lines for it keeps its
+/// sizes: nothing was looked at there, so each length asks.
 pub fn round_or_flat(
+    sizes: &mut [Size],
+    pairs: &[Option<usize>],
+    page: (&Ground, &Drawn, &[Run], &[Note]),
+) {
+    let mut looked_at = sizes.to_vec();
+    if page
+        .0
+        .work
+        .is_done_in_time(|| look(&mut looked_at, pairs, page))
+    {
+        sizes.clone_from_slice(&looked_at);
+        return;
+    }
+    let all = sizes.iter_mut().zip(pairs);
+    all.filter(|(s, pair)| pair.is_some() && is_open(s))
+        .for_each(|(s, _)| ask(s));
+}
+
+fn look(
     sizes: &mut [Size],
     pairs: &[Option<usize>],
     (ground, drawn, runs, notes): (&Ground, &Drawn, &[Run], &[Note]),
@@ -223,7 +243,7 @@ pub fn round_or_flat(
         for (&(i, pair), body) in list.iter().zip(&bodies) {
             ground.work.add(ground.lines.len() + drawn.circles.len());
             if ground.work.is_too_much() {
-                // The page has no result.
+                // Nothing of this is used then.
                 return;
             }
             let body = body.as_ref().filter(|_| is_open(&sizes[i]));

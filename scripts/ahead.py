@@ -35,8 +35,8 @@ class Count:
         rust = rust_uses.Rust(folder)
         self.files, self.pairs = set(rust.files), {}
         self.between = self.of_road = self.by_road = self.unclear = 0
-        folders = one_slice.FOLDERS
-        self.nowhere = [p for p in rust.files if p.rpartition("/")[0] in folders and not self.slice_of(p)]
+        folders = tuple(f"{folder}/" for folder in one_slice.FOLDERS)
+        self.nowhere = [p for p in rust.files if p.startswith(folders) and not self.slice_of(p)]
         for path, module in rust.files.items():
             for (other, item), line in sorted(rust.uses_of(module).items()):
                 a, b = self.slice_of(path), self.slice_of(other)

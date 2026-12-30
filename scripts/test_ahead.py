@@ -136,6 +136,14 @@ def test_a_renamed_file():
     assert checked(moved)[0]
 
 
+def test_a_file_of_no_slice():
+    """It is named, also in a folder of its own: else nobody knows that its uses are not counted."""
+    new = "reader/src/sizes/new"
+    lists = {"reader/src/sizes/mod.rs": BASE["reader/src/sizes/mod.rs"] + "mod new;\n", f"{new}/mod.rs": "mod part;\n", f"{new}/part.rs": ""}
+    fine, said = checked(lists)
+    assert fine and f"in no slice yet: {new}/mod.rs, {new}/part.rs" in said, said
+
+
 def test_reasons():
     old = {(EARLY, LATE): (2, None), (EARLY, LATER): (1, "why")}
     assert not ahead.without_reason({(EARLY, LATE): (1, None), (EARLY, LATER): (1, "why")}, old)

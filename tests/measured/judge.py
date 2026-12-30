@@ -131,6 +131,9 @@ def main():
     asked = [n for n, v in verdicts.items() if v == "asked" and "refused" not in answers[n]]
     first = sum(near(answers[n]["k"], truths[n]["k"]) for n in asked)
     named = sum(any(near(k, truths[n]["k"]) for k in [answers[n]["k"]] + answers[n]["others"]) for n in asked)
+    mm = lambda unit: INCH if unit == "inch" else 1.0  # noqa: E731
+    given = [near(s["measured"] * mm(s["unit"]), true_size(s["of"], truths[n]) * mm(truths[n]["unit"]))
+             for n in asked for s in answers[n]["sizes"]]
     more = {}
     for name in asked:
         t = truths[name]
@@ -142,6 +145,9 @@ def main():
                f"({100 * first / len(asked):.0f} %), and the true factor was among the up to 7 that were named on {named} "
                f"({100 * named / len(asked):.0f} %). After one typed size (the longest one across): right {after['right']} "
                f"({100 * after['right'] / len(asked):.1f} %), still asked {after['asked']}, wrong and sure {after['wrong']}.\n")
+    out.append(f"**Their sizes by the first guess.** These sheets get their sizes too, each with the mark \"measured, check this\". Of "
+               f"{len(given)} lengths {sum(given)} ({100 * sum(given) / len(given):.0f} %) are within 1 in 100 of the true one. "
+               "The others are wrong and marked.\n")
     for name in asked:
         if verdict(again[name], truths[name]) == "right":
             answers[name], verdicts[name] = again[name], "right"
@@ -168,11 +174,11 @@ def main():
             apart[key + ("right" if near(a["stretch"], t["stretch"]) else "a stretch found" if found else "none found")] += 1
     out.append("**A page that is longer one way.** " + ", ".join(f"{k} {v}" for k, v in sorted(apart.items())) + ".\n")
 
-    # Proposed and off: a stated scale and a print of 0.90 to 1.10 are sure also without a frame.
+    # Not decided so, and off: a stated scale and a print of 0.90 to 1.10 are sure also without a frame.
     loose = run.ask(cases, {name: ["trust_fit"] for name, _ in cases})
     loose_verdicts = Counter(verdict(loose[n], truths[n]) for n, _ in cases if not lying(truths[n]))
     out.append(table("If a stated scale with a print of 0.90 to 1.10 were sure also without a frame (title block true or silent)",
-                     {"as proposed": honest, "with that": loose_verdicts}, heads))
+                     {"as decided": honest, "with that": loose_verdicts}, heads))
 
     text_part, text_shares = judge_text.tables(args.out, truths)
     out.append(text_part)

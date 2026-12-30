@@ -13,8 +13,8 @@ publish = false
 [dependencies]
 pdf2sc-sheet = { path = "../sheet" }
 
-# Nobody uses the crate yet (#143): it is a proposal, and the owner decides after the numbers. So it is a workspace of its own,
-# as `sheet` is, and the list of members in the Cargo.toml above stays as it is.
+# Nobody uses the crate yet (#143), so it is a workspace of its own, and the list of members in the Cargo.toml above stays as it
+# is until it has its first user.
 [workspace]
 
 [profile.release]

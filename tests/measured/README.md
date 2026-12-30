@@ -1,6 +1,6 @@
 # The trial "sizes from the lines" (#143)
 
-Can the sizes of a part be measured from its lines, when the sheet has no sizes or when a text is damaged? The finder is the crate [`measured`](../../measured); the proposal is [docs/decisions/143-measured.md](../../docs/decisions/143-measured.md). This folder makes the cases and judges the answers. The judge shares no code with the finder: it speaks with it through the command line tool only.
+Can the sizes of a part be measured from its lines, when the sheet has no sizes or when a text is damaged? The finder is the crate [`measured`](../../measured); the decision is [docs/decisions/143-measured.md](../../docs/decisions/143-measured.md). This folder makes the cases and judges the answers. The judge shares no code with the finder: it speaks with it through the command line tool only.
 
 ```
 cargo build --release --manifest-path measured/Cargo.toml
@@ -27,27 +27,30 @@ A case begins where the lines are known: the places of the edges on the paper in
 ## What counts
 
 - **Factor right**: the finder asked nothing, and its factor and its stretch are within 1 in 100 of the true ones.
-- **Asked**: the finder has a doubt. A person would get the question "Type one size that you know."
+- **Asked**: the finder has a doubt. A person would get the sizes by its first guess, each marked, and the offer "Type one size that you know."
 - **WRONG AND SURE**: it asked nothing and the factor or the stretch is off by more than 1 in 100.
 
 ## The numbers
 
-The rules were worked out on the seeds 143 and 7. The seeds 1 and 2 were run first when the rules stood; what they showed led to one more rule (a page as it was drawn needs round lengths too), so they are no longer fresh either.
+The rules were worked out on the seeds 143 and 7. The seeds 1 and 2 were run first when the rules stood; what they showed led to one more rule (a page as it was drawn needs round lengths too), so they are no longer fresh either. The seed 20261230 was fresh when the rules of the decision went in; one bound on rounding was added after it. **The seed 4711 was run once, last, and no rule was changed after it.**
 
 | seed | cases | right | asked | wrong and sure | of these with a true or silent title block | sizes right: text / lines / both |
 |--:|--:|--:|--:|--:|--:|--:|
 | 143 | 6000 | 6.5 % | 91.9 % | 96 | 0 | 92.5 % / 6.1 % / 94.8 % |
-| 7 | 6000 | 6.7 % | 91.7 % | 100 | 0 | 92.6 % / 6.3 % / 94.7 % |
-| 1 | 6000 | 6.4 % | 92.2 % | 81 | 1 | 92.6 % / 6.2 % / 94.7 % |
+| 7 | 6000 | 6.7 % | 91.7 % | 100 | 0 | 92.6 % / 6.2 % / 94.6 % |
+| 1 | 6000 | 6.4 % | 92.2 % | 81 | 1 | 92.6 % / 6.1 % / 94.7 % |
 | 2 | 6000 | 6.5 % | 91.9 % | 95 | 0 | 92.5 % / 6.4 % / 94.6 % |
+| 20261230 | 6000 | 6.9 % | 91.5 % | 98 | 0 | 92.7 % / 6.6 % / 94.7 % |
+| 4711 | 6000 | 6.2 % | 92.4 % | 84 | 1 | 92.4 % / 6.0 % / 94.5 % |
 
 What they say:
 
 - **A title block that states a wrong scale is followed** on about 8 of 100 such sheets (96 of 1200): when the wrong scale leaves the numbers as round as the true one (80 for 40), no reader of lines can see it. Each such answer has the mark "measured, check this" and the row that names the scale it went by.
-- **With a true or silent title block: 1 wrong and sure in 19 200.** That sheet is a scan of 200 dots per inch that is 1.4 in 100 longer one way, with a frame of unusual margins that looks like a level one. It is not 0.
-- **Most sheets get the question.** Without a stated scale it is always asked: the double of each round length is round too. With a true scale, a unit and a usual frame the factor is found on 34 of 100 sheets as drawn, 33 printed to fit and 30 from another paper (seed 143).
+- **With a true or silent title block: 2 wrong and sure in 28 800.** Both are scans, of 200 and 300 dots per inch, that are 1.4 and 1.7 in 100 longer one way, with a frame of unusual margins that looks like a level one. It is not 0.
+- **Most sheets are not sure.** Without a stated scale the factor is never sure: the double of each round length is round too. With a true scale, a unit and a usual frame the factor is found on 34 of 100 sheets as drawn, 33 printed to fit and 30 from another paper (seed 143).
+- **Their sizes by the first guess are mostly wrong, and each is marked:** 23 of 100 lengths on such sheets are within 1 in 100 of the true one (seed 143). Where nothing names a scale the guess is 1:1, as decided. The likeliest factor instead was right a little more often: 29 against 27 of 100 sheets.
 - **One typed size** settles 30 of 100 asked sheets, and is then wrong on 8 of 5514. The others stay asked, most because nothing shows whether the page is as high as it is wide: one size says how long the lines across are, not those up. A second size, the other way, is not built.
-- **Text and lines together** read more sizes right than the text alone (94.8 against 92.5 of 100) and leave 0.7 of 100 wrong without a mark, against 4.4. Another 0.8 of 100 are wrong with the mark "check this", and 3.7 are asked.
+- **Text and lines together** read more sizes right than the text alone (94.8 against 92.5 of 100) and leave 0.7 of 100 wrong without a mark, against 4.4. Another 0.7 of 100 are wrong with the mark "check this", and 3.9 are asked.
 
 ## The files
 

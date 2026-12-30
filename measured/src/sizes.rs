@@ -19,7 +19,8 @@ pub struct Size {
 }
 
 const STEP_TO_ERROR: f64 = 4.0;
-const WITHIN: f64 = 2.5;
+/// How far off a measured length can be, in standard deviations. It is made round only inside that, and a person sees it.
+pub const WITHIN: f64 = 2.5;
 /// A second neat number with this much of the likelihood of the first one is a rival.
 const RIVAL: f64 = 0.3;
 

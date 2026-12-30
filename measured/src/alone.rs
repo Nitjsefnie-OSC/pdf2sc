@@ -1,4 +1,5 @@
-//! No witness names the factor: the lengths alone, which is always a question, with the likeliest answer first.
+//! No two witnesses name the factor: one is taken all the same, for a part whose sizes are all marked, and it stays in doubt.
+//! The stated scale goes first, then lengths that are round at one factor only, then the paper as it is, 1:1.
 //! Provenance: original code. Decision: docs/decisions/143-measured.md.
 
 use crate::decide::{Decided, LESS_PLAIN, Seen};
@@ -58,9 +59,18 @@ pub fn alone(
             .then(b.plain.total_cmp(&a.plain))
             .then(b.peak.e.total_cmp(&a.peak.e))
     });
-    let Some(taken) = rivals.first().map(|s| s.peak) else {
-        doubts.push(Doubt::NotRound);
-        // A guess for the question, and nothing more: the scale of the title block, or the paper as it is.
+    // Nothing names a scale, and the lengths are round at several factors: none of these is better than the paper as it is.
+    let unclear = sheet.scale.is_none()
+        && rivals.len() > 1
+        && rivals.first().is_some_and(|s| !same(s.peak.k, 1.0, tol));
+    let first = rivals.first().filter(|_| !unclear);
+    let Some(taken) = first.map(|s| s.peak) else {
+        doubts.push(if unclear {
+            Doubt::DoubleOrHalf
+        } else {
+            Doubt::NotRound
+        });
+        // The scale of the title block, or 1:1 in mm.
         let k = sheet.scale.unwrap_or(1.0);
         let grid = if sheet.unit == Some(Unit::Inch) {
             Grid::Fraction
@@ -72,7 +82,11 @@ pub fn alone(
             grid,
             e: evidence(terms, k, grid),
         };
-        let others = peaks.iter().copied().take(3).collect();
+        let others = if unclear {
+            rivals.iter().map(|s| s.peak).collect()
+        } else {
+            peaks.iter().copied().take(3).collect()
+        };
         return Decided {
             taken: guess,
             others,
@@ -98,7 +112,7 @@ pub fn alone(
         round: true,
         stretch,
     };
-    // Proposed and off: with a stated scale, exactly one rival is a print as drawn or one that fits the page.
+    // For the trial, and off: with a stated scale, exactly one rival is a print as drawn or one that fits the page.
     if sheet.trust_fit
         && let Some(scale) = sheet.scale
     {

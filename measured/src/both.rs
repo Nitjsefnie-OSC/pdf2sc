@@ -6,6 +6,7 @@
 use crate::Unit;
 use crate::neat::{GRIDS, mm};
 use crate::score::nearest;
+use crate::sizes::WITHIN;
 
 /// One size as it was read, with the line that it stands at.
 #[derive(Clone, Debug, PartialEq)]
@@ -172,7 +173,11 @@ fn measured(read: &Read, k: f64, unit: Unit) -> Verdict {
         .filter(|g| g.unit() == unit)
         .filter_map(|g| nearest(read.long, read.err, k, *g));
     match teeth.max_by(|a, b| a.0.share.total_cmp(&b.0.share)) {
-        Some((tooth, other)) if tooth.step >= 4.0 * error && other < 0.3 * tooth.share => {
+        Some((tooth, other))
+            if tooth.step >= 4.0 * error
+                && other < 0.3 * tooth.share
+                && (tooth.value - read.long / (k * mm(unit))).abs() <= WITHIN * error =>
+        {
             Verdict::Measured(tooth.value)
         }
         _ => Verdict::Ask,

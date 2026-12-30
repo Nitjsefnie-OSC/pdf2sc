@@ -51,11 +51,11 @@ pub enum By {
     Known,
     /// The scale of the title block and a print of 0.90 to 1.10 that nothing else fits. Off unless `Sheet::trust_fit`.
     Fit,
-    /// Nothing did: it is a question.
+    /// Nothing did: a factor is taken all the same, and each size by it is marked.
     Nothing,
 }
 
-/// Why the factor or the unit is a question. A fact, not a sentence: `say` has the words.
+/// Why the factor or the unit is not sure. A fact, not a sentence: `say` has the words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Doubt {
     /// No scale stands in the title block: 1:1 and 1:2 draw the same lines.
@@ -86,6 +86,9 @@ pub struct Found {
     /// The factor, with the second best first among its others.
     pub factor: Claim<Factor, Doubt>,
     pub unit: Claim<Unit, Doubt>,
+    /// The unit in which a text of the sheet is likely written. Without a named unit and scale `unit` is the mm of the paper as
+    /// it is, and the lengths can still be rounder in inches.
+    pub texts_in: Unit,
     /// How far the factor is ahead of the second best, in evidence. Infinite when nothing else fits.
     pub lead: f64,
     /// How much longer the page shows a length that runs up than one that runs across. 1: not at all.
@@ -139,18 +142,35 @@ pub fn find(lines: &Lines, sheet: &Sheet) -> Result<Found, Refused> {
     let stretch = decided.stretch;
     let terms = at_stretch(stretch);
     let k = decided.taken.k;
-    // The unit: mm against the better of the two ways to write inches, at the factor that was taken.
-    let at = |grid: Grid| (evidence(&terms, k, grid), grid);
-    let [in_mm, fraction, decimal] = GRIDS.map(at);
-    let in_inch = if fraction.0 >= decimal.0 {
-        fraction
-    } else {
-        decimal
+    // The unit: mm against the better of the two ways to write inches, at a factor.
+    let rounder_at = |k: f64| {
+        let [in_mm, fraction, decimal] = GRIDS.map(|grid| (evidence(&terms, k, grid), grid));
+        let in_inch = if fraction.0 >= decimal.0 {
+            fraction
+        } else {
+            decimal
+        };
+        if in_mm.0 >= in_inch.0 {
+            (in_mm.1, in_mm.0 - in_inch.0, in_inch.1)
+        } else {
+            (in_inch.1, in_inch.0 - in_mm.0, in_inch.1)
+        }
     };
-    let (rounder, ahead) = if in_mm.0 >= in_inch.0 {
-        (in_mm.1, in_mm.0 - in_inch.0)
+    let (rounder, ahead, in_inch) = rounder_at(k);
+    // The paper was taken as it is because several factors fit: the likeliest of them says in which unit the numbers are.
+    let likeliest = match decided.others.first() {
+        Some(p) if !decided.round && decided.doubts.contains(&Doubt::DoubleOrHalf) => p.k,
+        _ => k,
+    };
+    let texts_in = sheet
+        .unit
+        .or(sheet.known.map(|known| known.unit))
+        .unwrap_or(rounder_at(likeliest).0.unit());
+    // Lengths that are not round say no unit: the one that goes with the factor that was taken, mm where nothing names one.
+    let rounder = if decided.round {
+        rounder
     } else {
-        (in_inch.1, in_inch.0 - in_mm.0)
+        decided.taken.grid
     };
     let other = |u: Unit| if u == Unit::Mm { Unit::Inch } else { Unit::Mm };
     let unit = match sheet.unit.or(sheet.known.map(|k| k.unit)) {
@@ -176,7 +196,7 @@ pub fn find(lines: &Lines, sheet: &Sheet) -> Result<Found, Refused> {
     let written_in = match *unit.value() {
         named if named == rounder.unit() => rounder,
         Unit::Mm => Grid::Mm,
-        _ => in_inch.1,
+        _ => in_inch,
     };
     let factor = |p: &crate::peaks::Peak| Factor {
         k: p.k,
@@ -201,6 +221,7 @@ pub fn find(lines: &Lines, sheet: &Sheet) -> Result<Found, Refused> {
         sizes: sizes(&terms, k, written_in, decided.round),
         factor: claim,
         unit,
+        texts_in,
         lead,
         stretch,
         print: decided.print,

@@ -157,7 +157,7 @@ fn answer(case: &Case, words: bool, out: &mut impl Write) -> io::Result<()> {
             })
             .collect();
         let sure = found.is_sure().then(|| found.factor.value().k);
-        let unit = *found.unit.value();
+        let unit = found.texts_in;
         for (name, reads) in [("line", &blank), ("read", &reads)] {
             let (k, verdicts) = with_text(reads, unit, sure);
             writeln!(

@@ -61,7 +61,7 @@ struct Pin {
 }
 
 impl Pin {
-    /// How much less usual its print is than one as drawn, in logarithm. Proposed, not measured.
+    /// How much less usual its print is than one as drawn, in logarithm. Chosen, not measured.
     fn prior(&self) -> f64 {
         let kind = match self.kind {
             Print::One => 0.0,

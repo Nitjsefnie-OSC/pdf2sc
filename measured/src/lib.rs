@@ -1,7 +1,7 @@
 //! Sizes from the lines alone (#143): a designer uses round numbers, so the true factor between the paper and the part is the
 //! one at which most lengths are round at once. In: the places of the edges, the rounds and what the title block and the paper
 //! say. Out: the factor and the unit, each a `Claim` with its second best, and each length as a neat number with its error.
-//! Nothing here reads a text or a page, and nothing uses this crate yet: it is a proposal.
+//! Nothing here reads a text or a page, and nothing uses this crate yet.
 //! Provenance: original code, after the trial in issue #143 of this repository. Decision: docs/decisions/143-measured.md.
 
 mod alone;
@@ -88,7 +88,8 @@ pub struct Sheet {
     /// The frame, wide and high, in mm of the page.
     pub frame: Option<[f64; 2]>,
     pub known: Option<Known>,
-    /// Proposed and off: take a stated scale with a print of 0.90 to 1.10 as sure also without a frame.
+    /// For the trial, and off: call a stated scale with a print of 0.90 to 1.10 sure also without a frame. Off, it is taken
+    /// too, as one witness of the two that a sure scale needs.
     pub trust_fit: bool,
 }
 

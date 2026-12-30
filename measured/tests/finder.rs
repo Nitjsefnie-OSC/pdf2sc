@@ -104,7 +104,11 @@ fn without_a_scale_it_is_a_question_and_the_true_factor_is_among_the_answers() {
     assert!(!found.is_sure());
     assert!(doubts(&found).contains(&Doubt::ScaleNotNamed));
     assert!(doubts(&found).contains(&Doubt::DoubleOrHalf));
-    let all = std::iter::once(found.factor.value()).chain(found.factor.others());
+    assert!(
+        (found.factor.value().k - 1.0).abs() < 1e-9 && !found.round,
+        "nothing names a scale, so the paper is taken as it is"
+    );
+    let all = found.factor.others().iter();
     assert!(all.clone().any(|f| near(f.k, 0.97)));
     assert!(
         all.clone().any(|f| near(f.k, 0.97 * 2.0)),
@@ -113,7 +117,27 @@ fn without_a_scale_it_is_a_question_and_the_true_factor_is_among_the_answers() {
 }
 
 #[test]
-fn without_a_frame_a_stated_scale_is_not_enough() {
+fn without_any_witness_the_paper_is_taken_as_it_is_in_mm() {
+    // Sixteenths of an inch, printed at 0.93: the lengths say so, and a text on such a sheet is read in inches.
+    let inches = [0.0, 0.4375, 1.3125, 2.0625, 3.6875, 5.1875];
+    let lines = Lines {
+        edges: vec![Edges {
+            way: pdf2sc_measured::Way::Across,
+            at: inches.map(|p| p * 25.4 * 0.93).to_vec(),
+        }],
+        error: 0.01,
+        ..Lines::default()
+    };
+    let found = found(&lines, &Sheet::default());
+    assert_eq!(found.texts_in, Unit::Inch);
+    assert!(!found.is_sure() && !found.unit.is_sure());
+    assert!((found.factor.value().k - 1.0).abs() < 1e-9);
+    assert_eq!(*found.unit.value(), Unit::Mm);
+    assert!(!found.sizes.is_empty() && found.sizes.iter().all(|s| s.neat.is_none()));
+}
+
+#[test]
+fn without_a_frame_a_stated_scale_is_taken_and_not_sure() {
     let found = found(
         &plate(1.0, 1.0, 1.0),
         &Sheet {

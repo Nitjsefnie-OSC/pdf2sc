@@ -1,4 +1,4 @@
-# The crate `measured` (#143, proposed): sizes from the lines themselves. It uses the types of `sheet`.
+# The crate `measured` (#143): sizes from the lines themselves. It uses the types of `sheet`.
 # A workspace of its own until it has its first user. Then its steps go into ci.yml, and this file goes.
 # No required check: it starts only for a change of these files. The trial in tests/measured takes minutes and is run by hand.
 name: Measured

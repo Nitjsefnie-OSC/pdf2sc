@@ -1,6 +1,6 @@
 //! The numbers that a designer writes: the steps of each unit, and how often each is used.
 //! Provenance: original code. The steps are those of decision 201 (whole and half mm; fractions down to 1/64, tenths and half
-//! tenths of an inch) and the coarser ones above them. The weights are proposed, not measured: docs/decisions/143-measured.md.
+//! tenths of an inch) and the coarser ones above them. The weights are chosen, not measured: docs/decisions/143-measured.md.
 
 use pdf2sc_sheet::Unit;
 

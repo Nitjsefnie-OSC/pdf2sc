@@ -100,7 +100,9 @@
 | the title block says a larger part | 651 | 0 (0 %) | 586 (90 %) | 65 |
 | the title block says a smaller part | 549 | 0 (0 %) | 518 (94 %) | 31 |
 
-**The 5514 sheets with a question.** The first guess was the true factor on 1593 (29 %), and the true factor was among the up to 7 that were named on 2423 (44 %). After one typed size (the longest one across): right 1676 (30.4 %), still asked 3830, wrong and sure 8.
+**The 5514 sheets with a question.** The first guess was the true factor on 1516 (27 %), and the true factor was among the up to 7 that were named on 2489 (45 %). After one typed size (the longest one across): right 1676 (30.4 %), still asked 3830, wrong and sure 8.
+
+**Their sizes by the first guess.** These sheets get their sizes too, each with the mark "measured, check this". Of 42811 lengths 9691 (23 %) are within 1 in 100 of the true one. The others are wrong and marked.
 
 After the typed size, all sheets together:
 
@@ -113,7 +115,7 @@ After the typed size, all sheets together:
 | part: turned | 4886 | 4006 (82.0 %) | 86 (1.8 %) | 794 (16.3 %) | 0.013 | 0.243 | 1.297 |
 | hard: none | 14729 | 12998 (88.2 %) | 176 (1.2 %) | 1555 (10.6 %) | 0.006 | 0.228 | 1.297 |
 | lengths: 4 to 6 | 1447 | 965 (66.7 %) | 0 (0.0 %) | 482 (33.3 %) | 0.033 | 0.331 | 1.293 |
-| sheet: scan300 | 4026 | 2992 (74.3 %) | 94 (2.3 %) | 940 (23.3 %) | 0.046 | 0.237 | 0.993 |
+| sheet: scan300 | 4026 | 2992 (74.3 %) | 94 (2.3 %) | 940 (23.3 %) | 0.046 | 0.239 | 0.993 |
 | sheet: scan200 | 3753 | 2255 (60.1 %) | 143 (3.8 %) | 1355 (36.1 %) | 0.076 | 0.370 | 1.297 |
 | lengths: 11 or more | 7110 | 6563 (92.3 %) | 68 (1.0 %) | 479 (6.7 %) | 0.006 | 0.242 | 1.246 |
 | sheet: scan100 | 618 | 378 (61.2 %) | 31 (5.0 %) | 209 (33.8 %) | 0.089 | 0.355 | 1.293 |
@@ -140,7 +142,7 @@ After the typed size, all sheets together:
 
 | | cases | right | asked | wrong |
 |---|--:|--:|--:|--:|
-| as proposed | 4800 | 390 (8 %) | 4410 (92 %) | 0 |
+| as decided | 4800 | 390 (8 %) | 4410 (92 %) | 0 |
 | with that | 4800 | 441 (9 %) | 4345 (91 %) | 14 |
 
 ## Against and with the text
@@ -150,31 +152,31 @@ The same sheets, with their sizes: 46800 sizes. Every size of "lines alone" has 
 | | sizes | right | right and marked | asked | wrong and marked | wrong without a mark |
 |---|--:|--:|--:|--:|--:|--:|
 | text alone | 46800 | 43270 (92.5 %) | 0 (0.0 %) | 1471 (3.1 %) | 0 (0.0 %) | 2059 (4.4 %) |
-| lines alone | 46800 | 0 (0.0 %) | 2858 (6.1 %) | 42877 (91.6 %) | 1065 (2.3 %) | 0 (0.0 %) |
-| both | 46800 | 42437 (90.7 %) | 1921 (4.1 %) | 1751 (3.7 %) | 377 (0.8 %) | 314 (0.7 %) |
+| lines alone | 46800 | 0 (0.0 %) | 2844 (6.1 %) | 42925 (91.7 %) | 1031 (2.2 %) | 0 (0.0 %) |
+| both | 46800 | 42437 (90.7 %) | 1906 (4.1 %) | 1805 (3.9 %) | 338 (0.7 %) | 314 (0.7 %) |
 
 **By the sheet**
 
 | | sizes | right | right and marked | asked | wrong and marked | wrong without a mark |
 |---|--:|--:|--:|--:|--:|--:|
 | vector, text alone | 11700 | 11700 (100.0 %) | 0 (0.0 %) | 0 (0.0 %) | 0 (0.0 %) | 0 (0.0 %) |
-| vector, lines alone | 11700 | 0 (0.0 %) | 1580 (13.5 %) | 9727 (83.1 %) | 393 (3.4 %) | 0 (0.0 %) |
+| vector, lines alone | 11700 | 0 (0.0 %) | 1578 (13.5 %) | 9736 (83.2 %) | 386 (3.3 %) | 0 (0.0 %) |
 | vector, both | 11700 | 11581 (99.0 %) | 0 (0.0 %) | 110 (0.9 %) | 9 (0.1 %) | 0 (0.0 %) |
 | scan300, text alone | 11700 | 11254 (96.2 %) | 0 (0.0 %) | 167 (1.4 %) | 0 (0.0 %) | 279 (2.4 %) |
-| scan300, lines alone | 11700 | 0 (0.0 %) | 732 (6.3 %) | 10601 (90.6 %) | 367 (3.1 %) | 0 (0.0 %) |
-| scan300, both | 11700 | 10934 (93.5 %) | 276 (2.4 %) | 380 (3.2 %) | 83 (0.7 %) | 27 (0.2 %) |
+| scan300, lines alone | 11700 | 0 (0.0 %) | 723 (6.2 %) | 10627 (90.8 %) | 350 (3.0 %) | 0 (0.0 %) |
+| scan300, both | 11700 | 10934 (93.5 %) | 273 (2.3 %) | 390 (3.3 %) | 76 (0.6 %) | 27 (0.2 %) |
 | scan200, text alone | 11700 | 10768 (92.0 %) | 0 (0.0 %) | 396 (3.4 %) | 0 (0.0 %) | 536 (4.6 %) |
-| scan200, lines alone | 11700 | 0 (0.0 %) | 444 (3.8 %) | 11031 (94.3 %) | 225 (1.9 %) | 0 (0.0 %) |
-| scan200, both | 11700 | 10483 (89.6 %) | 539 (4.6 %) | 499 (4.3 %) | 114 (1.0 %) | 65 (0.6 %) |
+| scan200, lines alone | 11700 | 0 (0.0 %) | 442 (3.8 %) | 11042 (94.4 %) | 216 (1.8 %) | 0 (0.0 %) |
+| scan200, both | 11700 | 10483 (89.6 %) | 532 (4.5 %) | 514 (4.4 %) | 106 (0.9 %) | 65 (0.6 %) |
 | scan100, text alone | 11700 | 9548 (81.6 %) | 0 (0.0 %) | 908 (7.8 %) | 0 (0.0 %) | 1244 (10.6 %) |
-| scan100, lines alone | 11700 | 0 (0.0 %) | 102 (0.9 %) | 11518 (98.4 %) | 80 (0.7 %) | 0 (0.0 %) |
-| scan100, both | 11700 | 9439 (80.7 %) | 1106 (9.5 %) | 762 (6.5 %) | 171 (1.5 %) | 222 (1.9 %) |
+| scan100, lines alone | 11700 | 0 (0.0 %) | 101 (0.9 %) | 11520 (98.5 %) | 79 (0.7 %) | 0 (0.0 %) |
+| scan100, both | 11700 | 9439 (80.7 %) | 1101 (9.4 %) | 791 (6.8 %) | 147 (1.3 %) | 222 (1.9 %) |
 
 **The damaged texts, by their damage**
 
 | | sizes | right | right and marked | asked | wrong and marked | wrong without a mark |
 |---|--:|--:|--:|--:|--:|--:|
-| a blot, both | 1042 | 0 (0.0 %) | 666 (63.9 %) | 177 (17.0 %) | 199 (19.1 %) | 0 (0.0 %) |
+| a blot, both | 1042 | 0 (0.0 %) | 651 (62.5 %) | 231 (22.2 %) | 160 (15.4 %) | 0 (0.0 %) |
 | a blot, text alone | 1042 | 0 (0.0 %) | 0 (0.0 %) | 1042 (100.0 %) | 0 (0.0 %) | 0 (0.0 %) |
 | a digit taken for another, both | 1147 | 0 (0.0 %) | 879 (76.6 %) | 61 (5.3 %) | 3 (0.3 %) | 204 (17.8 %) |
 | a digit taken for another, text alone | 1147 | 0 (0.0 %) | 0 (0.0 %) | 14 (1.2 %) | 0 (0.0 %) | 1133 (98.8 %) |

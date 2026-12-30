@@ -1,23 +1,29 @@
-//! What a person would get: a proposal in words, connected to nothing. The owner decides after the numbers (#143).
+//! What a person would get, in words. Nothing shows them yet (#143). Lines always give sizes, each with its mark: a factor that
+//! is not sure is named in the first row, with the offer to type one size.
 //! Provenance: original code. The words follow AGENTS.md (one plain sentence that says what to do) and the mark `CHECK: ` of
 //! docs/decisions/201-assumed.md.
 
 use crate::find::{By, Doubt, Found, named};
 use crate::neat::{mm, plain, written};
+use crate::paper::{Print, print_kind};
+use crate::sizes::WITHIN;
 use crate::{Sheet, Size, Unit};
 
 /// The name of a design begins with this as long as one size in it is measured.
 pub const NAME_BEGINS: &str = "CHECK: ";
 pub const QUESTION: &str = "Type one size that you know.";
 
+/// A print this near to 1 is a page as it was drawn.
+const AS_DRAWN: f64 = 2.5e-3;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Said {
     pub name_begins: &'static str,
     /// The rows of the report, the first one about the factor.
     pub rows: Vec<String>,
-    /// The note of each size, in the order of `Found::sizes`. None while the factor is a question.
+    /// The note of each size, in the order of `Found::sizes`. Each has the mark, whether the factor is sure or not.
     pub sizes: Vec<String>,
-    /// Asked when the factor is not sure: the sizes change with the answer.
+    /// Offered when the factor is not sure and one typed size can help: all sizes change with the answer.
     pub question: Option<&'static str>,
 }
 
@@ -47,21 +53,20 @@ pub fn say(found: &Found, sheet: &Sheet) -> Said {
                 format!("check this: the sheet says {says}, and its lengths are round in {round}.")
             }
             _ => format!(
-                "check this: the sheet names no unit, and {} was taken.",
+                "check this: the sheet names no unit, and the sizes are given in {}.",
                 name(unit)
             ),
         });
     }
-    let sizes = if sure {
-        found.sizes.iter().map(|s| size_note(s, unit)).collect()
-    } else {
-        Vec::new()
-    };
+    // Who has typed a size is asked again only when that size is the trouble.
+    let offered = !sure
+        && (found.by != By::Known
+            || named(&found.factor).any(|doubt| doubt != Doubt::StretchNotClear));
     Said {
         name_begins: NAME_BEGINS,
         rows,
-        sizes,
-        question: (!sure).then_some(QUESTION),
+        sizes: found.sizes.iter().map(|s| size_note(s, unit)).collect(),
+        question: offered.then_some(QUESTION),
     }
 }
 
@@ -80,7 +85,7 @@ fn first_row(found: &Found, sheet: &Sheet) -> String {
         );
     };
     let factor = plain(print, 3);
-    let what = if (print - 1.0).abs() < 2.5e-3 {
+    let what = if (print - 1.0).abs() < AS_DRAWN {
         "the page is as large as it was drawn".to_string()
     } else {
         let size = if print < 1.0 { "smaller" } else { "larger" };
@@ -125,15 +130,58 @@ fn open_row(found: &Found, sheet: &Sheet) -> String {
         "no frame says how the page was printed, and the double of each length is as round"
             .to_string()
     };
-    format!("{start} {why}.")
+    format!("{start} {why}. {}", taken(found, sheet))
+}
+
+/// By what the sizes go, when the factor is not sure.
+fn taken(found: &Found, sheet: &Sheet) -> String {
+    if found.by == By::Known {
+        return "All sizes go by the one size that you typed.".to_string();
+    }
+    let k = found.factor.value().k;
+    let is_one = |print: f64| (print - 1.0).abs() < AS_DRAWN;
+    let has = |d: Doubt| named(&found.factor).any(|raised| raised == d);
+    let round = format!(
+        "Factor {} was taken, at which the lengths are round.",
+        plain(k, 3)
+    );
+    let Some(scale) = sheet.scale else {
+        return if is_one(k) {
+            "The scale 1:1 was taken.".to_string()
+        } else {
+            round
+        };
+    };
+    let print = k / scale;
+    if has(Doubt::ScaleAgainstLines) {
+        // The sentence before this one names the scale.
+        round
+    } else if is_one(print) {
+        format!("The scale {} from the title block was taken.", ratio(scale))
+    } else if has(Doubt::NoFrame) && print_kind(print, AS_DRAWN) == Print::Odd {
+        // No frame says such a print: the factor comes from the lengths, and not from the scale.
+        format!(
+            "The lengths are not round at the scale {} from the title block, so factor {} was taken.",
+            ratio(scale),
+            plain(k, 3)
+        )
+    } else {
+        format!(
+            "The scale {} from the title block was taken, on a page that was printed at {}.",
+            ratio(scale),
+            plain(print, 3)
+        )
+    }
 }
 
 fn size_note(size: &Size, unit: Unit) -> String {
     let to = mm(size.unit) / mm(unit);
+    // Rounded up, so that a round number that was taken never looks farther off than the lines can be.
+    let off = ((size.error * WITHIN * to * 100.0).ceil() / 100.0).max(0.01);
     let measured = format!(
         "{} ± {} {}",
         plain(size.measured * to, 2),
-        plain((size.error * to).max(0.01), 2),
+        plain(off, 2),
         short(unit)
     );
     match size.neat {

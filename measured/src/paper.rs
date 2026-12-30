@@ -1,6 +1,6 @@
 //! The paper as a witness: which print factors a frame allows, and what kind of print a factor is.
 //! Provenance: original code. The sizes of the sheets are the published ones of the A, ANSI and ARCH rows, in mm. The margins
-//! of a frame are proposed here and come from no standard: they are the ones that the made-up sheets of this trial draw.
+//! of a frame are chosen here and come from no standard: they are the ones that the made-up sheets of this trial draw.
 
 /// A sheet as it stands upright: wide, high.
 #[derive(Clone, Copy, Debug)]

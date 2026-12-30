@@ -121,8 +121,7 @@
   "i1/E": ["asked", "two-units-limits"],
   "i2/D": ["asked", "two-units-limits"],
   "k1/K": ["marked", "words-near"],
-  "k1/L": ["marked", "words-near"],
-  "k2/C": ["asked", "date-as-size"]
+  "k1/L": ["marked", "words-near"]
  },
  "looks": {
   "1": {

@@ -92,4 +92,3 @@ tolerance-mm-chain-limits-1 | marked | marked | 40.1, 39.9 to 40.1; it asks: Two
 tolerance-mm-chain-limits-3 | marked | marked | 45, 44.8 to 45; it asks: Two limits stand here, 45.0 and 44.8. The size is 45.0, and the other one is its tolerance.
 beside-dash-number-right-over-size | marked | marked | 1.75, no tolerance; it asks: Near it stands LOT 12-05. It is not known whether that belongs to it.
 beside-part-number-right-over-size | marked | marked | 1.75, no tolerance; it asks: Near it stands P/N 1204/2. It is not known whether that belongs to it.
-beside-mm-date-dashes | asked | asked | 45, no tolerance; and also 2026, 2014 to 2021; it asks: Not joined to a line of the drawing.

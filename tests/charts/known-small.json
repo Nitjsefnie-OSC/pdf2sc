@@ -82,9 +82,6 @@
  "A/95 SHEET 1 OF 3 (Cousine)": {"is": "2 invented with a mark", "why": "The gaps between the words are wide in these letters: the reader takes one row for two or more texts."},
  "A/95 SHEET 1 OF 3 (Courier Prime)": {"is": "2 invented with a mark", "why": "The gaps between the words are wide in these letters: the reader takes one row for two or more texts."},
  "A/95 SHEET 1 OF 3 (strokes, typewriter)": {"is": "2 invented with a mark", "why": "The gaps between the words are wide in these letters: the reader takes one row for two or more texts."},
- "A/96 DATE 2026-03-14 (Cousine)": {"is": "invented with a mark", "why": "The gaps between the words are wide in these letters: the reader takes one row for two or more texts."},
- "A/96 DATE 2026-03-14 (Courier Prime)": {"is": "invented with a mark", "why": "The gaps between the words are wide in these letters: the reader takes one row for two or more texts."},
- "A/96 DATE 2026-03-14 (strokes, typewriter)": {"is": "invented with a mark", "why": "The gaps between the words are wide in these letters: the reader takes one row for two or more texts."},
  "A/97 WEIGHT 1.25 LB (Cousine)": {"is": "invented with a mark", "why": "The gaps between the words are wide in these letters: the reader takes one row for two or more texts."},
  "A/97 WEIGHT 1.25 LB (Courier Prime)": {"is": "invented with a mark", "why": "The gaps between the words are wide in these letters: the reader takes one row for two or more texts."},
  "A/97 WEIGHT 1.25 LB (strokes, typewriter)": {"is": "invented with a mark", "why": "The gaps between the words are wide in these letters: the reader takes one row for two or more texts."},
@@ -153,6 +150,5 @@
  "B8/7 no arrows at all": {"is": "marked, not tied", "why": "The reader does not join it to its line: it has no arrows."},
  "B8/8 a circle at the zero": {"is": "marked, not tied", "why": "The reader does not join it to its line: it has a circle and not an arrow at one end."},
  "B9/8 zones at the edge of a frame": {"is": "invented with a mark", "why": "The number of a zone inside the sheet's own frame is taken for a size, with a mark."},
- "B9/10 a day alone": {"is": "invented with a mark", "why": "A day without the word DATE is taken for a size with a tolerance, with a mark."},
  "B9/16 a weld": {"is": "invented with a mark", "why": "The size of a weld is taken for a length, with a mark."}
 }

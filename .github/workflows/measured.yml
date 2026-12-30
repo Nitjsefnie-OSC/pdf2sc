@@ -1,0 +1,28 @@
+# The crate `measured` (#143): sizes from the lines themselves. It uses the types of `sheet`.
+# A workspace of its own until it has its first user. Then its steps go into ci.yml, and this file goes.
+# No required check: it starts only for a change of these files. The trial in tests/measured takes minutes and is run by hand.
+name: Measured
+on:
+  push:
+    branches: [main]
+    paths: ["measured/**", "sheet/**", ".github/workflows/measured.yml"]
+  pull_request:
+    paths: ["measured/**", "sheet/**", ".github/workflows/measured.yml"]
+permissions: {contents: read}
+jobs:
+  measured:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
+          rustup default 1.99.1
+      - run: cargo fmt --check
+        working-directory: measured
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: measured
+      - run: cargo test --locked
+        working-directory: measured

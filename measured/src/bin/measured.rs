@@ -4,8 +4,8 @@
 use std::io::{self, BufRead, Write};
 
 use pdf2sc_measured::{
-    Edges, Found, Known, Lines, Lone, Of, Read, Round, Sheet, Unit, Verdict, Way, find, plain, say,
-    with_text,
+    Edges, Found, Known, Lines, Lone, Of, Read, Round, Sheet, Unit, Verdict, Way, find, named,
+    plain, say, with_text,
 };
 
 #[derive(Default)]
@@ -198,12 +198,7 @@ fn answer(case: &Case, words: bool, out: &mut impl Write) -> io::Result<()> {
 
 fn found_line(id: &str, found: &Found, out: &mut impl Write) -> io::Result<()> {
     let factor = found.factor.value();
-    let doubts: Vec<String> = found
-        .factor
-        .doubts()
-        .iter()
-        .map(|d| format!("{:?}", d.what))
-        .collect();
+    let doubts: Vec<String> = named(&found.factor).map(|d| format!("{d:?}")).collect();
     let others: Vec<String> = found
         .factor
         .others()

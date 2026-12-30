@@ -2,7 +2,7 @@
 //! Provenance: original code. The words follow AGENTS.md (one plain sentence that says what to do) and the mark `CHECK: ` of
 //! docs/decisions/201-assumed.md.
 
-use crate::find::{By, Doubt, Found};
+use crate::find::{By, Doubt, Found, named};
 use crate::neat::{mm, plain, written};
 use crate::{Sheet, Size, Unit};
 
@@ -40,8 +40,8 @@ pub fn say(found: &Found, sheet: &Sheet) -> Said {
         ));
     }
     let unit = *found.unit.value();
-    for raised in found.unit.doubts() {
-        rows.push(match raised.what {
+    for doubt in named(&found.unit) {
+        rows.push(match doubt {
             Doubt::UnitAgainstLines => {
                 let (says, round) = (name(unit), name(other(unit)));
                 format!("check this: the sheet says {says}, and its lengths are round in {round}.")
@@ -97,7 +97,7 @@ fn first_row(found: &Found, sheet: &Sheet) -> String {
 fn open_row(found: &Found, sheet: &Sheet) -> String {
     let start =
         "Measured from the lines: the sheet has no sizes, and how large the part is, is not sure:";
-    let has = |d: Doubt| found.factor.doubts().iter().any(|r| r.what == d);
+    let has = |d: Doubt| named(&found.factor).any(|raised| raised == d);
     let why = if has(Doubt::KnownTooShort) {
         "the size that you typed lies on a short line, and this sheet is too coarse for that. Take the longest one"
             .to_string()

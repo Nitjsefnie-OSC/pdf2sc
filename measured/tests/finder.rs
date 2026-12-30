@@ -1,7 +1,9 @@
 //! The finder on small made-up sheets, one answer each: when it is sure, when it asks, and what it can never see.
 //! Provenance: original; the parts are made up here.
 
-use pdf2sc_measured::{By, Doubt, Edges, Found, Known, Lines, Refused, Round, Sheet, Unit, find};
+use pdf2sc_measured::{
+    By, Doubt, Edges, Found, Known, Lines, Refused, Round, Sheet, Unit, find, named,
+};
 
 const A4: [f64; 2] = [297.0, 210.0];
 /// The usual frame of an A4 sheet that lies: 20 mm free at the left, 10 mm elsewhere.
@@ -55,7 +57,7 @@ fn sheet(print: f64) -> Sheet {
 }
 
 fn doubts(found: &Found) -> Vec<Doubt> {
-    found.factor.doubts().iter().map(|d| d.what).collect()
+    named(&found.factor).collect()
 }
 
 fn near(a: f64, b: f64) -> bool {

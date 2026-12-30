@@ -9,7 +9,7 @@ use crate::peaks::search;
 use crate::score::evidence;
 use crate::sizes::{Size, sizes};
 use crate::terms::{check, terms};
-use crate::{Claim, Lines, Margin, Sheet, Slice, Unit, stretch};
+use crate::{Claim, Lines, Margin, Sheet, Slice, Unit, What, stretch};
 
 /// A sheet that is not measured at all, with the sentence for the person.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,6 +107,18 @@ impl Found {
     }
 }
 
+/// The doubts of a claim by their names. That its second best is as good is a doubt of `sheet` and has no name here: one of
+/// these always stands beside it.
+pub fn named<T>(claim: &Claim<T, Doubt>) -> impl Iterator<Item = Doubt> + '_ {
+    claim
+        .doubts()
+        .iter()
+        .filter_map(|raised| match raised.what {
+            What::Doubt(doubt) => Some(doubt),
+            What::Narrow => None,
+        })
+}
+
 /// The unit is clear when the other one is this much less likely, in logarithm.
 const UNIT_GAP: f64 = 4.6;
 
@@ -146,11 +158,19 @@ pub fn find(lines: &Lines, sheet: &Sheet) -> Result<Found, Refused> {
             Claim::only(named).with_doubt(Slice::Settle, Doubt::UnitAgainstLines)
         }
         Some(named) => Claim::only(named),
-        None if ahead >= UNIT_GAP && decided.round => {
-            Claim::among(rounder.unit(), vec![other(rounder.unit())], Margin::Clear)
-        }
-        None => Claim::among(rounder.unit(), vec![other(rounder.unit())], Margin::Narrow)
-            .with_doubt(Slice::Settle, Doubt::UnitNotNamed),
+        None if ahead >= UNIT_GAP && decided.round => Claim::among(
+            Slice::Settle,
+            rounder.unit(),
+            vec![other(rounder.unit())],
+            Margin::Clear,
+        ),
+        None => Claim::among(
+            Slice::Settle,
+            rounder.unit(),
+            vec![other(rounder.unit())],
+            Margin::Narrow,
+        )
+        .with_doubt(Slice::Settle, Doubt::UnitNotNamed),
     };
     // A unit that the sheet names wins: the sizes are written in it, also when the lines look rounder in the other one.
     let written_in = match *unit.value() {
@@ -173,7 +193,7 @@ pub fn find(lines: &Lines, sheet: &Sheet) -> Result<Found, Refused> {
     } else {
         Margin::Narrow
     };
-    let mut claim = Claim::among(factor(&decided.taken), others, margin);
+    let mut claim = Claim::among(Slice::Settle, factor(&decided.taken), others, margin);
     for doubt in &decided.doubts {
         claim.doubt(Slice::Settle, *doubt);
     }

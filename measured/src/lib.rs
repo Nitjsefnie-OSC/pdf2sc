@@ -18,10 +18,10 @@ mod stretch;
 mod terms;
 
 pub use both::{Read, Verdict, number, with_text};
-pub use find::{By, Doubt, Factor, Found, Refused, find};
+pub use find::{By, Doubt, Factor, Found, Refused, find, named};
 pub use neat::{plain, written};
 pub use paper::{FromFrame, PAPERS, Print, from_frame, print_kind, steps};
-pub use pdf2sc_sheet::{Claim, Margin, Slice, Unit};
+pub use pdf2sc_sheet::{Claim, Margin, Slice, Unit, What};
 pub use say::{Said, say};
 pub use sizes::Size;
 

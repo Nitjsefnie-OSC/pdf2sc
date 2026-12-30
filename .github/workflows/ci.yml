@@ -98,7 +98,8 @@ jobs:
             plugin/target/reader.bin
           if-no-files-found: error
           retention-days: 30
-  # What the packed file does, in two jobs of about the same length (#328): `plugin`, and `roundtrip` with the round trips of whole parts.
+  # What the packed file does, in two jobs of about the same length (#328): `roundtrip` has the many parts that go through the page
+  # and the plugin, `plugin` the rest. The times of the steps in a run say which one a new step goes to.
   plugin:
     needs: pack
     runs-on: ubuntu-latest

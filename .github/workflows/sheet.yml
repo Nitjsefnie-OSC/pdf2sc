@@ -1,0 +1,20 @@
+# The list that says which file of today is in which slice (#301), and the script that gathers one file for each change.
+# The crate `sheet` is a member of the workspace since the reader uses it: the job `rust` of ci.yml builds and tests it.
+# No required check: it starts only for a change of these files.
+name: Sheet
+on:
+  push:
+    branches: [main]
+    paths: ["slices/**", "scripts/*one_slice.py", "scripts/*gather.py", ".github/workflows/sheet.yml"]
+  pull_request:
+    paths: ["slices/**", "scripts/*one_slice.py", "scripts/*gather.py", ".github/workflows/sheet.yml"]
+permissions: {contents: read}
+jobs:
+  sheet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: python3 scripts/test_one_slice.py
+      - run: python3 scripts/test_gather.py

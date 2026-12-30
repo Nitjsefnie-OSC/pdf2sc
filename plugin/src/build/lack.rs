@@ -5,15 +5,15 @@
 
 use super::about::{About, Run, SAME, at_round, can_be_about, ends, is_about, middle};
 use super::alike::in_two_widths;
-use super::counts::counts;
+use super::counts::is_counted;
 use super::diameters::from_edge_to_edge;
 use super::from_lines::{length, round};
 use super::given::{Sizes, Turn};
 use super::page::{Arc, P, View, circle, dist, near};
 use super::places::Solver;
 use super::sides::{page_at, place_on, runs};
-use super::sure_scale::{Scale, scale_of};
-use super::true_scale::{is_against, is_no_scale, mm_per_point};
+use super::sure_scale::{Scale, scale_with, stated};
+use super::true_scale::{against, mm_per_point};
 use super::unplaced::own;
 use super::{Given, Stop};
 use crate::assume::AS_DRAWN;
@@ -170,16 +170,6 @@ impl Stop {
 }
 
 impl Sheet<'_> {
-    /// A text that forbids to go by the lines, wherever it stands.
-    fn against(&self) -> Option<&String> {
-        let sizes = self.file.dimensions.iter();
-        let texts = sizes.flat_map(|d| d.text.iter().chain(d.words.iter()));
-        let scale = &self.file.drawing.title_block.scale;
-        let mut all = texts.chain(&self.file.texts);
-        let field = || scale.as_ref().filter(|t| is_no_scale(t));
-        all.find(|t| is_against(t)).or_else(field)
-    }
-
     fn lack(&self, open: &Open) -> Result<Lack, String> {
         if let Open::Rounds { view, size, .. } = *open
             && self.in_two_widths(&self.views[view], size)
@@ -192,7 +182,7 @@ impl Sheet<'_> {
         if self.unread.is_none() {
             return Err("the file lacks the notes".into());
         }
-        if let Some(text) = self.against() {
+        if let Some(text) = against(self.file) {
             return Err(format!("on the drawing stands \"{}\"", short(text, 40)));
         }
         let view = match open {
@@ -210,7 +200,7 @@ impl Sheet<'_> {
         }
         // What can be taken, and what a size that is not known has to be about to speak against it.
         let (about, found) = match *open {
-            Open::Rounds { size, .. } if self.counted(size) => {
+            Open::Rounds { size, .. } if is_counted(self.file, size) => {
                 return Err(format!("beside {{{size}}} stands how often it is there"));
             }
             Open::Rounds {
@@ -261,7 +251,7 @@ impl Sheet<'_> {
             from_edge_to_edge(self.views, at, &self.sizes)
         });
         let sizes: Vec<&Given> = self.sizes.iter().copied().chain(&across).collect();
-        scale_of(&self.views[view], &sizes)
+        scale_with(&self.views[view], &sizes, stated(self.file))
     }
 
     /// The axis of this place in each view that shows it: depth runs up and down in one view, and from left to right in another.
@@ -301,16 +291,6 @@ impl Sheet<'_> {
         let its = self.sizes.iter().find(|s| s.size == size);
         let arc = its.and_then(|s| own(v, s));
         arc.is_some_and(|a| in_two_widths(v, a))
-    }
-
-    /// Whether the drawing says for how many a size is, also when that is for one.
-    fn counted(&self, size: usize) -> bool {
-        if self.file.counted.contains(&size) {
-            return true;
-        }
-        let d = &self.file.dimensions[size];
-        let mut said = d.text.iter().chain(d.words.iter());
-        said.any(|t| !counts(t).is_empty())
     }
 
     /// The hole that is drawn in the middle of its view, both ways, when the missing place is its own.

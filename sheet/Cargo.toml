@@ -1,0 +1,11 @@
+[package]
+name = "pdf2sc-sheet"
+description = "The types that go from slice to slice on the way from a drawing to a part, and the claim that carries each doubt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# No dependency, and none is wanted: every slice depends on this crate.

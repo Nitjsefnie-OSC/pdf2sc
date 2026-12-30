@@ -35,7 +35,9 @@ fn a_centre_line_and_a_round_as_wide_make_a_diameter() {
     let all = view(&(centre(130.0, 100.0, 220.0) + &round(130.0, 85.0 - 25.0, 30.0)));
     let size = one(&all, "\u{d8}30");
     assert_eq!((size.kind, size.value), (Kind::Diameter, Some(30.0)));
-    assert!(size.sure(), "{:?}", size.doubts);
+    // No sign stands there: it is marked, as each guess is.
+    assert_eq!(size.doubts, [Doubt::LengthOrDiameter]);
+    assert!(size.others.is_empty(), "{:?}", size.others);
     assert!(!size.points.is_empty());
     let said = size.told.join(" ");
     assert!(said.contains("a round just as wide"), "{said}");

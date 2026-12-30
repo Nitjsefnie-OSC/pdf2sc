@@ -86,7 +86,7 @@ export const textOf = (r) => [r.text, ...(r.limits ?? []), ...(r.pair?.slice(1) 
 
 // The numbers, words and signs of a text; not its spaces, brackets, points and the signs of a tolerance, X, Ø, □ and
 // a counterbore, which are said by its kind or in words.
-const pieces = (text) => (tidy(readable(text)).toUpperCase().match(/\d*[.,]?\d+|\p{L}+|[^\s\p{L}\d.,;:()[\]+±\-/\u2044×]/gu) ?? []).filter((t) => !/^[XØ⌴⌵□]$/.test(t)).map((t) => (/\d/.test(t) ? String(Number(t.replace(",", "."))) : t));
+const pieces = (text) => (tidy(readable(text)).toUpperCase().match(/\d*[.,]?\d+|(?<=\d ?)X(?=S?[RØ])|\p{L}+|[^\s\p{L}\d.,;:()[\]+±\-/\u2044×]/gu) ?? []).filter((t) => !/^[XØ⌴⌵□]$/.test(t)).map((t) => (/\d/.test(t) ? String(Number(t.replace(",", "."))) : t));
 // What its kind, its count and its unit say without the words: Ø for DIA, 4 x for 4 HOLES.
 const SAID = /^(?:DIA|RAD|S?R|SØ?|REF|DEG|MM|IN|INCH|"|°|HOLES?|PLACES?|PLCS?)$/;
 

@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::drawn::sizes_of;
+use common::drawn::{length, one, sizes_of};
 use common::{text, with};
 use pdf2sc_reader::sizes::{Doubt, Sizes, Unit};
 
@@ -137,4 +137,49 @@ fn no_size_loses_its_number_to_the_other_unit() {
         "{all:#?}"
     );
     assert!(all.sizes.iter().all(|s| s.value.is_some()), "{all:#?}");
+}
+
+/// 4.5 in is 114.3 mm. One wrong digit of a number with few of them was near enough before, and nobody was told.
+#[test]
+fn a_wrong_digit_is_said_with_both_numbers_and_the_difference() {
+    let two =
+        length("4.5 [115.3]", 60.0, 340.0, 200.0) + &length("2.25 [57.2]", 340.0, 340.0, 100.0);
+    let in_brackets = sizes_of(&with(
+        &(two + &text("ALL DIMENSIONS IN INCHES", 60.0, 60.0)),
+    ));
+    let [_, b, c] = INCH;
+    let above = sheet([["2.0\"", "51.8 mm"], b, c]);
+    for (all, own, other) in [(in_brackets, "4.5", "[115.3]"), (above, "2.0\"", "51.8 mm")] {
+        let size = common::drawn::one(&all, own);
+        let said: Vec<String> = size.doubts.iter().map(ToString::to_string).collect();
+        let said = said.join(" ");
+        assert!(said.contains(own) && said.contains(other), "{said}");
+        assert!(said.contains("they are 1 mm apart"), "{said}");
+        let others = all.sizes.iter().filter(|s| s.text != own);
+        assert!(
+            others.clone().count() > 0 && others.clone().all(|s| s.sure()),
+            "{all:#?}"
+        );
+    }
+}
+
+/// The second unit in brackets with its own tolerance, in one row. The row is long, and stood in the list of the notes (#301).
+#[test]
+fn a_tolerance_in_the_brackets_is_compared() {
+    let words = text("ALL DIMENSIONS IN MM", 60.0, 60.0);
+    let read = |said: &str| sizes_of(&with(&(length(said, 60.0, 200.0, 60.0) + &words)));
+    let all = read("45 \\2610.1 [1.772 \\261.004]");
+    let size = one(&all, "45");
+    assert!(size.doubts.is_empty(), "{size:?}");
+    assert!(size.tolerance.is_some_and(|t| t.upper == 0.1), "{size:?}");
+    assert!(
+        size.told.iter().any(|t| t.contains("1.772 ±.004")),
+        "{size:?}"
+    );
+    for other in ["[1.772 \\261.010]", "[1.872 \\261.004]"] {
+        let all = read(&format!("45 \\2610.1 {other}"));
+        let doubts = &one(&all, "45").doubts;
+        let differs = |d: &Doubt| matches!(d, Doubt::NotTheSame { .. });
+        assert!(doubts.iter().any(differs), "{other}: {doubts:?}");
+    }
 }

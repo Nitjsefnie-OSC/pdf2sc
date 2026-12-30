@@ -9,7 +9,7 @@ const MAX: f64 = 1e6;
 /// Of a tolerance that is not 0.
 const LEAST: f64 = 1e-6;
 /// How an inch is divided on a drawing.
-const PARTS: [u64; 7] = [2, 4, 8, 16, 32, 64, 128];
+pub const PARTS: [u64; 7] = [2, 4, 8, 16, 32, 64, 128];
 const NUMBER: &str = r"(?:\d+ )?\d+ ?[/⁄] ?\d+|\d+[.,]?\d*|[.,]\d+";
 
 /// The two limits, as what is added to the size.
@@ -90,7 +90,7 @@ fn number(s: &str) -> Result<f64, String> {
 }
 
 /// Minutes and seconds only behind the degrees: 30' alone is not cut into 3 degrees and 0 minutes.
-fn degrees(s: &str) -> Result<f64, String> {
+pub fn degrees(s: &str) -> Result<f64, String> {
     let wrong = || format!("{s} is no angle that can be read.");
     let m = ANGLE.find(s).ok_or_else(wrong)?;
     let part = |i: usize| m.group(i).map_or(Ok(0.0), |x| decimal(&x));

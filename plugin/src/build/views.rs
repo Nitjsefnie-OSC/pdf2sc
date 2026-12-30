@@ -2,16 +2,16 @@
 //! picture of the part, seen aslant, is left out by itself. What is left out is named, with its sizes.
 //! Provenance: original code; plane geometry.
 
-use super::chamfer_note::note;
+use super::by_kind::groups;
 use super::drawn_holes::with_holes;
 use super::frame::{place, without_frame};
-use super::given::{Turn, groups};
+use super::given::Turn;
+pub use super::given::marks;
 use super::heaps::{Heap, heaps, line_up, numbered};
-use super::one_width;
-use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines};
-use super::scale::on_part;
+use super::one_width::{self, Widths};
+use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines, way_of};
 use super::{Given, Res, Stop, stop};
-use crate::file::{About, Dimension, File, Kind};
+use crate::file::{File, Kind};
 use std::collections::BTreeSet;
 
 pub const NO_LINE_UP: &str = "views that do not line up with one front view";
@@ -19,6 +19,9 @@ pub const SMALL_SHAPE: &str = "a small shape that lines up with no view";
 pub const NOT_THERE: &str = "a view that is not on the sheet";
 pub const NO_PROJECTION: &str = "the sheet does not name its projection";
 pub const EITHER: &str = "a size that may belong to a view of the part or to another one";
+
+/// How the text about the views begins that the person, or a way to read the sheet (readings.rs), left out.
+pub const NOT_CHOSEN: &str = "what you did not choose: ";
 
 /// Points: the middle lines of a view go so far beyond it.
 const BEYOND: f64 = 25.0;
@@ -38,24 +41,14 @@ pub struct Chosen {
     pub by_person: bool,
     pub(super) shapes: Vec<Heap>,
     pub(super) page: [f64; 4],
+    /// Which other way to read a turned part is tried (turned_reading.rs).
+    pub(super) reading: Option<usize>,
     /// The width of a line does not say what is an edge (one_width.rs).
-    pub(super) one_width: bool,
-}
-
-/// Where the sizes and the notes about threads are marked, before it is asked whether they can be used.
-pub fn marks(file: &File, turn: &Turn) -> Vec<Given> {
-    let says =
-        |d: &Dimension| d.kind != Kind::Note || d.about == Some(About::Thread) || note(d).is_some();
-    let all = file.dimensions.iter().enumerate();
-    let one = |(size, d): (usize, &Dimension)| Given {
-        points: d.points.iter().map(|p| turn.at(*p)).collect(),
-        ..Given::new(size, d.kind)
-    };
-    all.filter(|(_, d)| says(d)).map(one).collect()
+    pub(super) widths: Widths,
 }
 
 /// Whether two views may be of one part. A round end lies on the middle of its part, however small it is.
-fn belong(a: &Heap, b: &Heap) -> bool {
+pub(super) fn belong(a: &Heap, b: &Heap) -> bool {
     let (p, q) = (&a.bounds, &b.bounds);
     let middle = |k: usize| near(p[k] + p[k + 2], q[k] + q[k + 2], 2.0);
     let beside = |k: usize| p[k + 2] < q[k] || q[k + 2] < p[k];
@@ -127,7 +120,7 @@ pub(super) fn gap(a: &[f64; 4], b: &[f64; 4]) -> f64 {
 pub fn at_places(s: &Given, shape: &Heap) -> bool {
     match s.points.as_slice() {
         &[p, q] => {
-            let k = usize::from(!near(p[1], q[1], 0.05));
+            let k = way_of(p, q);
             let mut spots: Vec<P> = shape.lines.iter().flat_map(|l| [l.0, l.1]).collect();
             for c in &shape.arcs {
                 spots.push(c.centre);
@@ -205,8 +198,15 @@ impl Chosen {
         let mut groups = groups(d, turn);
         let page = bounds(&[[0.0, 0.0], turn.at([d.page.width, d.page.height])]);
         let sizes = marks(file, turn);
+        if file.by_color {
+            one_width::loosen(&mut groups);
+        }
         // A picture has the outline alone, and its sizes stand at the edges themselves.
-        let one_width = !d.is_picture() && one_width::split(&mut groups, &sizes, page);
+        let widths = if d.is_picture() {
+            Widths::Differ
+        } else {
+            one_width::split(&mut groups, &sizes, page)
+        };
         with_holes(&mut groups, &sizes, page);
         super::letters::without_letters(&mut groups, &sizes);
         let shapes = shapes(&groups, &sizes, page);
@@ -218,15 +218,18 @@ impl Chosen {
             by_person: !file.picked.is_empty() || file.plate.is_some(),
             shapes,
             page,
-            one_width,
+            reading: None,
+            widths,
         };
-        if let Some(at) = file.plate {
-            out.plate(file, &sizes, turn.at(at))?;
+        let made = if let Some(at) = file.plate {
+            out.plate(file, &sizes, turn.at(at))
         } else if out.by_person {
-            out.pick(file, &sizes)?;
+            out.pick(file, &sizes)
         } else {
             out.no_views(file, &sizes);
-        }
+            Ok(())
+        };
+        made.map_err(|why| out.not_looked(why))?;
         Ok(out)
     }
 
@@ -289,8 +292,8 @@ impl Chosen {
                     names(&others)
                 )
             };
-            let text = format!("what you did not choose: {}{its}", views.join(", "));
-            self.told.push(on_part(&text, &file.drawing));
+            let text = format!("{NOT_CHOSEN}{}{its}", views.join(", "));
+            self.told.push(text);
         }
         self.no_place(&nowhere);
         self.leave(&gone);

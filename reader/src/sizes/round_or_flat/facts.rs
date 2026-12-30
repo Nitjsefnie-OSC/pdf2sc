@@ -198,7 +198,7 @@ pub fn facts_of(s: &Sheet, b: &Body) -> Facts {
     out
 }
 
-/// A round between the two extension lines of a dimension, which begin at it: the number is its diameter.
+/// A round between the two extension lines of a dimension, which begin at it: the number can be its diameter.
 pub fn round_between(s: &Sheet, u: Part, reach: Part) -> bool {
     let (middle, long) = ((u[0] + u[1]) / 2.0, u[1] - u[0]);
     s.circles.iter().any(|c| {

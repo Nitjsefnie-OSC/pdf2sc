@@ -4,26 +4,14 @@
 // Usage: node web/tests/flats.mjs <built page>
 
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { pages } from "./files.mjs";
+import { oldReader, pageReader } from "./pdf.mjs";
 
-const load = (name) => import(pathToFileURL(resolve(process.argv[2], name)).href);
-const warn = console.warn;
-console.warn = () => {}; // pdf.js misses the canvas of a browser, which reading does not need
-const pdfjs = await load("pdf.min.mjs");
-console.warn = warn;
-pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(resolve(process.argv[2], "pdf.worker.min.mjs")).href;
-const [{ content }, { readPage }] = [await load("content.js"), await load("read.js")];
+const readOld = await oldReader(process.argv[2]);
+const readPdf = await pageReader(process.argv[2]);
 
-const PAGE = { width: 600, height: 400 };
-async function look(body) {
-  const file = pages(1, Buffer.from(`0.5 w\n${body}`, "latin1"), { resources: "/Font << /F1 4 0 R >>", more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"] });
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(file), verbosity: 0 }).promise;
-  const got = await content(await doc.getPage(1), pdfjs.OPS, await doc.getOptionalContentConfig());
-  await doc.loadingTask.destroy();
-  return got;
-}
+const file = (body) => pages(1, Buffer.from(`0.5 w\n${body}`, "latin1"), { resources: "/Font << /F1 4 0 R >>", more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"] });
+const look = async (body) => (await readOld(file(body))).found;
 const text = (t, x, y) => `BT /F1 10 Tf 1 0 0 1 ${x} ${y} Tm (${t}) Tj ET\n`;
 const line = (a, b, c, d) => `${a} ${b} m ${c} ${d} l S\n`;
 const HEADS = {
@@ -84,12 +72,19 @@ for (let i = 0; i < 40; i += 1) {
   const long = await look(ring(at[0], 150, 5, 4.4, 24));
   assert.ok(!long.arcs.some((a) => a.sweep > 2 * Math.PI - 0.02), `longer than wide, ${i}`);
 }
+// More than half of such a ring, as around a thread, is one arc, with the same rings as in reader/tests/rounds.rs.
+const open = (x, y, r, sweep, n) => `${Array.from({ length: n + 1 }, (_, i) => 0.4 + (sweep * i) / n).map((t, i) => `${grid(x + r * Math.cos(t))} ${grid(y + r * Math.sin(t))} ${i ? "l" : "m"}`).join(" ")} S\n`;
+for (let i = 0; i < 40; i += 1) for (const [r, share, n] of [[3.54, 0.75, 18], [4.26, 0.75, 18], [5.66, 0.75, 18], [3.54, 0.6, 30]]) {
+  const [got, what] = [await look(open(200 + 0.017 * i, 150 + 0.031 * i, r, share * 2 * Math.PI, n)), `${share} of a ring of ${r} on a grid, ${n} strokes, ${i}`];
+  assert.deepEqual([got.arcs.length, got.lines.length], [1, 0], what);
+  assert.ok(Math.abs(got.arcs[0].radius - r) < 0.08 && Math.abs(sweep(got) - share * 2 * Math.PI) < 0.1, what);
+}
 
 // The .125 from the flat to where the round would be, with its arrows from outside, one of them right at the flat.
 const FLATTED = CX + 0.875 * R;
 for (const [name, head] of Object.entries(HEADS)) for (const digits of [4, 1]) {
   const size = head(FLATTED, CY, 1) + line(FLATTED - 30, CY, FLATTED, CY) + head(CX + R, CY, -1) + line(CX + R, CY, CX + R + 28, CY) + line(CX + R, CY - 20, CX + R, CY + 20) + text(".125", CX + R + 31, CY - 3.5);
-  const got = readPage(await look(SHEET + round(40, [0], { digits }) + size), PAGE);
+  const got = await readPdf(file(SHEET + round(40, [0], { digits }) + size));
   const s = got.sizes.find((o) => o.value === 0.125);
   assert.deepEqual([s.kind, s.points.length, s.fits], ["length", 2, true], `a length at a flat, ${name} arrows, ${digits} digits`);
 }

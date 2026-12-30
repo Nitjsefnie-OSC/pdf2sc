@@ -10,12 +10,11 @@ mod rows;
 mod words;
 
 use super::arrows::Arrows;
-use super::assign::Got;
 use super::doubt::{Doubt, Word};
 use super::finish::points_of;
 use super::geometry::{Area, box_of, dot, grown, holds};
 use super::ground::Ground;
-use super::join::{Drawn, Item, Place};
+use super::join::{Drawn, Place};
 use super::leaders::leaders_of;
 use super::reading::About;
 use super::run::Run;
@@ -27,7 +26,7 @@ use rows::Rows;
 use std::collections::HashSet;
 use words::{is_not_round, words_of};
 
-/// So many points make a diameter without a question.
+/// So many points make a diameter. It still says that its sign is missing.
 const SURE: u32 = 3;
 /// Different ways of the dimension lines on a page. More are asked about: such a page has slanted views all over.
 const WAYS: usize = 12;
@@ -160,11 +159,10 @@ fn place_at(pair: usize) -> Place {
     }
 }
 
-/// Looks at each length once more. The sizes are those of the items, in their order, and `got` has the place of each item.
+/// Looks at each length once more. `pairs`: the dimension at each size, in their order.
 pub fn round_or_flat(
     sizes: &mut [Size],
-    items: &[Item],
-    got: &[Option<Got>],
+    pairs: &[Option<usize>],
     (ground, drawn, runs, notes): (&Ground, &Drawn, &[Run], &[Note]),
 ) {
     let page = &Around {
@@ -173,13 +171,9 @@ pub fn round_or_flat(
         runs,
         notes,
     };
-    let pairs: Vec<Option<usize>> = (items.iter().zip(got))
-        .filter(|(item, _)| item.main.is_size())
-        .map(|(_, got)| got.as_ref()?.place.pair)
-        .collect();
     let any = sizes
         .iter()
-        .zip(&pairs)
+        .zip(pairs)
         .any(|(s, p)| p.is_some() && is_open(s));
     if !any {
         return;
@@ -236,7 +230,8 @@ pub fn round_or_flat(
             facts.push(body.map(|b| facts_of(&sheet, b)));
             let (u, v) = ends_of(rows, &drawn.pairs[pair]);
             if is_open(&sizes[i]) && body.is_none() && round_between(&sheet, u, reach(rows, u, v)) {
-                make_round(&mut sizes[i], pair, page, None);
+                // Whether the round has no other size, only the builder knows: it takes the length for it then, and says so.
+                ask(&mut sizes[i]);
             }
         }
         // A step that has its sign speaks for its neighbours, and so does one that a round in line with it shows to be a diameter.
@@ -260,7 +255,7 @@ pub fn round_or_flat(
             match facts.verdict(body) {
                 Verdict::Length => {}
                 Verdict::Ask => ask(&mut sizes[i]),
-                Verdict::Diameter => make_round(&mut sizes[i], pair, page, Some(facts.said())),
+                Verdict::Diameter => make_round(&mut sizes[i], pair, page, facts.said()),
             }
         }
     }
@@ -271,8 +266,8 @@ fn ask(size: &mut Size) {
     size.doubts.push(Doubt::LengthOrDiameter);
 }
 
-/// `why`: what makes it sure. None: the round is there, and the missing sign is asked about as at a leader.
-fn make_round(size: &mut Size, pair: usize, page: &Around, why: Option<String>) {
+/// `why`: the facts that say so. Its sign is missing all the same, so it has the question too.
+fn make_round(size: &mut Size, pair: usize, page: &Around, why: String) {
     let points = points_of(Kind::Diameter, &place_at(pair), page.drawn, page.ground);
     if points.is_empty() {
         // Not all of it is on the page.
@@ -282,8 +277,6 @@ fn make_round(size: &mut Size, pair: usize, page: &Around, why: Option<String>) 
     size.kind = Kind::Diameter;
     size.points = points;
     size.text.insert(0, '\u{d8}');
-    match why {
-        Some(why) => size.told.push(why),
-        None => size.doubts.push(Doubt::NoSign),
-    }
+    size.told.push(why);
+    size.doubts.push(Doubt::LengthOrDiameter);
 }

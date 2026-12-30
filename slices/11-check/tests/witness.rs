@@ -120,7 +120,15 @@ fn no_broken_part_passes_without_a_mark() {
                 &broken.given.part.made(&broken.given.values()),
                 near,
             );
-            let state = check(&broken.given, &Fine::default()).state();
+            let verdict = check(&broken.given, &Fine::default());
+            let state = verdict.state();
+            // And where one size was made wrong, no other size says that it is right.
+            assert_eq!(
+                broken.size.and_then(|size| verdict.others_say(size)),
+                None,
+                "{part}: {}",
+                broken.about
+            );
             assert!(
                 right || state != State::Fits,
                 "{part}: {} | {}",

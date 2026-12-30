@@ -14,9 +14,9 @@ The check of [#301](https://github.com/mkinney/pdf2sc/issues/301): [#319](https:
 | Does a size fix each number of the part? | "No size on the sheet says where the hole of 0.406 is from front to back. It was taken as drawn: check it." |
 | When a size is moved a little, does its own measure move, and nothing else? | "The size Ø1.250 changes nothing of the part: it may belong to another place." |
 | Is each number as long as its line, as far as the sheet is exact? | "The size 24 does not fit its line, which is 26 long: check the number." |
-| Has each number a second witness, its line or other sizes? | "Nothing but its number says the size 3.000: no line of the sheet shows it to scale. Compare it with the sheet." |
+| Has each number a second witness, its line or *other* sizes that can tell it from the next number? | "Nothing but its number says the size 3.000: no line of the sheet shows it to scale. Compare it with the sheet." |
 
-It repairs nothing. `seam::close` closes a doubt about a size with the right of `Slice::Check` and a reason, and only where the size has a second witness and nothing is marked; every other doubt goes on. That witness speaks for the number alone, so it closes no doubt of another kind: that a thread is left-hand, that a page was not read, that a part is folded or a tube.
+It repairs nothing. `seam::close` closes a doubt about a size with the right of `Slice::Check` and a reason, and only where the size has a second witness and nothing is marked; every other doubt goes on. A witness is another size: an equation that follows from the size alone (the circle through counterbored holes, which are two rounds with one middle) is none. And it speaks for a number only where it fits that number better than the next one, closer than half of one last digit: 14 and 26 say 40, and they do not say 41, though whole mm may be rounded and nobody is asked. One last digit of 3/8 is an eighth. That witness speaks for the number alone, so it closes no doubt of another kind: that a thread is left-hand, that a page was not read, that a part is folded or a tube.
 
 ## The files
 
@@ -28,7 +28,7 @@ It repairs nothing. `seam::close` closes a doubt about a size with the right of 
 | `model.rs`, `ties.rs`, `count.rs`, `exact.rs` | What the sizes fix, what a moved size moves, and each number against its line. |
 | `check.rs`, `verdict.rs`, `seam.rs` | All of it together, the sentences, and the doubts. |
 | `given.rs`, `told.rs` | What the check is given, and the file of a case. |
-| `trial.rs`, `damage.rs`, `same.rs`, `tally.rs` | Parts and input broken on purpose, and the table: to measure the check. |
+| `trial.rs`, `damage.rs`, `ring.rs`, `same.rs`, `tally.rs` | Parts and input broken on purpose, and the table: to measure the check. |
 | `tools/truth.py` | Writes the true input of each made-up sheet (`tests/sheets`) as a case. Python: it shares no code with the check. |
 | `before/` | A package of its own: what main does today with the same input. |
 
@@ -39,7 +39,7 @@ The slice alone. Its input is the true answer of all slices before it, taken fro
 ```sh
 python3 -I slices/11-check/tools/truth.py --sheets tests/sheets --out target/check-cases --seeds 3
 cd slices/11-check
-cargo run --release --example measure -- ../../target/check-cases            # the table; ends with 1 when a part is wrong without a mark
+cargo run --release --example measure -- ../../target/check-cases            # the table; ends with 1 when a part is wrong without a mark, or a wrong number has a witness
 cargo run --release --example measure -- ../../target/check-cases --scan     # each stroke and place up to 0.4 points beside
 cargo run --release --example say -- ../../target/check-cases                # what the check says to each sheet
 cargo run --release --manifest-path before/Cargo.toml -- ../../target/check-cases   # main's comparison, the same cases
@@ -64,7 +64,7 @@ In the last row "asked" is a question or a mark: 27 get a question, 129 the part
 
 The 30 that are right and marked: 21 sheets with a broken view, where the length that is broken has no line that is as long, and no other size says it; and 9 sheets whose sizes are drawn with the pen of the edges, where a line of a size runs through a view. Both marks are meant.
 
-**The check as a detector: one fault in each, 79 305 sheets**
+**The check as a detector: one fault in each, 90 434 sheets, and 924 that say a length twice**
 
 | after | cases | right | right, marked | right, asked | wrong, asked | wrong, marked | WRONG WITHOUT A MARK |
 |---|---|---|---|---|---|---|---|
@@ -72,11 +72,22 @@ The 30 that are right and marked: 21 sheets with a broken view, where the length
 | a body missing | 2931 | 0 | 0 | 0 | 2907 | 24 | 0 |
 | a wrong depth | 3492 | 604 | 1313 | 0 | 1523 | 52 | 0 |
 | mirrored | 2637 | 976 | 293 | 0 | 1368 | 0 | 0 |
-| one size wrong | 42246 | 0 | 0 | 0 | 34827 | 7419 | 0 |
+| one size wrong | 42337 | 0 | 0 | 0 | 34918 | 7419 | 0 |
 | one size missing | 7140 | 0 | 7137 | 3 | 0 | 0 | 0 |
 | a view too many | 1374 | 309 | 11 | 1054 | 0 | 0 | 0 |
 | a size that drives nothing | 7140 | 0 | 7140 | 0 | 0 | 0 | 0 |
 | two equal sizes at each other's place | 285 | 0 | 285 | 0 | 0 | 0 | 0 |
+| three sizes that say one thing (no fault) | 924 | 909 | 15 | 0 | 0 | 0 | 0 |
+| one of those three is wrong | 11038 | 0 | 1926 | 1770 | 6486 | 856 | 0 |
+
+**Each size, not only each sheet.** A sheet can have a mark at one size while another is taken for proved. So `measure` also asks of each size that was made wrong whether other sizes speak for the wrong number; one is enough to fail. It also asks whether there is a question, or a mark at that size itself: as drawn it is so for all 53 375. As after a scan 10 of them have a mark only elsewhere on the sheet: there the places happen to lie so that the line fits the wrong number. No doubt about these is closed, and `measure` prints them. No made-up sheet says a length twice, so there no size has a witness but its line. `ring.rs` adds the size that is missing for it: between the far ends of two sizes that begin at one place.
+
+| | sizes | have a second witness, before the repair of #341 | after |
+|---|---|---|---|
+| right, and two others say it too | 2772 | 2772 | 2772 |
+| made wrong | 53375 | 2782 | **0** |
+| as after a scan: right, and two others say it too | 2772 | 2772 | 2772 |
+| as after a scan: made wrong | 53375 | 2816 | **0** |
 
 "One size wrong", "one size missing" and "a view too many" are the damaged input: the check asks or marks each. "Right" in a row of faults: the fault left the part as it was (a wrong depth inside of a wider hole, a mirror image that is the same, a view twice that looks the same from the other side). A size that is one of its last digit off moves a line by less than the sheet can show: there the number, and not the line, is the witness (the part must go by each size exactly), and where a number has no second witness it is marked. The 24 with a body missing that are marked and not asked are on sheets of one pen: there a line that the part lacks can be a line of a size.
 
@@ -86,19 +97,19 @@ The 30 that are right and marked: 21 sheets with a broken view, where the length
 | a body missing | 2931 | 0 | 0 | 2931 | 0 |
 | a wrong depth | 3492 | 1569 | 348 | 1412 | 163 |
 | mirrored | 2637 | 1087 | 182 | 1368 | 0 |
-| one size wrong | 41110 | 0 | 0 | 35214 | 5896 |
+| one size wrong | 41213 | 0 | 0 | 35317 | 5896 |
 | one size missing | 7140 | 5993 | 1147 | 0 | 0 |
 | a view too many | 687 | 273 | 414 | 0 | 0 |
 | a size that drives nothing | 7140 | 5996 | 1144 | 0 | 0 |
 | two equal sizes at each other's place | 285 | 235 | 50 | 0 | 0 |
 
-Before, 7643 of 77 482 broken sheets are wrong without a mark, and 117 of the sheets that must ask; after, none of 79 305 and none of those.
+Before, 7643 of 77 585 broken sheets are wrong without a mark, and 117 of the sheets that must ask; after, none of 90 434 and none of those. (The table of before is without the sheets that say a length twice.)
 
-**What "before" is, and is not.** It is main's rule of comparing a built part with the sheet, `plugin/src/build/look.rs`, given the same sheets and the same broken parts. It has two answers and no mark. It is not all of main: the projector of this slice stands in for SolidCraft's drawing; main's rule is not told the centre lines, the threads and which view is the side view of a turned part, because the true input has no word for them, and some of the 138 right sheets that it refuses are refused for that; other parts of main, which are not measured here, catch some sizes that contradict, and a size that is missing or cannot be read is asked about before anything is built. 1823 cases are not counted before: the projector cannot draw their part, or a view of them has no outline, so main's form of them could not be made. Where main has no mark, "a size missing" counts as right for it: the part is right, and nobody is told that a size was taken as drawn.
+**What "before" is, and is not.** It is main's rule of comparing a built part with the sheet, `plugin/src/build/look.rs`, given the same sheets and the same broken parts. It has two answers and no mark. It is not all of main: the projector of this slice stands in for SolidCraft's drawing; main's rule is not told the centre lines, the threads and which view is the side view of a turned part, because the true input has no word for them, and some of the 138 right sheets that it refuses are refused for that; other parts of main, which are not measured here, catch some sizes that contradict, and a size that is missing or cannot be read is asked about before anything is built. 1811 cases are not counted before: the projector cannot draw their part, or a view of them has no outline, so main's form of them could not be made. Where main has no mark, "a size missing" counts as right for it: the part is right, and nobody is told that a size was taken as drawn.
 
-**As after a scan** (each end of a stroke and each place up to 0.4 points beside, lines compared to 1.5 points): of 879 right sheets 253 fit, 590 are marked and 36 are asked without need; of the 79 305 broken ones none is wrong without a mark. The marks say that the drawing is too coarse to show a last digit, which is true of a scan; most of the 36 are told of a hidden line that differs. So the check is safe on a scan and not yet quiet on one.
+**As after a scan** (each end of a stroke and each place up to 0.4 points beside, lines compared to 1.5 points): of 879 right sheets 252 fit, 591 are marked and 36 are asked without need; of the 90 434 broken ones none is wrong without a mark. The marks say that the drawing is too coarse to show a last digit, which is true of a scan; most of the 36 are told of a hidden line that differs. So the check is safe on a scan and not yet quiet on one.
 
-**What the input leaves out.** A sheet that looks drawn by hand has its lines as they were meant, each one stroke, and not as the pen ran: short pieces, ends that miss a corner. On a sheet with a size that nobody can read, the tool takes one number away by the seed; the size that is blotted on the picture of that sheet can be another one. The workflow `check-slice.yml` runs all of this with 2 seeds as the gate of the slice, tidy and as after a scan.
+**What the input leaves out.** A sheet that looks drawn by hand has its lines as they were meant, each one stroke, and not as the pen ran: short pieces, ends that miss a corner. On a sheet with a size that nobody can read, the tool takes one number away by the seed; the size that is blotted on the picture of that sheet can be another one. The workflow `check-slice.yml` runs all of this with the same 3 seeds as the gate of the slice, for each pull request that touches it and for `main`: one job as drawn and one as after a scan, side by side. `measure` also ends with 1 when a case cannot be read or when there is none, and `truth.py` when a sheet cannot be made.
 
 `tests/charts` has no part, so it is no input of this slice.
 

@@ -1,5 +1,9 @@
 # Slice 11 of #301, the check (#319, #323): the crate slices/11-check, alone. Its gate: of all the parts that are broken on
-# purpose from the made-up sheets, none passes without a mark (the program `measure` ends with 1 when one does).
+# purpose from the made-up sheets, none passes without a mark, and no size that was made wrong has a witness (the program
+# `measure` ends with 1 when one does, when a case cannot be read and when there is none).
+# Each run, of a pull request and of main, covers the same: all made-up sheets with 3 seeds, each with all of its faults. The
+# job `check-slice` has the rules and the tests; the two jobs `measure` count side by side, one the sheets as they are drawn
+# and one as after a scan, and `measure` shares the sheets out over all cores.
 # The crate is a workspace of its own until it has its first user. Then its steps go into ci.yml, and this file goes.
 # No required check: it starts only for a change of these files.
 name: Check slice
@@ -13,7 +17,7 @@ permissions: {contents: read}
 jobs:
   check-slice:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
@@ -27,16 +31,42 @@ jobs:
         working-directory: slices/11-check
       - run: cargo test --locked
         working-directory: slices/11-check
-      - name: The true input of each made-up sheet
-        run: python3 -I slices/11-check/tools/truth.py --sheets tests/sheets --out target/check-cases --seeds 2
-      - name: No part that is broken on purpose passes without a mark
-        run: cargo run --locked --release --example measure -- ../../target/check-cases
-        working-directory: slices/11-check
-      - name: The same, each sheet as after a scan
-        run: cargo run --locked --release --example measure -- ../../target/check-cases --scan
-        working-directory: slices/11-check
       - name: What main's comparison does with the same input still builds
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
         working-directory: slices/11-check/before
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {sheets: as drawn, how: ""}
+          - {sheets: as after a scan, how: "--scan"}
+    name: measure (${{ matrix.sheets }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+      - name: The true input of each made-up sheet
+        run: python3 -I slices/11-check/tools/truth.py --sheets tests/sheets --out target/check-cases --seeds 3
+      - name: A folder without a case, or with a broken one, does not pass
+        run: |
+          mkdir -p ../../target/no-case ../../target/broken-case
+          echo "no case" > ../../target/broken-case/broken.case
+          cp ../../target/check-cases/washer-tidy-0.case ../../target/broken-case/
+          cargo build --locked --release --example measure
+          for folder in no-case broken-case; do
+            code=0
+            cargo run --locked --release --example measure -- ../../target/$folder || code=$?
+            test "$code" = 1
+          done
+        working-directory: slices/11-check
+      - name: No part that is broken on purpose passes without a mark
+        run: cargo run --locked --release --example measure -- ../../target/check-cases ${{ matrix.how }}
+        working-directory: slices/11-check

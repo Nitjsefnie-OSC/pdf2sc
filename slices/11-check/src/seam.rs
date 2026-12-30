@@ -16,14 +16,7 @@ pub fn proved(given: &Given, verdict: &Verdict, size: usize) -> Option<Reason> {
     if verdict.findings.iter().any(marked) {
         return None;
     }
-    let with = verdict.findings.iter().find_map(|f| match f {
-        Finding::Twice { size: s, with } if *s == size => Some(with.clone()),
-        Finding::Twice { size: s, with } if with.contains(&size) => {
-            let others = with.iter().filter(|&&o| o != size);
-            Some(others.chain([s]).copied().collect())
-        }
-        _ => None,
-    })?;
+    let with = verdict.others_say(size)?;
     let name = |i: &usize| {
         given
             .sizes
@@ -86,10 +79,16 @@ mod tests {
     fn a_doubt_is_closed_by_a_witness_or_handed_on() {
         let given = given();
         let verdict = Verdict {
-            findings: vec![Finding::Twice {
-                size: 0,
-                with: vec![1, 2],
-            }],
+            findings: vec![
+                Finding::Twice {
+                    size: 0,
+                    with: vec![1, 2],
+                },
+                Finding::Twice {
+                    size: 1,
+                    with: vec![0, 2],
+                },
+            ],
             exact: 0.0,
         };
         let mut claims = vec![
@@ -110,7 +109,7 @@ mod tests {
         // A mark at the size, or a question about the sheet: the doubt stays open.
         let marked = Verdict {
             findings: vec![
-                verdict.findings[0].clone(),
+                verdict.findings[1].clone(),
                 Finding::Off { size: 1, line: 9.0 },
             ],
             exact: 0.0,
@@ -120,15 +119,18 @@ mod tests {
             0
         );
         let asked = Verdict {
-            findings: vec![verdict.findings[0].clone(), Finding::Nowhere { view: 0 }],
+            findings: vec![verdict.findings[1].clone(), Finding::Nowhere { view: 0 }],
             exact: 0.0,
         };
         assert_eq!(
             close(&mut claims[1], &given, &asked, 1, |_| true, &mut closed),
             0
         );
-        // No witness for it: open too.
-        let alone = Verdict::default();
+        // No witness for it, though it is one for another size: open too.
+        let alone = Verdict {
+            findings: vec![verdict.findings[0].clone()],
+            exact: 0.0,
+        };
         assert_eq!(
             close(&mut claims[1], &given, &alone, 1, |_| true, &mut closed),
             0

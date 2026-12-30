@@ -18,6 +18,7 @@ pub mod meets;
 pub mod model;
 pub mod outline;
 pub mod part;
+pub mod ring;
 pub mod same;
 pub mod seam;
 pub mod solid;

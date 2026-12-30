@@ -36,6 +36,8 @@ pub fn wrong_sizes(given: &Given) -> Vec<Broken> {
                 kind: "one size wrong",
                 given: g,
                 about: format!("{}: {how}", size.words),
+                size: Some(i),
+                ring: Vec::new(),
             });
         }
     }
@@ -77,6 +79,8 @@ pub fn damaged(given: &Given) -> Vec<Broken> {
             kind: "one size missing",
             given: g,
             about: size.words.clone(),
+            size: None,
+            ring: Vec::new(),
         });
     }
     // The box around all strokes in the lower right of the page that are in no view: a title block, taken for a view.
@@ -116,6 +120,8 @@ pub fn damaged(given: &Given) -> Vec<Broken> {
             kind: "a view too many",
             given: g,
             about: "the title block as a view".to_string(),
+            size: None,
+            ring: Vec::new(),
         });
     }
     // A view of the sheet again, as if it showed the part from another side.
@@ -130,6 +136,8 @@ pub fn damaged(given: &Given) -> Vec<Broken> {
                 kind: "a view too many",
                 given: g,
                 about: "a view twice, from two sides".to_string(),
+                size: None,
+                ring: Vec::new(),
             });
         }
     }
@@ -159,6 +167,8 @@ pub fn latent(given: &Given) -> Vec<Broken> {
             kind: "a size that drives nothing",
             given: g,
             about: given.sizes[i].words.clone(),
+            size: None,
+            ring: Vec::new(),
         });
         for j in i + 1..given.sizes.len() {
             let alike = given.sizes[j].kind == given.sizes[i].kind
@@ -183,6 +193,8 @@ pub fn latent(given: &Given) -> Vec<Broken> {
                     kind: "two equal sizes at each other's place",
                     given: g,
                     about: format!("{} and {}", given.sizes[i].words, given.sizes[j].words),
+                    size: None,
+                    ring: Vec::new(),
                 });
             }
         }

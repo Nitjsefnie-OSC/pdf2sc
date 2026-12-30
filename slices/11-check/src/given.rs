@@ -31,7 +31,7 @@ pub struct Size {
     pub kind: Kind,
     /// In the unit of the sheet. None: a letter stands there and no number.
     pub value: Option<f64>,
-    /// One of the last digit as it is written: 0.001 for 0.375.
+    /// One of the last digit as it is written: 0.001 for 0.375, and an eighth for 3/8.
     pub step: f64,
     pub count: u32,
     /// The view that it is in, by its number.
@@ -64,13 +64,10 @@ impl Size {
             Shows::Round { middle, radius } => Place::Round { middle, radius },
             Shows::Angle { .. } => return None,
         };
-        let digits = reading.text.rsplit_once('.').map_or(0, |(_, d)| {
-            d.chars().take_while(char::is_ascii_digit).count()
-        });
         Some(Self {
             kind,
             value: reading.value,
-            step: 10f64.powi(-(digits as i32)),
+            step: last_digit(&reading.text),
             count: reading.count,
             view: span.view?,
             place,
@@ -78,6 +75,19 @@ impl Size {
             words: reading.text.clone(),
         })
     }
+}
+
+/// One of the last digit of a number as it is written: 0.001 for 0.375, 1 for 12, and an eighth for 1 3/8. Of a text with
+/// both, the finer one.
+fn last_digit(text: &str) -> f64 {
+    let digits = |s: &str| s.chars().take_while(char::is_ascii_digit).count();
+    let places = text.rsplit_once('.').map_or(0, |(_, d)| digits(d));
+    let part = text.split_once('/').and_then(|(over, under)| {
+        let whole = over.ends_with(|c: char| c.is_ascii_digit());
+        let n = under[..digits(under)].parse::<u32>().ok()?;
+        (whole && n > 0).then(|| 1.0 / f64::from(n))
+    });
+    10f64.powi(-(places as i32)).min(part.unwrap_or(1.0))
 }
 
 /// What a view does with the part.
@@ -174,5 +184,26 @@ impl Given {
     /// The values of the sizes, as the formulas of the part take them. A size without a number counts as 0.
     pub fn values(&self) -> Vec<f64> {
         self.sizes.iter().map(|s| s.value.unwrap_or(0.0)).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 3/8 ends in an eighth and not in a whole inch: else 1/4 and 3/4 would count as one number, rounded.
+    #[test]
+    fn the_last_digit_of_a_fraction_is_one_part_of_it() {
+        for (text, one) in [
+            ("0.375", 0.001),
+            ("40", 1.0),
+            ("3/8\" DEEP", 0.125),
+            ("2-1/2 DIA.", 0.5),
+            ("0.375 (3/8)", 0.001),
+            ("12 N/A", 1.0),
+            ("5/0", 1.0),
+        ] {
+            assert_eq!(last_digit(text), one, "{text}");
+        }
     }
 }

@@ -1,8 +1,9 @@
 //! Counts what the sizes fix (#323). Each number of the part is an unknown, each size an equation, and what stands at the
 //! same place along an axis is meant to be the same: one middle line, a hole through a plate, rounds that are alike. Then
-//! school algebra says which unknown no equation reaches (not fixed), which equation follows from the others (fixed twice:
-//! a witness when it agrees, a contradiction when not). And each size is moved a little, with the part made again from its
-//! formulas: its own measure must move as far, and no other, but for those that say the same thing in another way.
+//! school algebra says which unknown no equation reaches (not fixed), and which equation follows from the others (fixed
+//! twice): a contradiction when it does not agree, and a witness for each number that it can tell from the next one. And
+//! each size is moved a little, with the part made again from its formulas: its own measure must move as far, and no other,
+//! but for those that say the same thing in another way.
 //! Provenance: original code, after the idea of issue #323 of this repository; solving equations step by step is Gauss.
 
 use crate::model::{Form, Model, minus, value};
@@ -14,11 +15,12 @@ const SMALL: f64 = 1e-9;
 pub struct Counted {
     /// Unknowns that no size fixes.
     pub loose: Vec<usize>,
-    /// (a size that follows from others, those others): it is fixed twice, and they agree.
+    /// (a size, the others that say the same thing in another way): they are its second witness. A size that only follows
+    /// from itself has none, and none has one whose last digit could be another as well.
     pub twice: Vec<(usize, Vec<usize>)>,
     /// (sizes that do not agree, by how much).
     pub contradict: Vec<(Vec<usize>, f64)>,
-    /// Groups of sizes that say one thing in two ways, agreeing or not.
+    /// Groups of two sizes or more that say one thing in two ways, agreeing or not.
     pub rings: Vec<Vec<usize>>,
 }
 
@@ -125,7 +127,9 @@ pub fn count(model: &Model, x: &[f64], rows: &[Row], steps: &[f64], span: f64) -
         match best(true).or_else(|| best(false)) {
             Some(col) => pivots.push((col, line)),
             None => {
-                let Some(size) = size else { continue };
+                if size.is_none() {
+                    continue;
+                }
                 let with: Vec<usize> = (0..steps.len())
                     .filter(|&s| line.sizes[s].abs() > SMALL)
                     .collect();
@@ -134,11 +138,23 @@ pub fn count(model: &Model, x: &[f64], rows: &[Row], steps: &[f64], span: f64) -
                     .map(|&s| line.sizes[s].abs() * steps[s] / 2.0)
                     .sum::<f64>()
                     + SMALL;
-                if line.rhs.abs() <= allowed {
-                    out.twice
-                        .push((size, with.iter().copied().filter(|s| *s != size).collect()));
-                } else {
-                    out.contradict.push((with.clone(), line.rhs.abs()));
+                let off = line.rhs.abs();
+                if off > allowed {
+                    out.contradict.push((with.clone(), off));
+                }
+                // An equation that a size follows from alone (two rounds with one middle on its circle) is no ring.
+                if with.len() < 2 {
+                    continue;
+                }
+                if off <= allowed {
+                    // Sizes may be rounded, so this is no contradiction. But the ring speaks for a number only where it
+                    // fits that number better than the next one: closer than half of one last digit.
+                    for &s in &with {
+                        if off + SMALL < line.sizes[s].abs() * steps[s] / 2.0 {
+                            let others = with.iter().copied().filter(|&o| o != s).collect();
+                            out.twice.push((s, others));
+                        }
+                    }
                 }
                 out.rings.push(with);
             }

@@ -43,7 +43,7 @@ pub enum Finding {
     OneWidth,
     /// Two bodies of the part meet in a curve that the check cannot draw, or a view looks at the part aslant.
     CannotDraw,
-    /// The size follows from the others, and agrees with them: a witness.
+    /// The others say this size in another way, and closer than half of its last digit: its second witness.
     Twice { size: usize, with: Vec<usize> },
     /// The hidden lines of this view were not compared: it draws none, or it is a section.
     HiddenNotCompared { view: usize },
@@ -161,6 +161,20 @@ impl Verdict {
             Some(Weight::Mark) => State::Marked,
             _ => State::Fits,
         }
+    }
+
+    /// The sizes that say this one in another way, and could tell it from its neighbour. None: it has no such witness.
+    pub fn others_say(&self, size: usize) -> Option<&[usize]> {
+        self.findings.iter().find_map(|f| match f {
+            Finding::Twice { size: s, with } if *s == size => Some(with.as_slice()),
+            _ => None,
+        })
+    }
+
+    /// Whether something at this size itself is a mark or a question.
+    pub fn marked_at(&self, size: usize) -> bool {
+        let at = |f: &Finding| f.weight() >= Weight::Mark && f.size() == Some(size);
+        self.findings.iter().any(at)
     }
 
     pub fn of(&self, weight: Weight) -> impl Iterator<Item = &Finding> {

@@ -148,7 +148,8 @@ pub fn exact(
                 size: n,
                 line: (line / step).round() * step,
             });
-        } else if step * scale <= exact && alone(n) {
+        } else if step * scale - far <= exact && alone(n) {
+            // The next number would fit this line as well, so the line does not say which of the two is right.
             out.push(Finding::Coarse { size: n });
         }
     }

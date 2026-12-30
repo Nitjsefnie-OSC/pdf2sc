@@ -163,10 +163,8 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
     );
     // 3. Each number against its line.
     let mut witnessed = vec![false; given.sizes.len()];
-    for (size, with) in &counted.twice {
-        std::iter::once(size)
-            .chain(with)
-            .for_each(|&s| witnessed[s] = true);
+    for (size, _) in &counted.twice {
+        witnessed[*size] = true;
     }
     let (more, exact) = exact(given, &model, &x, &views, &circles, &witnessed, fine.near);
     findings.extend(more);

@@ -13,6 +13,10 @@ pub struct Broken {
     pub kind: &'static str,
     pub given: Given,
     pub about: String,
+    /// The size that was made wrong, by its number, where the fault is one wrong size.
+    pub size: Option<usize>,
+    /// Right sizes that say one thing together: each of them must have the others for a witness.
+    pub ring: Vec<usize>,
 }
 
 fn fixed(n: f64) -> Num {
@@ -133,6 +137,8 @@ pub fn wrong_parts(given: &Given) -> Vec<Broken> {
             kind,
             given: g,
             about,
+            size: None,
+            ring: Vec::new(),
         });
     };
     for (b, body) in given.part.bodies.iter().enumerate() {

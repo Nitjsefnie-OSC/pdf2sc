@@ -173,11 +173,12 @@ def plan(part, tied, labels, Rod, Bar):
 
 
 def step(text, value):
-    """One of the last digit of a number as it is written: 0.001 for 0.375, 1 for 12."""
+    """One of the last digit of a number as it is written: 0.001 for 0.375, 1 for 12, an eighth for 1 3/8."""
     for word in re.findall(r"\d*\.\d+|\d+", text):
         if value is not None and abs(float(word) - value) < 1e-9:
             return 10.0 ** -len(word.partition(".")[2])
-    return 1.0
+    fraction = re.search(r"\d/([1-9]\d*)", text)
+    return 1.0 / int(fraction[1]) if fraction else 1.0
 
 
 def strokes(s):
@@ -319,7 +320,7 @@ def main():
     watch(make, drawn, paper)
     out = pathlib.Path(said.out)
     out.mkdir(parents=True, exist_ok=True)
-    count = skipped = 0
+    count = skipped = failed = 0
     for part in make.PARTS:
         for style in make.STYLES:
             if said.only and said.only != f"{part}/{style}":
@@ -329,16 +330,18 @@ def main():
             for seed in range(said.seeds):
                 try:
                     lines = case(make, solid, parts, part, style, seed)
-                except ValueError as why:  # no such sheet
+                except ValueError as why:  # a sheet that is not measured proves nothing
                     print(f"{part}/{style}/{seed}: {why}", file=sys.stderr)
+                    failed += 1
                     continue
                 if lines is None:
                     skipped += 1
                     continue
                 (out / f"{part}-{style}-{seed}.case").write_text("\n".join(lines) + "\n", encoding="utf-8")
                 count += 1
-    print(f"{count} sheets in {out}; {skipped} show several parts and are not for this slice")
+    print(f"{count} sheets in {out}; {skipped} show several parts and are not for this slice; {failed} could not be made")
+    return 1 if failed or not count else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

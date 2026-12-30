@@ -1,12 +1,12 @@
 """The score of slices 6 to 8 alone (#314): their input is the true answer of the slices before them, from the labels of made-up sheets.
 
     cargo build --release --example ties --manifest-path slices/07-ties/Cargo.toml
-    python3 -I slices/07-ties/sheets/score.py --maker <tests/sheets of a branch that has make.py> [--seeds 3] [--only block,tidy]
-    python3 -I slices/07-ties/sheets/score.py --maker ... --damage wrong|missing|view     the same sheets with one thing damaged on purpose
-    python3 -I slices/07-ties/sheets/score.py --maker ... --charts <tests/charts>         the charts of dimensions instead of the sheets
+    python3 -I slices/07-ties/sheets/score.py [--seeds 3] [--only block,tidy]
+    python3 -I slices/07-ties/sheets/score.py --damage wrong|missing|view     the same sheets with one thing damaged on purpose
+    python3 -I slices/07-ties/sheets/score.py --charts tests/charts           the charts of dimensions instead of the sheets
 
 For each size: right / right, marked / asked / wrong, marked / WRONG (wrong without a mark). It ends with 1 when one size is WRONG.
-The sheets are made new each time and kept in target/ties; the maker is not in this branch yet, so its folder is named.
+The sheets are made new each time by tests/sheets and kept in target/ties.
 Original code, no packages.
 """
 
@@ -155,7 +155,7 @@ def printed(sheets, how):
 
 def main():
     ask = argparse.ArgumentParser(description="The score of slices 6 to 8 alone, with the true answer of the slices before them.")
-    ask.add_argument("--maker", required=True, help="the folder tests/sheets of a branch that has make.py")
+    ask.add_argument("--maker", default=str(ROOT / "tests/sheets"), help="the folder that has make.py")
     ask.add_argument("--charts", help="the folder tests/charts: score the charts of dimensions instead")
     ask.add_argument("--seeds", type=int, default=3)
     ask.add_argument("--only", help="parts or styles, with commas")

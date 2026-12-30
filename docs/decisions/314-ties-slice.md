@@ -1,6 +1,20 @@
 # 314: The sizes of a sheet get their places all at once
 
-**Status: proposed** on the branch that adds this file. Nothing here is decided by the owner. It belongs to slices 6 to 8 of [301-slices.md](301-slices.md): places ([#313](https://github.com/mkinney/pdf2sc/issues/313)), ties ([#314](https://github.com/mkinney/pdf2sc/issues/314)) and settle ([#315](https://github.com/mkinney/pdf2sc/issues/315)).
+**Status: proposed**, but for the settled rules in the next section, which are recorded elsewhere and only followed here. It belongs to slices 6 to 8 of [301-slices.md](301-slices.md): places ([#313](https://github.com/mkinney/pdf2sc/issues/313)), ties ([#314](https://github.com/mkinney/pdf2sc/issues/314)) and settle ([#315](https://github.com/mkinney/pdf2sc/issues/315)).
+
+## Settled, and followed here
+
+| Rule | Its record |
+|---|---|
+| Ties come after places, and unit and scale are settled late, by trying the few readings side by side. A second one that fits as well is a question | [comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8197724416) |
+| A doubt is handed on and never dropped; the slice is scored alone with the true answer of those before it | the same comment |
+| The folders are `slices/NN-name/`; slice 8, not this crate, chooses the projection | [comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8200642513) |
+| A rounded row, 3 × 33.33 = 100, has a mark and the size over all counts. The limit is one of the last digit for each member | [comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222) |
+| 3 × 33 = 100 is such a row too, and each of its sizes has the mark | [comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8199953700) |
+
+The crate had let a rounded row, and two numbers for the same edges that differ by less than their last digits, pass without a word. It raises a doubt at both now, as [301-sanity.md](301-sanity.md) has it.
+
+**All else in this file is proposed:** the one crate for three slices, the assignment for the whole sheet at once, the witnesses and their weights, what counts as clear, the limit of steps, and the order in which the slice is connected.
 
 ## The idea
 
@@ -19,7 +33,7 @@ For each scale that is tried, the numbers and the places are an assignment probl
 - **fits**: number × scale is the length on the paper, to the last digit that is written. It counts only when two numbers at two places agree on the scale, or the title block says it: one number alone always fits its own line;
 - **sort**: Ø and R at a round, a plain number between two edges.
 
-After that two checks that need no scale: the numbers of a **row** add up to the number over all of them, and the **same edges in two views** in line have the same number.
+After that two checks that need no scale: the numbers of a **row** add up to the number over all of them, and the **same edges in two views** in line have the same number. A row that only its last digits explain has a mark of its own.
 
 **Second best.** For each tie the whole sheet is solved again without it, in every scale that is still near: the difference is its margin. A tie is sure when the place is the only one or the next is clearly worse, the number fits, and nothing is open. Two numbers that say the same may change places: that is no second answer. What fits two ways is handed on with both and a narrow margin. A number without a place, and a place without a number, are handed on as such.
 
@@ -41,13 +55,15 @@ After that two checks that need no scale: the numbers of a **row** add up to the
 ## What it cannot do
 
 - Sizes that are not drawn in their view (a depth, a thread, a note) have no length to compare. They are tied by standing alone, and `fits` stays empty: a wrong number there is seen by no rule of this slice.
+- It finds no place where the arrows are drawn by hand, or where the lines of the sizes are as thick as the edges. Each size of such a sheet is asked.
+- All numbers of a sheet are taken in one unit. On a sheet that mixes mm and inches ([301-unit-kinds.md](301-unit-kinds.md)) the caller converts first; a number that was not converted does not fit its line and is marked.
 - A view that is broken, or not to scale, has numbers that are longer than their lines: right place, with a mark.
 - The unit, the projection and the kinds of a sheet (inch, mm, both, mixed) are not chosen here; the scale is points of the page for one unit of the numbers, whichever that is.
 - Angles, half arrows on half views, sizes from a zero and letters with a table have no place yet: they are handed on without one, with a doubt.
-- A number that is lost where the slice sees no place is lost in silence: at a leader that ends at no round (the slice does not get the words that are no sizes, so it cannot tell it from a leader to a note), and where a size has no place yet. A dimension line and a round with an arrow that have no number are handed on.
+- A number that is lost where the slice sees no place is lost in silence: on the sheets of the point above, at a leader that ends at no round (the slice does not get the words that are no sizes, so it cannot tell it from a leader to a note), and where a size has no place yet. A dimension line and a round with an arrow that have no number are handed on.
 - A spot of dirt is taken for a dot only where a line ends or two lines cross; there it cannot be told from one.
 - It does not find arrows in a picture. It gets the lines and small shapes of the page (slice 1), the numbers (slices 2 to 4) and the views (slice 5).
 
-**How it is measured,** with the numbers before and after and with damaged input: [slices/07-ties/sheets/README.md](../../slices/07-ties/sheets/README.md).
+**How it is measured,** with the numbers for whole and for damaged input: [slices/07-ties/sheets/README.md](../../slices/07-ties/sheets/README.md).
 
-**Cost to change.** Small: new files, no user. The seam types of `sheet` are used as they are; what they lack is named in the text for the pull request.
+**Cost to change.** Small: new files, no user. The seam types of `sheet` are used as they are.

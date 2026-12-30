@@ -6,8 +6,8 @@ use crate::drawn::{Drawn, Pen, Shape};
 use crate::geometry::{distance, middle, minus, unit};
 use pdf2sc_sheet::Point;
 
-/// No end mark is larger than this, in points.
-const LARGEST: f64 = 16.0;
+/// No end mark is larger than this, in points: arrows of a large sheet that was printed small reach 19.
+const LARGEST: f64 = 20.0;
 const SMALLEST: f64 = 1.2;
 
 /// A mark at the end of a line.

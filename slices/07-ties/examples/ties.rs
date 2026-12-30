@@ -5,7 +5,7 @@
 //!
 //! Provenance: original code.
 
-use pdf2sc_sheet::{Claim, Margin, Shows};
+use pdf2sc_sheet::{Claim, Margin, Shows, What};
 use pdf2sc_ties::{Doubt, STEPS, Way, solve, told};
 use std::process::ExitCode;
 
@@ -18,7 +18,14 @@ fn margin<T>(claim: &Claim<T, Doubt>) -> &'static str {
 }
 
 fn doubts<T>(claim: &Claim<T, Doubt>) -> String {
-    let names: Vec<&str> = claim.doubts().iter().map(|d| d.what.name()).collect();
+    let names: Vec<&str> = claim
+        .doubts()
+        .iter()
+        .map(|d| match &d.what {
+            What::Doubt(doubt) => doubt.name(),
+            What::Narrow => "narrow",
+        })
+        .collect();
     if names.is_empty() {
         "-".into()
     } else {

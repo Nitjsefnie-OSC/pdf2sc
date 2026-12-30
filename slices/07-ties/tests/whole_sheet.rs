@@ -5,7 +5,7 @@
 mod common;
 
 use common::{Pad, doubts};
-use pdf2sc_sheet::{Margin, Sort};
+use pdf2sc_sheet::{Margin, Sort, What};
 use pdf2sc_ties::{STEPS, solve};
 
 /// A plate 60 wide and 40 high with a row of two sizes below it, the size over both, and its height at the left.
@@ -51,7 +51,7 @@ fn a_number_that_is_not_as_long_as_its_line_is_marked_with_what_the_line_says() 
     assert_eq!(tie.value().fits, Some(false));
     assert_eq!(doubts(tie), ["not-as-long"]);
     let says = match &tie.doubts()[0].what {
-        pdf2sc_ties::Doubt::NotAsLong { line_says } => *line_says,
+        What::Doubt(pdf2sc_ties::Doubt::NotAsLong { line_says }) => *line_says,
         _ => 0.0,
     };
     assert!((says - 40.0).abs() < 0.2);

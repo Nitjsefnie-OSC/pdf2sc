@@ -1,6 +1,6 @@
 """The true answer of slices 1 to 5 for a made-up sheet (#314), as the text that the tool of slices 6 to 8 reads.
 
-The maker of the sheets (tests/sheets and tests/charts, on other branches until they are merged) draws each line with a pen that knows
+The maker of the sheets (tests/sheets and tests/charts) draws each line with a pen that knows
 its width and its dashes, and labels each size and each view. Here its pen is listened to: each line, round and small shape that it
 draws is written down, but not the letters, which slices 2 to 4 have read. So the slice gets what is on the page, what the numbers say
 and where the views are, and nothing of what it has to find: no dimension line, no end of a size, no scale.
@@ -19,7 +19,7 @@ class Heard:
     """What the pen drew, in points from the top left corner of the page."""
 
     def __init__(self):
-        self.rows, self.quiet = [], 0
+        self.rows, self.quiet, self.tip = [], 0, 0  # `tip`: an arrow is being drawn
 
     def pen(self, sheet, width, dash):
         if dash:
@@ -53,7 +53,7 @@ def listen(paper_module, more=()):
     """Makes each sheet of the maker tell a `Heard` what it draws. `more`: classes that write letters in their own way. Gives the function
     that ends it."""
     paper = paper_module.Paper
-    before = {(c, name): c.__dict__[name] for c in (paper, *more) for name in ("line", "path", "ring", "text", "__init__") if name in c.__dict__}
+    before = {(c, name): c.__dict__[name] for c in (paper, *more) for name in ("line", "path", "ring", "ribbon", "tip", "text", "__init__") if name in c.__dict__}
 
     def start(self, *args, **kwargs):
         self.heard = Heard()
@@ -79,6 +79,21 @@ def listen(paper_module, more=()):
         finally:
             self.heard.quiet -= 1
 
+    def tip(self, *args, **kwargs):
+        self.heard.tip += 1
+        try:
+            before[(paper, "tip")](self, *args, **kwargs)
+        finally:
+            self.heard.tip -= 1
+
+    def ribbon(self, strokes):
+        """The open strokes of a pen: an arrow by hand is drawn with them alone. All else that is made of them was heard before."""
+        strokes = [list(stroke) for stroke in strokes]
+        if self.heard.tip:
+            for stroke in strokes:
+                self.heard.path(self, [p[:2] for p in stroke], 0, False, False, "")
+        before[(paper, "ribbon")](self, strokes)
+
     def letters(of):
         def text(self, *args, **kwargs):
             self.heard.quiet += 1  # letters as strokes are letters, not lines
@@ -89,6 +104,7 @@ def listen(paper_module, more=()):
         return text
 
     paper.__init__, paper.line, paper.path, paper.ring = start, line, path, ring
+    paper.tip, paper.ribbon = tip, ribbon
     for c in (paper, *more):
         if (c, "text") in before:
             c.text = letters(c)

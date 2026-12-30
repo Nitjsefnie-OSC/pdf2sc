@@ -8,17 +8,19 @@ The crate in this folder gets the **true answer of the slices before it**: the l
 | `judge.py` | Compares each tie with the labels of the sheet. Shares no code with the crate. |
 | `damage.py` | Puts one fault into the true input: one wrong number, one missing number, one view too many. |
 | `score.py` | Makes the sheets, runs the tool, prints the table. Ends with 1 when one tie is wrong without a mark. |
-| `before.py` | The same count for the reader of `main`, told the true texts and views, where that can be measured. |
+| `before.py` | The same count for the reader as it was before the slices, told the true texts and views. It needs the branch `issue-266-steps`, which has the tool for that. |
 | `known/` | What is known to fail, one file for each sheet, as `scripts/gather.py known` reads it. |
 
-The makers are on branches that are not merged yet (`tests/sheets` on `issue-266-steps`, `tests/charts` on `issue-301-standard-cases`), so the score is no step of the CI. With a checkout of each beside this one:
+The makers are in `main` (`tests/sheets`, `tests/charts`):
 
 ```
 cargo build --release --manifest-path slices/07-ties/Cargo.toml --example ties
-python3 -I slices/07-ties/sheets/score.py --maker <steps>/tests/sheets --seeds 3
-python3 -I slices/07-ties/sheets/score.py --maker <steps>/tests/sheets --seeds 3 --damage wrong
-python3 -I slices/07-ties/sheets/score.py --maker <steps>/tests/sheets --charts <cases>/tests/charts
+python3 -I slices/07-ties/sheets/score.py
+python3 -I slices/07-ties/sheets/score.py --damage wrong
+python3 -I slices/07-ties/sheets/score.py --charts tests/charts
 ```
+
+The workflow `ties.yml` runs it on the sheets and on the charts: as they are, with a wrong number, and with a view too many. It is red when one size is WRONG. The run with a number taken away is **no gate yet**: it is not 0 (see below).
 
 ## What the words mean
 
@@ -32,35 +34,39 @@ A depth, a thread and the angle of a countersink are no sizes in the plane. They
 
 ## The result
 
-609 sheets (29 parts, 7 styles each, 3 seeds), 4902 sizes without the depths. The numbers of the tool at commit `9d731ed6`.
+833 sheets: 16 parts in each of 24 styles that they can have, 3 seeds, without the styles that are pictures; 6632 sizes without the depths.
 
 | | right | right, marked | asked | wrong, marked | WRONG | of |
 |---|---|---|---|---|---|---|
-| before: the reader of `main`, with the true texts and views | 4328 | 400 | 168 | 6 | 0 | 4902 |
-| after: this crate | 4703 | 197 | 0 | 2 | 0 | 4902 |
-| one number made wrong (× 4/3 or × 3/4) | 4102 | 771 | 0 | 29 | 0 | 4902 |
-| one number taken away | 4116 | 176 | 0 | 1 | 0 | 4293 |
-| one view too many | 4717 | 183 | 0 | 2 | 0 | 4902 |
+| whole sheets | 5240 | 226 | 1162 | 4 | 0 | 6632 |
+| one number made wrong (× 4/3 or × 3/4) | 4572 | 866 | 1162 | 32 | 0 | 6632 |
+| one number taken away | 4585 | 197 | 1015 | 2 | 0 | 5799 |
+| one view too many | 5254 | 212 | 1162 | 4 | 0 | 6632 |
 
-- The number that was made wrong is counted as WRONG when the slice is sure of it, at whichever place: 0 of 609.
-- The place of the number that was taken away is handed on as a place without a number on 609 of 609 sheets.
-- The scale of each view: 1419 right, 30 asked (the detail views, which have their own scale and one number), 0 wrong. With a wrong number: 1411 right, 36 asked, 2 wrong and marked.
-- The slowest sheet takes 0.06 s. The test with 150 numbers takes 0.1 s without optimisation.
+- The number that was made wrong is counted as WRONG when the slice is sure of it, at whichever place: 0 of 833.
+- **Nearly all that is asked is in four styles**: 1106 of the 1162. In `written`, `inked` and `crossed` the arrows are drawn by hand, in `one-pen` the lines of the sizes are as thick as the edges. The slice finds no place there at all, so each size is asked, and nothing is wrong.
+- **The place of the number that was taken away** is handed on as a place without a number on 693 of 833 sheets. The other 140 are all the sheets of those four styles: where no place is found, a lost number leaves no trace in this slice. Counted alone it is WRONG; the other sizes of such a sheet are all asked, so the sheet does not pass in silence.
+- The scale of each view: 1599 right, 358 asked (325 of them in the four styles, the others are detail views), 0 wrong. With a wrong number: 1591 right, 364 asked, 2 wrong and marked.
+- The slowest sheet takes 0.01 s. The test with 150 numbers takes 0.1 s without optimization.
 
-The charts of dimensions (64 large sheets, 1014 sizes, each box a view of its own with one or a few sizes):
+The charts of dimensions (64 large sheets, 994 sizes without the depths, each box a view of its own with one or a few sizes):
 
 | | right | right, marked | asked | wrong, marked | WRONG | of |
 |---|---|---|---|---|---|---|
-| after: this crate | 775 | 68 | 159 | 12 | 0 | 1014 |
-| one number made wrong | 718 | 124 | 159 | 12 | 0 | 1013 |
-| one number taken away | 719 | 66 | 156 | 11 | 0 | 952 |
-| one view too many | 775 | 68 | 159 | 12 | 0 | 1014 |
+| whole charts | 759 | 66 | 158 | 11 | 0 | 994 |
+| one number made wrong | 694 | 130 | 158 | 11 | 0 | 993 |
+| one number taken away | 704 | 64 | 154 | 10 | 0 | 932 |
+| one view too many | 759 | 66 | 158 | 11 | 0 | 994 |
 
-There is no "before" for the charts: their boxes are not views in line, and the reader of `main` was not asked.
+**Before the slices** the reader, told the true texts and views, had 4328 right, 400 right and marked, 168 asked, 6 wrong and marked and 0 WRONG of 4902 sizes. That was counted once, on the older set of 609 sheets, with the reader of 2026-12-29. The reader of today was not counted, so this row is no comparison with the table above.
+
+**No real drawing** went through this slice: nothing makes its input from one yet.
 
 ## What is known to fail
 
-- **A number that is lost at a place which this slice does not see is lost in silence.** On the charts the place of the number that was taken away is reported on 53 of 61 sheets. Of the other 8, four had no place with their number either (an angle, a table, a size from a zero), and four are leaders that end at no round: the slice does not get the words that are no sizes, so a leader without a number is like a leader to a note. Who connects the slice can close this with the texts of slice 3.
-- 159 sizes of the charts get no place and are asked: angles, chamfers, half arrows, sizes from a zero, letters of a table, an arc length.
-- 12 sizes of the charts and 2 of the sheets are at another place, with a mark. `known/` has the two sheets. Most of the 12 are rounds that are drawn with their middle only, or more than once.
+- **Arrows by hand and sheets with one pen**, as above: no place is found, each size is asked.
+- **A number that is lost at a place which this slice does not see is lost in silence.** Beside the four styles above: on the charts the place is reported on 53 of 61 sheets. Of the other 8, four had no place with their number either (an angle, a table, a size from a zero), and four are leaders that end at no round: the slice does not get the words that are no sizes, so a leader without a number is like a leader to a note. Who connects the slice can close this with the texts of slice 3.
+- 158 sizes of the charts get no place and are asked: angles, chamfers, half arrows, sizes from a zero, letters of a table, an arc length.
+- 11 sizes of the charts and 4 of the sheets are at another place, with a mark. `known/` has the sheets. Most of the 11 are rounds that are drawn with their middle only, or more than once.
 - A detail view, a broken view and a view that is not to scale give right places with a mark: nothing there is as long as its number.
+- **Whether a plain number is a length or a diameter is not judged here.** The slice gets the kind with the number. #314 counts that apart.

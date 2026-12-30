@@ -3,7 +3,7 @@
 //! Provenance: original code.
 #![allow(dead_code)]
 
-use pdf2sc_sheet::{Area, Claim, Holds, Point, Reading, Sort, View, Views};
+use pdf2sc_sheet::{Area, Claim, Holds, Point, Reading, Sort, View, Views, What};
 use pdf2sc_ties::{Doubt, Drawn, Line, Number, Pen, Round, Shape, Sheet};
 
 /// How wide one letter is, and how high, in points.
@@ -191,5 +191,12 @@ impl Pad {
 
 /// The names of the doubts of a claim.
 pub fn doubts<T>(claim: &Claim<T, Doubt>) -> Vec<&'static str> {
-    claim.doubts().iter().map(|d| d.what.name()).collect()
+    claim
+        .doubts()
+        .iter()
+        .map(|d| match &d.what {
+            What::Doubt(doubt) => doubt.name(),
+            What::Narrow => "narrow",
+        })
+        .collect()
 }

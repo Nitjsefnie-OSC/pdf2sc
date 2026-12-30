@@ -15,6 +15,8 @@ pub enum Doubt {
     NoScale,
     /// The numbers of a row do not add up to the number over all of them.
     RowOff { parts_say: f64 },
+    /// The numbers of a row are rounded: their last digits explain why they do not add up. The number over all of them counts.
+    RowRounded { parts_say: f64 },
     /// The same two edges have another number in a view that stands in line.
     OtherView { says: f64 },
     /// The limit of steps was used up before the second best was known.
@@ -44,6 +46,9 @@ impl Doubt {
             Self::RowOff { parts_say } => format!(
                 "The sizes of this row add up to {parts_say:.4}, not to the size over all of them. Check them."
             ),
+            Self::RowRounded { parts_say } => format!(
+                "The sizes of this row add up to {parts_say:.4}, a little off the size over all of them. They look rounded, and the size over all counts. Check them."
+            ),
             Self::OtherView { says } => {
                 format!(
                     "Another view gives {says:.4} for the same two edges. Check which one holds."
@@ -66,6 +71,7 @@ impl Doubt {
             Self::NotAsLong { .. } => "not-as-long",
             Self::NoScale => "no-scale",
             Self::RowOff { .. } => "row-off",
+            Self::RowRounded { .. } => "row-rounded",
             Self::OtherView { .. } => "other-view",
             Self::NotProven => "not-proven",
             Self::OtherScale => "other-scale",

@@ -1,6 +1,6 @@
 [package]
 name = "pdf2sc-importer"
-description = "A SolidCraft plugin that opens a PDF drawing as a new design: the sheet, and the part that its sizes make"
+description = "A SolidCraft plugin that opens a drawing, a PDF or a picture, as a new design: the sheet, and the part that its sizes make"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

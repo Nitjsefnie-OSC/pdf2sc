@@ -7,6 +7,7 @@ use crate::tried::Doubt;
 use crate::unit_tests::{read_for, read_in, sheet, summary};
 use crate::{Then, Want, open};
 use pdf2sc_reader::sizes::Unit;
+use serde_json::{Value, json};
 
 /// A choice can be left over from the drawing before, so the first line has it as long as nothing on the sheet speaks for it.
 #[test]
@@ -72,7 +73,7 @@ fn who_opens_the_sheet_again_is_told_to_check_the_unit_too() {
         .report;
     let line = report["summary"].as_str().expect("a line");
     assert!(line.contains(" You chose mm, but "), "{line}");
-    let next = "Next: open this PDF again, check its Unit";
+    let next = "Next: open this file again, check its Unit";
     assert!(line.contains(next), "{line}");
     assert!(line.contains("type its thickness"), "{line}");
 }
@@ -101,4 +102,19 @@ fn signs_that_are_too_few_say_why() {
             why.about
         );
     }
+}
+
+#[test]
+fn the_units_are_those_of_the_manifest() {
+    let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("JSON");
+    let unit = &manifest["runtime"]["entries"][0]["input_schema"]["properties"]["unit"];
+    let read = |v: &Value| Want::new(&json!({"unit": v}).to_string()).unit;
+    assert_eq!(read(&unit["default"]), None);
+    let all: Vec<_> = unit["enum"]
+        .as_array()
+        .expect("choices")
+        .iter()
+        .map(read)
+        .collect();
+    assert_eq!(all, [None, Some(Unit::Inch), Some(Unit::Mm)]);
 }

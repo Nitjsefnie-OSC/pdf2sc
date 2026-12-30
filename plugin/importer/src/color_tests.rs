@@ -139,6 +139,7 @@ fn built(bytes: Vec<u8>) -> Result<Built, String> {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let sizes = page.sizes().map_err(|e| e.to_string())?;
     page.thin_by_color(&sizes);

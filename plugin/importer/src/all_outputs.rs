@@ -151,6 +151,7 @@ fn one(path: &Path, name: &str, out: Option<&Path>) -> String {
             name,
             sha256,
             pages,
+            kind: "pdf",
         };
         (page, source)
     });

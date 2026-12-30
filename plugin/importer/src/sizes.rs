@@ -279,6 +279,7 @@ pub fn read_in(
             "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
         ]);
     }
+    about.extend(crate::more_sheets::row(page, sizes, source.pages));
     let mut guesses = Guesses {
         of_the_sheet: !about.is_empty() || (taken.told.is_some() && !taken.is_said),
         unit_is_said: taken.is_said,

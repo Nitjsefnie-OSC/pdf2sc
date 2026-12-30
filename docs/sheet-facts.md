@@ -1,19 +1,38 @@
-# What the reader can say about a whole sheet, and what it cannot
+# What the texts of a sheet say about the whole sheet
 
-The table [tests/meaning/sheets](../tests/meaning/README.md#what-the-texts-say-about-the-sheet) gives the reader the texts of one sheet and asks what is known about the sheet ([#311](https://github.com/mkinney/pdf2sc/issues/311)). This page says which function of `reader/` answers each question, and where there is none. Nothing in the reader was changed for the table.
+One function of the reader answers it ([#311](https://github.com/mkinney/pdf2sc/issues/311), slice 4): `pdf2sc_reader::sizes::sheet_facts(page, sizes)` in [reader/src/sizes/facts.rs](../reader/src/sizes/facts.rs). It takes the page with its texts and their places, and what the reader read on it when nobody had chosen a unit. It gives `SheetFacts`: seven facts, each a `Fact` with
 
-| Question | What the test asks | What is missing |
-|---|---|---|
-| The unit | `Sizes::unit` with `by` (named by words or by the sizes), `units`, `foreign`, and `Page::unit_signs(..).says()` for a sheet that names none | Nothing. But the choice is made in two places: `plugin/importer/src/unit.rs` (`taken`) turns `Likely` into "check the unit" and `Written` into a guess. The test counts both as "marked", as the importer does |
-| Two units at each size | `Sizes::both`: the reader hands on that it chose | Without a drawing `both` stays empty for `1.000 [25.40]`, and the unit counts as named: 3 rows in `known/1-unmarked.txt` |
-| The scale | `Sizes::scale`: `ratio`, `said`, `unsure` | **"Not to scale" has no place.** `Scale` cannot say that the sheet forbids a scale: NOT TO SCALE, NTS and SCALE: NONE are put aside as notes. The test takes "no scale taken, and one text known as a scale" as the answer, which never comes. `plugin/importer/src/not_to_scale.rs` knows only the line under a single size |
-| The scale of one view | the same | `areas.rs` keeps the scales of views (`Sheet::views`), but that list is private to the reader: the test sees only that no scale of the sheet is taken |
-| The projection | `Page::projection()`: `first`, `third` or nothing | It cannot tell "nothing is said" from "both are said": both are `None`. The drawn sign (`symbol.rs`) needs lines, and a text cannot stand for it |
-| **The thickness** | `sizes::meaning`: the lengths that come out of the text | **No function at all.** The reader has no word for a thickness: `1/4 THK` is a number among words, a size only at a line. Today `plugin/importer/src/thick.rs` looks through the notes for texts that speak of it (`is_thickness`, `speaks_of_it`) and only names them to the person; none is ever taken. The test counts one length alone as the thickness, with the mark that a number among words has; with two lengths it has to count a question. Missing: the reading "thickness" in slice 4, and a field of `Sizes` that hands it on with its doubt |
-| The general tolerance | `Sizes::general`: `rules`, `standard`, `questions`, `sure()` | Nothing as a function. Which texts are read is another matter (`known/`) |
-| How many | `Size::count` and `counted`, `Note::count`, and the doubts of the size | A count that was taken from a text beside the size has the doubt `Taken(.., Count)`. The test cannot tell this from a real doubt, so it counts as a mark |
-| Several parts | `Sizes::assembly` and `sizes::are_several` | Its signs come from a title block, a drawn list or circles. Texts alone give few of them |
-| **Several sheets** | nothing | **No function at all.** `asides.rs` knows `SHEET 1 OF 2` (`OF_SHEET`) only to leave it out of the notes. Nothing says that the part goes on, on another sheet. Each such row is in `known/4-lost.txt`. Missing: a field beside `Title` |
-| Finish and material | `Sizes::sizes`: which sizes come out, and whether each has a mark | Nothing for "they do no harm". That a text **is** a finish or a material is only known as `Left::why` (`Finish`, `Note`, `Title`), and `Title::material` needs the lines of a title block; the test does not ask for it ([what counts](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8201259932)) |
+- `value`: the answer, or nothing when there is none to take,
+- `sure`: `Sure` (the sheet says it, and nothing on it says something else), `Marked` (the likely answer, and a person has to look), `Asked` (the sheet speaks of it, and nobody can take an answer from what it says), `Unsaid` (the sheet says nothing about it),
+- `by`: the texts that say it, as they stand on the sheet,
+- `why`: one sentence.
 
-**One answer for the whole sheet is missing too.** Each question above has its own type, and "how sure" is said in a different way by each: `by`, `Says`, `unsure`, `sure()`, a list of doubts, the length of a list of signs. The door of the test ([seen.rs](../tests/meaning/sheets/seen.rs)) brings them into one form: the same, something else, a question, nothing, each with or without a mark. A function `reader::sizes::sheet_facts(texts)` that gives this form would be the door of slice 8 ([the slices](decisions/301-slices.md)), and the test would then call nothing else.
+`SheetFacts::asked()` lists the questions. The function decides nothing new about a single size and builds nothing. The table [tests/meaning/sheets](../tests/meaning/README.md#what-the-texts-say-about-the-sheet) asks it for the unit, the scale, the projection, the general tolerance, the sheets and the parts.
+
+| Fact | Value | Where its rules are | How sure |
+|---|---|---|---|
+| `unit` | the unit of the sizes that name none, and the kind of sheet: inch, mm, both, mixed | `facts/unit.rs` over `unit.rs`, `named.rs`, `dual.rs`, `kinds.rs`, `unit_signs.rs` | Sure when words name it, or when the sizes name it themselves. Marked when only brackets, signs or the look of the numbers say it, when some lines fit only in the other unit, and when nothing says it: then mm. Asked when the sheet names two units and no word says which one is first, when signs for both stand against each other, and for a unit that is neither mm nor inch |
+| `scale` | a ratio, or "not to scale" | `facts/scale.rs` over `said.rs`, `areas.rs`, `scale.rs` | Sure for one scale, or for NOT TO SCALE alone. Marked for a ratio without the word. Asked for scales that differ, for a ratio beside NOT TO SCALE, and when only views have one |
+| `views` | the scales that stand at a single view | `areas.rs` (`of_view`) | They never change a size and never become the scale of the sheet |
+| `projection` | first or third angle | `projection.rs`, `symbol.rs` | Sure by a word. Marked by the drawn symbol alone. Asked when both are named. Unsaid else |
+| `tolerance` | the rules of the general tolerance, or the standard that gives it | `facts/tolerance.rs` over `general.rs`, `gather.rs`, `statement.rs` | Sure when the reader took it and asks nothing. Asked when it has a question; the value still has what was read |
+| `sheets` | which sheet this is, and of how many | `facts/sheets.rs` | Sure for SHEET 1 OF 2, and for a note that points to another sheet: then there are so many at least. Marked for `1 OF 2` without the word. Asked when two counts differ |
+| `parts` | several or one, and how many | `facts/parts.rs` over `assembly.rs` | Sure for one clear sign, such as a list of parts or -1 SHOWN, -2 OPPOSITE. Marked for a weak one |
+
+**The rules that hold for each fact:**
+
+- A clear statement beats the look of the numbers.
+- What is said twice in two ways is a question, never a silent choice.
+- A fact that only a sign or a habit says is marked, never sure.
+- "Not to scale" is a value of its own: the lines are then no witness for a size ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222)).
+
+**Who uses it.** The importer asks it for the unit ([plugin/importer/src/unit_facts.rs](../plugin/importer/src/unit_facts.rs)). Where the statement comes to the same as the way the importer decided before, the statement is the answer. Where it does not, the old way stays, and `cargo run --release -p pdf2sc-importer --example unit_ways -- <files>` counts those drawings by the kind of difference. [The proposal](decisions/311-sheet-facts.md) has the counts of today and what has to be decided before the old way can go. It asks it for the sheets too: a part whose drawing has more sheets than the one that was read gets `CHECK:` before its name and a row that says so ([more_sheets.rs](../plugin/importer/src/more_sheets.rs)). The scale and the parts are still taken by the importer from `Sizes` as before.
+
+**What it does not say:**
+
+| Question | Why not |
+|---|---|
+| The thickness | The reader has no word for it. It is worked on with the plain parts ([#301](https://github.com/mkinney/pdf2sc/issues/301)), and the table asks the old way for it |
+| How often a size is there | It is a fact of one size (`Size::count`), not of the sheet |
+| Finish, material, hardness | They only have to do no harm ([what counts](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8201259932)): the table checks that the sizes come out as without them |
+| Which sheets were not read | The reader reads one page. `sheets` says how many belong together; the importer names the pages that it did not read |

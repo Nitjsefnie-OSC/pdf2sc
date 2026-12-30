@@ -64,7 +64,7 @@ A line of `sheets/rows/*.txt`, one file for each kind: `texts | what is known | 
 
 **Red says what broke:** the name of the row (`scale.txt:22` and its texts), what is right, what was read, and the command for this row alone: `ROW=scale.txt:22 cargo test -p pdf2sc-reader --test sheets -- --nocapture`. `sheets/known/` has the faults of today in groups, each with `why:` and `repair:`; a line is `how it fails | the file of the row | its texts`. A new fault is red, and so is a row of the list that is right now or fails in another way: the test prints the line to take off or to change. Nothing writes this list by itself. A fault without a mark can stand only in `1-unmarked.txt`, under a cause that a person wrote.
 
-**Where the reader has no answer** to a question by itself, the test asks the smallest function that there is: [docs/sheet-facts.md](../../docs/sheet-facts.md) says which, and what is missing.
+**One function answers** for the unit, the scale, the projection, the general tolerance, the sheets and the parts: `sheet_facts`, see [docs/sheet-facts.md](../../docs/sheet-facts.md). For the thickness, a count and the sizes the test asks what the reader says about each text.
 
 ## The other files
 

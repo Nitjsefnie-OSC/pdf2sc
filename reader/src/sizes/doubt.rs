@@ -46,8 +46,6 @@ pub enum Doubt {
     /// A size with other words at it.
     Among(String),
     Word(Word),
-    /// What its own text makes doubtful (odd.rs).
-    Odd(Odd),
     Fit(String),
     /// A word such as DRILL says that it is a diameter.
     ByWord(String),
@@ -143,6 +141,8 @@ pub enum Doubt {
     Hidden(String),
     /// Large and small letters stand in it, which can be two texts.
     TwoHeights(String),
+    /// What it can also be, or what does not go together in it (odd.rs).
+    Odd(Odd),
 }
 
 /// Not more than four places, and no zeros at the end.

@@ -57,7 +57,7 @@ The made-up tests of signs, texts and fonts, and what the CI does with each (#31
 
 | Set | Asks | Cases | Here | CI | Job | Before | Now |
 |---|---|---|---|---|---|---|---|
-| [What a text means](meaning/README.md), `cargo test --test meaning` | the Rust reader, in Rust | 6087 rows | 2 s | | `rust` | each pull request | each pull request |
+| [What a text means](meaning/README.md), `cargo test --test meaning` | the Rust reader, in Rust | 6184 rows | 2 s | | `rust` | each pull request | each pull request |
 | [What the texts say about the sheet](meaning/README.md#what-the-texts-say-about-the-sheet), `cargo test --test sheets` | the Rust reader, in Rust | 259 rows | 1 s | | `rust` | not there | each pull request |
 | The checks of the test tools, `signs/test_*.py` | no reader | 6 files | 3 s | 4 s | `signs` | one of them | each pull request |
 | [Each sign, the small set](signs/README.md), `signs/run.py` | PDF: the Rust program; pictures: the page | 1451 | 5 s | 11 s | `signs` | each pull request, by counts | each pull request, case by case |

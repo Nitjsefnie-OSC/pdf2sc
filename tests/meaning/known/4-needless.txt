@@ -106,12 +106,17 @@ why: 40 and R3.2 in one row are two sizes. Each has its value, and each is marke
 repair: beside.rs: no doubt between two texts that are whole sizes by themselves; their lines say which is which (slice 7).
 marked | mm | 40 // behind R3.2
 
-== Radians or a radius
-why: 0,5 rad in small letters can be an angle of 29 degrees. 0.6 rad has to ask (std-numbers.txt), and nothing in the text tells the two apart.
-repair: the line decides: at an arc it is a radius.
+== A small radius with the word rad in small letters
+why: 0.6 rad on a sheet in mm can be an angle in radians, and that row asks (#310). 0,5 rad looks the same and is a radius: below 6.3, a full circle in radians, nothing in the text tells the two apart. A radius of 6.3 and more, RAD in large letters and a sheet in inches have no mark.
+repair: Only the line of the size can say it: an arc for a radius, two lines that meet for an angle. finish.rs can take the doubt away at an arc.
 marked | mm | 0,5 rad
 
 == The surface sign as a letter with a bare number
 why: √32 behind a size is a finish, but √ 40 alone can be a size beside a sign that nobody has read (tests/signs/finish.py), and nothing in the text tells the two apart. So the number is not set aside, and the size beside it asks.
 repair: works.rs (ROUGH_SIGN): the place decides, a sign at a surface or a number at a dimension line.
 marked | inch | Ø1.250 // behind √32
+
+== A pitch larger than the coarse one
+why: M12 X 3 is a quarter of the size, and no usual M12 has more than its coarse pitch 1.75 (docs/decisions/311-statements.md): it can be a depth or a length, so it asks. The row holds it for a pitch that can be.
+repair: none in the text alone: a depth or a hole at its place says it.
+marked | mm | M12 X 3

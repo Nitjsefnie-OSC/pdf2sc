@@ -112,6 +112,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::TwoHeights(_) => "is it one text or two?",
         Doubt::MoreTolerances(_) => "which tolerance does it have?",
         Doubt::Word(w) => word(*w),
+        Doubt::Odd(odd) => odd.asks(),
         _ => "",
     };
     if !plain.is_empty() {

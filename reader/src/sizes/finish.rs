@@ -212,6 +212,11 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     if main.letter && !(at_circle && fits == Some(true)) {
         main.doubt(Doubt::LetterN);
     }
+    if !points.is_empty() && fits == Some(true) {
+        // A count or the number of a steel stands at no line that is as long as it says.
+        main.doubts
+            .retain(|d| !matches!(d, Doubt::Odd(o) if o.only_alone()));
+    }
     if points.is_empty() {
         main.doubt(Doubt::NotJoined);
     } else if fits != Some(true) && is_underlined(r, whole.ground) {

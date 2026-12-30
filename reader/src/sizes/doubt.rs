@@ -3,6 +3,7 @@
 //! repository.
 
 use super::Unit;
+use super::odd::Odd;
 use std::fmt;
 
 /// So many texts are named in one sentence.
@@ -135,6 +136,8 @@ pub enum Doubt {
     Hidden(String),
     /// Large and small letters stand in it, which can be two texts.
     TwoHeights(String),
+    /// What it can also be, or what does not go together in it (odd.rs).
+    Odd(Odd),
 }
 
 impl fmt::Display for Word {
@@ -234,6 +237,7 @@ impl fmt::Display for Doubt {
             Self::Unread(t) => write!(f, "Not read: {t}."),
             Self::Among(t) => write!(f, "Other words stand beside it: {t}."),
             Self::Word(word) => word.fmt(f),
+            Self::Odd(odd) => odd.fmt(f),
             Self::Fit(t) => write!(f, "A fit stands beside it: {t}. Its limits are not read."),
             Self::ByWord(t) => {
                 write!(

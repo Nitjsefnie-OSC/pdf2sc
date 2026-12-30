@@ -169,7 +169,7 @@ impl Statement {
             false => WELDED.is(k),
         };
         let second = m.group(2).as_deref() == Some("2");
-        if self.standard.is_some() || second || !kind.iter().all(is_known) {
+        if self.standard.is_some() || second || kind.is_none() || !kind.iter().all(is_known) {
             self.unknown += 1;
             return;
         }

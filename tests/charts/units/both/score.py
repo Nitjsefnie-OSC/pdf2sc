@@ -90,14 +90,19 @@ def wrong_limits(one, sizes):
     return out
 
 
-def by_reader(truth):
-    """name -> (state, unit, what else is wrong)"""
-    program = probe()
-    paths = [OUT / t["file"] for t in truth.values()]
+def sizes_program():
+    """The example program `sizes` of the reader, built when something in it changed."""
     target = ROOT / "target/unit-probe"
     subprocess.run(["cargo", "build", "--quiet", "--locked", "-j2", "--manifest-path", ROOT / "reader/Cargo.toml", "--example", "sizes", "--target-dir", target], check=True)
+    return target / "debug/examples/sizes"
+
+
+def by_reader(truth, program=None, sizes=None):
+    """name -> (state, unit, what else is wrong). `program`, `sizes`: the probe and the example program, when they are built already."""
+    program, sizes = program or probe(), sizes or sizes_program()
+    paths = [OUT / t["file"] for t in truth.values()]
     out = {}
-    for (name, one), units, whole in zip(truth.items(), ask(program, paths), ask(target / "debug/examples/sizes", paths)):
+    for (name, one), units, whole in zip(truth.items(), ask(program, paths), ask(sizes, paths)):
         sizes, unit = whole.get("sizes", []), units["unit"] if units["state"] != "asked" else None
         # `both`: one row of the report says that one of two units was taken.
         look = units["state"] == "marked" or units.get("both", False)
@@ -144,13 +149,15 @@ def main():
     said.add_argument("--rule", action="store_true", help="the proposal of rule.py beside the reader")
     said.add_argument("--only", help="one sheet by its name, with all that the reader says")
     said.add_argument("--write", nargs="?", const="", metavar="WHY", help="write known.json new, with this reason for what is new")
+    said.add_argument("--probe", type=pathlib.Path, help="the probe of the units, when it is built already")
+    said.add_argument("--sizes", type=pathlib.Path, help="the example program `sizes` of reader/, when it is built already")
     said = said.parse_args()
     truth = write(OUT, [said.only] if said.only else None)
     if not truth:
         sys.exit(f"no such sheet: {said.only}")
-    reader = by_reader(truth)
+    reader = by_reader(truth, said.probe, said.sizes)
     if said.only:
-        whole = ask(ROOT / "target/unit-probe/debug/examples/sizes", [OUT / truth[said.only]["file"]])[0]
+        whole = ask(said.sizes or sizes_program(), [OUT / truth[said.only]["file"]])[0]
         for s in whole.get("sizes", []):
             print(s["text"], "=", s["value"], *[d[1] for d in s["doubts"]], *s["told"])
         print(f"{said.only}: {reader[said.only]}. {truth[said.only]['why']}\nThe rule: {by_rule(truth, reader)[said.only]}\n{OUT / truth[said.only]['file']}")

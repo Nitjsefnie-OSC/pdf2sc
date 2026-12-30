@@ -74,6 +74,32 @@ fn a_size_by_its_line_alone_is_named_to_look_at() {
 }
 
 #[test]
+fn a_fraction_that_its_line_does_not_prove_is_named_to_look_at() {
+    let sizes = [("100", 100.0), ("60", 60.0), ("40", 40.0), ("1/2", 33.0)];
+    let rows = rows(&sizes, MM, Want::default());
+    let [[_, more]] = rows.as_slice() else {
+        panic!("{rows:#?}");
+    };
+    assert!(more.contains("fractions, so look at each: 1/2"), "{more}");
+}
+
+/// A depth that names its unit is built in it, and the one row of the sheet names it.
+#[test]
+fn a_depth_in_its_own_unit_is_named_in_the_row() {
+    let hole = common::drawn::leader("\\3308 X .25\" DEEP", 150.0, 180.0, 8.0);
+    let sizes = [("100", 100.0), ("60", 60.0)];
+    let mut content = text(MM, 60.0, 40.0) + &hole;
+    for (i, (number, mm)) in sizes.iter().enumerate() {
+        content += &length(number, 60.0, 350.0 - 50.0 * i as f64, 2.0 * mm);
+    }
+    let sheet = Drawing::open(common::with(&content).bytes()).expect("a drawing");
+    let all = sheet.read(0).expect("a page").sizes().expect("sizes");
+    let [row, more] = crate::mixed::row(&all.kinds, Unit::Mm).expect("a row");
+    assert!(row.ends_with("1 size was taken in inch"), "{row}");
+    assert!(more.contains("at the number: .25\" DEEP."), "{more}");
+}
+
+#[test]
 fn a_sheet_of_one_unit_says_nothing_about_it() {
     let sizes = [("100", 100.0), ("60", 60.0), ("40", 40.0)];
     assert!(rows(&sizes, MM, Want::default()).is_empty());
@@ -131,5 +157,29 @@ fn a_unit_in_words_is_not_asked_because_of_a_few_sizes_in_the_other_one() {
         let read = read.unwrap_or_else(|w| panic!("{}", w.rule));
         assert_eq!(read.guesses.unit_is_said, is_said, "{words}");
         assert_eq!(read.guesses.of_the_sheet, !is_said, "{words}");
+    }
+}
+
+/// The plugin takes 12.7 mm for "1/2" only when the text says that it is inches, and the size asks for a look.
+#[test]
+fn a_fraction_gets_its_unit_and_a_mark_in_the_file() {
+    for long in [12.7, 33.0] {
+        let sizes = [("100", 100.0), ("60", 60.0), ("40", 40.0), ("1/2", long)];
+        let page = Drawing::open(sheet(&sizes, MM)).expect("a PDF");
+        let page = page.read(0).expect("a page");
+        let source = Source {
+            name: "x.pdf",
+            sha256: &"a".repeat(64),
+            pages: 1,
+            kind: "pdf",
+        };
+        let sizes = page.sizes().map_err(|e| e.to_string()).expect("sizes");
+        let read = read(&page, &sizes, &source, None, Doubt::Build);
+        let read = read.unwrap_or_else(|w| panic!("{}", w.rule));
+        let mut all = read.file.dimensions.iter().enumerate();
+        let found = all.find(|(_, d)| d.text.as_deref() == Some("1/2 in"));
+        let (at, half) = found.expect("the half inch");
+        assert!((half.value.expect("a value") - 12.7).abs() < 1e-9);
+        assert!(!read.doubts[&at].is_empty());
     }
 }

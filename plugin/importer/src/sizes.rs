@@ -170,9 +170,10 @@ impl List {
         if !placed && size.kind == Kind::Length {
             return self.unusable(size, "its line was not found");
         }
-        // Its line alone says the unit: the number of the file is right only with that unit behind the text.
+        // Its line or its fraction alone says the unit: the number of the file is right only with that unit behind the text.
         let taken_in = size.doubts.iter().find_map(|d| match d {
             Doubt::TakenIn(unit) => Some(format!("{read} {}", unit.sign())),
+            Doubt::Fraction => Some(format!("{read} {}", Unit::Inch.sign())),
             _ => None,
         });
         let read = taken_in.unwrap_or(read);

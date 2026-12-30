@@ -132,6 +132,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::OtherCircle => "which of two circles does it mean?",
         Doubt::WhichUnit => "is it in mm or in inches?",
         Doubt::WhichCircle => "which circle has this size?",
+        Doubt::Fraction => "a fraction, taken in inch. Is that right?",
         Doubt::Crowd => "which texts around it belong to it?",
         Doubt::Frame => "the tolerance frame at it is not read",
         Doubt::MoreComments => "a comment in the PDF may change it",

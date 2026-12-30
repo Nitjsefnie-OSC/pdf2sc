@@ -1,6 +1,6 @@
 //! What kind of sheet it is: in inches, in mm, with both at each size, or mixed, where some sizes were made in mm and others in
 //! inches. A size with a unit of its own has that one. A size without one is in the unit of the sheet, and takes the other one only
-//! when its line says so, and then with a mark.
+//! when its line says so, or when it is a fraction on a sheet in mm, and then with a mark.
 //! Provenance: original code; the rules are in docs/decisions/301-unit-kinds.md. That one inch is 25.4 mm is all it knows.
 
 use super::assign::Got;
@@ -8,7 +8,7 @@ use super::convert::INCH;
 use super::doubt::{Doubt, short};
 use super::join::{Drawn, Item};
 use super::pattern::patterns;
-use super::reading::Reading;
+use super::reading::{About, Reading, Sort};
 use super::run::over;
 use super::scale::is_off;
 use super::unit::is_bought;
@@ -20,8 +20,14 @@ patterns! {
     STOCK = any_case(r"\b(?:DRILL|REAM(?:ER)?|STOCK|BAR|ROD|SHEET|DOWEL|PIN|KEY|BEARING|O-?RING)S?\b");
     /// .250 and 3/8. Of .5 nobody can tell.
     AS_INCH = new(r"^[ØR]? ?(?:\.\d{{2,}}|(?:\d+[ -])?\d+[/⁄](?:2|4|8|16|32|64))$");
+    /// Nobody writes a fraction of a mm.
+    FRACTION = new(r"^[ØR]? ?(?:\d+[ -])?\d+[/⁄](?:2|4|8|16|32|64)$");
     /// 22 and 12,5.
     AS_MM = new(r"^[ØR]? ?(?:\d{{2,}}|\d+,\d{{1,2}})$");
+    /// A depth with its unit: X .375" DEEP, ↧ 9 mm.
+    OWN_DEPTH = any_case(
+        r#"^(?:[X×↧] ?|DEPTH ?|DEEP ?)*(?<size>(?:(?:\d+[ -])?\d+[/⁄]\d+|\d*[.,]?\d+) ?(?:(?<mm>MM)|"|”|″|IN(?:CH(?:ES)?)?)\.?(?: ?(?:DEEP|DP|DEPTH)\.?)?)$"#
+    );
     IN_THOUSANDTHS = new(r"^[ØR]? ?\d*\.\d{{3}}$");
 }
 
@@ -47,6 +53,8 @@ pub enum Proof {
     OwnSign,
     /// Its line has this length only in that unit. Such a size has a mark.
     Line,
+    /// It is a fraction on a sheet in mm, and its line does not say that it is in mm. Such a size has a mark too.
+    Written,
 }
 
 /// A size that was taken in the other unit than that of the sheet.
@@ -125,20 +133,30 @@ fn convert(main: &mut Reading, own: Unit) {
     }
 }
 
+/// A depth that names its unit, and which one.
+fn own_depth(read: &Reading) -> Option<(String, Unit)> {
+    let found = OWN_DEPTH
+        .find(&read.text)
+        .filter(|_| read.sort == Sort::Note(About::Depth))?;
+    let unit = found.named("mm").map_or(Unit::Inch, |_| Unit::Mm);
+    Some((found.named("size")?, unit))
+}
+
 /// The sizes that name the other unit get their value, in the unit of the sheet.
 pub fn own_signs(items: &mut [Item], unit: Unit) {
     for item in items {
         let Some(own) = item.main.unit.filter(|own| *own != unit) else {
             continue;
         };
-        // With a depth or a thread behind it nobody knows here what else is in that unit.
+        // Behind it a depth that names no unit, or a thread: nobody knows here whether that is in this unit too.
         let is_open =
             item.main.value.is_none() && item.main.doubts.contains(&Doubt::OtherUnit(own));
-        if !is_open || !item.more.is_empty() || !item.main.is_plain() {
+        let is_named = item.more.iter().all(|m| own_depth(m).is_some());
+        if !is_open || !is_named || !item.main.is_plain() {
             continue;
         }
         let mut reads = read_drawn(&item.run, Some(own)).into_iter();
-        let (Some(mut main), None) = (reads.next(), reads.next()) else {
+        let Some(mut main) = reads.next().filter(|_| reads.len() == item.more.len()) else {
             continue;
         };
         if main.value.is_some() {
@@ -173,6 +191,43 @@ pub struct Before {
     pub per_words: Option<f64>,
 }
 
+/// Does its line have the length of its number times `k`?
+fn fits(item: &Item, got: &Option<Got>, drawn: &Drawn, k: f64, per_point: f64) -> bool {
+    let Some(place) = got.as_ref().map(|g| &g.place).filter(|p| p.turn.is_none()) else {
+        return false;
+    };
+    let long = drawn.length_of(item.main.sort, place);
+    let value = item.main.value.filter(|v| *v > 0.0);
+    value.is_some_and(|v| !is_off(v * k, long, per_point))
+}
+
+/// A size that names no unit and is a fraction.
+fn is_fraction(main: &Reading) -> bool {
+    let is_open = main.unit.is_none() && main.other.is_none() && main.value.is_some();
+    is_open && main.is_plain() && !main.is_unread() && FRACTION.is(&main.text)
+}
+
+/// A fraction without a unit on a sheet in mm is in inches, unless its line fits in mm. It has a mark, and has no vote in `by_lines`.
+pub fn fractions(items: &mut [Item], got: &[Option<Got>], drawn: &Drawn, before: &Before) {
+    if before.unit != Unit::Mm {
+        return;
+    }
+    let scale = before.per_point.or(before.per_words);
+    for (item, got) in items.iter_mut().zip(got) {
+        let is = |k: f64| scale.is_some_and(|s| fits(item, got, drawn, k, s));
+        if !is_fraction(&item.main) || is(1.0) {
+            continue;
+        }
+        let (by, doubt) = match is(INCH) {
+            true => (Proof::Line, Doubt::TakenIn(Unit::Inch)),
+            false => (Proof::Written, Doubt::Fraction),
+        };
+        convert(&mut item.main, Unit::Inch);
+        item.main.other = Some(by);
+        item.main.doubt(doubt);
+    }
+}
+
 /// A size without a unit whose line fits only in the other one.
 pub fn by_lines(items: &mut [Item], got: &[Option<Got>], drawn: &Drawn, before: &Before) {
     let Some(per_point) = before.per_point else {
@@ -180,19 +235,13 @@ pub fn by_lines(items: &mut [Item], got: &[Option<Got>], drawn: &Drawn, before: 
     };
     let its = other(before.unit);
     let k = factor(its);
-    let fits = |item: &Item, got: &Option<Got>, k: f64| {
-        let Some(place) = got.as_ref().map(|g| &g.place).filter(|p| p.turn.is_none()) else {
-            return false;
-        };
-        let long = drawn.length_of(item.main.sort, place);
-        let value = item.main.value.filter(|v| *v > 0.0);
-        value.is_some_and(|v| !is_off(v * k, long, per_point))
-    };
+    let fits = |item: &Item, got: &Option<Got>, k: f64| fits(item, got, drawn, k, per_point);
     let (mut own, mut others, mut signed) = (Vec::new(), Vec::new(), 0);
     // Numbers that are right only when most lines have their scale in the other unit: then that of the sheet is in doubt.
     let mut turned = Vec::new();
     for (i, (item, got)) in items.iter().zip(got).enumerate() {
-        if !item.main.is_plain() || item.main.is_unread() {
+        let is_done = item.main.unit.is_none() && item.main.other.is_some();
+        if !item.main.is_plain() || item.main.is_unread() || is_done {
             continue;
         }
         match item.main.unit {
@@ -222,6 +271,12 @@ pub fn by_lines(items: &mut [Item], got: &[Option<Got>], drawn: &Drawn, before: 
     } else if is_turned || !others.is_empty() || !turned.is_empty() {
         for i in own.into_iter().chain(others).chain(turned) {
             items[i].main.doubt(Doubt::WhichUnit);
+        }
+    } else if before.unit == Unit::Mm && signed == 0 && !of_title(1.0) {
+        // Fractions alone agree with each other in any unit.
+        let only = own.iter().all(|i| is_fraction(&items[*i].main));
+        for i in own.into_iter().filter(|_| only) {
+            items[i].main.doubt(Doubt::LooksLike(Unit::Inch));
         }
     }
 }
@@ -254,11 +309,12 @@ impl Kinds {
         if size.kind == Kind::Angle {
             return;
         }
+        let by_look = matches!(main.other, Some(Proof::Line | Proof::Written));
         let list = match main.unit {
             Some(_) => &mut self.signed,
             None => &mut self.nameless,
         };
-        match size.fits.filter(|_| main.other != Some(Proof::Line)) {
+        match size.fits.filter(|_| !by_look) {
             Some(true) => list.yes += 1,
             // Nobody knows the length of its line.
             None if main.other.is_none() => {}
@@ -280,6 +336,17 @@ impl Kinds {
                 by,
             });
         }
+    }
+
+    /// The depths of a text that name the other unit: the builder takes them in it.
+    pub fn take_depths(&mut self, item: &Item, unit: Unit) {
+        let all = [&item.main].into_iter().chain(&item.more);
+        let its = all.filter_map(own_depth).filter(|(_, own)| *own != unit);
+        self.others.extend(its.map(|(text, unit)| Other {
+            text,
+            unit,
+            by: Proof::OwnSign,
+        }));
     }
 
     pub fn close(&mut self, unit: Option<Unit>, is_both: bool) {

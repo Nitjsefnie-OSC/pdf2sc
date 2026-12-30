@@ -275,9 +275,6 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
                         return refuse("a depth that is no plain number");
                     }
                     (_, None) => return refuse("a depth that belongs to no hole"),
-                    (_, Some(said)) if said.other_unit => {
-                        return refuse("a depth in another unit than the drawing");
-                    }
                     (_, Some(_)) if d.count > 1.0 && hole.is_some_and(|h| h.1 != d.count) => {
                         let (i, n) = hole.unwrap_or_default();
                         let about = format!("{name} {} times, {{{i}}} {n} times", d.count);

@@ -25,6 +25,8 @@ pub enum Doubt {
     OtherUnit(Unit),
     /// No unit stands at it, and its line fits only when it is in this one, which is not that of the sheet (#301).
     TakenIn(Unit),
+    /// A fraction without a unit on a sheet in mm, taken in inches: its line does not say that.
+    Fraction,
     /// Some lines of the sheet fit in mm and as many in inches.
     WhichUnit,
     /// It is written as numbers in this unit are, and no line says that it is in the one of the sheet.
@@ -203,6 +205,9 @@ impl Doubt {
             }
             Self::OtherCircle => {
                 "Two circles lie one inside the other here, and the arrow ends at the other one. Look which of the two has this size."
+            }
+            Self::Fraction => {
+                "It is a fraction and names no unit, and the sheet is in mm. It was taken in inch, as fractions are written. Look whether that is meant."
             }
             Self::WhichUnit => {
                 "Some lines of this sheet fit their numbers in mm, and others in inches. Look in which unit this one is."

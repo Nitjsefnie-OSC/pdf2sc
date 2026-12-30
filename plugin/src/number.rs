@@ -85,6 +85,14 @@ pub fn decimal_of(s: &str) -> Option<f64> {
     }
 }
 
+/// The same for a decimal number or a fraction, as `3/8`.
+pub fn one_of(s: &str) -> Option<f64> {
+    match number(s).as_slice() {
+        [(_, one)] => Some(*one),
+        _ => None,
+    }
+}
+
 /// The unit that a word names; the error is one that no drawing of ours has.
 pub fn unit_of(word: &str) -> Option<Result<Unit, ()>> {
     match word.to_uppercase().trim_end_matches('.') {

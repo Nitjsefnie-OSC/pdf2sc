@@ -263,6 +263,7 @@ pub fn read_as(
             per_point,
             per_words: scale.per_words,
         };
+        kinds::fractions(&mut items, &got, &drawn, &before);
         kinds::by_lines(&mut items, &got, &drawn, &before);
     }
     // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
@@ -310,6 +311,7 @@ pub fn read_as(
         let reads = [&item.main].into_iter().chain(&item.more);
         notes.extend(reads.filter_map(|read| note(read, &item.run, &ground, &unknown)));
         if !item.main.is_size() {
+            (of_sheet_unit.iter()).for_each(|own| said.take_depths(item, *own));
             continue;
         }
         let (mut size, round_at) = finish(item, got.as_ref(), &whole);
@@ -327,6 +329,7 @@ pub fn read_as(
         said.add(item, &size);
         if let Some(own) = of_sheet_unit {
             said.take(item, &size, own);
+            said.take_depths(item, own);
         }
         is_free.push(item.main.unit.is_none() && item.main.other.is_none());
         sizes.push(size);

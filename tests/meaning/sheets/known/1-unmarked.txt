@@ -27,9 +27,3 @@ repair: unit.rs (named) and where `Sizes::both` is filled: a unit that only pair
 unmarked | unit-mixed.txt | 1.000 [25.40] ¦ 2.500 [63.50]
 unmarked | unit-mixed.txt | 25.40 [1.000] ¦ 63.50 [2.500]
 unmarked | unit-mixed.txt | 12.7 [.500] ¦ 6.35 [.250] ¦ 40
-
-== One odd size among sizes that name their unit
-why: Three sizes with " and one with mm: each size is taken in the unit that it names, and the sheet in that of the three (docs/decisions/301-unit-kinds.md). The importer says so in a row of its report, but the reader hands on no mark at the unit of the sheet.
-repair: kinds.rs: a sheet whose unit only its sizes name, with one size in the other unit, hands that on as a doubt of the unit.
-unmarked | unit-mixed.txt | 1.50" ¦ 2.25" ¦ 3.00" ¦ 40 mm
-unmarked | unit-mixed.txt | 25 mm ¦ 40 mm ¦ 60 mm ¦ 1.5"

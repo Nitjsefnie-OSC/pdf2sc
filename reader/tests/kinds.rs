@@ -3,9 +3,9 @@
 
 mod common;
 
-use common::drawn::{length, one, sizes_of};
+use common::drawn::{leader, length, one, sizes_of};
 use common::{text, with};
-use pdf2sc_reader::sizes::{Doubt, Proof, SheetKind, Sizes, Unit};
+use pdf2sc_reader::sizes::{Doubt, Kind, Proof, SheetKind, Sizes, Unit};
 
 const MM: &str = "ALL DIMENSIONS IN MM";
 const INCH: &str = "ALL DIMENSIONS IN INCHES";
@@ -16,6 +16,15 @@ fn sheet(sizes: &[(&str, f64)], words: &str) -> Sizes {
     for (i, (number, mm)) in sizes.iter().enumerate() {
         let (x, y) = ([60.0, 330.0][i % 2], 350.0 - 60.0 * (i / 2) as f64);
         out += &length(number, x, y, 2.0 * mm);
+    }
+    sizes_of(&with(&out))
+}
+
+/// The plain sizes on a sheet in mm, with this too.
+fn sheet_with(more: &str) -> Sizes {
+    let mut out = text(MM, 60.0, 40.0) + more;
+    for (i, (number, mm)) in PLAIN.iter().enumerate() {
+        out += &length(number, 60.0, 360.0 - 45.0 * i as f64, 2.0 * mm);
     }
     sizes_of(&with(&out))
 }
@@ -96,6 +105,73 @@ fn a_size_without_a_sign_changes_its_unit_only_with_a_mark() {
     assert_eq!(size.doubts, [Doubt::TakenIn(Unit::Mm)]);
 }
 
+/// Nobody writes a fraction of a mm. Its line proves the inch where it can; where it says nothing, the way of writing does.
+#[test]
+fn a_fraction_on_a_sheet_in_mm_is_inch_with_a_mark() {
+    let (by_line, by_look) = (Doubt::TakenIn(Unit::Inch), Doubt::Fraction);
+    for (long, doubt, by) in [
+        (12.7, by_line, Proof::Line),
+        (33.0, by_look, Proof::Written),
+    ] {
+        let all = sheet(&[PLAIN.as_slice(), &[("1/2", long)]].concat(), MM);
+        let size = one(&all, "1/2");
+        assert!(near(size.value, 12.7), "{size:?}");
+        assert!(size.doubts.contains(&doubt), "{size:?}");
+        assert_eq!(all.kinds.kind, Some(SheetKind::Mixed), "{all:#?}");
+        let [other] = all.kinds.others.as_slice() else {
+            panic!("{:?}", all.kinds);
+        };
+        assert_eq!((other.unit, other.by), (Unit::Inch, by));
+        for (text, _) in PLAIN {
+            assert!(one(&all, text).sure(), "{all:#?}");
+        }
+    }
+    // No line says a scale: the same.
+    let all = sheet(&[("100", 100.0), ("3/8", 61.0)], MM);
+    let size = one(&all, "3/8");
+    assert!(near(size.value, 9.525), "{size:?}");
+    assert!(size.doubts.contains(&Doubt::Fraction), "{size:?}");
+}
+
+/// Many fractions do not outvote the sheet: they are no numbers in mm that ask for its unit.
+#[test]
+fn fractions_do_not_vote_about_the_unit_of_the_others() {
+    let more = [("1/2", 12.7), ("3/4", 19.05), ("1 1/4", 31.75)];
+    let all = sheet(&[PLAIN.as_slice(), &more].concat(), MM);
+    for (text, mm) in more {
+        let size = one(&all, text);
+        assert!(near(size.value, mm), "{size:?}");
+        assert_eq!(size.doubts, [Doubt::TakenIn(Unit::Inch)]);
+    }
+    for (text, _) in PLAIN {
+        assert!(one(&all, text).sure(), "{all:#?}");
+    }
+}
+
+#[test]
+fn a_fraction_whose_line_fits_in_mm_stays_in_mm() {
+    let all = sheet(&[PLAIN.as_slice(), &[("12 1/2", 12.5)]].concat(), MM);
+    let size = one(&all, "12 1/2");
+    assert!(size.sure() && near(size.value, 12.5), "{size:?}");
+    // Fractions alone agree with each other in any unit: that proves nothing.
+    let all = sheet(&[("1 1/2", 38.1), ("3/4", 19.05), ("1/2", 12.7)], MM);
+    for size in &all.sizes {
+        assert!(!size.doubts.is_empty(), "{size:?}");
+    }
+}
+
+/// A .500 can be a careless mm: it keeps the unit of the sheet, with a mark, as long as no line says more.
+#[test]
+fn a_point_without_a_zero_is_no_fraction() {
+    let all = sheet(&[("100", 100.0), (".500", 61.0)], MM);
+    let size = one(&all, ".500");
+    assert!(near(size.value, 0.5), "{size:?}");
+    assert!(
+        size.doubts.contains(&Doubt::LooksLike(Unit::Inch)),
+        "{size:?}"
+    );
+}
+
 /// As many lines fit in mm as in inches: each number asks, and the kind is open.
 #[test]
 fn two_readings_that_fit_as_well_are_a_question() {
@@ -150,4 +226,40 @@ fn the_choice_against_the_sheet_is_kept() {
     let all = page.sizes_in(Some(Unit::Mm)).unwrap();
     assert!(all.sizes.iter().all(|s| s.sure()), "{all:#?}");
     assert!(near(one(&all, "4.000").value, 4.0));
+}
+
+/// A hole and its depth, or a counterbore, where one or both name a unit: each has the one that it names, without a mark. A number
+/// that names none behind one that does is a question: it can be meant in both.
+#[test]
+fn a_depth_and_a_counterbore_have_the_unit_that_they_name() {
+    let others = |said: &str| {
+        let out = leader(said, 150.0, 180.0, 12.7);
+        let all = sheet_with(&out);
+        let round = all.sizes.iter().find(|s| s.kind == Kind::Diameter);
+        let round = round.expect("a hole").clone();
+        let named = all.kinds.others.iter();
+        let named: Vec<String> = named.map(|o| format!("{} {}", o.text, o.unit)).collect();
+        (round, named)
+    };
+    let (hole, named) = others("\\33012.7 X .375\" DEEP");
+    assert!(hole.sure() && near(hole.value, 12.7), "{hole:?}");
+    assert_eq!(named, [".375\" DEEP inch"]);
+    for (said, text) in [
+        ("\\3301/2\" X 9 MM DEEP", vec!["\u{d8}1/2\" inch"]),
+        (
+            "\\3301/2\" X 3/8\" DEEP",
+            vec!["\u{d8}1/2\" inch", "3/8\" DEEP inch"],
+        ),
+        (
+            "C'BORE \\330.500\" X .25 IN DEEP",
+            vec!["\u{d8}.500\" inch", ".25 IN DEEP inch"],
+        ),
+    ] {
+        let (hole, named) = others(said);
+        assert!(near(hole.value, 12.7), "{said}: {hole:?}");
+        assert!(hole.doubts.is_empty(), "{said}: {hole:?}");
+        assert_eq!(named, text, "{said}");
+    }
+    let (hole, _) = others("\\3301/2\" X 9 DEEP");
+    assert_eq!(hole.doubts, [Doubt::OtherUnit(Unit::Inch)]);
 }

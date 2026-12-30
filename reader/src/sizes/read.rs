@@ -3,26 +3,32 @@
 //! `read_page` is the five one after the other. What one step hands to the next is in seams.rs.
 //! Provenance: port of `readPage` in `web/page/read.js`, of this repository.
 
-use super::areas::{Why, sheet_of};
+use super::areas::{Why, sheet_of, way_of};
 use super::arrows::arrows_of;
+use super::assembly::signs_of;
 use super::bare::bare_lines;
 use super::beside::{Texts as Beside, beside};
 use super::budget::Budget;
 use super::callouts::{callouts, is_harmless};
 use super::doubt::Doubt;
 use super::drawn_words::drawn_beside;
-use super::finish::{Whole, count_circles, doubt_file, finish, is_stray};
+use super::finish::{Round, Whole, count_circles, doubt_file, finish, is_stray};
+use super::frames::{frames, joined};
 use super::general::general_of;
 use super::geometry::round;
 use super::ground::Ground;
+use super::guard::{Unknown, unknown_beside};
 use super::join::Item;
 use super::letters::strange;
+use super::lost::{missed, only_words};
 use super::notes::in_lists;
+use super::order::order;
 use super::own::of_sheet;
 use super::pairs::pairs_of;
 use super::places::{Placed, in_views, place};
 use super::read_steps::{Joined, Named, drawn_of, join, named};
 use super::reading::{Reading, Sort};
+use super::rings;
 use super::run::{Run, runs_of};
 use super::scale::weigh;
 use super::seams::{Places, Seen, Statements, Texts, Ties};
@@ -31,7 +37,7 @@ use super::times::Counts;
 use super::title::title_of;
 use super::unsaid::text_of;
 use super::words::read_drawn;
-use super::{Left, Note, Size, Sizes, Unit, none};
+use super::{Left, Note, Sizes, Unit, none};
 use crate::{Page, Refusal};
 use std::collections::HashSet;
 
@@ -46,56 +52,23 @@ pub fn take(runs: &[Run], others: &[Option<Why>], unit: Option<Unit>) -> Vec<Ite
 }
 
 /// Nothing in the drawing is compared with a note, so nothing confirms a sign in it that only its shape tells.
-fn note(read: &Reading, r: &Run, ground: &Ground) -> Option<Note> {
+fn note(read: &Reading, r: &Run, ground: &Ground, unknown: &Unknown) -> Option<Note> {
     let Sort::Note(about) = read.sort else {
         return None;
     };
     let signs = r.by_shape(&read.text, ground).into_iter();
+    let is_unknown = unknown.has(r);
     Some(Note {
         about,
         text: read.text.clone(),
         count: read.count,
         doubts: (read.doubts.iter().cloned())
             .chain(signs.map(Doubt::ByShape))
+            .chain(is_unknown.then_some(Doubt::Beside))
             .collect(),
         corners: r.corners(0.0).map(round),
         at: round(r.middle()),
     })
-}
-
-/// The check over the whole page: a text that is in no size and in no list is a text that got lost, so it goes into the list.
-fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Ground) -> Vec<Left> {
-    let listed = runs.iter().zip(others).filter(|(_, why)| why.is_some());
-    let seen = listed.map(|(r, _)| r).chain(items.iter().map(|i| &i.run));
-    let seen: HashSet<usize> = seen.flat_map(|r| r.from.iter().copied()).collect();
-    let lost = ground.texts.iter().enumerate();
-    lost.filter(|(i, _)| !seen.contains(i))
-        .map(|(_, t)| {
-            let ([x, y], h) = (t.at, t.height);
-            Left {
-                text: t.text.clone(),
-                why: Why::Note,
-                corners: [[x, y], [x + h, y], [x + h, y - h], [x, y - h]].map(round),
-                used: false,
-            }
-        })
-        .collect()
-}
-
-/// What does not fit or has no line stands first, then what needs a look; each from top to bottom.
-fn order(sizes: &mut [Size]) {
-    let worry = |s: &Size| match s.fits {
-        _ if s.points.is_empty() || s.value.is_none() => 0,
-        Some(false) => 0,
-        _ if s.doubts.is_empty() && !s.reference => 2,
-        _ => 1,
-    };
-    sizes.sort_by(|a, b| {
-        let by_place = a.at[1]
-            .total_cmp(&b.at[1])
-            .then(a.at[0].total_cmp(&b.at[0]));
-        worry(a).cmp(&worry(b)).then(by_place)
-    });
 }
 
 /// Step 1 (slice 3): the texts of a page as a person sees them, and which of them belong to the sheet and not to the part.
@@ -106,6 +79,7 @@ pub fn texts_of<'a>(page: &'a Page, known: &HashSet<usize>) -> Texts<'a> {
     let mut ground = Ground::without(page, known);
     let runs = runs_of(&mut ground);
     let arrows = arrows_of(&ground);
+    let unknown = unknown_beside(&ground, &arrows, &runs);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
     let mut sheet = sheet_of(&ground, &runs, &tips);
     let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
@@ -119,6 +93,7 @@ pub fn texts_of<'a>(page: &'a Page, known: &HashSet<usize>) -> Texts<'a> {
         ground,
         runs,
         sheet,
+        unknown,
     };
     Texts { seen, arrows }
 }
@@ -154,6 +129,7 @@ pub fn statements_of(texts: Texts<'_>, chosen: Option<Unit>) -> Statements<'_> {
             Why::Second
         };
         seen.sheet.others[s.id] = Some(why);
+        seen.unknown.is_second(&seen.runs[s.id]);
     }
     Statements {
         seen,
@@ -225,8 +201,13 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         unit,
     );
     let bare = bare_lines(&seen.runs, &items, &drawn, &seen.ground, &done);
-    let per_point = lines.map(|l| l.per_point);
-    let Placed { mut items, got } = place(items, &done, &head, &mut seen.sheet);
+    let per_point = lines.as_ref().map(|l| l.per_point);
+    let Placed { mut items, mut got } = place(items, &done, &head, &mut seen.sheet);
+    // The lines say a scale: then each size is compared with it in the last step (finish.rs).
+    let times = per_point.is_none().then(|| {
+        let by_words = weigh(seen.sheet.scale.as_ref(), Vec::new(), unit, None).per_words;
+        rings::share(&mut items, &mut got, &drawn, by_words)
+    });
     // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
     let stray = items.iter().zip(&got).map(|(i, got)| {
         i.main.is_size() && is_stray(&i.main, got.as_ref().map(|g| &g.place), &drawn, per_point)
@@ -235,6 +216,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
     let mut order_of: Vec<usize> = (0..seen.runs.len()).collect();
     order_of.sort_by_key(|i| (!is_of_sheet[*i], !is_text[*i]));
     let (own, plan) = of_sheet(&seen.runs, &seen.sheet.others, &seen.ground);
+    let assembly = signs_of(&seen.runs, &seen.sheet, &seen.ground, &drawn.pairs);
     let texts = Beside {
         runs: &seen.runs,
         order: &order_of,
@@ -256,10 +238,12 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         unit,
         items,
         got,
+        times,
         drawn,
         lines,
         bare,
         plan,
+        assembly,
         strokes,
     }
 }
@@ -273,10 +257,12 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         unit,
         items,
         got,
+        times,
         drawn,
         lines,
         bare,
         plan,
+        assembly,
         strokes,
     } = ties;
     let Seen {
@@ -285,6 +271,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         ground,
         runs,
         sheet,
+        unknown,
     } = seen;
     let Named {
         unit: by,
@@ -293,7 +280,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         foreign,
         both,
     } = named;
-    let per_point = lines.map(|l| l.per_point);
+    let per_point = lines.as_ref().map(|l| l.per_point);
     let counts = Counts::new(
         &ground,
         &drawn.pairs,
@@ -306,11 +293,12 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         sheet: &sheet,
         per_point,
         counts,
+        unknown: &unknown,
     };
     let (mut sizes, mut at, mut notes) = (Vec::new(), Vec::new(), Vec::new());
-    for (item, got) in items.iter().zip(&got) {
+    for (i, (item, got)) in items.iter().zip(&got).enumerate() {
         let reads = [&item.main].into_iter().chain(&item.more);
-        notes.extend(reads.filter_map(|read| note(read, &item.run, &ground)));
+        notes.extend(reads.filter_map(|read| note(read, &item.run, &ground, &unknown)));
         if !item.main.is_size() {
             continue;
         }
@@ -323,7 +311,12 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
             size.doubts.push(Doubt::Among(word.clone()));
         }
         sizes.push(size);
-        at.push(round_at);
+        let times = times.as_ref().map_or(item.main.count, |t| t[i]);
+        at.push(round_at.map(|(centre, radius)| Round {
+            centre,
+            radius,
+            times,
+        }));
     }
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
@@ -344,6 +337,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     });
     let mut left: Vec<Left> = left.collect();
     left.extend(missed(&runs, &sheet.others, &items, &ground));
+    left.extend(only_words(&items));
     if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }
@@ -354,16 +348,20 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         marks,
         foreign,
         both,
-        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines),
+        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref()),
         sizes,
         notes,
         left,
         plan,
+        assembly,
         general,
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
         drawn: strokes,
         unseen: page.unseen + ground.far,
+        way: way_of(&ground),
+        frames: frames(&ground, &runs, &sheet.others, &items),
+        joined: joined(&runs, &sheet.others),
         holes: None,
     })
 }

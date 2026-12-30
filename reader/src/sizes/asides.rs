@@ -9,7 +9,7 @@ use super::pattern::patterns;
 use super::said::{is_month, scale_of};
 use super::speaks::speaks_of_shape;
 use super::unsaid::shown;
-use super::{Left, NoSizes, Sizes, Unit};
+use super::{Left, NoSizes, Sign, Sizes, Unit};
 use crate::Page;
 use crate::shapes::distance;
 
@@ -45,6 +45,8 @@ pub enum Topic {
     /// Texts of the title block that are in none of its fields.
     TitleBlock,
     Pictures,
+    /// Edges over a shaded picture that were left out (on_picture.rs).
+    Pictorial,
     /// Numbers in circles that were taken as those of an inspection plan.
     Plan,
 }
@@ -241,7 +243,7 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
 }
 
 /// What the file has besides its drawing.
-fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 5] {
+fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 6] {
     let some = |topic, n: usize, text: String| {
         let each = plain(vec![n.to_string()]);
         (n > 0).then_some(Aside { topic, text, each })
@@ -285,13 +287,21 @@ fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 5] {
             page.images,
             format!("What stands in a picture on the page is not read ({}).", page.images),
         ),
+        some(
+            Topic::Pictorial,
+            page.drawn_over,
+            format!(
+                "The edges that are drawn over a shaded picture of the part were left out ({}). They show it aslant and are no view.",
+                page.drawn_over
+            ),
+        ),
     ]
 }
 
 /// The most important ones first.
 pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
     let [tolerances, notes, marks, block] = left(sizes);
-    let [drawn, unseen, hidden, comments, pictures] = file(page, sizes);
+    let [drawn, unseen, hidden, comments, pictures, pictorial] = file(page, sizes);
     let scales = &sizes.scale.unsure;
     let several = (scales.len() > 1).then(|| named(scales)).flatten();
     let scales = several.map(|t| Aside {
@@ -299,7 +309,10 @@ pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
         text: format!("The sheet names more than one scale, and none was taken: {t}."),
         each: plain(scales.clone()),
     });
-    let plan = sizes.plan.map(|n| Aside {
+    // Numbers that point into the views are no inspection plan.
+    let points = |s: &Sign| matches!(s, Sign::Circles(_));
+    let plan = sizes.plan.filter(|_| !sizes.assembly.iter().any(points));
+    let plan = plan.map(|n| Aside {
         topic: Topic::Plan,
         text: format!(
             "The numbers 1 to {n} stand in circles, each once, and were taken as those of an inspection plan."
@@ -309,7 +322,7 @@ pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
     let (general, bare) = (general(sizes), no_number(sizes));
     let all = [
         drawn, general, tolerances, bare, unseen, hidden, comments, scales, notes, marks, block,
-        pictures, plan,
+        pictures, pictorial, plan,
     ];
     all.into_iter().flatten().collect()
 }

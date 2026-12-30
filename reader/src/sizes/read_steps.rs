@@ -85,11 +85,11 @@ pub fn join(
     let (late, list): (Vec<_>, Vec<_>) = list.into_iter().partition(is_late);
     let mut done = assign(&items, &list, drawn, None, &[]);
     let mut lines = lengths_say(&items, &done, drawn);
-    if let Some(first) = lines {
+    if let Some(first) = &lines {
         done = assign(&items, &list, drawn, Some(first.per_point), &[]);
         lines = lengths_say(&items, &done, drawn).or(lines);
     }
-    let per_point = lines.map(|l| l.per_point);
+    let per_point = lines.as_ref().map(|l| l.per_point);
     let before: Vec<_> = done.values().map(|got| key(drawn, &got.place)).collect();
     done.extend(assign(&items, &late, drawn, per_point, &before));
     for (item, got) in at_lines(runs, sheet, unit, drawn, ground, &done, per_point) {

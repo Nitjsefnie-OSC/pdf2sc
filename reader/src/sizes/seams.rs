@@ -5,10 +5,12 @@
 
 use super::areas::{Sheet, Why};
 use super::arrows::Arrows;
+use super::assembly::Sign;
 use super::assign::Got;
 use super::budget::Budget;
 use super::doubt::Doubt;
 use super::ground::Ground;
+use super::guard::Unknown;
 use super::join::{Drawn, Item, Place};
 use super::read_steps::Named;
 use super::reading::{About, Reading, Sort};
@@ -27,6 +29,8 @@ pub(super) struct Seen<'a> {
     pub ground: Ground,
     pub runs: Vec<Run>,
     pub sheet: Sheet,
+    /// The texts beside which something is drawn that nobody knows.
+    pub unknown: Unknown,
 }
 
 /// After step 1 (slice 3): which pieces are one text, and which texts belong to the sheet and not to the part.
@@ -67,10 +71,14 @@ pub struct Ties<'a> {
     pub(super) unit: Option<Unit>,
     pub(super) items: Vec<Item>,
     pub(super) got: Vec<Option<Got>>,
+    /// Of each item how often its note says that the hole is there, when the lines say no scale (rings.rs).
+    pub(super) times: Option<Vec<u32>>,
     pub(super) drawn: Drawn,
     pub(super) lines: Option<Lines>,
     pub(super) bare: Vec<[Point; 2]>,
     pub(super) plan: Option<usize>,
+    /// What says that the sheet shows several parts.
+    pub(super) assembly: Vec<Sign>,
     /// Around each word that is drawn as lines. A size beside one has its doubt already.
     pub(super) strokes: Vec<[f64; 4]>,
 }

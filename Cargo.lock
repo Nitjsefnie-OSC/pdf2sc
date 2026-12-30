@@ -495,6 +495,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdf2sc-reader-page"
+version = "0.1.0"
+dependencies = [
+ "pdf2sc-reader",
+ "serde_json",
+]
+
+[[package]]
 name = "pdf2sc-sheet"
 version = "0.1.0"
 

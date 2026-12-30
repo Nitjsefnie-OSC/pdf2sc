@@ -178,7 +178,9 @@ impl List {
         }
         let others: Vec<String> = size.others.iter().map(|o| short(o, 80)).collect();
         let others: Vec<&String> = others.iter().filter(|o| !o.is_empty()).take(5).collect();
-        if !others.is_empty() {
+        // That question names the diameter already.
+        let is_asked = size.doubts.contains(&Doubt::LengthOrDiameter);
+        if !others.is_empty() && !is_asked {
             let all: Vec<&str> = others.iter().map(|o| o.as_str()).collect();
             let all = all.join(" or ");
             let whole = format!("It can also be read as {all}.");

@@ -57,6 +57,17 @@ pub fn inside(frame: &[f64; 4], p: Point, slack: f64) -> bool {
         && p[1] < frame[3] + slack
 }
 
+/// A frame holds the texts of its sheet. With more than a fifth of them outside it is something else: the outline of a part,
+/// say, with its sizes around it.
+pub fn holds(frame: &[f64; 4], texts: impl Iterator<Item = Point>, slack: f64) -> bool {
+    let (mut all, mut within) = (0_usize, 0_usize);
+    for at in texts {
+        all += 1;
+        within += usize::from(inside(frame, at, slack));
+    }
+    5 * within >= 4 * all
+}
+
 /// Keeps what has a place inside of the frame, and says how many went.
 pub fn framed<T: Run>(all: &mut Vec<T>, frame: &[f64; 4], slack: f64) -> usize {
     let before = all.len();
@@ -157,13 +168,15 @@ fn rectangle(p: &Piece, id: &[u16], w: usize) -> Option<[f64; 4]> {
         } else if !covered(rows, columns[1], band(high), false) {
             r -= 1;
         } else {
-            let at = |n: usize, from: usize| (n + from) as f64;
-            let [x, y] = [p.x0, p.y0];
+            // A side is known only to the width of its band, where a second line of a border can lie too: the frame is taken
+            // that much larger, so that nothing of the sheet is outside of it.
+            let [x, y] = [p.x0 as f64, p.y0 as f64];
+            let (across, along) = (band(high) as f64, band(wide) as f64);
             return Some([
-                at(columns[0], x),
-                at(rows[0], y),
-                at(columns[1], x),
-                at(rows[1], y),
+                columns[0] as f64 + x - across,
+                rows[0] as f64 + y - along,
+                columns[1] as f64 + x + across,
+                rows[1] as f64 + y + along,
             ]);
         }
     }
@@ -239,7 +252,8 @@ mod tests {
             id,
             list: vec![piece],
         };
-        assert_eq!(frame(&all, [w, h]), Some([20.0, 10.0, 80.0, 50.0]));
+        // The sides are at 20, 10, 80 and 50, and the frame is taken larger by the band of each: 3 and 4 here.
+        assert_eq!(frame(&all, [w, h]), Some([17.0, 6.0, 83.0, 54.0]));
         let run = [[3.0, 3.0], [4.0, 4.0]];
         let mut runs: Vec<&[Point]> = vec![&run, &[[30.0, 30.0]]];
         assert_eq!(framed(&mut runs, &[20.0, 10.0, 80.0, 50.0], 2.0), 1);

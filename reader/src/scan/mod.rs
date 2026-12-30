@@ -123,6 +123,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         said.extend(own);
     }
     beside::doubted(&mut said, &all.list);
+    let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
     let thin = thin::thinned(&ink, |i| !words.taken.contains(&all.id[i]));
     let dots = dots::dots(&ink, cap, |i| !words.taken.contains(&all.id[i]));
     drop(all);

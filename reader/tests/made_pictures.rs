@@ -86,22 +86,49 @@ fn png(w: usize, h: usize, pixels: &[u8]) -> Vec<u8> {
 /// The made-up plate in the middle of a larger sheet that is full of slanted strokes, longer than a letter: as many pieces of lines as
 /// a sheet has that is full of notes nobody reads, or of dust.
 fn crowded() -> Vec<u8> {
+    crowded_with(2500, None)
+}
+
+/// The same on a sheet of this height. With `outline`, the plate stands at the lower edge, and above it is a rectangle of heavy
+/// lines, as wide and as high as more than half of the sheet: the outline of another, large part, [left, top, right, bottom].
+fn crowded_with(h: usize, outline: Option<[usize; 4]>) -> Vec<u8> {
     let plate = Shot::open(&file("pictures/plate.png")).unwrap();
     let ([pw, ph], grey) = plate.picture();
-    let (w, h) = (3200, 2500);
-    let (x0, y0) = ((w - pw) / 2, (h - ph) / 2);
+    let w = 3200;
+    let (x0, y0) = match outline {
+        Some(_) => ((w - pw) / 2, h - ph - 20),
+        None => ((w - pw) / 2, (h - ph) / 2),
+    };
     let mut all = vec![255_u8; w * h];
     for y in 0..ph {
         let row = &grey[y * pw..(y + 1) * pw];
         all[(y0 + y) * w + x0..(y0 + y) * w + x0 + pw].copy_from_slice(row);
     }
+    let [left, top, right, bottom] = outline.unwrap_or([0; 4]);
+    for k in 0..3 * usize::from(outline.is_some()) {
+        for x in left..=right {
+            all[(top + k) * w + x] = 0;
+            all[(bottom - k) * w + x] = 0;
+        }
+        for y in top..=bottom {
+            all[y * w + left + k] = 0;
+            all[y * w + right - k] = 0;
+        }
+    }
+    // No stroke touches the outline.
+    let at_outline = |x: usize, y: usize, long: usize| {
+        let near = |v: usize, side: usize| v + long + 12 > side && v < side + 12;
+        let across = x + long + 12 > left && x < right + 12 && (near(y, top) || near(y, bottom));
+        let along = y + long + 12 > top && y < bottom + 12 && (near(x, left) || near(x, right));
+        outline.is_some() && (across || along)
+    };
     let long = 28;
     let (mut strokes, mut y) = (0, 20);
     while y < h - 20 - long {
         let mut x = 20;
         while x < w - 20 - long {
             let beside = x + long + 40 > x0 && x < x0 + pw + 40;
-            if !(beside && y + long + 40 > y0 && y < y0 + ph + 40) {
+            if !(beside && y + long + 40 > y0 && y < y0 + ph + 40) && !at_outline(x, y, long) {
                 let up = (x / 36 + y / 24) % 2 == 1;
                 for k in 0..=long {
                     let row = if up { y + long - k } else { y + k };
@@ -179,6 +206,19 @@ fn the_margin_outside_of_the_frame_goes_before_the_drawing() {
     for size in &sizes {
         assert!(size.doubts.contains(&Doubt::LinesLeft), "{size:?}");
     }
+}
+
+/// A large rectangle on a crowded sheet is not its frame when the texts stand outside of it: it was taken for the frame, and the
+/// drawing below it went with the margin (no size was read).
+#[test]
+fn a_large_outline_with_the_texts_outside_is_no_frame() {
+    let page = read(&crowded_with(2800, Some([20, 20, 1820, 1570])));
+    assert!(page.lines_left > 300, "{}", page.lines_left);
+    let sizes = page.sizes_in(Some(Unit::Mm)).unwrap().sizes;
+    let lengths = [8.0, 60.0, 30.0, 15.0, 15.0, 70.0, 100.0];
+    let truth: Vec<(Kind, f64)> = lengths.map(|v| (Kind::Length, v)).to_vec();
+    let (right, wrong) = judged(&sizes, &truth);
+    assert!(right >= 6 && wrong == 0, "{right} right, {wrong} wrong");
 }
 
 /// Such a sheet was refused as a whole. Now its longest lines are taken, which are the drawing, and each size says that the

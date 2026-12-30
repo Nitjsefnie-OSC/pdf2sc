@@ -58,3 +58,4 @@ What they say:
 | [run.py](run.py) | gives the cases to the command line tool, four at a time, and reads its answers |
 | [judge.py](judge.py) | the tables of the factor, the lengths, the unit and the stretch |
 | [judge_text.py](judge_text.py) | text alone, lines alone, both |
+| [book.py](book.py) | books of samples to look at: one part on many sheets, with what a person would read below each |

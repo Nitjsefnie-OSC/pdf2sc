@@ -110,7 +110,7 @@ fn open_row(found: &Found, sheet: &Sheet) -> String {
         let says = sheet
             .scale
             .map_or("the size that you typed".to_string(), |s| {
-                format!("the scale {}", ratio(s))
+                format!("the scale {} with this frame", ratio(s))
             });
         format!("{says} does not fit the lengths, which are round at another size")
     } else if has(Doubt::PaperNotClear) {

@@ -6,7 +6,7 @@
 use crate::choice::Choice;
 use pdf2sc_plugin::file::{self, New};
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::{For, Holes, Rule, Sizes, State, Title};
+use pdf2sc_reader::sizes::{For, Holes, Question, Rule, Sizes, State, Title};
 use pdf2sc_reader::{LineKind, Page};
 use serde_json::{Value, json};
 
@@ -60,6 +60,13 @@ pub fn general(sizes: &Sizes) -> Option<Value> {
     };
     let text = short(&g.text, 500);
     Some(json!({"from": "drawing", "text": text, "standard": g.standard, "rules": rules}))
+}
+
+/// Why it is not clear, in the words of the drawing: each size says so, because nobody knows which ones it is for.
+pub fn general_open(sizes: &Sizes) -> Option<String> {
+    let one = |q: &Question| format!("\"{}\": {}", q.text, q.why);
+    let all: Vec<String> = sizes.general.questions.iter().map(one).collect();
+    (!all.is_empty()).then(|| all.join("; "))
 }
 
 pub fn title(t: &Title, scale: Option<&String>) -> Value {

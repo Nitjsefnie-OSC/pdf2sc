@@ -36,6 +36,8 @@ patterns! {
     A_MATERIAL = any_case(r"[A-Z\d]{{2}}");
     /// SEE NOTE 1, AS NOTED, TBD: no value, it stands somewhere else or nowhere yet.
     POINTER = any_case(r"^(?:(?:SEE|SIEHE|REFER TO)(?= |$)|(?:AS )?(?:NOTED|SPECIFIED)\b|(?:AS )?PER (?:NOTES?|LIST|BOM|TABLE)\b|NOTES? ?\d*$|TB[ADC]$|TO BE (?:ADVISED|ANNOUNCED|CONFIRMED|DECIDED|DEFINED|DETERMINED)\b)");
+    /// The field is filled in, and says that there is no value.
+    EMPTY = any_case(r"^\(?(?:NONE|N/?A|N\.A\.|NIL|NOT APPLICABLE|KEINE?R?|ENTFÄLLT|OHNE)\)?\.?$");
     NOTE = any_case(r"(?:NOTES?|HINWEIS|ANMERKUNG)(?: NO\.?)? ?(\d{{1,2}})$");
     A_NOTE = new(r"^(\d{{1,2}})[.)] ?(\S.*)$");
     NOTE_NUMBER = new(r"^\d{{1,2}}[.)] ");
@@ -103,7 +105,8 @@ fn says_more(text: &str) -> bool {
         || shows_a_blank(text)
 }
 
-fn is_label(text: &str) -> bool {
+/// The label of a field, or a note that is usual in a title block.
+pub fn is_label(text: &str) -> bool {
     label_of(text).is_some() || OTHER.is(text)
 }
 
@@ -115,6 +118,7 @@ fn fits(field: usize, t: &str) -> bool {
         _ => A_MATERIAL.is(t),
     };
     own && t.chars().count() <= LONG
+        && !EMPTY.is(t)
         && !t.contains('±')
         && !DATE.is(t)
         && !is_month(t)

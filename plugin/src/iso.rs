@@ -76,14 +76,20 @@ const WELDED: Table = Table {
     ],
 };
 
-/// `ISO 2768-mK`: its number, and the letter of its class.
+/// `ISO 2768-mK`: its number, and the letter of its class: `m`, or `mK` with the one for form. `constructor` is no class c.
 fn parts(standard: &str) -> Option<(&str, &str)> {
     let rest = standard.strip_prefix("ISO ")?;
     let digits = rest.find(|c: char| !c.is_ascii_digit());
     let (number, behind) = rest.split_at(digits.unwrap_or(rest.len()));
     let class = behind.strip_prefix('-').unwrap_or("");
-    let letter = class.starts_with(|c: char| c.is_ascii_alphabetic());
-    Some((number, if letter { &class[..1] } else { "" }))
+    // The second letter is the class for form, of each standard its own.
+    let forms = if number == "2768" { "HKL" } else { "EFGH" };
+    let letters = class.len() <= 2
+        && class
+            .chars()
+            .skip(1)
+            .all(|c| forms.contains(c.to_ascii_uppercase()));
+    Some((number, class.get(..1).filter(|_| letters).unwrap_or("")))
 }
 
 /// The tolerance of a size by a standard such as ISO 2768-m, or why there is none here.
@@ -104,7 +110,10 @@ pub fn by_standard(
         }
     };
     let Some((_, limits)) = table.classes.iter().find(|(c, _)| *c == class) else {
-        return Err(format!("the drawing names {standard} without its class"));
+        return Err(match standard.contains('-') {
+            true if class.is_empty() => format!("{standard} has no class that is known"),
+            _ => format!("the drawing names {standard} without its class"),
+        });
     };
     if kind == Kind::Angle {
         return Err(format!(
@@ -127,5 +136,31 @@ pub fn by_standard(
             lower: -n,
         }),
         None => Err(format!("{standard} has no value for this size")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_word_that_begins_with_the_letter_of_a_class_is_no_class() {
+        let of = |standard: &str| by_standard(standard, Kind::Length, 100.0, Unit::Mm);
+        for (standard, upper) in [
+            ("ISO 2768-c", 0.8),
+            ("ISO 2768-mK", 0.3),
+            ("ISO 13920-BE", 2.0),
+        ] {
+            assert_eq!(of(standard).map(|t| t.upper), Ok(upper), "{standard}");
+        }
+        for standard in [
+            "ISO 2768-constructor",
+            "ISO 2768-medium",
+            "ISO 13920-Better",
+            "ISO 2768-m1",
+            "ISO 2768-cx",
+        ] {
+            assert!(of(standard).is_err(), "{standard}: {:?}", of(standard));
+        }
     }
 }

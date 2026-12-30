@@ -84,6 +84,8 @@ mod one_plate;
 #[cfg(test)]
 mod one_plate_tests;
 mod one_size;
+#[cfg(test)]
+mod open_tolerance_tests;
 mod opened;
 #[cfg(test)]
 mod over_round_tests;

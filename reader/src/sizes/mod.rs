@@ -29,6 +29,7 @@ mod drawn_words;
 mod ends;
 mod filled;
 mod finish;
+mod frame;
 mod frame_signs;
 mod frames;
 mod further;

@@ -3,6 +3,7 @@
 
 use super::areas::turned;
 use super::balloons::Balloons;
+use super::frame::frame_of;
 use super::geometry::{Area, box_of, grown, holds};
 use super::grids::{grids, rim_of};
 use super::ground::Ground;
@@ -88,11 +89,19 @@ pub fn parts(
         .collect();
     let lines: Vec<[Point; 2]> = ground.lines.iter().map(|l| l.ends.map(up)).collect();
     let rim = rim_of(&lines, all, size);
+    // A sheet that fills only a part of its page: its frame is the edge, and what lies outside of it is no drawing.
+    let middles: Vec<Point> = words.iter().map(|x| x.1).collect();
+    let frame = match rim {
+        Some(_) => None,
+        None => frame_of(&lines, &middles, size),
+    };
+    let (within, share) = frame.map_or((all, 0.06), |f| (f, 0.01));
+    let rim = rim.or(frame);
     // The pieces of the sheet's frame touch the title block, and would make one group of both.
     let rimmed = |[a, b]: &[Point; 2]| {
         [0, 1].into_iter().any(|i| {
-            let edge = 0.06 * size[i];
-            (a[i] - b[i]).abs() < 0.4 && (a[i] < all[i] + edge || a[i] > all[i + 2] - edge)
+            let edge = share * size[i];
+            (a[i] - b[i]).abs() < 0.4 && (a[i] < within[i] + edge || a[i] > within[i + 2] - edge)
         })
     };
     let bare = lines.iter().enumerate();

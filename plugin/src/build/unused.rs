@@ -4,6 +4,9 @@
 use super::all_through::{doubt, says_all_through};
 use super::flat::says_thickness;
 use super::num::{plain, sizes_in};
+use super::one_width::{NOT_LOOKED_FOR, Widths};
+use super::scale::on_part;
+use super::slots::is_full_round;
 use super::steps::Step;
 use super::views::Chosen;
 use super::{Given, Res, stop};
@@ -53,7 +56,12 @@ pub fn left_out(
     steps: &[Step],
     taken: &[String],
 ) -> Left {
-    let (mut out, mut texts) = (chosen.told.clone(), Vec::new());
+    // What the views say names lengths of the page: here they become lengths of the part.
+    let told = chosen.told.iter().map(|t| on_part(t, &file.drawing));
+    let (mut out, mut texts) = (told.collect::<Vec<String>>(), Vec::new());
+    if chosen.widths == Widths::TooMany {
+        out.push(NOT_LOOKED_FOR.into());
+    }
     // The text why ALL HOLES THROUGH does not count is named here, and nowhere else.
     let doubt = doubt(file, taken);
     let named = doubt.as_ref().and_then(|d| d.at);
@@ -61,13 +69,17 @@ pub fn left_out(
         out.push(doubt.row);
         texts.push(doubt.text);
     }
+    let has_slot = steps
+        .iter()
+        .any(|s| s.1["name"].as_str().is_some_and(|n| n.contains(", slot ")));
     for (i, d) in file.dimensions.iter().enumerate() {
         if sizes.iter().any(|s| s.size == i) || chosen.skip.contains(&i) || named == Some(i) {
             continue;
         }
         let text = plain(&short(d.text.as_deref().unwrap_or(""), 60));
-        // The holes go by it.
-        let is_used = says_all_through(&text) && sizes.iter().any(|s| s.noted);
+        // The holes go by it, or the ends of a slot are as it says.
+        let is_used = says_all_through(&text) && sizes.iter().any(|s| s.noted)
+            || is_full_round(&text) && has_slot;
         if d.kind == Kind::Note && d.about != Some(About::Depth) && !is_used {
             out.push(format!("the note \"{text}\""));
             texts.extend(d.text.clone());
@@ -83,7 +95,7 @@ pub fn left_out(
         texts.push("THRU".into());
     }
     for s in sizes.iter().filter(|s| named != Some(s.size)) {
-        if let Some(words) = &s.other {
+        if let Some(words) = s.other.as_ref().filter(|w| !(has_slot && is_full_round(w))) {
             out.push(format!("\"{}\" beside {}", short(words, 60), s.name()));
             texts.push(words.clone());
         }

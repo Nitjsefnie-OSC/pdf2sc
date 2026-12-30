@@ -1,6 +1,6 @@
 // What stands on the sheet and is in no size, for beside the button of the part (#189): who gets a part without a word about it
 // thinks that the drawing says no more. Captions, names and zones are left away. The same rule as in asides.rs, idle.rs and speaks.rs of reader/src/sizes,
-// for what the page's own reader finds; it goes when that library reads for the page (#167). Original code.
+// which reads PDFs for the page too (#303); it stays here for scans, and until those rules hand over their list (#167). Original code.
 
 import { WHY } from "./general.js";
 import { isMonth } from "./read-unit.js";
@@ -28,9 +28,9 @@ const SPEAKS = [
   /\b(?:BREAK|DEBURR(?:ED|ING)?|BURRS?|EDGES|CORNERS|CHAMFER(?:S|ED)?|FILLETS?|THRU|ENTGRATE[NT]|GRATFREI|KANTEN|FASEN?)\b/i,
 ];
 const HEAD = /^UNLESS OTHERWISE (?:SPECIFIED|NOTED|STATED) ?:?$/i; // of the general tolerance
-const WHAT = { frame: "a tolerance frame", finish: "a surface sign", flag: "the number of a note", table: "in a table", letter: "in a circle" };
+const WHAT = { outside: "outside of the frame of the sheet", frame: "a tolerance frame", finish: "a surface sign", flag: "the number of a note", table: "in a table", letter: "in a circle" };
 // The most important ones first.
-const ORDER = ["tolerance", "note", "scale", "strange", "zone", "frame", "finish", "flag", "letter", "table", "title"];
+const ORDER = ["tolerance", "note", "scale", "strange", "outside", "zone", "frame", "finish", "flag", "letter", "table", "title"];
 
 const words = (text) => text.split(" ").length;
 const speaks = (text) => SPEAKS.some((test) => test.test(text));
@@ -57,7 +57,8 @@ function besideScale(text) {
 }
 
 function counts({ why, text }, result) {
-  if (!text || !ORDER.includes(why) || isIdle(text)) return false;
+  // Where such a sheet ends was found out by a rule: what it left out is named, whatever it is.
+  if (!text || !ORDER.includes(why) || (why !== "outside" && isIdle(text))) return false;
   const { general } = result;
   if (general?.state === "read" && (HEAD.test(text) || tidy(general.text).split("; ").some((t) => t === text || (why === "title" && t.endsWith(text))))) return false;
   if (why === "zone") return text.length > 2;

@@ -38,6 +38,9 @@ Crates
 - bytemuck 1.25.2 (Zlib OR Apache-2.0 OR MIT)
   https://github.com/Lokathor/bytemuck
   Copyright (c) 2019 Daniel "Lokathor" Gee.
+- byteorder-lite 0.1.0 (Unlicense OR MIT)
+  https://github.com/image-rs/byteorder-lite
+  Copyright (c) 2015 Andrew Gallant
 - cfg-if 1.0.5 (MIT OR Apache-2.0)
   https://github.com/rust-lang/cfg-if
   Copyright (c) 2014 Alex Crichton
@@ -87,6 +90,8 @@ Crates
 - hayro-syntax 0.10.0 (Apache-2.0 OR MIT)
   https://github.com/LaurenzV/hayro
   Copyright (c) The Hayro Authors
+- image-webp 0.2.5 (MIT OR Apache-2.0)
+  https://github.com/image-rs/image-webp
 - itoa 1.0.19 (MIT OR Apache-2.0)
   https://github.com/dtolnay/itoa
   Its files name no holder.
@@ -134,6 +139,9 @@ Crates
 - pxfm 0.2.4 (BSD-3-Clause OR Apache-2.0)
   https://github.com/awxkee/pxfm
   Copyright (c) Radzivon Bartoshyk. All rights reserved.
+- quick-error 2.0.1 (MIT/Apache-2.0)
+  https://github.com/tailhook/quick-error
+  Copyright (c) 2015 The quick-error Developers
 - rustc-hash 2.1.5 (Apache-2.0 OR MIT)
   https://github.com/rust-lang/rustc-hash
 - serde 1.0.230 (MIT OR Apache-2.0)

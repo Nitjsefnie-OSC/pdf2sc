@@ -8,9 +8,11 @@ use super::doubt::Doubt;
 use super::ground::Ground;
 use super::join::{Drawn, Item, candidates};
 use super::pairs::Pair;
-use super::read::item;
+use super::read_texts::item;
+use super::reading::Sort;
 use super::run::Run;
 use super::scale::is_off;
+use super::words::is_number;
 use super::{Unit, none};
 use crate::shapes::Point;
 use std::collections::HashSet;
@@ -25,6 +27,9 @@ pub fn free_of(pairs: &[Pair], done: &Done) -> HashSet<usize> {
     };
     (0..pairs.len()).filter(is_free).collect()
 }
+
+/// The score of a number beside its line, with less than its own height between them.
+const BESIDE: f64 = 1.2;
 
 /// A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line between two
 /// sizes counts only when the number fits its length.
@@ -48,6 +53,7 @@ pub fn at_lines(
                     | Why::Second
                     | Why::Joined
                     | Why::Tolerance
+                    | Why::Work(_)
             )
         })
     };
@@ -66,7 +72,16 @@ pub fn at_lines(
                     (drawn.pairs[p].long * s - v).abs() < (0.02 * v).max(1.5 * s)
                 })
             };
-            c.score < 0.6 && c.place.pair.is_none_or(|p| free.contains(&p) || fits(p))
+            // One at the edge may stand as far from a free line of exactly its length as any other number does.
+            let why = sheet.others[own[c.item].id];
+            let at_edge = matches!(why, Some(Why::Zone | Why::Outside));
+            let exact = |p: usize| {
+                at_edge
+                    && free.contains(&p)
+                    && value.is_some_and(|(s, v)| !is_off(v, drawn.pairs[p].long, s))
+            };
+            let near = c.score < 0.6 || c.score < BESIDE && c.place.pair.is_some_and(exact);
+            near && c.place.pair.is_none_or(|p| free.contains(&p) || fits(p))
         })
         .copied()
         .collect();
@@ -150,8 +165,11 @@ pub fn place(items: Vec<Item>, done: &Done, head: &[usize], sheet: &mut Sheet) -
     let is_kept = |i: usize| {
         let main = &items[i].main;
         // On a page with dimension lines a hole or a radius among other words is a size also without one: BORE Ø20 (PART B).
-        let hole = !done.is_empty() && main.is_round() && items[i].run.text.chars().count() <= 40;
-        !alone(i) || (!many && (!main.loose || hole))
+        let short = items[i].run.text.chars().count() <= 40;
+        let hole = !done.is_empty() && main.is_round() && short;
+        // So is a text that begins with an angle: 30° +1° -2° -3° stood in the list of the notes, and nobody was asked (#301).
+        let angle = main.sort == Sort::Angle && short && is_number(&items[i].run.text);
+        !alone(i) || (!many && (!main.loose || hole || angle))
     };
     let kept: Vec<bool> = (0..items.len()).map(is_kept).collect();
     let mut out = Placed {

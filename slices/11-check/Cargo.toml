@@ -1,0 +1,16 @@
+[package]
+name = "pdf2sc-check"
+description = "Slice 11: draws the part again in the views of the sheet and compares, and counts what the sizes fix"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+repository = "https://github.com/mkinney/pdf2sc"
+publish = false
+
+# One dependency: the crate of the seams, which depends on nothing. Its `Claim` carries the doubts that come in and go on.
+[dependencies]
+pdf2sc-sheet = { path = "../../sheet" }
+
+# Nobody uses the crate yet (#319), so it is a workspace of its own, and the Cargo.toml above stays as it is.
+[workspace]

@@ -2,7 +2,8 @@
 //! touches it, such as the title block, and lines that enclose nothing, such as centering marks. It is counted and told.
 //! Provenance: original code; plane geometry.
 
-use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, dist, near};
+use super::of_a_size::{drawn_for, goes_on};
+use super::page::{Arc, Group, Line, MOST, P, TOUCH, View, bounds, dist, near};
 use super::{Given, measured};
 
 const FRAME: &str = "of the sheet (its frame, what lies outside of it or touches it)";
@@ -16,6 +17,9 @@ pub fn of_the_sheet(text: &str) -> bool {
 /// How far from the edge of the page the frame is, and how much of its side a line of it covers, as shares.
 const EDGE: f64 = 0.15;
 const LONG: f64 = 0.8;
+/// The same for a frame with gaps or a corner cut out for its title block (#188). It is so close to the edge that no view is.
+const CLOSE: f64 = 0.03;
+const PIECES: f64 = 0.3;
 /// How wide a box is that is taken for the frame wherever it begins and ends, as a share of the page.
 const WIDE: f64 = 0.9;
 /// Points: marks of a section line and the like are smaller. So can a view be.
@@ -91,8 +95,8 @@ impl Left {
     }
 }
 
-/// The frame as [left, top, right, bottom], when lines run along all four edges of the page.
-fn at_the_edges(groups: &[Group], page: [f64; 4]) -> Option<[f64; 4]> {
+/// The frame as [left, top, right, bottom], when lines run along all four edges of the page. `edge`, `long`: as EDGE and LONG.
+fn at_the_edges(groups: &[Group], page: [f64; 4], [edge, long]: [f64; 2]) -> Option<[f64; 4]> {
     let mut out = [0.0; 4];
     for (side, at) in out.iter_mut().enumerate() {
         let k = side % 2;
@@ -103,14 +107,14 @@ fn at_the_edges(groups: &[Group], page: [f64; 4]) -> Option<[f64; 4]> {
             .iter()
             .filter(|g| !g.dash)
             .flat_map(|g| &g.lines)
-            .filter(|(a, b)| near(a[k], b[k], 0.05) && inward(a[k]) < EDGE * (high - low))
+            .filter(|(a, b)| near(a[k], b[k], 0.05) && inward(a[k]) < edge * (high - low))
             .map(|(a, b)| (inward(a[k]), dist(*a, *b)))
             .collect();
         lines.sort_by(|a, b| a.0.total_cmp(&b.0));
         // Of a double frame the inner one.
         let mut runs = lines.chunk_by(|a, b| b.0 - a.0 < TOUCH);
-        let long = |run: &&[(f64, f64)]| run.iter().map(|l| l.1).sum::<f64>() > LONG * whole;
-        let in_from = runs.rfind(long)?.last()?.0;
+        let is_side = |run: &&[(f64, f64)]| run.iter().map(|l| l.1).sum::<f64>() > long * whole;
+        let in_from = runs.rfind(is_side)?.last()?.0;
         *at = if side < 2 {
             low + in_from
         } else {
@@ -149,15 +153,20 @@ fn wide_box(groups: &[Group], page: [f64; 4]) -> Option<[f64; 4]> {
     found.into_iter().max_by(|a, b| a[0].total_cmp(&b[0]))
 }
 
-/// The frame of the sheet. Every mark of a size is inside of it: a part that fills its sheet has its sizes outside.
-fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<[f64; 4]> {
+/// The frame of the sheet, and whether it is a wide box, with room for something else beside it. Every mark of a size is inside
+/// of it: a part that fills its sheet has its sizes outside.
+fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<([f64; 4], bool)> {
     let marks = || sizes.iter().flat_map(|s| &s.points);
     let holds =
         |f: &[f64; 4]| marks().all(|p| (0..2).all(|k| f[k] + 1.0 < p[k] && p[k] < f[k + 2] - 1.0));
-    let wide = || wide_box(groups, page).filter(|_| marks().next().is_some());
-    at_the_edges(groups, page)
+    let marked = marks().next().is_some();
+    let wide = || wide_box(groups, page).filter(|_| marked);
+    let pieces = || at_the_edges(groups, page, [CLOSE, PIECES]).filter(|_| marked);
+    at_the_edges(groups, page, [EDGE, LONG])
         .filter(holds)
-        .or_else(|| wide().filter(holds))
+        .map(|f| (f, false))
+        .or_else(|| wide().filter(holds).map(|f| (f, true)))
+        .or_else(|| pieces().filter(holds).map(|f| (f, false)))
 }
 
 /// What is not built, and the frame, which nobody has to look for in it.
@@ -178,7 +187,7 @@ pub fn is_frame(
 ) -> bool {
     let around = |v: &View| b[0] < v.x0 && b[1] < v.y0 && v.x1 < b[2] && v.y1 < b[3];
     let same = |f: [f64; 4]| (0..4).all(|k| near(f[k], b[k], TOUCH));
-    views.iter().all(around) && frame(groups, sizes, page).is_some_and(same)
+    views.iter().all(around) && frame(groups, sizes, page).is_some_and(|(f, _)| same(f))
 }
 
 /// How far a place is from a line with two ends.
@@ -204,6 +213,45 @@ pub fn without_frame(
     sizes: &[Given],
     page: [f64; 4],
 ) -> (Group, Group) {
+    match frame(groups, sizes, page) {
+        Some((frame, _)) => apart(outline, frame),
+        None => (outline.clone(), Group::default()),
+    }
+}
+
+/// The same for full lines in other widths that close nothing. `aside`: the sizes that the builder does not go by. The lines of
+/// a size carry nothing: what touches them does not hang on the frame. What stands beside a wide box can be anything, and more
+/// lines than can be compared in time stay as they are, so that the person is told of them.
+pub fn hangs_on_frame(
+    loose: &Group,
+    groups: &[Group],
+    [sizes, aside]: [&[Given]; 2],
+    page: [f64; 4],
+) -> (Group, Group) {
+    let many = loose.lines.len() > MOST || loose.arcs.len() > MOST / 4;
+    let found = frame(groups, sizes, page).filter(|_| !many);
+    let Some((frame, false)) = found else {
+        return (loose.clone(), Group::default());
+    };
+    let all = || sizes.iter().chain(aside);
+    let lines = loose.lines.iter().copied();
+    let arcs = loose.arcs.iter().copied();
+    let (mut lines, free): (Vec<Line>, Vec<Line>) =
+        lines.partition(|l| all().any(|s| drawn_for(s, *l)));
+    let (mut arcs, round): (Vec<Arc>, Vec<Arc>) = arcs.partition(|c| all().any(|s| goes_on(s, c)));
+    let free = Group {
+        lines: free,
+        arcs: round,
+        ..*loose
+    };
+    let (mut stays, gone) = apart(&free, frame);
+    stays.lines.append(&mut lines);
+    stays.arcs.append(&mut arcs);
+    (stays, gone)
+}
+
+/// What does not hang on this frame, and what does.
+fn apart(outline: &Group, frame: [f64; 4]) -> (Group, Group) {
     let part = |mine: &dyn Fn(usize) -> bool| {
         let n = outline.lines.len();
         let lines = (0..n).filter(|i| mine(*i)).map(|i| outline.lines[i]);
@@ -213,9 +261,6 @@ pub fn without_frame(
             arcs: arcs.map(|i| outline.arcs[i]).collect(),
             ..*outline
         }
-    };
-    let Some(frame) = frame(groups, sizes, page) else {
-        return (outline.clone(), part(&|_| false));
     };
     let straight = outline.lines.iter().map(|l| vec![*l]);
     let all: Vec<Vec<Line>> = straight

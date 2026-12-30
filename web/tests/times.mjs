@@ -4,6 +4,7 @@
 // Usage: node web/tests/times.mjs <built page>
 
 import assert from "node:assert/strict";
+import { inTime } from "./in-time.mjs";
 import { H, K, L, dimension, put, read, sheet } from "./sheet.mjs";
 
 const of = (got, value = 60) => got.result.sizes.find((s) => s.value === value && s.count > 1);
@@ -242,11 +243,8 @@ asks(sheet("60x 60", [], L), 60, "both fit");
     const [x, y] = [10 + 90 * (i % 9), (i * 0.0141) % 590];
     c.lines.push(i % 2 ? [[x + 25, y], [x + 55, y], false] : [[x, y], [x, y + 3], false]);
   }
-  const start = performance.now();
-  const { result } = read(c);
-  const took = performance.now() - start;
+  const { result } = inTime("360 counts over 40000 lines", 12_000, () => read(c));
   assert.ok(result.sizes.length === 360 && result.sizes.every((s) => s.count === 9 && s.look), "a count of many asks");
-  assert.ok(took < 12_000, `360 counts over 40000 lines: ${Math.round(took)} ms`);
 }
 
 console.log("a count before a length: ok");

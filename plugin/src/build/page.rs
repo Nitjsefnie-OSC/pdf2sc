@@ -2,6 +2,7 @@
 //! points of the page, y down.
 //! Provenance: original code, the same rules as tools/roundtrip/linework.py of this repository.
 
+use super::axes::axes;
 use super::frame::{Left, without_frame};
 use super::heaps::{heaps, no_other_view, views_among};
 use super::{Given, Res, stop};
@@ -64,11 +65,22 @@ pub struct View {
     /// The hidden rounds, such as a hole from behind.
     pub dashed_arcs: Vec<Arc>,
     pub middles: Vec<Line>,
+    /// The two middle lines across all of it, which a sheet can measure from (axes.rs).
+    pub axes: Vec<Line>,
     pub role: Role,
 }
 
 pub fn near(a: f64, b: f64, by: f64) -> bool {
     (a - b).abs() < by
+}
+
+/// Points: how far a mark in a good PDF may be from where it belongs (#301).
+pub const MARK_OFF: f64 = 0.3;
+
+/// Along which way of the paper a length runs, 0 for x: also when its two marks are not quite level.
+pub fn way_of(p: P, q: P) -> usize {
+    let level = near(p[1], q[1], MARK_OFF) && (p[0] - q[0]).abs() >= (p[1] - q[1]).abs();
+    usize::from(!level)
 }
 
 pub fn dist(a: P, b: P) -> f64 {
@@ -90,6 +102,14 @@ impl Arc {
             self.centre[0] + self.radius * angle.cos(),
             self.centre[1] + self.radius * angle.sin(),
         ]
+    }
+
+    /// Whether this mark lies on it, and not on the rest of its circle.
+    pub fn carries(&self, p: P) -> bool {
+        let turn = (p[1] - self.centre[1]).atan2(p[0] - self.centre[0]) - self.from;
+        let (turn, more) = (turn.rem_euclid(TAU), MARK_OFF / self.radius);
+        near(dist(p, self.centre), self.radius, MARK_OFF)
+            && (turn < self.sweep + more || turn > TAU - more)
     }
 
     pub fn ends(&self) -> [P; 2] {
@@ -186,12 +206,27 @@ impl View {
             dashed: Vec::new(),
             dashed_arcs: Vec::new(),
             middles: Vec::new(),
+            axes: Vec::new(),
             role: Role::Front,
         }
     }
 
     pub fn size(&self) -> [f64; 2] {
         [self.x1 - self.x0, self.y1 - self.y0]
+    }
+
+    /// Whether it shows hidden lines of its own. A view without any can lack them while the others have theirs (#188): then it is no
+    /// proof that something is not there, unless that would have to be seen in full lines.
+    pub fn shows_hidden(&self) -> bool {
+        !self.dashed.is_empty() || !self.dashed_arcs.is_empty()
+    }
+
+    /// Three marks on a short arc say little about its circle when they are a little off: the only arc that carries them all.
+    pub fn only_arc(&self, marks: &[P]) -> Option<&Arc> {
+        let its = |a: &&Arc| !a.whole() && marks.iter().all(|p| a.carries(*p));
+        let mut all = self.arcs.iter().filter(its);
+        let first = all.next()?;
+        all.next().is_none().then_some(first)
     }
 
     pub fn holds(&self, p: &P) -> bool {
@@ -225,7 +260,7 @@ pub fn outlines<'a>(groups: &'a [Group], sizes: &[Given]) -> Res<&'a Group> {
         let mut hits = 0;
         for s in sizes {
             if let (Kind::Length, &[p, q]) = (s.kind, s.points.as_slice()) {
-                let k = usize::from(!near(p[1], q[1], 0.05));
+                let k = way_of(p, q);
                 let on = |e: P| places[k].iter().any(|at| near(*at, e[k], 0.3));
                 hits += usize::from(on(p)) + usize::from(on(q));
             } else if let &[p, _, _] = s.points.as_slice() {
@@ -245,8 +280,12 @@ pub fn outlines<'a>(groups: &'a [Group], sizes: &[Given]) -> Res<&'a Group> {
 }
 
 /// The views as the outlines form them, each with the dashed lines inside of it, and how much belongs to none.
-/// `page`: its left, upper, right and lower end.
-pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<View>, Left)> {
+/// `aside`: the sizes that the builder does not go by. `page`: its left, upper, right and lower end.
+pub fn views_of(
+    groups: &[Group],
+    [sizes, aside]: [&[Given]; 2],
+    page: [f64; 4],
+) -> Res<(Vec<View>, Left)> {
     let outline = outlines(groups, sizes)?;
     if outline.lines.len() > MOST || outline.arcs.len() > MOST / 4 {
         return Err(stop(TOO_MANY, ""));
@@ -261,8 +300,16 @@ pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<V
         .into_iter()
         .map(|h| View::new(h.lines, &h.arcs))
         .collect();
-    no_other_view((groups, sizes), &outline, &gone, &views, page, &mut left)?;
+    no_other_view(
+        (groups, [sizes, aside]),
+        &outline,
+        &gone,
+        &views,
+        page,
+        &mut left,
+    )?;
     for view in &mut views {
+        view.axes = axes(groups, view);
         for group in groups.iter().filter(|g| g.dash && g.width < outline.width) {
             let inside = |l: &&Line| view.holds(&l.0) && view.holds(&l.1);
             let mine: Vec<Line> = group.lines.iter().filter(inside).copied().collect();

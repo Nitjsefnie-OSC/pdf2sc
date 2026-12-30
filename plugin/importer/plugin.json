@@ -2,7 +2,7 @@
   "id": "pdf2sc-open",
   "name": "pdf2sc",
   "version": "0.1.0",
-  "description": "Opens a PDF drawing as a new design: the part from its sizes, and the drawing itself, hidden. You type what it does not say, such as a thickness. It also opens sizes saved by the pdf2sc web page. It reads only the file that you open.",
+  "description": "Opens a drawing, a PDF or a picture, as a new design: the part from its sizes, and the drawing itself, hidden. You type what it does not say. It also opens sizes saved by the pdf2sc web page. It reads only the file that you open.",
   "min_host_version": "0.76.0",
   "capabilities": ["formats@0.2", "evaluate@0.2"],
   "runtime": {
@@ -12,11 +12,11 @@
       {
         "name": "drawing",
         "kind": "importer",
-        "extensions": ["pdf"],
+        "extensions": ["pdf", "png", "jpg", "jpeg", "webp"],
         "file_first": true,
-        "label": "PDF drawing",
-        "title": "Open a PDF drawing",
-        "description": "Makes a new design with the part. When nothing is missing on the drawing, press Open at once.",
+        "label": "Drawing (PDF or picture)",
+        "title": "Open a drawing (PDF or picture)",
+        "description": "Makes a new design with the part. When nothing is missing on the drawing, press Open at once. From a picture, check each size: a number can be misread.",
         "input_schema": {
           "type": "object",
           "x-solidcraft-field-order": "declared",

@@ -6,6 +6,7 @@ use super::boxes::ring_of;
 use super::ground::{Ground, Shape};
 use super::run::Run;
 use crate::shapes::{Point, distance};
+use std::collections::HashSet;
 
 const MOST_STROKES: usize = 200;
 
@@ -16,6 +17,8 @@ pub const AWAY: [f64; 3] = [0.5, 1.0, 1.5];
 pub enum Sign {
     None,
     Known(char),
+    /// The ° of an angle, and the ± of its limits behind it.
+    Limits,
     /// Something is drawn there, and nobody knows what.
     Odd,
 }
@@ -42,6 +45,11 @@ fn single(lines: &[Stroke], em: f64) -> Vec<usize> {
 
 /// What is drawn between u0 and u1 on the line of this run.
 pub fn sign_in(ground: &Ground, r: &Run, u0: f64, u1: f64) -> Sign {
+    sign_but(ground, r, u0, u1, &HashSet::new())
+}
+
+/// The same without the shapes in `but`, which are known already.
+pub fn sign_but(ground: &Ground, r: &Run, u0: f64, u1: f64, but: &HashSet<Shape>) -> Sign {
     let em = r.size;
     let (low, high) = (r.y - 0.3 * em, r.y + 1.1 * em);
     let inside = |p: &Point| p[0] >= u0 && p[0] <= u1 && p[1] >= low && p[1] <= high;
@@ -49,7 +57,7 @@ pub fn sign_in(ground: &Ground, r: &Run, u0: f64, u1: f64) -> Sign {
     let mut bows: Vec<Stroke> = Vec::new();
     let mut rounds = Vec::new();
     for shape in ground.near.within(r.area(u0, u1, low, high)) {
-        if ground.aside.contains(&shape) {
+        if ground.aside.contains(&shape) || but.contains(&shape) {
             continue;
         }
         match shape {
@@ -127,7 +135,23 @@ struct Bar {
     steep: bool,
 }
 
+fn kind(bars: &[Bar], is: fn(&Bar) -> bool) -> Vec<&Bar> {
+    bars.iter().filter(|b| is(b)).collect()
+}
+
 impl Bar {
+    fn flat(&self) -> bool {
+        self.flat
+    }
+
+    fn steep(&self) -> bool {
+        self.steep
+    }
+
+    fn slant(&self) -> bool {
+        !self.flat && !self.steep
+    }
+
     fn foot(&self) -> f64 {
         self.a[1].min(self.b[1])
     }
@@ -169,16 +193,19 @@ fn name(lines: &[Stroke], rounds: &[Ring], base: f64, em: f64) -> Sign {
     }
     if !rounds.is_empty() {
         let up = rounds.iter().any(|o| o.centre[1] > base + 0.4 * em);
-        return if up && bars.is_empty() {
-            Sign::Known('°')
-        } else {
-            Sign::Odd
-        };
+        if up && bars.is_empty() {
+            return Sign::Known('°');
+        }
+        let behind = |b: &Bar| rounds.iter().all(|o| b.a[0].min(b.b[0]) > o.centre[0]);
+        let all = [Bar::flat, Bar::steep, Bar::slant].map(|is| kind(&bars, is));
+        let [flat, steep, slant] = &all;
+        let is_limits =
+            up && bars.iter().all(behind) && upright(flat, steep, slant, base, em) == Some('±');
+        return if is_limits { Sign::Limits } else { Sign::Odd };
     }
-    let flat: Vec<&Bar> = bars.iter().filter(|b| b.flat).collect();
-    let steep: Vec<&Bar> = bars.iter().filter(|b| b.steep).collect();
-    let slant: Vec<&Bar> = bars.iter().filter(|b| !b.flat && !b.steep).collect();
-    if let Some(sign) = upright(&flat, &steep, &slant, base, em) {
+    let all = [Bar::flat, Bar::steep, Bar::slant].map(|is| kind(&bars, is));
+    let [flat, steep, slant] = &all;
+    if let Some(sign) = upright(flat, steep, slant, base, em) {
         return Sign::Known(sign);
     }
     if let ([], [], [p, q]) = (&flat[..], &steep[..], &slant[..]) {
@@ -190,7 +217,9 @@ fn name(lines: &[Stroke], rounds: &[Ring], base: f64, em: f64) -> Sign {
             }
         };
         let ((d0, u0), (d1, u1)) = (ends(p), ends(q));
-        if distance(d0, d1) < 0.12 * em && distance(u0, u1) > 0.3 * em {
+        // With one side much longer it is the mark of a surface (#301).
+        let is_even = p.long.min(q.long) > 0.65 * p.long.max(q.long);
+        if distance(d0, d1) < 0.12 * em && distance(u0, u1) > 0.3 * em && is_even {
             return Sign::Known('⌵');
         }
     }
@@ -220,7 +249,15 @@ fn upright(flat: &[&Bar], steep: &[&Bar], slant: &[&Bar], base: f64, em: f64) ->
             (flat.len() == 1 && (flat[0].middle[1] - low).abs() < 0.1 * em).then_some('⟂')
         }
         ([one], 2, []) => (one.middle[1] < base + 0.4 * em).then_some('⌴'),
-        ([_, _], 2, []) => Some('□'),
+        // The strokes of a # go on over each other (#301).
+        ([p, q], 2, []) => {
+            let wide = (s.middle[0] - steep[1].middle[0]).abs();
+            let high = (p.middle[1] - q.middle[1]).abs();
+            let is_side = |b: &&&Bar, long: f64| (b.long - long).abs() < 0.2 * em;
+            let is_closed =
+                flat.iter().all(|b| is_side(&b, wide)) && steep.iter().all(|b| is_side(&b, high));
+            is_closed.then_some('□')
+        }
         ([top], 1, [p, q]) => {
             let down = [p, q].iter().all(|o| (o.foot() - low).abs() < 0.1 * em);
             (top.middle[1] > s.middle[1] && s.long > 0.45 * em && down).then_some('↧')

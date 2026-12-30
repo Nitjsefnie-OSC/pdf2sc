@@ -2,7 +2,7 @@
 # and its own release.
 [workspace]
 resolver = "3"
-members = ["reader", "reader/page", "plugin/importer"]
+members = ["reader", "reader/page", "plugin/importer", "sheet"]
 exclude = ["plugin"]
 
 [workspace.package]
@@ -12,6 +12,10 @@ rust-version = "1.95"
 license = "Apache-2.0"
 repository = "https://github.com/mkinney/pdf2sc"
 publish = false
+
+# The tests read whole pictures and pages: without any optimization they take four times as long. Checks for overflow stay on.
+[profile.dev]
+opt-level = 1
 
 [profile.release]
 opt-level = "s"

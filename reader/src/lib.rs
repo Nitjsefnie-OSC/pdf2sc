@@ -11,6 +11,8 @@ mod enlarge;
 mod linework;
 mod numbered;
 mod on_picture;
+mod one_pen;
+mod one_pen_heads;
 mod opaque;
 mod own_letters;
 mod packed;
@@ -19,6 +21,7 @@ mod page_sizes;
 mod pen;
 #[cfg(feature = "picture")]
 pub mod picture;
+pub mod scan;
 pub mod shapes;
 mod sight;
 mod sign_shape;
@@ -73,6 +76,18 @@ pub enum Refusal {
     Empty,
     /// The lines and texts are there, but no size is looked for.
     Crowded,
+    /// A picture file that is damaged, or of a kind that is not read.
+    BadPicture,
+    /// With more pixels than are read.
+    LargePicture,
+    /// It is no drawing: no paper with lines on it.
+    Photo,
+    /// Its words stand on their side or on their head.
+    Turned,
+    /// No piece of ink on it can be a letter or a digit.
+    NoNumbers,
+    /// Only a shaded picture of a part is on it.
+    Shaded,
 }
 
 impl fmt::Display for Refusal {
@@ -99,10 +114,18 @@ impl fmt::Display for Refusal {
                 "it is damaged, and finding its parts takes too long. Save it again with another program, and open that"
             }
             Self::Picture => {
-                "the page is a scan or a photo. Only a PDF that a CAD program saved can be opened so far"
+                "the page is a scan or a photo. Save the page as a picture, best as PNG, and open that"
             }
             Self::Empty => "there are no lines on the page",
             Self::Crowded => "the page has so many lines on one place, or so much text, that its sizes cannot be found",
+            Self::BadPicture => "the picture is damaged, or a piece of it is missing. Save it again as PNG, and open that",
+            Self::LargePicture => "the picture has too many pixels. Make it smaller, to 4000 x 3000 at most, and open that",
+            Self::Shaded => {
+                "it is a shaded picture of a part, and has no sizes to build from. Open the drawing of the part, with its views and sizes"
+            }
+            Self::Turned => "the drawing lies on its side or stands on its head. Turn the picture until its words can be read, and open that",
+            Self::NoNumbers => "it has no numbers that can be read. Open a larger picture of the drawing, with its views and sizes",
+            Self::Photo => "it is a photo or a shaded picture, and no drawing with lines on plain paper. Open a picture of the drawing, with its views and sizes",
         })
     }
 }

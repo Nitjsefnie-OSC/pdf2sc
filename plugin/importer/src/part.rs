@@ -7,7 +7,8 @@ use crate::edges::Skin;
 use crate::model::{Feature, features};
 use crate::shot::shots;
 use crate::sizes::Read;
-use crate::solid::Solid;
+use crate::solid::{P3, Solid};
+use crate::stands::{stood, upright};
 use pdf2sc_plugin::build::advice::advice;
 use pdf2sc_plugin::build::all_through::{Note, note};
 use pdf2sc_plugin::build::look_hidden::left_off;
@@ -17,6 +18,7 @@ use pdf2sc_plugin::build::page::Line;
 use pdf2sc_plugin::build::plan::{Plan, Which, plan_with};
 use pdf2sc_plugin::build::rounded::{on_the_part, rounded};
 use pdf2sc_plugin::build::sane::{Odd as Misfit, odd as misfits, why as probably};
+use pdf2sc_plugin::build::turned_reading::LIES;
 use pdf2sc_plugin::build::{Stop, flat};
 use pdf2sc_plugin::file::{File, Kind, Unit};
 use pdf2sc_plugin::kept::Kept;
@@ -93,18 +95,34 @@ pub struct Params {
 pub struct Built {
     pub params: Params,
     pub features: Vec<Feature>,
+    /// The part as it was looked at: a turned one lies along X.
     pub solid: Solid,
+    /// Its features have it standing along Z, as the drawing shows it (stands.rs).
+    pub stood: bool,
     pub body: String,
     /// What the drawing does not say and was taken as it usually is.
     pub assumed: Vec<String>,
     /// What stands on the drawing and is not in the part.
     pub not: Vec<String>,
+    /// One of these is a line inside of a view that can be an edge.
+    pub can_be_edge: bool,
     /// The texts of the sheet that the rows of `not` name, whole.
     pub texts: Vec<String>,
     /// The line that does not fit, when the part is built all the same.
     pub odd: Option<String>,
     /// The note ALL HOLES THROUGH, when a hole of the part goes through by it; or the text why it does not count, which `not` names.
     pub noted: Option<String>,
+}
+
+impl Built {
+    /// Its least and its greatest place in the design.
+    pub fn ends(&self) -> [P3; 2] {
+        if self.stood {
+            upright(self.solid.ends)
+        } else {
+            self.solid.ends
+        }
+    }
 }
 
 /// What stands on the drawing, in the place of `{3}` in a text about size 3.
@@ -219,7 +237,7 @@ fn params(
             out.asked.insert(i, all);
             let name = call.args["name"].as_str().unwrap_or_default();
             // That the name of a section stands near it is asked only when nothing else is.
-            let own = || why.iter().filter(|q| !q.of_all);
+            let own = || why.iter().filter(|q| !q.of_all && !q.pictured);
             let only_mild = own().all(|q| q.mild);
             for q in own().filter(|q| only_mild || !q.mild) {
                 out.checks.push(Check {
@@ -344,15 +362,20 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
     };
     let odd = odd.map(|odd| told(&text(&odd), &rows));
     let all = |list: &[String]| list.iter().map(|t| told(t, &rows)).collect::<Vec<_>>();
+    let up = plan.stands.then(|| stood(&features)).flatten();
+    let lies = (plan.stands && up.is_none()).then(|| LIES.to_string());
+    let assumed: Vec<String> = plan.assumed.iter().cloned().chain(lies).collect();
     Ok(Built {
         body: body_name(&kept, &[]),
-        assumed: all(&[plan.assumed.clone(), left_off(&plan.sheet, &shots)].concat()),
+        assumed: all(&[assumed, left_off(&plan.sheet, &shots)].concat()),
         not: all(&[plan.not.as_slice(), &plan.over].concat()),
+        can_be_edge: plan.can_be_edge,
         texts: plan.texts.clone(),
         odd,
         noted,
         params,
-        features,
+        stood: up.is_some(),
+        features: up.unwrap_or(features),
         solid,
     })
 }

@@ -91,10 +91,12 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         assumed.push(ASSUMED.into());
     }
     Ok(Plan {
+        stands: false,
         framed: false,
         not,
         texts,
         over,
+        can_be_edge: false,
         otherwise: Vec::new(),
         rounded: Vec::new(),
         assumed,

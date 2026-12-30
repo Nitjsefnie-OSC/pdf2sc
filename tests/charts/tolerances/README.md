@@ -49,4 +49,4 @@ What is not right today, each with its reason. The run is red when a size gets w
 
 ## In the CI
 
-`test_score.py` and `run.py` run with each pull request ([ci.yml](../../../.github/workflows/ci.yml)), `run.py --all` once a day ([charts.yml](../../../.github/workflows/charts.yml)).
+`test_score.py` and `run.py --all` run with each pull request that touches code ([signs.yml](../../../.github/workflows/signs.yml), called by [ci.yml](../../../.github/workflows/ci.yml)).

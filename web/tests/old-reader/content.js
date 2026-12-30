@@ -56,11 +56,13 @@ function flatsOf(points) {
   return long.flatMap((l, i) => (l > most ? [i] : []));
 }
 
-// A closed ring of short strokes whose places are on a grid of up to 0.12: one circle, by all of its corners (#201).
+// A ring of short strokes whose places are on a grid of up to 0.12: one arc, by all of its corners (#201). A closed one, or more than
+// half of one, as around a thread: less does not say well enough where its middle is.
 function ringOf(points) {
-  if (distance(points[0], points.at(-1)) > 0.01 || flatsOf(points).length) return null;
+  if (flatsOf(points).length) return null;
   const c = bestCircle(points.slice(1));
-  return c && arcOn(points, c, Math.min(0.11, 0.03 * c.radius));
+  const ring = c && arcOn(points, c, Math.min(0.11, 0.03 * c.radius));
+  return ring && ring.sweep > Math.PI ? ring : null;
 }
 
 // Lines and arcs of a round with straight sides in one path (#89): each step that is much longer than the others is a line, and
@@ -159,7 +161,8 @@ function* runs(data, m) {
       i += 1 + 2 * n;
     } else {
       if (points.length > 1) {
-        if (distance(points[0], points.at(-1)) > 0.01) {
+        // One line that is closed goes back over itself: it is that one line, not two (#301).
+        if (distance(points[0], points.at(-1)) > 0.01 && points.length > 2) {
           points.push(points[0]);
           bent.push(false);
         }
@@ -305,7 +308,7 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
       if (steps > 3 * MOST.steps) return null;
       for (const run of runs(data, state.m)) {
         if (stroke) {
-          if (CLOSES.has(args[0]) && !run.closed && distance(run.points[0], run.points.at(-1)) > 0.01) {
+          if (CLOSES.has(args[0]) && !run.closed && run.points.length > 2 && distance(run.points[0], run.points.at(-1)) > 0.01) {
             run.points.push(run.points[0]);
             run.bent.push(false);
           }

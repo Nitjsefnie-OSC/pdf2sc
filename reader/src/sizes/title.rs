@@ -11,7 +11,7 @@ use super::pattern::{Found, Pattern, patterns};
 use super::rows::{Changes, DATE, is_month};
 use super::run::Run;
 use super::said::scale_of;
-use super::speaks::speaks_of_shape;
+use super::speaks::{shows_a_blank, speaks_of_shape};
 use super::statement::statement;
 use crate::shapes::Point;
 
@@ -97,7 +97,10 @@ fn label_of(text: &str) -> Option<Label> {
 /// Can a value speak about the shape too? One of one or two words does so only with certain words, and 6061-T6 ALUMINUM has none.
 fn says_more(text: &str) -> bool {
     let digit = text.contains(|c: char| c.is_ascii_digit());
-    text.contains(['°', 'Ø']) || (digit && text.split(' ').count() > 2) || speaks_of_shape(text)
+    text.contains(['°', 'Ø'])
+        || (digit && text.split(' ').count() > 2)
+        || speaks_of_shape(text)
+        || shows_a_blank(text)
 }
 
 fn is_label(text: &str) -> bool {

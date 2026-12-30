@@ -122,11 +122,11 @@ def of_pdf(c, said):
     items, of, wanted = items_of(said, c), whole(c), [normal(want) for want in c["sizes"]]
     shown = "; ".join(f"{text} ({'size' if is_size else why}{', marked ' + ' '.join(every) if every else ''})" for text, is_size, _, every, why in items) or "nothing"
     grades = [of_want(want, items, c["near"]) for want in wanted]
-    for text, is_size, marks, _, _ in items:
+    for text, is_size, marks, every, _ in items:
         if any(holds(want, text) or (is_size and digits(text) == digits(want)) for want in wanted):
             continue  # judged as the size that it is
         if is_size and not (c["part"] == "alone" and is_part(text, of)):
-            grades.append(UNSURE if marks or "NotJoined" in shown else WRONG)
+            grades.append(UNSURE if marks or "NotJoined" in every else WRONG)  # its own marks, not those of another text
         elif not is_size and characters(text) - characters(of):
             grades.append(UNSURE if UNKNOWN in text else WRONG)
     extra = "".join(sorted((characters("".join(i[0] for i in items)) - characters(of)).elements()))

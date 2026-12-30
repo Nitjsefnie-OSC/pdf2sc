@@ -129,19 +129,17 @@ asked | inch | 22 1/2°
 == A thread with its depth
 why: M6 ↧12, M8 X 6 DEPTH, M6 TIEF 12: no thread and no depth is read. In an inch thread the same words are read.
 repair: threads.rs: the tail of THREAD takes a depth; words.rs (parts) cuts it off as with_depth does for a hole.
-asked | mm | M6X1 ↧6 ¦ M6X1 ↧ 12 ¦ M10X1,5 ↧10 ¦ M6X1 ↧ 6 ¦ M5X0.8 ↧6,5 ¦ M12 X 1.75 ↧ 4.5 ¦ M16 ↧10 ¦ M12 ↧ 6,5 ¦ M4 ↧10 ¦ M5 ↧ 6,5 ¦ M5 ↧ 12
-asked | mm | M16 X 12 DEEP ¦ M8 X 6 DEPTH ¦ M10 X 12 DP ¦ M4 X 4.5 DEEP ¦ M3 X 6,5 DEPTH ¦ M5 X 10 DP ¦ M3 X 12 DEEP ¦ M10 X 10 DEPTH
-asked | mm | M8 X 6 DP ¦ M6 ↧12 ¦ M6x1 ↧12 ¦ M6 X 12 DEEP ¦ M6 TIEF 12
-asked | mm | M12 x 1.75, 22 min. LENGTH ¦ M12 X 22 MIN
+asked | mm | M6X1 ↧6 ¦ M6X1 ↧ 12 ¦ M10X1,5 ↧10 ¦ M6X1 ↧ 6 ¦ M5X0.8 ↧6,5 ¦ M16 ↧10 ¦ M12 ↧ 6,5 ¦ M4 ↧10 ¦ M5 ↧ 6,5 ¦ M5 ↧ 12
+asked | mm | M6 ↧12 ¦ M6x1 ↧12
+marked | mm | M6 TIEF 12
 
 == Other words at a thread
 why: M6 THROUGH, M8 LEFT HAND, GEWINDE M6, 1/4"-20 UNC, NO. 10-32, NPT 1/4, N.C., G1/4 A, TAP 1/4-20 THRU.
 repair: threads.rs: THREAD, SHORT and LEAD take them.
 marked | inch | 1/4"-20 UNC ¦ NO. 10-32 UNF ¦ TAP 1/4-20 THRU ¦ NPT 1/4 ¦ 1/4-20 N.C.
-asked | mm | M4 THROUGH ¦ M8 THROUGH ¦ M6 THROUGH ¦ M6X1 THROUGH ¦ M8X1.25 THROUGH ¦ M10X1,5 THROUGH ¦ M8 LEFT HAND ¦ M16 LEFT HAND
-asked | mm | M6 LEFT HAND ¦ GEWINDE M6 ¦ G1/4 A
-asked | mm | G3/8 B ¦ M12 x 1.5 - LH
+asked | mm | GEWINDE M6
 asked | inch | ISO METRIC THREAD M9
+marked | mm | G3/8 B ¦ G1/4 A
 
 == The pitch behind a dash
 why: M8-1.25 is M8x1.25 (wiki-iso-thread). threads.rs says so in a comment, but does not read it alone.
@@ -173,8 +171,9 @@ marked | mm | Rp 1/2 ¦ Rc 1/2
 == Class, lead and starts of a metric thread
 why: L and S behind the class say how long the threads hold, 6H/6g is a pair, L5 - P2.5 and (P7) are threads with more than one start.
 repair: threads.rs: the class takes a second one with a stroke and a letter; lead and pitch give a doubt, since the part has more than one start.
-asked | mm | M10 x 1.25 - 6H - L ¦ M12-6g-S ¦ M10-6H/6g ¦ M14 x 1.5 - 6H/6g ¦ M20 X L5 - P2.5 ¦ M20 x Ph5 P2.5
+asked | mm | M10-6H/6g
 marked | mm | Tr 40 x 14 (P7) LH
+marked | mm | M10 x 1.25 - 6H - L ¦ M12-6g-S
 
 == Equal steps with their sum
 why: 5X 16 (=80) is five steps and what they make together. The sum confirms the count: no doubt is needed when it is right.

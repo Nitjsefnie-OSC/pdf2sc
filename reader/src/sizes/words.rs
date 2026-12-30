@@ -4,19 +4,20 @@
 
 use super::Unit;
 use super::brackets::Bracket;
-use super::doubt::Doubt;
+use super::doubt::{Doubt, Word};
 use super::letters::{readable, strange, tidy, upper};
 use super::measure::{BEHIND, NUMBER, SIGN, UNIT, ZERO, limits_form, size};
 use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
+use super::sound::{turns, unguess};
 use super::threads::{CUT, threads};
 use super::twice::{in_unit, rounded, second, square};
+use super::whole::{chamfer, of_note};
 
 patterns! {
     DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})|[X×]? ?(?<b>{NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
     CHAMFER = new(r"^(?:\d{{1,3}} ?[X×] ?)?(?:{NUMBER} ?[X×] ?{NUMBER} ?°|\d*[./,]\d+ ?[X×] ?{NUMBER})(?: .*)?$|CHAM");
-    SOME_ANGLES = new(r"^\d{{1,3}} ?[X×] ?[\d.,]+ ?°$");
     /// The number at one of these words is the diameter of a hole; not of a tool, a bar or a depth.
     HOLE = new(r"(?<![A-Z-])(?<!\bTAP ){CUT}(?: ?(?:AND|&|\+) ?{CUT})*(?! ?(?:RODS?|BUSH|JIG|POINT|TIP|BITS?|SIZE|DEPTH|DEEP|LENGTH|STOP))");
     /// A hole that a screw goes through: the thread is the one of the screw.
@@ -25,7 +26,8 @@ patterns! {
     AMONG = new(r#"^(?<before>[A-Z][A-Z .]{{1,24}} )?(?<size>(?:\d{{1,3}} ?[X×] ?)?{SIGN}? ?{NUMBER}(?: ?{})?(?: ?(?:°(?: ?\d+ ?')?|"|(?:MM|INCH|IN)(?![A-Z]))(?!\d))?)(?<words>[ ,;(+/±*-].{{0,50}})?$"#, limits_form());
     /// What can stand beside a size as a text of its own: a tolerance, a count, a word such as TYP or a fit.
     APART = new(r"^\(?({}|[+-] ?(?=[\d ]*[.,/]){NUMBER}|\+ ?\d+)( ?(?:°|{UNIT}))?\)?$", limits_form());
-    TIMES = new(r"^\(?(\d{{1,3}}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?)\)?$");
+    /// 4 THRU HOLES says how many; 10 THRU HOLE is one hole and its size.
+    TIMES = new(r"^\(?(\d{{1,3}}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?|THRU HOLES)\)?$");
     /// R10 alone is a radius and M6 a thread, no fit.
     WORD = new(r"^(?!S?R ?\d|M\d)\(?(?:(?:{BEHIND})(?![A-Z])[ ,]*)+\)?$");
     /// How many, and no size: 4 HOLES EQ SP.
@@ -145,6 +147,8 @@ fn cut(r: &Run, text: &str, unit: Option<Unit>) -> Option<Reading> {
     let rest = BLANKS.replaced(&format!("{left} {right}"), |_| " ".into());
     let rest = rest.trim_matches([' ', ':', ',', '-']);
     let mut main = size(r, rest, unit).filter(|_| !MANY.is(&upper(rest)))?;
+    // DRILL says more than THRU: it is a hole at any line, and a whole number can be the one of a drill.
+    unguess(&mut main);
     let of_hole = matches!(main.sort, Sort::Length | Sort::Diameter);
     main.value.filter(|_| of_hole)?;
     let said = part(text, word.start(), word.end());
@@ -205,7 +209,14 @@ fn with_depth(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Option<Vec
         };
         out.push(hole);
     }
-    out.push(Reading::new(Sort::Note(About::Depth), deep));
+    let mut note = Reading::new(Sort::Note(About::Depth), deep);
+    // .75 MIN: the hole can be deeper.
+    let limit = depth.named("more").map(|m| match m.contains("MIN") {
+        true => Word::AtLeast,
+        false => Word::AtMost,
+    });
+    note.doubts.extend(limit.map(Doubt::Word));
+    out.push(note);
     if !limits.is_empty() && !known {
         for read in &mut out {
             read.doubt(Doubt::HoleOrDepth(limits.clone()));
@@ -230,16 +241,6 @@ fn clearance(up: &str, text: &str) -> Option<Reading> {
         }
     }
     Some(read)
-}
-
-fn chamfer(up: &str, text: String) -> Reading {
-    let mut read = Reading::new(Sort::Note(About::Other), text);
-    if SOME_ANGLES.is(up) {
-        read.doubt(Doubt::MaybeChamfer("an angle that is there several times"));
-    } else if !up.contains('°') && !up.contains("CHAM") {
-        read.doubt(Doubt::MaybeChamfer("two sizes"));
-    }
-    read
 }
 
 /// The counterbore or countersink of a hole.
@@ -272,12 +273,20 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
             return vec![read];
         }
         if let Some(thread) = threads(&up) {
-            let mut read = Reading::new(Sort::Note(About::Thread), text);
-            read.count = thread.count;
-            read.range = thread.range.is_some();
-            read.doubts = thread.doubts;
-            return vec![read];
+            return vec![of_note(text, thread)];
         }
+    }
+    // 6X 20° (=120°): the sum says that these are turns, and no chamfer of 6 by 20°.
+    if let Some((each, sum, adds_up)) = turns(&up)
+        && let Some(mut read) = size(r, &each, unit)
+    {
+        match adds_up {
+            true => read
+                .told
+                .push(format!("Equal turns with their sum: {sum}.")),
+            false => read.doubt(Doubt::Left(sum)),
+        }
+        return vec![read];
     }
     if CHAMFER.is(&up) {
         return vec![chamfer(&up, together(text, &limits))];

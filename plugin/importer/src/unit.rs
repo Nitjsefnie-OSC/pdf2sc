@@ -7,7 +7,7 @@ use crate::mixed;
 use crate::part::Why;
 use crate::tried::Doubt;
 use pdf2sc_plugin::measure::tidy;
-use pdf2sc_reader::sizes::{Both, By, Says, Sign, Sizes, Unit, UnitSigns};
+use pdf2sc_reader::sizes::{Both, By, MainSign as Sign, Says, Sizes, Unit, UnitSigns};
 use pdf2sc_reader::{Page, Refusal};
 
 pub struct Taken {

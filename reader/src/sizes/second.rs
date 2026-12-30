@@ -14,7 +14,7 @@ use super::run::{Run, over};
 use super::twice::may_count;
 use super::value::{self, Tolerance};
 use super::words::read_drawn;
-use super::{Both, Sign, Unit};
+use super::{Both, MainSign, Unit};
 
 patterns! {
     PART = new(r"[.,](\d+)");
@@ -217,6 +217,8 @@ pub struct Second {
     pub may_count: bool,
     /// When each of the two names its own unit, without brackets that say which one is the second.
     pub both: Option<Both>,
+    /// The size that it went into, when that one stands in drawn square brackets: the pair says what they are.
+    pub in_square: Option<usize>,
 }
 
 /// The two numbers as the sheet has them, and how far apart they are.
@@ -229,7 +231,7 @@ fn both_of(mm: &Item, inch: &Item) -> Option<Both> {
         mm: mm.run.text.clone(),
         inch: inch.run.text.clone(),
         apart: (number_of(mm)? - 25.4 * number_of(inch)?).abs(),
-        by: Sign::First,
+        by: MainSign::First,
         against: Vec::new(),
         mixed: false,
     })
@@ -279,6 +281,7 @@ pub fn second_units(
                 id: second.id,
                 may_count: may_count(&second.run.text),
                 both: both_of(&items[i], &items[k]),
+                in_square: items[main].run.square.then_some(items[main].id),
             });
             let main = &mut items[main];
             // The other number says what the bracket before this one is.

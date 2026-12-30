@@ -104,7 +104,8 @@ fn a_part_is_built_from_a_mixed_sheet() {
         row,
         "This drawing mixes inch and mm: 1 size was taken in mm"
     );
-    let part = crate::part::part(read).unwrap_or_else(|w| panic!("{}: {}", w.rule, w.about));
+    let part =
+        crate::not_to_scale::part(read).unwrap_or_else(|w| panic!("{}: {}", w.rule, w.about));
     let [least, most] = part.solid.ends;
     let mut box_mm = [0, 1, 2].map(|k| most[k] - least[k]);
     box_mm.sort_by(f64::total_cmp);

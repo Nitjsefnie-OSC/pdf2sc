@@ -4,6 +4,7 @@ python3 tests/charts/units/both/score.py             all sheets
 python3 tests/charts/units/both/score.py --list      also each sheet that is not right or marked, with the error in mm
 python3 tests/charts/units/both/score.py --rule      the same for the proposal in rule.py, from the true words of the sheet
 python3 tests/charts/units/both/score.py --only "a-inch-a [b]"    one sheet, with all that the reader says
+python3 tests/charts/units/both/score.py --write "<why>"    writes known.json new; the reason is for the rows that it does not have yet
 
 What is not right or marked today stands in known.json. The run fails when a sheet does worse than that, and also when it does better.
 Original code, no packages."""
@@ -20,7 +21,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from pairs import OUT, write  # noqa: E402
 from rule import decide  # noqa: E402
-from run import ROOT, ask, probe  # noqa: E402
+from run import ROOT, ask, probe, written  # noqa: E402
 
 KINDS = {"a": "one sign alone", "b": "two that agree", "c": "against each other", "d": "two numbers that do not agree", "e": "both tolerances", "f": "other forms"}
 STATES = {
@@ -142,6 +143,7 @@ def main():
     said.add_argument("--list", action="store_true", help="each sheet that is not right or marked")
     said.add_argument("--rule", action="store_true", help="the proposal of rule.py beside the reader")
     said.add_argument("--only", help="one sheet by its name, with all that the reader says")
+    said.add_argument("--write", nargs="?", const="", metavar="WHY", help="write known.json new, with this reason for what is new")
     said = said.parse_args()
     truth = write(OUT, [said.only] if said.only else None)
     if not truth:
@@ -159,6 +161,8 @@ def main():
             for name, (now, unit, more) in results.items():
                 if now not in FINE or any("unmarked" in m for m in more):
                     print(f"{name}: {now}. Main: {truth[name]['main']}, taken: {unit or 'none'}" + (f", up to {error(truth[name]):.3f} mm off" if now.startswith("second") else "") + "".join(f"; {m}" for m in more))
+    if said.write is not None:
+        return written(KNOWN, {name: now for name, (now, *_) in reader.items()}, FINE, said.write)
     if wrong := differs(reader):
         sys.exit("\n".join(["", *wrong]))
 

@@ -5,7 +5,7 @@ mod common;
 
 use common::drawn::{length, one, sizes_of};
 use common::{text, with};
-use pdf2sc_reader::sizes::{Doubt, Sign, Sizes, Unit};
+use pdf2sc_reader::sizes::{Doubt, MainSign as Sign, Sizes, Unit};
 
 /// 120 mm is 4.72 in, but 4.72 in is not 120.0 mm. The same for the other two.
 const MM: [[&str; 2]; 3] = [["120.0", "4.72"], ["70.0", "2.76"], ["30.0", "1.18"]];

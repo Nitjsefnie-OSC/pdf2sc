@@ -3,6 +3,7 @@
 python3 tests/charts/units/run.py            all sheets, for once a day
 python3 tests/charts/units/run.py --small    the small part, for each pull request
 python3 tests/charts/units/run.py --only "c-mm-only 1-4-20 and .XXX"    one sheet, with all that the reader says
+python3 tests/charts/units/run.py --write "<why>"    writes known.json new; the reason is for the rows that it does not have yet
 
 right: the unit is taken, and it is the true one; marked: the same with "check this"; asked: no unit is taken; wrong: the other one, and
 "wrong, unmarked" when nothing says "check this". What is not right or marked today stands in known.json with its reason. The run fails when
@@ -89,6 +90,20 @@ def against(known, results, names):
     return out
 
 
+def written(path, results, fine, why):
+    """Writes the list new: a sheet whose state is as it was keeps its reason, one that is fine now goes, and each other gets `why`."""
+    now, rows = {name: state for name, state in results.items() if state not in fine}, []
+    for row in json.loads(path.read_text(encoding="utf-8")):
+        if kept := [name for name in row["sheets"] if now.get(name) == row["state"]]:
+            rows.append({**row, "sheets": kept})
+            for name in kept:
+                del now[name]
+    for state in dict.fromkeys(now.values()):
+        assert why, f"new in the list, and no reason: {[name for name in now if now[name] == state]}"
+        rows.append({"state": state, "why": why, "sheets": [name for name in now if now[name] == state]})
+    path.write_text("[\n" + ",\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n]\n", encoding="utf-8")
+
+
 def table(results):
     count = {kind: collections.Counter(now for name, now in results.items() if name[0] == kind) for kind in KINDS}
     count["all"] = sum(count.values(), collections.Counter())
@@ -102,6 +117,7 @@ def main():
     said = argparse.ArgumentParser(description="The score of inch or mm.")
     said.add_argument("--small", action="store_true", help="the small part, for each pull request")
     said.add_argument("--only", help="one sheet by its name, with all that the reader says")
+    said.add_argument("--write", nargs="?", const="", metavar="WHY", help="write known.json new, with this reason for what is new")
     said.add_argument("--probe", type=pathlib.Path, help="a program that is built already")
     said = said.parse_args()
     program = said.probe or probe()
@@ -124,6 +140,9 @@ def main():
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as out:
             out.write(f"### Inch or mm, when the sheet does not say it\n\n{rows}\n")
+    if said.write is not None:
+        assert not said.small and "wrong, unmarked" not in results.values(), "all sheets, and none wrong without a mark"
+        return written(KNOWN, results, ("right", "marked"), said.write)
     if wrong := against(known, results, names):
         sys.exit("\n".join(["", *wrong, "", 'To see one: python3 tests/charts/units/run.py --only "<name>"']))
 

@@ -1,11 +1,12 @@
 """The family of home drawings (#301) through the importer: simple parts as people at home draw them, tests/plain/make.py.
-python3 test_family.py <package folder> <empty folder> [solidcraft-cli] [--write <file>] [--only <part>]
+python3 test_family.py <package folder> <empty folder> [solidcraft-cli] [--write <file>] [--only <part>] [--known]
 
 Each sheet gives the right part, the right one with "check this", a question (no part, and the reason), a wrong part with a mark,
 or a WRONG PART WITHOUT A MARK. The last one always fails, and so does the right part without a mark from a sheet that leaves
 something out: it was guessed in silence. What gives no part today, or a wrong one with a mark, stands in tests/plain/known.json.
 The test fails when a sheet does worse than that list says, and also when it does better, so that the list stays true.
---write: the state of each sheet as JSON, for a count before and after a change. Original code."""
+--write: the state of each sheet as JSON, for a count before and after a change. --known: writes known.json new, from what came out;
+a WRONG PART WITHOUT A MARK is never written, and the test stays red for it. Original code."""
 
 import argparse
 import collections
@@ -93,6 +94,13 @@ def against(known, found, whole):
     return out
 
 
+def write_known(found):
+    """One row for each sheet that gives no part, or a wrong one with a mark: its state, and what the report says first."""
+    rows = {name: {"is": now, "says": why.split(" | ")[0].split(" To check: ")[0]} for name, (now, why) in found.items() if now in ("asked", "wrong, marked")}
+    lines = [f"  {json.dumps(name)}: {json.dumps(row, ensure_ascii=False)}" for name, row in rows.items()]
+    KNOWN.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
+
+
 def table(found):
     """Part by state, as Markdown, and the counts in one line."""
     parts = collections.defaultdict(collections.Counter)
@@ -112,6 +120,7 @@ def main():
     ask.add_argument("cli", nargs="?", default="solidcraft-cli")
     ask.add_argument("--write", help="a file for the state of each sheet")
     ask.add_argument("--only", help="the sheets of this part only")
+    ask.add_argument("--known", action="store_true", help="write tests/plain/known.json new; all sheets")
     said = ask.parse_args()
     start, known = time.monotonic(), json.loads(KNOWN.read_text(encoding="utf-8")) if KNOWN.exists() else {}
     jobs = [(part, seed) for part, seed in family.names() if said.only in (None, part)]
@@ -120,6 +129,9 @@ def main():
         print(f"{name}: {now}. {why}", flush=True)
     if said.write:
         pathlib.Path(said.write).write_text(json.dumps({n: list(w) for n, w in found.items()}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if said.known and not said.only:
+        write_known(found)
+        known = json.loads(KNOWN.read_text(encoding="utf-8"))
     rows, count = table(found)
     show(f"### Home drawings: the family\n\n{rows}\n\n{count}, in {time.monotonic() - start:.0f} s")
     wrong = [] if said.write else against(known, found, whole=not said.only)

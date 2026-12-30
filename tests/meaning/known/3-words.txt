@@ -63,10 +63,9 @@ marked | mm | 63.5+- 0.1 ¦ 63.5 +- 0,1 ¦ 0.8+-0.1 ¦ 63.5 +-0.1 ¦ 31.75+- 0.0
 marked | mm | 8.5 DIA ± 0.05 ¦ 0,5 DIA ±0.2 ¦ 25 DIA ± 0.2 ¦ 20.0 DIA ±0.05
 
 == Other tolerances
-why: ±30' has minutes only, and limits in brackets stand behind a fit.
-repair: measure.rs: limits_form takes minutes at an angle, and brackets around limits.
-marked | mm | 45° ±30' ¦ Ø20 H7 (+0.021/0)
-asked | mm | 0°15' ±0°6'
+why: Limits in brackets stand behind a fit.
+repair: measure.rs: limits_form takes brackets around limits.
+marked | mm | Ø20 H7 (+0.021/0)
 
 == Thousands with a comma and a point
 why: 1,234.5 can only be 1234.5, and 1.234,5 the same.

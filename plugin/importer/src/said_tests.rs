@@ -353,3 +353,15 @@ fn only_what_can_matter_has_a_row() {
     says("Check R.25 in: how many places have it? (TYP)");
     says("Assumed: R.25 in counts for 2 equal rounds");
 }
+
+/// A note about a coat says how the part is made. It stands with the other texts, behind the questions, and is never a row
+/// without words: SolidCraft shows a row by its title (#311).
+#[test]
+fn a_note_about_a_coat_is_one_of_the_texts() {
+    let coat = "CHROME PLATE .0002";
+    for (_, items) in reports(&text(coat, 0)) {
+        assert!(items.iter().all(|i| !i[1].is_empty()), "{items:#?}");
+        let its = items.iter().filter(|i| i[2].contains(coat));
+        assert_eq!(its.count(), 1, "{items:#?}");
+    }
+}

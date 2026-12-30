@@ -1,12 +1,12 @@
 # 301: The simplest parts that a person at home draws become a part
 
-**Status:** proposed, 2026-12-29, for [#301](https://github.com/mkinney/pdf2sc/issues/301). Nobody has accepted it yet. It is about the Rust reader and the builder that open a PDF in SolidCraft. The web page knows none of this.
+**Status:** accepted, 2026-12-29, for [#301](https://github.com/mkinney/pdf2sc/issues/301). The two points that it put before the owner (below) are accepted by the rule "build first, mark each guess" ([#188](https://github.com/mkinney/pdf2sc/issues/188#issuecomment-8187397863), [#301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8203088097)): one clear note about the thickness is taken and marked, and dashed lines that fit only one projection decide it, with a mark. The acceptance came to this branch with the order for its work and has no comment of its own on GitHub yet; the pull request asks for one. It is about the Rust reader and the builder that open a PDF in SolidCraft. The web page reads a PDF with the same reader ([#303](https://github.com/mkinney/pdf2sc/issues/303)), so it reads these texts the same way; it builds no part and takes none of the builder's rules.
 
 An example of a home drawing, a plate 1 x 1 x 1/4 inch with a hole of 6 mm in its middle, was drawn cleanly in seven ways, and none of them gave a part ([the report](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8203078762)). Such sheets leave out what a drawing by the book has: the place of a hole in the middle, the unit, the scale, the sign Ø, a second view.
 
 **What it rests on, decided by the owner:** the part is built on the first drop and each guess is marked ([#188](https://github.com/mkinney/pdf2sc/issues/188#issuecomment-8187397863)); a place without a size is measured when the scale is certain, and the scale is certain when two independent witnesses agree ([#301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8203088097)). A mark is "check this" at the size, a row among the first of the report, and `CHECK: ` before the name of the design.
 
-## Proposed here
+## The rules
 
 Each rule is general; none knows a plate.
 
@@ -28,7 +28,7 @@ Each rule is general; none knows a plate.
 - A part that is not the same in both projections, when the views do not decide.
 - With "Stop and tell me" nothing of the above is taken.
 
-## What this changes, for the owner to look at
+## What this changes (both accepted, see the status)
 
 1. A thickness in a note was never taken ([#196](https://github.com/mkinney/pdf2sc/issues/196): the report names the text, the person types the number). Now one clear note is taken and marked.
 2. A sheet that names no projection was always asked about when the two projections differ. Now dashed lines that only one of them explains decide it, with a mark, when a sheet is opened. A saved file is asked about as before.

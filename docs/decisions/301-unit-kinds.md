@@ -1,6 +1,6 @@
 # 301: What kind of sheet it is: inch, mm, both or mixed
 
-**Status:** proposed, 2026-12-29, for [#301](https://github.com/mkinney/pdf2sc/issues/301). Nobody has accepted it yet. It is about the Rust reader, which opens a PDF in SolidCraft. The web page knows none of this and asks as before.
+**Status:** proposed, 2026-12-29, for [#301](https://github.com/mkinney/pdf2sc/issues/301). Nobody has accepted it yet. It is about the Rust reader, which opens a PDF in SolidCraft. The web page reads a PDF with the same reader since [#303](https://github.com/mkinney/pdf2sc/issues/303) and says the unit that was taken; for a scan it knows none of this and asks as before.
 
 Hobby machinists mix units: a 1/2" plate with mm holes, an inch part with a seat for a metric bearing. A size in the wrong unit is 25.4 times wrong. So a unit is never changed without a word.
 

@@ -3,8 +3,9 @@
 //! Provenance: port of `readPage` in `web/page/read.js`, of this repository.
 
 use super::angles::fans_of;
-use super::areas::{Sheet, Why, sheet_of};
+use super::areas::{Sheet, Why, sheet_of, way_of};
 use super::arrows::{Arrows, arrows_of};
+use super::assembly::signs_of;
 use super::assign::{Done, assign, key};
 use super::bare::bare_lines;
 use super::beside::{Texts, beside};
@@ -14,20 +15,25 @@ use super::depth::depths_at_lines;
 use super::doubt::Doubt;
 use super::drawn_words::drawn_beside;
 use super::dual_text::part_rows;
-use super::finish::{Whole, count_circles, doubt_file, finish, is_stray, order};
+use super::finish::{Round, Whole, count_circles, doubt_file, finish, is_stray};
+use super::frames::{frames, joined};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
+use super::guard::unknown_beside;
 use super::join::{Candidate, Candidates, Drawn, Item, Leader, candidates};
 use super::kinds::{self, Kinds};
 use super::leaders::{circle_at, circles_of, leaders_of};
 use super::letters::strange;
+use super::lost::{missed, only_words};
 use super::named::{Named, named};
+use super::note::note;
 use super::notes::in_lists;
+use super::order::order;
 use super::own::of_sheet;
 use super::pairs::pairs_of;
 use super::places::{Placed, at_lines, in_views, place};
-use super::reading::{Reading, Sort};
+use super::rings;
 use super::run::{Run, runs_of};
 use super::scale::{Lines, lengths_say, weigh};
 use super::second::second_units;
@@ -39,7 +45,7 @@ use super::unsaid::text_of;
 use super::words::read_drawn;
 use super::words_of::conversions;
 use super::works::set_aside;
-use super::{By, Left, Note, Sizes, Unit, none};
+use super::{By, Left, Sizes, Unit, none};
 use crate::shapes::distance;
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -115,11 +121,11 @@ fn join(
     let (late, list): (Vec<_>, Vec<_>) = list.into_iter().partition(is_late);
     let mut done = assign(&items, &list, drawn, None, &[]);
     let mut lines = lengths_say(&items, &done, drawn);
-    if let Some(first) = lines {
+    if let Some(first) = &lines {
         done = assign(&items, &list, drawn, Some(first.per_point), &[]);
         lines = lengths_say(&items, &done, drawn).or(lines);
     }
-    let per_point = lines.map(|l| l.per_point);
+    let per_point = lines.as_ref().map(|l| l.per_point);
     let before: Vec<_> = done.values().map(|got| key(drawn, &got.place)).collect();
     done.extend(assign(&items, &late, drawn, per_point, &before));
     for (item, got) in at_lines(runs, sheet, unit, drawn, ground, &done, per_point) {
@@ -139,43 +145,6 @@ fn join(
     }
 }
 
-/// Nothing in the drawing is compared with a note, so nothing confirms a sign in it that only its shape tells.
-fn note(read: &Reading, r: &Run, ground: &Ground) -> Option<Note> {
-    let Sort::Note(about) = read.sort else {
-        return None;
-    };
-    let signs = r.by_shape(&read.text, ground).into_iter();
-    Some(Note {
-        about,
-        text: read.text.clone(),
-        count: read.count,
-        doubts: (read.doubts.iter().cloned())
-            .chain(signs.map(Doubt::ByShape))
-            .collect(),
-        corners: r.corners(0.0).map(round),
-        at: round(r.middle()),
-    })
-}
-
-/// The check over the whole page: a text that is in no size and in no list is a text that got lost, so it goes into the list.
-fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Ground) -> Vec<Left> {
-    let listed = runs.iter().zip(others).filter(|(_, why)| why.is_some());
-    let seen = listed.map(|(r, _)| r).chain(items.iter().map(|i| &i.run));
-    let seen: HashSet<usize> = seen.flat_map(|r| r.from.iter().copied()).collect();
-    let lost = ground.texts.iter().enumerate();
-    lost.filter(|(i, _)| !seen.contains(i))
-        .map(|(_, t)| {
-            let ([x, y], h) = (t.at, t.height);
-            Left {
-                text: t.text.clone(),
-                why: Why::Note,
-                corners: [[x, y], [x + h, y], [x + h, y - h], [x, y - h]].map(round),
-                used: false,
-            }
-        })
-        .collect()
-}
-
 /// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names.
 /// `tried`: the unit of the sizes that name none, when nothing on the sheet says it.
 /// `known`: the texts of the page that something else has read.
@@ -191,6 +160,7 @@ pub fn read_as(
     super::two_lines::apart(&mut runs);
     let ground = ground;
     let arrows = arrows_of(&ground);
+    let mut unknown = unknown_beside(&ground, &arrows, &runs);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
     let mut sheet = sheet_of(&ground, &runs, &tips);
     set_aside(&runs, &mut sheet.others);
@@ -253,6 +223,10 @@ pub fn read_as(
             Why::Second
         };
         sheet.others[s.id] = Some(why);
+        unknown.is_second(&runs[s.id]);
+        if let Some(main) = s.in_square {
+            unknown.is_second(&runs[main]);
+        }
     }
     // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
     let listed = in_lists(&items, &runs, &ground, &drawn);
@@ -267,9 +241,19 @@ pub fn read_as(
         lines,
     } = join(items, &crowded, &runs, &mut sheet, &drawn, &ground, unit);
     let bare = bare_lines(&runs, &items, &drawn, &ground, &done);
-    let per_point = lines.map(|l| l.per_point);
-    let Placed { mut items, got } = place(items, &done, &head, &mut sheet);
-    let scale = weigh(sheet.scale.as_ref(), sheet.unsure.clone(), unit, lines);
+    let per_point = lines.as_ref().map(|l| l.per_point);
+    let Placed { mut items, mut got } = place(items, &done, &head, &mut sheet);
+    // The lines say a scale: then each size is compared with it below (finish.rs).
+    let times = per_point.is_none().then(|| {
+        let by_words = weigh(sheet.scale.as_ref(), Vec::new(), unit, None).per_words;
+        rings::share(&mut items, &mut got, &drawn, by_words)
+    });
+    let scale = weigh(
+        sheet.scale.as_ref(),
+        sheet.unsure.clone(),
+        unit,
+        lines.as_ref(),
+    );
     if let Some(own) = of_sheet_unit {
         let before = kinds::Before {
             unit: own,
@@ -288,6 +272,7 @@ pub fn read_as(
     let mut order_of: Vec<usize> = (0..runs.len()).collect();
     order_of.sort_by_key(|i| (!is_of_sheet[*i], !is_text[*i]));
     let (own, plan) = of_sheet(&runs, &sheet.others, &ground);
+    let assembly = signs_of(&runs, &sheet, &ground, &drawn.pairs);
     let texts = Texts {
         runs: &runs,
         order: &order_of,
@@ -315,12 +300,13 @@ pub fn read_as(
         sheet: &sheet,
         per_point,
         counts,
+        unknown: &unknown,
     };
     let (mut sizes, mut at, mut notes) = (Vec::new(), Vec::new(), Vec::new());
     let (mut said, mut is_free) = (Kinds::default(), Vec::new());
-    for (item, got) in items.iter().zip(&got) {
+    for (i, (item, got)) in items.iter().zip(&got).enumerate() {
         let reads = [&item.main].into_iter().chain(&item.more);
-        notes.extend(reads.filter_map(|read| note(read, &item.run, &ground)));
+        notes.extend(reads.filter_map(|read| note(read, &item.run, &ground, &unknown)));
         if !item.main.is_size() {
             continue;
         }
@@ -338,7 +324,12 @@ pub fn read_as(
         }
         is_free.push(item.main.unit.is_none() && item.main.other.is_none());
         sizes.push(size);
-        at.push(round_at);
+        let times = times.as_ref().map_or(item.main.count, |t| t[i]);
+        at.push(round_at.map(|(centre, radius)| Round {
+            centre,
+            radius,
+            times,
+        }));
     }
     if let Some(own) = of_sheet_unit {
         kinds::by_writing(&mut sizes, &is_free, own);
@@ -363,6 +354,7 @@ pub fn read_as(
     });
     let mut left: Vec<Left> = left.collect();
     left.extend(missed(&runs, &sheet.others, &items, &ground));
+    left.extend(only_words(&items));
     if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }
@@ -379,11 +371,15 @@ pub fn read_as(
         notes,
         left,
         plan,
+        assembly,
         general,
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
         drawn: strokes,
         unseen: page.unseen + ground.far,
+        way: way_of(&ground),
+        frames: frames(&ground, &runs, &sheet.others, &items),
+        joined: joined(&runs, &sheet.others),
         holes: None,
     })
 }

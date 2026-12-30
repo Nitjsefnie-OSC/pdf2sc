@@ -107,7 +107,7 @@ fn a_note_that_the_numbers_do_not_bear_out_is_told_once() {
 /// Also the longest row fits its place.
 #[test]
 fn each_sign_has_a_row_that_fits() {
-    use pdf2sc_reader::sizes::Sign;
+    use pdf2sc_reader::sizes::MainSign as Sign;
     for sign in [
         Sign::OneNumber,
         Sign::Sum,

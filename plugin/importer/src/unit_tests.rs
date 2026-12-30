@@ -2,7 +2,8 @@
 //! small. The volumes are those of tests/unit/make.py, by school arithmetic. Original code.
 
 use crate::edges::Skin;
-use crate::part::{Why, part};
+use crate::not_to_scale::part;
+use crate::part::Why;
 use crate::points::ROW;
 use crate::sizes::{Read, Source, read};
 use crate::tests::{MODEL, StandIn, only_views};

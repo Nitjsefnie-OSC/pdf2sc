@@ -4,17 +4,19 @@
 use super::Unit;
 use super::convert::{Two, Written};
 use super::doubt::Doubt;
-use super::measure::{size, unit_of};
+use super::measure::{limits_form, size, unit_of};
 use super::pattern::{Found, patterns};
 use super::reading::Reading;
 use super::run::Run;
 use super::second::is_same_tolerance;
-use super::value::plain;
+use super::value::{Tolerance, plain, tolerance};
 
 const OWN: &str = r#"(?:mm|inch|in\.?|")?"#;
 
 patterns! {
-    SQUARE = any_case(r"(?<=\d ?{OWN}) ?\[ ?[\d.,]+ ?{OWN} ?\]");
+    /// Also with its own tolerance: 45 ±0.1 [1.772 ±.004] (#301).
+    SQUARE = any_case(r"(?<=\d ?{OWN}) ?\[ ?[\d.,]+(?: ?{})? ?{OWN} ?\]", limits_form());
+    INSIDE = any_case(r"^\[ ?(?<number>[\d.,]+)(?: ?(?<limits>[±+0-].*?))? ?{OWN} ?\]$");
     /// Round brackets say many things: they hold a second unit only when it is the same size, 2.00 (50.8).
     ROUND = any_case(r"(?<=\d ?{OWN}) ?\( ?([\d.,]+) ?{OWN} ?\)$");
     MAY_COUNT = new(r"^ ?\( ?\d+ ?\)$");
@@ -58,17 +60,41 @@ pub fn square(text: &str) -> (String, Vec<String>) {
     (SQUARE.without(text), inside)
 }
 
+/// Do both units say the same tolerance, where the second one stands in the brackets with its own? Each number is rounded by
+/// itself, and never by a third.
+fn same_limits(own: Tolerance, other: Tolerance, times: f64, slip: f64) -> bool {
+    let pairs = [(own.upper, other.upper), (own.lower, other.lower)];
+    pairs.into_iter().all(|(a, b)| {
+        let (a, b) = (a * times, b);
+        (a - b).abs() <= slip.min(0.34 * a.abs().max(b.abs()) + 1e-9)
+    })
+}
+
 /// Is it the same size, converted to the last digit that it shows? Then the two numbers say the unit of the first one, also when
-/// it is not written.
+/// it is not written. A tolerance in the brackets has to be the own one, converted.
 pub fn second(read: &mut Reading, inside: &[String], unit: Option<Unit>) {
     let told: Vec<&str> = inside.iter().map(|s| s.trim()).collect();
     let told = told.join(" ");
+    let limits = INSIDE.find(&told).and_then(|p| p.named("limits"));
     let is_one = inside.len() == 1 && read.value.is_some();
     let both = Written::of(&read.text).filter(|_| is_one);
     let both = both.zip(Written::of(&told));
     let ways = [Unit::Inch, Unit::Mm].map(|own| (own, both.map(|(a, b)| Two::new(a, own, b))));
+    let own_limits = read.tolerance;
+    let limits_agree = |unit: Unit| {
+        let Some(text) = &limits else { return true };
+        let last = Written::of(text).map_or(1.0, |w| w.last);
+        let (times, slip) = match unit {
+            Unit::Inch => (25.4, last),
+            Unit::Mm => (1.0 / 25.4, 1.1 * last),
+        };
+        let both = own_limits.zip(tolerance(text, None));
+        both.is_some_and(|(own, other)| same_limits(own, other, times, slip))
+    };
     let same = ways.iter().find(|(own, two)| {
-        read.unit.is_none_or(|unit| unit == *own) && two.is_some_and(|two| two.agrees(*own))
+        read.unit.is_none_or(|unit| unit == *own)
+            && two.is_some_and(|two| two.agrees(*own))
+            && limits_agree(*own)
     });
     let Some((same, _)) = same.copied() else {
         let two = ways.iter().filter_map(|(_, two)| *two);

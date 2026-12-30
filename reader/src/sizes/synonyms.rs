@@ -46,6 +46,8 @@ patterns! {
     DEPTH_APART = any_case(r"(?<=[\dA-Z]), (?=↧|(?:[X×] ?)?[\d.,/ -]+ ?(?:DEEP|DP|DEPTH)\b)");
     /// What a length is called.
     NAME = any_case(r"^(?:THK\.?|THICK(?:NESS)?:?|LG\.?|LONG|LENGTH:?|WIDE|WIDTH:?|HIGH|HEIGHT:?|OVERALL|C TO C|WALL)$");
+    /// HOLES SPACED 10 APART: the 10 is from hole to hole. A word before the number is joined to one behind it by three points.
+    SPACING = any_case(r"\b(?:APART|SPACING)\b|\bSPACED(?: AT)?(?: \.\.\.|$)");
 }
 
 /// `with`: $n stands for the group n.
@@ -138,6 +140,11 @@ pub fn says_no_more(word: &str) -> bool {
 
 pub fn is_name(word: &str) -> bool {
     NAME.is(word)
+}
+
+/// Does it say how far apart things are? Such a number is no diameter, also when its leader points at a hole.
+pub fn is_spacing(word: &str) -> bool {
+    SPACING.is(word)
 }
 
 #[cfg(test)]

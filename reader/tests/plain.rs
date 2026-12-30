@@ -54,6 +54,22 @@ fn a_hole_in_words_is_a_diameter() {
     }
 }
 
+/// How far holes are apart is no diameter, also when the leader of the words points at one of them.
+#[test]
+fn how_far_holes_are_apart_is_no_diameter() {
+    for said in [
+        "HOLES SPACED 10 APART",
+        "10 APART",
+        "HOLES SPACED AT 10",
+        "HOLE SPACING 10",
+    ] {
+        let all = read(&leader(said, 100.0, 200.0, 30.0));
+        let is_ten = |s: &pdf2sc_reader::sizes::Size| s.value == Some(10.0);
+        assert!(!all.sizes.iter().any(is_ten), "{said}: {all:#?}");
+        assert!(all.left.iter().any(|l| l.text == said), "{said}: {all:#?}");
+    }
+}
+
 /// A plate in inches at 2:1 with a hole whose number is `hole`, drawn 6 mm wide: 144 points are an inch.
 fn at_two_to_one(hole: &str, scale: &str) -> Sizes {
     let sheet = length("1", 60.0, 340.0, 144.0)

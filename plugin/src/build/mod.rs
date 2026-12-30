@@ -106,6 +106,7 @@ pub mod side_holes;
 mod side_walls;
 pub mod sides;
 pub mod slots;
+pub mod small_sides;
 pub mod speaks;
 pub mod steps;
 mod straight;

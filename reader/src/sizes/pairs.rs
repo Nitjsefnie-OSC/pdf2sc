@@ -8,6 +8,11 @@ use super::run::Run;
 use crate::shapes::{Point, distance};
 use std::collections::{HashMap, HashSet};
 
+/// Points: two arrows that are nearer stand at one place, as between two sizes of a chain.
+pub const APART: f64 = 0.8;
+/// Points: the same for two arrows of which none has another partner. A bar of 0.2 mm is as thin on its sheet (#78).
+const NARROW: f64 = 0.2;
+
 #[derive(Clone, Debug)]
 pub struct Pair {
     pub p: Point,
@@ -91,7 +96,7 @@ impl Finder<'_> {
     }
 
     /// The arrows that point against this one on its line, the nearest first; `side`: over its tip or behind it.
-    fn partners(&self, i: usize, side: f64, most: f64) -> Vec<(usize, f64)> {
+    fn partners(&self, i: usize, side: f64, [least, most]: [f64; 2]) -> Vec<(usize, f64)> {
         let a = self.arrow(i);
         let end = along(a.tip, a.way, side * most);
         let mut out: Vec<(usize, f64)> = self
@@ -101,7 +106,7 @@ impl Finder<'_> {
             .map(|k| (k, minus(self.arrow(k).tip, a.tip)))
             .filter(|(_, d)| cross(a.way, *d).abs() < 0.7)
             .map(|(k, d)| (k, dot(d, a.way) * side))
-            .filter(|(_, s)| *s > 0.8)
+            .filter(|(_, s)| *s > least)
             .collect();
         out.sort_by(|x, y| x.1.total_cmp(&y.1));
         out
@@ -141,7 +146,7 @@ impl Finder<'_> {
     fn inside(&mut self, i: usize) {
         let a = *self.arrow(i);
         let way = back(a.way);
-        for (k, s) in self.partners(i, -1.0, 3000.0).into_iter().take(12) {
+        for (k, s) in self.partners(i, -1.0, [APART, 3000.0]).into_iter().take(12) {
             if self.used.contains(&k) {
                 continue;
             }
@@ -279,7 +284,7 @@ impl Finder<'_> {
                 if self.arrow(a).slash {
                     continue;
                 }
-                let next = self.partners(a, 1.0, 1500.0).into_iter();
+                let next = self.partners(a, 1.0, [APART, 1500.0]).into_iter();
                 let Some(next) = next.into_iter().find(|(b, _)| !self.arrow(*b).slash) else {
                     continue;
                 };
@@ -356,7 +361,7 @@ pub fn pairs_of(ground: &Ground, arrows: &Arrows, runs: &[Run]) -> Found {
             continue;
         }
         // The other arrow can also be the end of the next dimension in a chain.
-        let mut all = finder.partners(i, 1.0, 1500.0);
+        let mut all = finder.partners(i, 1.0, [NARROW, 1500.0]);
         all.retain(|(b, _)| !arrows.all[*b].slash);
         let free = all.iter().find(|(b, _)| !finder.used.contains(b));
         let Some(next) = free.or(all.first()).copied() else {

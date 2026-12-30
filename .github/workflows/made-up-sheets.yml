@@ -30,3 +30,6 @@ jobs:
       - name: All sheets that were made to get a wrong part, against the list of those that do (#301)
         if: ${{ !cancelled() }}
         run: python3 tests/hunt/run.py target/pdf2sc-open "$RUNNER_TEMP/hunt"
+      - name: All 704 thin bars with small slanted sides (#78)
+        if: ${{ !cancelled() }}
+        run: python3 -I tests/bars/run.py target/pdf2sc-open "$RUNNER_TEMP/bars"

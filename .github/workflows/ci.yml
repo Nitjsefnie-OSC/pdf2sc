@@ -25,12 +25,10 @@ jobs:
       - run: python3 tests/sheets/test_make.py
       - run: python3 tests/sheets/test_old.py
       - run: python3 tests/sheets/test_causes.py
-      - run: python3 tests/sheets/test_notes.py
-      - run: python3 tests/sheets/test_judge.py
-      - run: python3 tests/plain/test_make.py
+      - run: python3 tests/sheets/test_notes.py && python3 tests/sheets/test_judge.py
+      - run: python3 tests/plain/test_make.py && python3 tests/bars/test_make.py
       - run: python3 tests/charts/test_charts.py
-      - run: python3 tests/charts/test_cases.py
-      - run: python3 tests/charts/test_standards.py
+      - run: python3 tests/charts/test_cases.py && python3 tests/charts/test_standards.py
       - run: python3 tests/charts/tolerances/test_score.py
       - run: python3 tests/signs/test_signs.py
       - run: python3 scripts/check.py
@@ -276,10 +274,11 @@ jobs:
       - name: The page gets the sizes that its reader before gave, on each page of all these drawings (#303)
         run: node web/tests/same.mjs target/web-page --list reader/tests/differences.json tests target/web-page/example.pdf "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
       # `--asked`: so many right lengths ask whether they are diameters. That may not grow (docs/decisions/301-round-or-flat.md).
-      - name: No diameter without a sign is a length without a question, on made-up sheets (#301)
+      - name: No diameter without a sign is a length without a question (#301), and no size fits a wrong place (#78), on made-up sheets
         run: |
           python3 -I tests/round-or-flat/score.py target/release/examples/sizes --strict --asked 10
           python3 -I tests/round-or-flat/score.py target/release/examples/sizes --strict --asked 0 --sheets 1
+          python3 -I tests/sure/score.py target/release/examples/sizes --seeds 1500 --list --strict
   open:
     needs: changes
     if: needs.changes.outputs.text_only != 'true'
@@ -327,6 +326,7 @@ jobs:
         run: python3 -I tests/charts/whole/run.py target/pdf2sc-open
       - name: Sheets that were made to get a wrong part, 24 of 138, against the list of those that do (#301)
         run: python3 tests/hunt/run.py target/pdf2sc-open "$RUNNER_TEMP/hunt" --small
+      - run: python3 -I tests/bars/run.py target/pdf2sc-open "$RUNNER_TEMP/bars" --small # thin bars with small slanted sides (#78)
   # The same file on the other systems that people have (#130), with solidcraft-cli from its official release.
   systems:
     needs: pack

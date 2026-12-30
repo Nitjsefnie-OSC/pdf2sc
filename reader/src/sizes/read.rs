@@ -29,6 +29,7 @@ use super::rings;
 use super::round_or_flat::round_or_flat;
 use super::scale::weigh;
 use super::seams::{Places, Seen, Statements, Ties};
+use super::swapped::at_one_round;
 use super::synonyms::says_no_more;
 use super::times::Counts;
 use super::title::title_of;
@@ -98,6 +99,9 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
     let bare = bare_lines(&seen.runs, &items, &drawn, &seen.ground, &done);
     let per_point = lines.as_ref().map(|l| l.per_point);
     let Placed { mut items, mut got } = place(items, &done, &head, &mut seen.sheet);
+    if let Some(scale) = per_point {
+        at_one_round(&mut items, &got, &drawn, scale);
+    }
     // The lines say a scale: then each size is compared with it in the last step (finish.rs).
     let times = per_point.is_none().then(|| {
         let by_words = by_words(seen.page, seen.sheet.scale.as_ref(), unit);
@@ -279,6 +283,12 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     let views = sheet.views.iter().map(|v| v.text.clone()).collect();
     let mut scale = weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref());
     scale.views = views;
+    if let Some(said) = scale.hardly(&sheet.views) {
+        // An angle has no scale.
+        let fits = sizes.iter_mut();
+        let fits = fits.filter(|s| s.fits == Some(true) && s.kind != super::Kind::Angle);
+        fits.for_each(|s| s.doubts.push(Doubt::OtherScale(said.into())));
+    }
     Ok(Sizes {
         unit: by.map(|n| n.0),
         by: by.map(|n| n.1),

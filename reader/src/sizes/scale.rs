@@ -80,6 +80,12 @@ pub enum State {
     Unit,
 }
 
+/// A scale of the lines against that of the title block needs more than half of the sizes: a few numbers at wrong lines can say one
+/// together (#78). On the sheets of tests/sure these were four at most. More than so many of four have to fit, or more than `FEW` in all: a
+/// sheet that was printed smaller has them all, and a large detail has many.
+const MOST: usize = 3;
+const FEW: usize = 5;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scale {
     pub state: State,
@@ -103,17 +109,40 @@ pub struct Scale {
     pub not: Vec<String>,
 }
 
+impl Scale {
+    /// What the title block says, when the lines say another scale, too few sizes fit that and it stands at none of the `views`.
+    pub fn hardly(&self, views: &[Said]) -> Option<&str> {
+        let few = self.fit <= FEW && 4 * self.fit <= MOST * self.of;
+        let is_lone = self.state == State::Differ && few && !views.iter().any(|v| self.is_of(v));
+        self.said.as_deref().filter(|_| is_lone)
+    }
+
+    /// Do the lines say this scale of a view?
+    fn is_of(&self, view: &Said) -> bool {
+        let units = self.unit.map_or(vec![Unit::Mm, Unit::Inch], |u| vec![u]);
+        let mut all = units.into_iter().map(|u| by_words(u, Some(view)));
+        self.per_point
+            .is_some_and(|p| all.any(|by| (p / by - 1.0).abs() < SAME))
+    }
+}
+
+/// How far two scales may differ and still be one.
+const SAME: f64 = 0.02;
+
+/// The true length of a point on the paper, as the words say it.
+fn by_words(unit: Unit, said: Option<&Said>) -> f64 {
+    let inch = if unit == Unit::Inch { 1.0 } else { 25.4 };
+    inch / 72.0 * said.map_or(1.0, |s| s.to / s.of)
+}
+
 pub fn weigh(
     said: Option<&Said>,
     unsure: Vec<String>,
     unit: Option<Unit>,
     lines: Option<&Lines>,
 ) -> Scale {
-    let by = |u: Unit| {
-        let inch = if u == Unit::Inch { 1.0 } else { 25.4 };
-        inch / 72.0 * said.map_or(1.0, |s| s.to / s.of)
-    };
-    let same = |u: &Unit| lines.is_some_and(|l| (l.per_point / by(*u) - 1.0).abs() < 0.02);
+    let by = |u: Unit| by_words(u, said);
+    let same = |u: &Unit| lines.is_some_and(|l| (l.per_point / by(*u) - 1.0).abs() < SAME);
     let mut found = unit;
     let state = match (said, lines, unit) {
         (None, None, _) => State::None,

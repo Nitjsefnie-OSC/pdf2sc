@@ -7,6 +7,7 @@ use super::areas::{Sheet, Why};
 use super::arrows::Arrows;
 use super::assign::{Done, assign, key};
 use super::depth::depths_at_lines;
+use super::doubt::Doubt;
 use super::geometry::middle;
 use super::ground::Ground;
 use super::join::{Candidate, Candidates, Drawn, Item, Leader, candidates};
@@ -15,6 +16,7 @@ use super::pairs::pairs_of;
 use super::places::at_lines;
 use super::run::Run;
 use super::scale::{Lines, lengths_say};
+use super::swapped::swapped;
 use super::twin::twins;
 use super::{Unit, none};
 use crate::shapes::distance;
@@ -96,6 +98,13 @@ pub fn join(
     depths_at_lines(&mut items, unit, drawn, ground, &mut done, per_point);
     if let Some(scale) = per_point {
         twins(&mut done, &items, drawn, scale);
+        let all: Vec<Candidate> = list.iter().chain(&late).copied().collect();
+        for [a, b] in swapped(&done, &items, &all, drawn, scale) {
+            for (i, other) in [(a, b), (b, a)] {
+                let text = items[other].main.text.clone();
+                items[i].main.doubt(Doubt::Swapped(text));
+            }
+        }
     }
     Joined {
         items,

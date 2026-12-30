@@ -35,6 +35,8 @@ pub struct Guesses {
     pub end: bool,
     /// Notes about a chamfer that do not say for how many edges they are, and are taken for all that are drawn that large.
     pub chamfers: usize,
+    /// Sides that are drawn too small to be built were built straight: where they are.
+    pub straight: Option<String>,
     /// How many of the five steps were needed: the middle, the lines, another way to read a turned part, the plate, one odd line.
     pub steps: usize,
     /// All views beside that of the plate show only its edge.
@@ -115,6 +117,8 @@ impl Guesses {
             ),
         ];
         let begins = out.is_empty();
+        let small = "a small slanted side is not in the part: it is drawn too small to be built.";
+        out.extend(self.straight.as_ref().map(|_| small.into()));
         out.extend(more.into_iter().flatten());
         if let Some(first) = out.first_mut().filter(|_| begins) {
             *first = format!("Built, but {first}");
@@ -167,6 +171,13 @@ impl Guesses {
             );
             let row = format!("Guess: it is one flat plate, {thick} thick");
             out.add(LOOK, "guess", &row, &more);
+        }
+        if let Some(its) = &self.straight {
+            let more = format!(
+                "The part is fuller there than it is drawn: {its}. Compare these places with the drawing, and cut the side in the part."
+            );
+            let row = "Guess: a small slanted side was built straight";
+            out.add(LOOK, "guess", row, &more);
         }
         let measured = many(self.measured, "size", "sizes");
         let middle = many(self.middle, "place", "places");

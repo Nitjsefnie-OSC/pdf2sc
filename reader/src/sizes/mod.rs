@@ -111,6 +111,7 @@ mod stepped;
 mod steps;
 mod strip;
 mod sums;
+mod swapped;
 mod symbol;
 mod symbol_alone;
 mod synonyms;

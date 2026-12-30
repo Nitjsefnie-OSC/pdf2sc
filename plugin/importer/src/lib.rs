@@ -119,6 +119,8 @@ mod side_holes_tests;
 #[cfg(test)]
 mod silent_tests;
 mod sizes;
+#[cfg(test)]
+mod small_sides_tests;
 mod solid;
 mod some_views;
 #[cfg(test)]

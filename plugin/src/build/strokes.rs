@@ -23,6 +23,8 @@ const LONG: f64 = 8.0;
 const LEAST: usize = 5;
 const ARC: usize = 2;
 const TURN: f64 = 0.3;
+/// Radians: strokes alone that turn by more from one to the next are the sides of a hexagon, however small it is drawn (#78).
+const CORNER: f64 = 0.9;
 
 struct Piece {
     ends: [P; 2],
@@ -110,6 +112,9 @@ fn round(points: &[P], strokes: &[f64]) -> Option<Arc> {
         back = [back[0].max(most - turn), back[1].max(turn - least)];
     }
     if turn.abs() < TURN || back[usize::from(turn < 0.0)] > 2.0 * OFF / radius {
+        return None;
+    }
+    if points.len() == strokes.len() + 1 && turn.abs() > CORNER * strokes.len() as f64 {
         return None;
     }
     let (first, last) = (points.first()?, points.last()?);
@@ -322,6 +327,15 @@ mod tests {
             assert!((arc.sweep.to_degrees() - 135.0).abs() < 3.0, "{arc:?}");
             assert!(dist(arc.at(0.0), if from < to { a } else { b }) < 0.2);
             assert!((arc.radius - 4.6).abs() < 0.1, "{arc:?}");
+        }
+    }
+
+    /// Its corners stand out by less than a tenth of a point.
+    #[test]
+    fn a_hexagon_that_is_drawn_very_small_is_no_circle() {
+        for r in [0.1, 0.3, 0.44] {
+            let got = put(strokes(r, 0.0, 360.0, 6, 0.0), Vec::new());
+            assert_eq!((got.lines.len(), got.arcs.len()), (6, 0), "{r}");
         }
     }
 

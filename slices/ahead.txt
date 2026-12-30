@@ -211,6 +211,7 @@ reader/src/sizes/title.rs reader/src/sizes/said.rs 1
 reader/src/sizes/title.rs reader/src/sizes/speaks.rs 2
 reader/src/sizes/title.rs reader/src/sizes/statement.rs 1
 reader/src/sizes/twice.rs reader/src/sizes/convert.rs 3
+reader/src/sizes/swapped.rs reader/src/sizes/scale.rs 1  # whether two numbers fit the places of each other, as twin.rs asks it of one number: the limit of what fits stands there only (#78)
 reader/src/sizes/twin.rs reader/src/sizes/scale.rs 1
 reader/src/sizes/underline.rs reader/src/sizes/run.rs 1
 reader/src/sizes/unit_signs.rs reader/src/sizes/scale.rs 1

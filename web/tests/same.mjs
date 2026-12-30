@@ -53,6 +53,8 @@ const tidy = (size) => size.replace(/ +/g, " ").replace(/^note /, "");
 function listed(file, fault) {
   const rows = (known.files[placeOf(file)] ?? []).map((d) => [d.size, d.what]);
   const has = (size, is) => rows.some(([s, what]) => s === size && is(what));
+  const point = /^scale (\S+) for a point, not (\S+)$/.exec(fault);
+  if (point) return has("the sheet", (what) => what === `perPoint ${point[1]}, not ${point[2]}`);
   if (/^(?:unit|scale|foreign) /.test(fault)) return has("the sheet", (what) => what === fault);
   if (fault.startsWith("gone: ")) return has(tidy(fault.slice(6)), (what) => what === "only the page has it");
   const [, size, what] = /^(.* at -?\d+,-?\d+): (.*)$/.exec(fault) ?? [];

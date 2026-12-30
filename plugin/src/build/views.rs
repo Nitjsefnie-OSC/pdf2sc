@@ -3,16 +3,15 @@
 //! Provenance: original code; plane geometry.
 
 use super::by_kind::groups;
-use super::chamfer_note::note;
 use super::drawn_holes::with_holes;
 use super::frame::{place, without_frame};
 use super::given::Turn;
+pub use super::given::marks;
 use super::heaps::{Heap, heaps, line_up, numbered};
 use super::one_width;
 use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines, way_of};
-use super::scale::on_part;
 use super::{Given, Res, Stop, stop};
-use crate::file::{About, Dimension, File, Kind};
+use crate::file::{File, Kind};
 use std::collections::BTreeSet;
 
 pub const NO_LINE_UP: &str = "views that do not line up with one front view";
@@ -46,18 +45,6 @@ pub struct Chosen {
     pub(super) reading: Option<usize>,
     /// The width of a line does not say what is an edge (one_width.rs).
     pub(super) one_width: bool,
-}
-
-/// Where the sizes and the notes about threads are marked, before it is asked whether they can be used.
-pub fn marks(file: &File, turn: &Turn) -> Vec<Given> {
-    let says =
-        |d: &Dimension| d.kind != Kind::Note || d.about == Some(About::Thread) || note(d).is_some();
-    let all = file.dimensions.iter().enumerate();
-    let one = |(size, d): (usize, &Dimension)| Given {
-        points: d.points.iter().map(|p| turn.at(*p)).collect(),
-        ..Given::new(size, d.kind)
-    };
-    all.filter(|(_, d)| says(d)).map(one).collect()
 }
 
 /// Whether two views may be of one part. A round end lies on the middle of its part, however small it is.
@@ -300,7 +287,7 @@ impl Chosen {
                 )
             };
             let text = format!("{NOT_CHOSEN}{}{its}", views.join(", "));
-            self.told.push(on_part(&text, &file.drawing));
+            self.told.push(text);
         }
         self.no_place(&nowhere);
         self.leave(&gone);

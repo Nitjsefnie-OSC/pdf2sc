@@ -14,8 +14,7 @@ sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[2] / "tests/sheets")]
 from causes import CAUSES, write  # noqa: E402
-from test_import import Importer  # noqa: E402
-from test_styles import WORKERS, one  # noqa: E402
+from test_styles import WORKERS, one, ready  # noqa: E402
 
 SEEDS = 4
 # Of the 4 sheets of a cause, so many at least become the right part.
@@ -27,7 +26,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     paths = {(cause, seed): write(scratch / "sheets", cause, seed) for cause in CAUSES for seed in range(SEEDS)}
     hosts = queue.SimpleQueue()
     for i in range(WORKERS):
-        hosts.put(Importer(cli, pathlib.Path(package).resolve(), scratch / f"host-{i}"))
+        hosts.put(ready(cli, package, scratch / f"host-{i}"))
 
     def tried(path):
         host = hosts.get()

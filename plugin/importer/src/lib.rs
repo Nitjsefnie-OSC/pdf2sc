@@ -67,6 +67,9 @@ mod not_to_scale_tests;
 mod nothing;
 #[cfg(test)]
 mod odd_tests;
+mod one_pen;
+#[cfg(test)]
+mod one_pen_tests;
 mod one_plate;
 #[cfg(test)]
 mod one_plate_tests;
@@ -246,11 +249,37 @@ pub fn open(
     let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
     let drawing = Drawing::open(bytes)?;
+    let (page, turn) = drawing.read_upright(0)?;
+    let (first, is_part) = one_way(&drawing, &sha256, (page, turn, 0), name, want, host)?;
+    if is_part || !one_pen::may(&want) {
+        return Ok(first);
+    }
+    // No part: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part is marked.
     let (mut page, turn) = drawing.read_upright(0)?;
+    let taken = page.thin_by_one_pen();
+    if taken == 0 {
+        return Ok(first);
+    }
+    match one_way(&drawing, &sha256, (page, turn, taken), name, want, host) {
+        Ok((second, true)) => Ok(second),
+        _ => Ok(first),
+    }
+}
+
+/// One way through the page. `taken`: how many lines of one pen were told apart before, on the second way.
+/// The flag says if there is a part.
+fn one_way(
+    drawing: &Drawing,
+    sha256: &str,
+    (mut page, turn, taken): (Page, Option<pdf2sc_reader::Turn>, usize),
+    name: &str,
+    want: Want,
+    host: &mut dyn Host,
+) -> Result<(Opened, bool), Refusal> {
     let painted = drawing.paint_turned(0, turn)?;
     let source = Source {
         name,
-        sha256: &sha256,
+        sha256,
         pages: drawing.pages(),
     };
     let sizes = page
@@ -274,6 +303,12 @@ pub fn open(
         (Ok(sizes), Ok(choice)) => read(&page, sizes, &source, choice.as_ref(), want.answers.doubt),
         (Err(why), _) | (_, Err(why)) => Err(why.clone()),
     };
+    let read = read.map(|mut read| {
+        if taken > 0 {
+            one_pen::mark(&mut read, taken);
+        }
+        read
+    });
     // This reason goes before all others: in the right unit there would be no part either. The sizes alone can still be seen.
     let stop = want.answers.doubt == Doubt::Stop;
     let several = sizes.as_ref().ok();
@@ -341,8 +376,9 @@ pub fn open(
     }
     let picture =
         painted.and_then(|p| mark::marked(&p, more.body.is_some()).or_else(|| p.packed()));
-    Ok(Opened {
+    let opened = Opened {
         design: whole(&more, picture.as_ref()),
         report: report.json(),
-    })
+    };
+    Ok((opened, more.body.is_some()))
 }

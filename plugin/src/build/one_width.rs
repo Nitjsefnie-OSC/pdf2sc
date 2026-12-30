@@ -2,17 +2,14 @@
 //! of a view close a shape. An extension line, a leader or a dimension line with its arrows ends at nothing (closed.rs).
 //! Provenance: original code; plane geometry.
 
+use super::Given;
 use super::closed::closed_shapes;
 use super::frame::without_frame;
 use super::heads;
 use super::heaps::{Heap, heaps, line_up};
-use super::lost::TOO_SMALL;
-use super::over::{drawn_for, goes_on};
-use super::page::{Arc, Bounds, Group, Line, MOST, P, TOO_MANY, bounds, near};
-use super::places::NO_SIZE;
+use super::of_a_size::{drawn_for, goes_on};
+use super::page::{Arc, Bounds, Group, Line, MOST, P, bounds, near};
 use super::twice::apart;
-use super::views::{Chosen, NO_LINE_UP, SMALL_SHAPE};
-use super::{Given, Stop};
 use crate::file::Kind;
 
 /// The width of the lines that were taken out: narrower than any line of a sheet. So the builder treats them as the thin lines
@@ -23,44 +20,6 @@ pub const COLORED: f64 = -3.0;
 
 /// A double frame has so many lines.
 const FRAME: usize = 8;
-
-impl Chosen {
-    /// A refusal with what the sheet itself has to do with it.
-    pub fn question(&self, why: Stop) -> Stop {
-        let why = self.with_views(why);
-        if self.one_width { told(why) } else { why }
-    }
-}
-
-/// A refusal because of the views, or of an edge that nothing explains, says what makes them hard to find on such a sheet.
-fn told(why: Stop) -> Stop {
-    let of_edges = [
-        NO_LINE_UP,
-        SMALL_SHAPE,
-        TOO_MANY,
-        "two views on the same side",
-        "a shape as wide as the page",
-        "a view without a closed outline",
-        "lines inside a view that form no closed window",
-        "lines inside a view: a pocket, a rib or a step that no outline shows",
-        "a round without a size",
-        "a corner without a size",
-        NO_SIZE,
-        TOO_SMALL,
-    ];
-    if !of_edges.contains(&why.rule.as_str()) {
-        return why;
-    }
-    // Two thoughts, and the report of the importer has a row for each.
-    let equal =
-        "all lines of this sheet are equally wide; a line of a size can be taken for an edge";
-    let about = if why.about.is_empty() {
-        equal.into()
-    } else {
-        format!("{equal}; {}", why.about)
-    };
-    Stop { about, ..why }
-}
 
 /// Lines that only their color made thinner than the edges (#188) are treated as those that `split` takes out: an edge can have
 /// the color of the sizes too, and then a row under "Assumed" says so.

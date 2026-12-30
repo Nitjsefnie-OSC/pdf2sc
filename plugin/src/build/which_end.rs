@@ -7,6 +7,7 @@ use super::look::NEAR;
 use super::num::Num;
 use super::page::{Role, near};
 use super::plan::{Plan, Which, drawn};
+use super::sides::fit;
 use super::straight::is_as_drawn;
 use super::views::{Chosen, NO_PROJECTION};
 use super::which_side::the_one_that_is_seen;
@@ -79,10 +80,11 @@ pub fn the_one_that_fits(both: [Plan; 2]) -> Option<Plan> {
 pub(super) fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
     let not_named = || stop(NO_PROJECTION, "");
     let ways = || [false, true].map(|first| drawn(file, chosen, first, which));
-    match *file.drawing.projection {
-        Some(p) => drawn(file, chosen, p == Projection::First, which),
+    // The views say which projections fit (sides.rs); here one is chosen.
+    match fit(*file.drawing.projection).as_slice() {
+        [one] => drawn(file, chosen, *one == Projection::First, which),
         // Only when the answer makes a difference has somebody to give it.
-        None => match ways() {
+        _ => match ways() {
             [Ok(one), Ok(other)] if one.same(&other) => Ok(one),
             [Err(one), Err(other)] if one == other || one.lacks_as(&other) => Err(one),
             [Ok(one), Ok(other)] => the_one_that_fits([one, other]).ok_or_else(not_named),

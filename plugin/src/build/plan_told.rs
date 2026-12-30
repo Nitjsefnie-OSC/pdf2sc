@@ -1,10 +1,15 @@
-//! A plan in words, and the sizes that its steps need.
+//! A plan in words, and the sizes that its steps need. A refusal in words, on a sheet with one width of line (#109).
 //! Provenance: original code; moved out of plan.rs.
 
+use super::Stop;
 use super::frame::with_frame;
+use super::lost::TOO_SMALL;
 use super::num::{named, sizes_in};
+use super::page::TOO_MANY;
+use super::places::NO_SIZE;
 use super::plan::Plan;
 use super::turned_reading::LIES;
+use super::views::{Chosen, NO_LINE_UP, SMALL_SHAPE};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -39,4 +44,42 @@ impl Plan {
     pub fn needs(args: &Value) -> BTreeSet<usize> {
         sizes_in(&args.to_string()).collect()
     }
+}
+
+impl Chosen {
+    /// A refusal with what the sheet itself has to do with it.
+    pub fn question(&self, why: Stop) -> Stop {
+        let why = self.with_views(why);
+        if self.one_width { told(why) } else { why }
+    }
+}
+
+/// A refusal because of the views, or of an edge that nothing explains, says what makes them hard to find on such a sheet.
+fn told(why: Stop) -> Stop {
+    let of_edges = [
+        NO_LINE_UP,
+        SMALL_SHAPE,
+        TOO_MANY,
+        "two views on the same side",
+        "a shape as wide as the page",
+        "a view without a closed outline",
+        "lines inside a view that form no closed window",
+        "lines inside a view: a pocket, a rib or a step that no outline shows",
+        "a round without a size",
+        "a corner without a size",
+        NO_SIZE,
+        TOO_SMALL,
+    ];
+    if !of_edges.contains(&why.rule.as_str()) {
+        return why;
+    }
+    // Two thoughts, and the report of the importer has a row for each.
+    let equal =
+        "all lines of this sheet are equally wide; a line of a size can be taken for an edge";
+    let about = if why.about.is_empty() {
+        equal.into()
+    } else {
+        format!("{equal}; {}", why.about)
+    };
+    Stop { about, ..why }
 }

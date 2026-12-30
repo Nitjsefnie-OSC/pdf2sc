@@ -3,7 +3,7 @@
 //! Provenance: port of `readPage` in `web/page/read.js`, of this repository.
 
 use super::angles::fans_of;
-use super::areas::{Sheet, Why, sheet_of};
+use super::areas::{Sheet, Why, sheet_of, way_of};
 use super::arrows::{Arrows, arrows_of};
 use super::assembly::signs_of;
 use super::assign::{Done, assign, key};
@@ -15,6 +15,7 @@ use super::depth::depths_at_lines;
 use super::doubt::Doubt;
 use super::drawn_words::drawn_beside;
 use super::finish::{Round, Whole, count_circles, doubt_file, finish, is_stray};
+use super::frames::{frames, joined};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
@@ -114,11 +115,11 @@ fn join(
     let (late, list): (Vec<_>, Vec<_>) = list.into_iter().partition(is_late);
     let mut done = assign(&items, &list, drawn, None, &[]);
     let mut lines = lengths_say(&items, &done, drawn);
-    if let Some(first) = lines {
+    if let Some(first) = &lines {
         done = assign(&items, &list, drawn, Some(first.per_point), &[]);
         lines = lengths_say(&items, &done, drawn).or(lines);
     }
-    let per_point = lines.map(|l| l.per_point);
+    let per_point = lines.as_ref().map(|l| l.per_point);
     let before: Vec<_> = done.values().map(|got| key(drawn, &got.place)).collect();
     done.extend(assign(&items, &late, drawn, per_point, &before));
     for (item, got) in at_lines(runs, sheet, unit, drawn, ground, &done, per_point) {
@@ -272,7 +273,7 @@ pub fn read_page(
         lines,
     } = join(items, &crowded, &runs, &mut sheet, &drawn, &ground, unit);
     let bare = bare_lines(&runs, &items, &drawn, &ground, &done);
-    let per_point = lines.map(|l| l.per_point);
+    let per_point = lines.as_ref().map(|l| l.per_point);
     let Placed { mut items, mut got } = place(items, &done, &head, &mut sheet);
     // The lines say a scale: then each size is compared with it below (finish.rs).
     let times = per_point.is_none().then(|| {
@@ -370,7 +371,7 @@ pub fn read_page(
         marks,
         foreign,
         both,
-        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines),
+        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref()),
         sizes,
         notes,
         left,
@@ -381,6 +382,9 @@ pub fn read_page(
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
         drawn: strokes,
         unseen: page.unseen + ground.far,
+        way: way_of(&ground),
+        frames: frames(&ground, &runs, &sheet.others, &items),
+        joined: joined(&runs, &sheet.others),
         holes: None,
     })
 }

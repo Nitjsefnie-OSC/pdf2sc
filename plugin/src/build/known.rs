@@ -104,6 +104,7 @@ fn without_lines(file: &File) -> File {
         _format: file._format.clone(),
         version: file.version,
         drawing: Drawing {
+            assumed: file.drawing.assumed.clone(),
             sha256: d.sha256.clone(),
             file_name: d.file_name.clone(),
             _kind: d._kind.clone(),

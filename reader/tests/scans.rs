@@ -19,11 +19,12 @@ fn drawings() -> Vec<(String, Vec<u8>, Value)> {
     truth.into_iter().map(read).collect()
 }
 
-fn painted(bytes: Vec<u8>, dpi: f32) -> Vec<u8> {
+/// The picture, and how wide and high the sheet is in points.
+fn painted(bytes: Vec<u8>, dpi: f32) -> (Vec<u8>, [f64; 2]) {
     let drawing = Drawing::open(bytes).unwrap();
-    let (_, turn) = drawing.read_upright(0).unwrap();
+    let (sheet, turn) = drawing.read_upright(0).unwrap();
     let painted = drawing.paint_at(0, turn, dpi / 72.0).unwrap().unwrap();
-    painted.packed().unwrap().png
+    (painted.packed().unwrap().png, [sheet.width, sheet.height])
 }
 
 fn read(png: &[u8]) -> Page {
@@ -48,6 +49,17 @@ fn is_it(size: &Size, truth: &Value) -> bool {
     truth["kind"] == kind && value && same && near(size.count as f64, &truth["count"])
 }
 
+/// How far the number of a size that was read stands from that of the truth, in sheets: each as a share of its own sheet.
+fn apart(size: &Size, page: &Page, truth: &Value, sheet: [f64; 2]) -> f64 {
+    let middle = |k: usize| size.corners.iter().map(|c| c[k]).sum::<f64>() / 4.0;
+    let read = [middle(0) / page.width, middle(1) / page.height];
+    let said = [0, 1].map(|k| truth["at"][k].as_f64().map(|v| v / sheet[k]));
+    match said {
+        [Some(x), Some(y)] => (read[0] - x).hypot(read[1] - y),
+        _ => 1.0,
+    }
+}
+
 #[derive(Debug, Default)]
 struct Sums {
     all: usize,
@@ -60,7 +72,8 @@ struct Sums {
 
 fn sums(dpi: f32) -> Sums {
     let one = |(name, bytes, truth): &(String, Vec<u8>, Value)| {
-        let page = read(&painted(bytes.clone(), dpi));
+        let (png, sheet) = painted(bytes.clone(), dpi);
+        let page = read(&png);
         let mut left: Vec<&Value> = truth["sizes"].as_array().unwrap().iter().collect();
         let mut sums = Sums {
             all: left.len(),
@@ -76,14 +89,25 @@ fn sums(dpi: f32) -> Sums {
         for note in &notes {
             assert!(note.doubts.contains(&Doubt::Picture), "{name}: {note:?}");
         }
-        // A number that stands twice on a sheet is found by its value alone: what has no doubt of its own is matched first, so
-        // that of two readings of one number the doubted one is left over, and counts as wrong with a mark.
-        let mut sizes: Vec<&Size> = sizes.iter().collect();
-        sizes.sort_by_key(|s| s.doubts.len());
-        for size in sizes {
+        // A number can stand twice on a sheet, and can be read twice. Each size is the one of the truth at its place: of all pairs
+        // that agree, the nearest are taken first. Whether a size has a doubt changes nothing here.
+        let mut pairs = Vec::new();
+        for (i, size) in sizes.iter().enumerate() {
+            let agree = left.iter().enumerate().filter(|(_, t)| is_it(size, t));
+            pairs.extend(agree.map(|(k, t)| (apart(size, &page, t, sheet), i, k)));
+        }
+        pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (mut found, mut taken) = (vec![false; sizes.len()], vec![false; left.len()]);
+        for (_, i, k) in pairs {
+            if !found[i] && !taken[k] {
+                (found[i], taken[k]) = (true, true);
+            }
+        }
+        let mut taken = taken.into_iter();
+        left.retain(|_| !taken.next().unwrap_or(false));
+        for (size, found) in sizes.iter().zip(found) {
             assert!(size.doubts.contains(&Doubt::Picture), "{name}: {size:?}");
-            if let Some(at) = left.iter().position(|t| is_it(size, t)) {
-                left.remove(at);
+            if found {
                 sums.right += 1;
             } else if size.value.is_some() {
                 sums.wrong += 1;

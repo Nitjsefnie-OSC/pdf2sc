@@ -104,7 +104,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
       id: `d${last + 1}`,
       kind: s.kind,
       about: s.about,
-      name: null,
+      name: s.name ?? null,
       text: s.text,
       words: s.kind === "note" ? null : wordsOf(s),
       belongs_to: null,
@@ -163,7 +163,7 @@ function joinDepths(made, stay) {
 
 // What an open proposal of a saved work says and the drawing, read again now, does not; null when both say the same.
 function unlike(d, s) {
-  const now = { ...d, text: s.text, value: s.value, tolerance: s.value === null ? null : s.tolerance, count: s.count, name: null, words: d.kind === "note" ? null : wordsOf(s) };
+  const now = { ...d, text: s.text, value: s.value, tolerance: s.value === null ? null : s.tolerance, count: s.count, name: s.name ?? null, words: d.kind === "note" ? null : wordsOf(s) };
   const [saved, read] = [d, now].map((x) => JSON.stringify([x.text, x.value, x.tolerance && [x.tolerance.upper, x.tolerance.lower], x.count, beside(x)]));
   return saved === read ? null : `Your saved work says ${inFull(d)} here, but the page now reads ${inFull(now)} on the drawing. Which one is right?`;
 }
@@ -316,7 +316,7 @@ async function confirmAll({ list: shown, next }) {
 export const isPlace = ({ why }) => ["tolerance", "line", "comment"].includes(why) || (why === "absent" && Boolean(app.reading.moved));
 export const otherPlaces = () => [...(app.reading?.result.others ?? []), ...(app.reading?.absent ?? [])];
 
-const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimension lines without a number", comment: "Comments, stamps and form fields", absent: "Read here, but not in your list", second: "The same size in another unit", frame: "Tolerance frames", title: "Title block", scale: "Scales", letter: "Letters and item numbers", flag: "Numbers of notes, in a hexagon", finish: "Surface signs", note: "Notes and words", table: "Tables", zone: "Edge of the sheet", strange: "Text that cannot be read" };
+const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimension lines without a number", comment: "Comments, stamps and form fields", absent: "Read here, but not in your list", second: "The same size in another unit", frame: "Tolerance frames", title: "Title block", scale: "Scales", letter: "Letters and item numbers", flag: "Numbers of notes, in a hexagon", finish: "Surface signs", note: "Notes and words", table: "Tables", zone: "Edge of the sheet", outside: "Outside of the frame of the sheet", strange: "Text that cannot be read" };
 
 // The texts that were not taken as sizes, by their reason; a press shows the place.
 export function showOthers() {

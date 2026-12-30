@@ -30,6 +30,14 @@ pub struct Arrows {
     pub ends: Near<usize>,
 }
 
+impl Arrows {
+    /// The tip of each, and a place one point before it.
+    pub fn before_tips(&self) -> Vec<[Point; 2]> {
+        let one = |a: &Arrow| [a.tip, along(a.tip, a.way, 1.0)];
+        self.all.iter().map(one).collect()
+    }
+}
+
 /// The end of a line that is farther from this point.
 pub fn far_end([a, b]: [Point; 2], p: Point) -> Point {
     if distance(a, p) < distance(b, p) {

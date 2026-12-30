@@ -8,20 +8,26 @@ use crate::one_plate::{one_plate, says_thickness};
 use crate::part::{Why, refusal};
 use crate::sizes::Read;
 use crate::thick::in_order;
+use crate::thick_note::noted;
 use crate::tried::Way;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::alike::ONE_MIDDLE;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::bites::AS_THE_EDGE;
+use pdf2sc_plugin::build::bolt_circle::AS_IT_IS_DRAWN;
 use pdf2sc_plugin::build::chamfer_note::note;
 use pdf2sc_plugin::build::flat::says_thickness as is_thickness;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::sizes_in;
+use pdf2sc_plugin::build::over_round::OVER_ROUND;
 use pdf2sc_plugin::build::places::AGREE;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
+use pdf2sc_plugin::build::round_sizes::BARE;
+use pdf2sc_plugin::build::stop;
 use pdf2sc_plugin::build::thread_depth::CAN_BE_DEEPER;
+use pdf2sc_plugin::build::turned_reading::{NO_SIGN, Round};
 use pdf2sc_plugin::build::unseen::ONLY_END;
 use pdf2sc_plugin::file::{File, Kind, Unit};
 use pdf2sc_plugin::measure::tidy;
@@ -29,6 +35,8 @@ use pdf2sc_plugin::short;
 use pdf2sc_reader::sizes::Aside;
 
 /// The reasons of the importer itself (reasons.txt).
+const SIGNS: &str = "lengths across a round part, and no sign for a diameter";
+const END: &str = "circles out of line with the side of a round part";
 const MIDDLE: &str = "places that are only drawn in the middle";
 pub const BELOW: &str = "a thickness below zero";
 pub const NOTHING: &str = "a thickness of next to nothing";
@@ -97,6 +105,35 @@ fn called(file: &File, sizes: &[usize]) -> String {
     all.join(" ")
 }
 
+/// The question about a round that has only a length across it (over_round.rs): with "Stop and tell me" that length is not its size
+/// before the person has said so.
+fn round_by_length(file: &File) -> Option<Why> {
+    let plan = plan_with(file, Which::None).ok()?;
+    let text = plan.assumed.iter().find(|t| t.ends_with(OVER_ROUND))?;
+    let length = sizes_in(text).next()?;
+    let about = format!(
+        "{{{length}}} ends at the outermost points of a round that has no size. Is it the size of this round?"
+    );
+    Some(refusal(file.clone(), &stop(BARE, &about)))
+}
+
+/// Why there is no part when only a guess makes it a round one, and nobody may guess.
+fn is_it_round(file: &File, its: &Round) -> Why {
+    let text = |i: &usize| Some(short(file.dimensions.get(*i)?.text.as_deref()?, TEXT));
+    let signs: Vec<String> = its.signs.iter().filter_map(text).collect();
+    let mut about = Vec::new();
+    if !signs.is_empty() {
+        about.push(format!("No sign for a diameter at {}.", signs.join(", ")));
+    }
+    if its.end {
+        about.push("The circles do not stand in line with the side of the part.".into());
+    }
+    Why {
+        about: about.join(" "),
+        ..Why::new(if its.signs.is_empty() { END } else { SIGNS })
+    }
+}
+
 /// How thick the plate is, in words. That it is one was taken by the importer, and its thickness is the one size that says so.
 fn as_thick(read: &mut Read) -> Option<String> {
     let i = read.file.dimensions.iter().position(is_thickness)?;
@@ -113,10 +150,14 @@ fn as_thick(read: &mut Read) -> Option<String> {
 
 /// One view cannot show how deep a hole is. The part has it through, and the person is asked. So also when its depth is just
 /// the thickness: a drawing hardly says a depth then. And when only the view of its end shows it (#201).
-fn through(read: &mut Read) {
-    let Ok(plan) = plan_with(&read.file, Which::None) else {
-        return;
-    };
+/// Comes back with what was taken for a round part.
+fn through(read: &mut Read) -> Option<Round> {
+    let plan = plan_with(&read.file, Which::None).ok()?;
+    let round = Round::taken(&plan.assumed);
+    if let Some(its) = &round {
+        read.guesses.steps += 1;
+        (read.guesses.signs, read.guesses.end) = (its.signs.len(), its.end);
+    }
     for text in &plan.assumed {
         if text.ends_with(CAN_BE_DEEPER) {
             // The hole and its depth, which is a size of its own.
@@ -136,12 +177,21 @@ fn through(read: &mut Read) {
             "Its depth is the thickness of the part. Compare both with the drawing."
         } else if text.contains(HAS_FLOOR) {
             "The drawing shows its floor, and the note ALL HOLES THROUGH says that it goes through."
+        } else if text.ends_with(NO_SIGN) {
+            ask = "is it a diameter?";
+            "No sign for a diameter was read beside it. It goes across the middle of the part from edge to edge."
         } else if text.ends_with(AS_THE_EDGE) {
             ask = "is it as deep as its edge?";
             "No text says how deep this round is. It was cut as deep as the edge that it lies in."
         } else if text.contains(ONE_MIDDLE) {
             ask = "is it for both arcs?";
             "The file draws two arcs of one circle with two radii or two middles, and only one has a size. It was taken for both."
+        } else if text.ends_with(OVER_ROUND) {
+            ask = "is it the size of this round?";
+            "No diameter or radius stands at this round. This length ends at its outermost points, and was taken as its size."
+        } else if text.ends_with(AS_IT_IS_DRAWN) {
+            ask = "do they stand evenly?";
+            "No text says at which angles these holes stand. They are drawn evenly around the axis, and were put so."
         } else {
             continue;
         };
@@ -150,6 +200,7 @@ fn through(read: &mut Read) {
             read.doubts.entry(i).or_default().push(ask);
         }
     }
+    round
 }
 
 /// What is only drawn in the middle was put there without a word of the drawing or the person.
@@ -233,6 +284,27 @@ pub fn answered(
         } else {
             rows.push(not_used(mm, &read.file, true));
         }
+    } else if let Some(note) =
+        noted(&read.file, asides).filter(|_| lacks.thickness && way != Way::Ask)
+    {
+        // One note says it in words, and no view shows it (#301).
+        thick(&mut read.file, note.mm);
+        lacks.thickness = false;
+        let (its, text) = (long(note.mm, &read.file), short(&note.text, TEXT));
+        let in_inch = match note.as_inch {
+            true => " The drawing is in mm, and a fraction is inch stock: it was taken in inch.",
+            false => "",
+        };
+        let whole = format!(
+            "The note \"{text}\" says it, and no view shows it.{in_inch} Compare it with the drawing."
+        );
+        rows.push([
+            format!("Check the thickness: {its}, by the note \"{text}\""),
+            whole.clone(),
+        ]);
+        let last = read.file.dimensions.len() - 1;
+        let ask = Question::new("is it so thick?", whole);
+        read.doubts.entry(last).or_default().push(ask);
     }
     if way != Way::Ask {
         in_the_middle(&mut read, &std::mem::take(&mut lacks.middle));
@@ -258,7 +330,14 @@ pub fn answered(
                     }
                 }
             }
-            through(&mut read);
+            if way == Way::Ask
+                && let Some(why) = round_by_length(&read.file)
+            {
+                return (rows, Err(why));
+            }
+            if let Some(its) = through(&mut read).filter(|_| way == Way::Ask) {
+                return (rows, Err(is_it_round(&read.file, &its)));
+            }
             if read.guesses.plate.is_some() {
                 read.guesses.plate = as_thick(&mut read);
             }

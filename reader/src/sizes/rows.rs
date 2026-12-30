@@ -13,10 +13,17 @@ patterns! {
     HEAD = any_case(r"^(?:REV(?:ISIONS?)?\.?|LTR\.?|ZONE|DESCRIPTION|DATE|APPROVED|APPR?D?\.?|BY|EC[NO]\.?|CHANGES?|ÄNDERUNG(?:EN)?|DATUM|NAME|INDEX|ZUST\.?)$");
     CHANGE = any_case(r"^(?:REV|LTR|ZONE|CHANGE|EC[NO]|ÄNDERUNG|INDEX|ZUST)");
     DATE = any_case(r"^\d{{1,4}}[-./]\d{{1,2}}[-./]\d{{1,4}}$|^\d{{1,2}}[ -]?[A-ZÄ]{{3,9}}\.?[ ,-]*\d{{2,4}}$");
+    /// 12/2026 says when a sheet was drawn (#115). Behind the word SCALE the same numbers are a scale.
+    MONTH = new(r"^(?:0?[1-9]|1[0-2]) ?/ ?(?:19|20)\d\d$");
     MARK = any_case(r"^(?:[A-Z]|\d{{1,2}})$");
     /// Words that go on can say that it holds for something else: ON HOLES ONLY.
     ON = any_case(r"^\(?(?:ON|FOR|OF|AT|TO|FROM|ONLY|BETWEEN|EXCEPT|FÜR|AN|BEI|NUR|AUSSER)\b");
     GENERAL = any_case(r"GENERAL|ALLGEMEIN|FREIMA");
+}
+
+/// A month and its year, and nothing else.
+pub fn is_month(text: &str) -> bool {
+    MONTH.is(text.trim())
 }
 
 /// The list of changes of a sheet: its heads, and the dates and letters of its rows.

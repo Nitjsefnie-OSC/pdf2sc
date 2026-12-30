@@ -5,6 +5,7 @@ use super::geometry::{Area, around, box_of};
 use super::near::{Near, Work};
 use crate::shapes::{Point, distance};
 use crate::{Page, Text};
+use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
@@ -56,10 +57,18 @@ pub struct Ground {
     /// What nobody looks into.
     pub opaque: Vec<Area>,
     pub texts: Vec<Text>,
+    /// Of each of these texts its numbers in `Page::texts`: more than one when it stands there twice.
+    pub on_page: Vec<Vec<usize>>,
     /// How many texts were left out, because they stand far outside of the page.
     pub far: usize,
     pub near: Near<Shape>,
     pub shapes: Near<usize>,
+    /// Small filled shapes of too many corners, and where they are.
+    pub blots: Near<usize>,
+    blot_boxes: Vec<Area>,
+    blot_shapes: Vec<Vec<Point>>,
+    /// The work on the shapes of signs (sign_shape.rs).
+    pub painted: Cell<usize>,
     /// The corners of what can be a filled arrow, and the middles of its sides: a line can end at its back.
     pub heads: Near<(usize, usize)>,
     corners: Near<(usize, usize)>,
@@ -113,6 +122,11 @@ impl Ground {
     /// The same whatever the order in which a program wrote its lines and texts, and from whichever end a line was drawn. What
     /// lies more than the page's own size outside of it is left out.
     pub fn new(page: &Page) -> Self {
+        Self::without(page, &HashSet::new())
+    }
+
+    /// The same without these texts of the page.
+    pub fn without(page: &Page, known: &HashSet<usize>) -> Self {
         let (width, height) = (page.width, page.height);
         let far = width.max(height);
         let area = [-far, -far, width + far, height + far];
@@ -166,30 +180,38 @@ impl Ground {
             .map(|f| turned(f.clone()))
             .collect();
         fills.sort_by(|a, b| order(&a.concat(), &b.concat()));
-        let mut texts: Vec<Text> = page
+        let mut texts: Vec<(usize, &Text)> = page
             .texts
             .iter()
-            .filter(|t| {
+            .enumerate()
+            .filter(|(i, _)| !known.contains(i))
+            .filter(|(_, t)| {
                 let end = [0, 1].map(|i| t.at[i] + t.along[i] * t.width);
                 on(area, t.at) && on(area, end)
             })
-            .cloned()
             .collect();
-        texts.sort_by(|a, b| {
+        texts.sort_by(|(_, a), (_, b)| {
             order(&[a.at[1], a.at[0]], &[b.at[1], b.at[0]]).then_with(|| a.text.cmp(&b.text))
         });
+        let outside = page.texts.len() - known.len() - texts.len();
         let work = Work::default();
+        let (texts, on_page) = once(texts, &work);
         let mut ground = Self {
             width,
             height,
-            far: page.texts.len() - texts.len(),
+            far: outside,
             lines,
             arcs,
             fills,
             opaque: page.opaque.0.clone(),
-            texts: once(texts, &work),
+            texts,
+            on_page,
             near: Near::new(&work),
             shapes: Near::new(&work),
+            blots: Near::new(&work),
+            blot_boxes: page.blots.clone(),
+            blot_shapes: page.blot_shapes.clone(),
+            painted: Cell::new(0),
             heads: Near::new(&work),
             corners: Near::new(&work),
             aside: HashSet::new(),
@@ -199,7 +221,20 @@ impl Ground {
         ground
     }
 
+    /// The box of a small filled shape.
+    pub fn blot(&self, i: usize) -> Area {
+        self.blot_boxes[i]
+    }
+
+    /// Its corners; none when they are too many.
+    pub fn blot_shape(&self, i: usize) -> &[Point] {
+        self.blot_shapes.get(i).map_or(&[], Vec::as_slice)
+    }
+
     fn index(&mut self) {
+        for (i, b) in self.blot_boxes.iter().enumerate() {
+            self.blots.add(i, *b);
+        }
         for (i, f) in self.fills.iter().enumerate() {
             self.shapes.add(i, box_of(f));
             if f.len() > 4 {
@@ -257,21 +292,24 @@ impl Ground {
     }
 }
 
-/// The same text twice on one place is a bold letter of some programs.
-fn once(texts: Vec<Text>, work: &Work) -> Vec<Text> {
+/// The same text twice on one place is a bold letter of some programs. Beside each text its numbers on the page.
+fn once(texts: Vec<(usize, &Text)>, work: &Work) -> (Vec<Text>, Vec<Vec<usize>>) {
     let mut out: Vec<Text> = Vec::new();
+    let mut numbers: Vec<Vec<usize>> = Vec::new();
     let mut places = Near::new(work);
-    for t in texts {
+    for (number, t) in texts {
         let here = places.within(around(t.at, 0.6));
         let twin = here
             .into_iter()
             .find(|i: &usize| out[*i].text == t.text && distance(out[*i].at, t.at) < 0.9);
         if let Some(i) = twin {
             out[i].unsure |= t.unsure;
+            numbers[i].push(number);
         } else {
             places.at(out.len(), t.at);
-            out.push(t);
+            out.push(t.clone());
+            numbers.push(vec![number]);
         }
     }
-    out
+    (out, numbers)
 }

@@ -6,12 +6,12 @@ docs/decisions/301-slices.md). Two pull requests that each add a file do not mee
     python3 -I scripts/gather.py split <known.json> <folder>   one file for each sheet: the way from the list of today
 
 A change is `<folder>/<name>.md` with one or more rows that begin with "- ". A known sheet `block/tidy` is
-`<folder>/block/tidy.json`, and `*/lines`, which is each part in that style, is `<folder>/all/lines.json`. Nothing reads what this prints yet: the lists of today stay until the open pull requests are in.
-Original code."""
+`<folder>/block/tidy.json`; a `*`, as in `*/lines` for each part in that style, is the name `all`: `<folder>/all/lines.json`.
+Nothing reads what this prints yet: the lists of today stay until the open pull requests are in. Original code."""
 import json, pathlib, re, sys
 
 NAME = r"[a-z0-9][a-z0-9-]*"
-ALL = "all"  # the folder of `*`, which no file system should have to name
+ALL = "all"  # the name of `*` in a file or folder, which no file system should have to name
 
 
 class Wrong(ValueError):
@@ -39,7 +39,7 @@ def known(folder):
         name = f"{file.parent.name}/{file.stem}"
         if not re.fullmatch(f"{NAME}/{NAME}", name):
             raise Wrong(f"{name}: small letters, digits and - only")
-        name = "*" + name[len(ALL):] if file.parent.name == ALL else name
+        name = "/".join("*" if piece == ALL else piece for piece in name.split("/"))
         try:
             one = json.loads(file.read_text(encoding="utf-8"))
         except ValueError as why:
@@ -54,10 +54,12 @@ def split(old, folder):
     """Writes each sheet of a list into its own file. How many."""
     sheets, folder = json.loads(pathlib.Path(old).read_text(encoding="utf-8")), pathlib.Path(folder)
     for name, one in sheets.items():
-        part, _, style = name.partition("/")
-        part = ALL if part == "*" else None if part == ALL else part
-        if not part or not re.fullmatch(f"{NAME}/{NAME}", f"{part}/{style}"):
-            raise Wrong(f"{name}: small letters, digits and - only, and no part with the name {ALL}")
+        pieces = name.split("/")
+        if ALL in pieces or len(pieces) != 2:
+            raise Wrong(f"{name}: a part and a style, and none with the name {ALL}")
+        part, style = (ALL if piece == "*" else piece for piece in pieces)
+        if not re.fullmatch(f"{NAME}/{NAME}", f"{part}/{style}"):
+            raise Wrong(f"{name}: small letters, digits and - only")
         file = folder / part / f"{style}.json"
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(json.dumps(one, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

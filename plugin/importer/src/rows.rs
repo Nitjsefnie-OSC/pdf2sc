@@ -8,7 +8,12 @@ use crate::thoughts::large;
 use pdf2sc_plugin::build::alike::ONE_MIDDLE;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::frame::of_the_sheet;
+use pdf2sc_plugin::build::not_to_scale::{ALONE, NOT_COMPARED};
+use pdf2sc_plugin::build::over::BY_COLOR;
+use pdf2sc_plugin::build::over_round::OVER_ROUND;
+use pdf2sc_plugin::build::turned_reading::{ANYWHERE, NO_SIGN};
 use pdf2sc_reader::sizes::{Aside, Topic};
+use serde_json::Value;
 
 /// The code of a topic, and what stands behind its rows.
 pub fn behind(topic: Topic) -> (&'static str, &'static str) {
@@ -17,6 +22,10 @@ pub fn behind(topic: Topic) -> (&'static str, &'static str) {
         Topic::General => ("general", "No size has this tolerance."),
         Topic::Tolerances => ("tolerances", "No size has it, and one may need it."),
         Topic::NoNumber => ("no_number", "Look on the drawing which size it is."),
+        Topic::Drawn => (
+            "drawn",
+            "These letters are lines or shapes in the PDF, and only texts are read here. They can be a size, a note or the unit: compare the drawing. Or save the PDF again so that its texts stay text, when the CAD program can do that.",
+        ),
         Topic::Unseen => (
             "unseen",
             "They are invisible, very small, very large, cut away or far outside of the page.",
@@ -26,9 +35,22 @@ pub fn behind(topic: Topic) -> (&'static str, &'static str) {
         Topic::Scales => ("scales", "The part has the numbers of the sizes."),
         Topic::Notes => ("notes", NOTHING),
         Topic::Marks => ("marks", NOTHING),
+        Topic::Works => ("works", "They say how the part is made, and are no sizes."),
         Topic::TitleBlock => ("title_block", NOTHING),
         Topic::Pictures => ("pictures", "Only lines and texts are read."),
+        Topic::Pictorial => (
+            "pictorial",
+            "They show the part aslant. If one of them is a view of its own, look what the part lacks.",
+        ),
         Topic::Plan => ("plan", "Each of them stands there once."),
+        Topic::Tables => (
+            "tables",
+            "The drawing names sizes by letters, and their numbers stand in a table. Such a table is not read: take these sizes from it.",
+        ),
+        Topic::Crowded => (
+            "crowded",
+            "The picture is full of small pieces, such as dust, a rough margin or very small text. The shortest, and what lies outside of the frame of the sheet, were not followed, so a line or a number of the drawing can be among them.",
+        ),
     }
 }
 
@@ -61,18 +83,50 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         }
         Topic::Tolerances => format!("The tolerance \"{text}\": which size is it for?"),
         Topic::NoNumber => format!("A size may be missing: a line of {text} has no number"),
+        Topic::Drawn if text == "1" => {
+            "Not read: letters drawn as lines, in 1 place. Look at the sheet".into()
+        }
+        Topic::Drawn => {
+            format!("Not read: letters drawn as lines, in {text} places. Look at the sheet")
+        }
         Topic::Unseen if text == "1" => "1 text that nobody can see: compare the sizes".into(),
         Topic::Unseen => format!("{text} texts that nobody can see: compare the sizes"),
         Topic::Hidden => format!("Does the drawing show \"{text}\"? The PDF may hide it"),
         Topic::Comments => format!("Comments and stamps in the PDF ({text})"),
         Topic::Pictures => format!("What stands in pictures on the page ({text})"),
+        Topic::Pictorial => format!("The edges over a shaded picture of the part ({text})"),
         Topic::Plan => {
             format!("The numbers 1 to {text} in circles were taken as an inspection plan")
         }
+        Topic::Tables => {
+            format!(
+                "The sheet has a table of sizes ({text} numbers): sizes named by a letter are missing"
+            )
+        }
+        Topic::Crowded => {
+            format!(
+                "Sizes may be missing: {text} small pieces of the picture were left out. Compare with the drawing"
+            )
+        }
         // They stand in one row behind all others (texts.rs).
-        Topic::Scales | Topic::Notes | Topic::Marks | Topic::TitleBlock => String::new(),
+        Topic::Scales | Topic::Notes | Topic::Marks | Topic::Works | Topic::TitleBlock => {
+            String::new()
+        }
     };
     aside.each.iter().map(row).collect()
+}
+
+/// The first line of the report, with a word on the drawn letters when these rows have them and it has room for it. What to do next
+/// is never cut off for it.
+pub fn and_drawn(line: String, rows: &[Value], room: usize) -> String {
+    if !rows.iter().any(|r| r["code"] == "drawn") {
+        return line;
+    }
+    let next = " Next: ";
+    let long = [" Letters drawn as lines", " Drawn letters"];
+    let with = long.map(|told| line.replacen(next, &format!("{told} were not read.{next}"), 1));
+    let fits = with.into_iter().find(|l| l.chars().count() <= room);
+    fits.unwrap_or(line)
 }
 
 /// Texts that are in no size, and can be the one that a part lacks: a number with a letter in the place of a digit (5.0O0), or how
@@ -192,10 +246,16 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
             return None;
         }
     }
-    // The hole itself asks whether it is in the middle, and a slanted length whether it is at 45 degrees.
-    if [", and no text says where it is", ", and no text says so"]
-        .iter()
-        .any(|end| text.ends_with(end))
+    // The hole itself asks whether it is in the middle, a slanted length whether it is at 45 degrees, and one across a round part
+    // whether it is a diameter. The end out of line is among the guesses (guesses.rs).
+    if [
+        ", and no text says where it is",
+        ", and no text says so",
+        NO_SIGN,
+        ANYWHERE,
+    ]
+    .iter()
+    .any(|end| text.ends_with(end))
     {
         return None;
     }
@@ -206,14 +266,24 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
         "nothing is hidden, as the drawing has no dashed lines".into()
     } else if let Some((size, _)) = text.split_once(" is for reference only, and it is taken") {
         format!("{size} is used, though it is only for reference")
+    } else if let Some((lines, _)) = text.split_once(BY_COLOR) {
+        format!("{lines} by color")
     } else if let Some((hole, _)) = text.split_once(" goes through: ") {
         format!("{hole} goes through")
     } else if let Some((hole, _)) = text.split_once(HAS_FLOOR) {
         format!("{hole} has a floor, against ALL HOLES THROUGH")
     } else if let Some((arcs, _)) = text.split_once(ONE_MIDDLE) {
         arcs.into()
+    } else if let Some((size, _)) = text.split_once(OVER_ROUND) {
+        size.into()
     } else if let Some((views, _)) = text.split_once(" projection, which the sheet does not say") {
         format!("{views} projection, by their edges")
+    } else if let Some((said, _)) = text.split_once(NOT_COMPARED) {
+        format!("{said}: nobody compared the part with lines")
+    } else if let Some((_, by)) = text.split_once(", as after rounding: ") {
+        by.into()
+    } else if let Some((size, _)) = text.split_once(ALONE) {
+        format!("{size} is right, but nobody could compare it")
     } else if let Some((size, _)) = text.split_once(" is both lengths of the chamfer ") {
         format!("{size} is both lengths of a chamfer")
     } else {

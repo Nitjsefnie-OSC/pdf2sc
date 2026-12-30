@@ -2,6 +2,7 @@
 //! scales and marks of the surface. Their numbers are no sizes; each is kept with the reason.
 //! Provenance: port of `web/page/read-sheet.js`, of this repository.
 
+use super::arrows::Arrows;
 use super::balloons::balloons_of;
 use super::blocks::{Parts, parts};
 use super::geometry::{Area, holds};
@@ -12,6 +13,7 @@ use super::parts::in_parts;
 use super::pattern::patterns;
 use super::run::Run;
 use super::said::{Said, scale_of};
+use super::works::Work;
 use super::zones::zones;
 use crate::shapes::Point;
 use std::collections::HashSet;
@@ -29,6 +31,8 @@ pub enum Why {
     Title,
     Table,
     Zone,
+    /// Outside of the frame of a sheet that fills only a part of its page.
+    Outside,
     Frame,
     Scale,
     Letter,
@@ -42,6 +46,8 @@ pub enum Why {
     Joined,
     /// A tolerance that stands at no size, or as near to two.
     Tolerance,
+    /// A finish, a hardness and so on: by its words, wherever it stands (works.rs).
+    Work(Work),
 }
 
 /// What stands in a table can be about a hole. The other marks say how exact or how smooth something is.
@@ -53,6 +59,7 @@ impl Why {
             Self::Title => "in the title block",
             Self::Table => IN_TABLE,
             Self::Zone => "at the edge of the sheet",
+            Self::Outside => "outside of the frame of the sheet",
             Self::Frame => "in a tolerance frame",
             Self::Scale => "a scale",
             Self::Letter => "alone in a circle",
@@ -62,6 +69,7 @@ impl Why {
             Self::Strange => "a letter of it cannot be read",
             Self::Second => "the same size in another unit",
             Self::Joined => "taken by a size beside it",
+            Self::Work(work) => work.said(),
             Self::Tolerance => "a tolerance that belongs to no size for sure",
         }
     }
@@ -160,7 +168,7 @@ fn why(
     } else if listed {
         Why::Table
     } else if parts.at_edge(at) {
-        Why::Zone
+        if parts.inner { Why::Outside } else { Why::Zone }
     } else if r.frame.as_ref().is_some_and(|f| f.cells() > 1) {
         Why::Frame
     } else if scale {
@@ -181,12 +189,11 @@ fn why(
     })
 }
 
-/// `tips`: of the arrows of the page.
-pub fn sheet_of(ground: &Ground, runs: &[Run], tips: &[Point]) -> Sheet {
+pub fn sheet_of(ground: &Ground, runs: &[Run], arrows: &Arrows) -> Sheet {
     let way = -way_of(ground).to_radians();
     let turn = [way.cos(), way.sin()];
     let balloons = balloons_of(ground, runs);
-    let parts = parts(runs, ground, turn, &balloons, tips);
+    let parts = parts(runs, ground, turn, &balloons, arrows);
     let stacked = stacked_scale(ground, runs);
     let listed = in_parts(runs);
     let zoned = zones(runs);

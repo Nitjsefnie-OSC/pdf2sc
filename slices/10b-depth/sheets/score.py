@@ -5,6 +5,7 @@ comes out is judged against the truth of the sheet.
     python3 -I slices/10b-depth/sheets/score.py                # each part in each style, 3 seeds; against known.json
     python3 -I slices/10b-depth/sheets/score.py --damage       # the same with one wrong size, one missing, one view too many
     python3 -I slices/10b-depth/sheets/score.py --one block tidy 0    # all about one sheet; with --key: its key, for tests/keys
+    python3 -I slices/10b-depth/sheets/score.py --one note two-mouths 0    # the same for a sheet of tests/sheets/notes.py
     python3 -I slices/10b-depth/sheets/score.py --write        # writes what comes out now into known.json
 
 `--sheets` names the folder of tests/sheets/make.py: the made-up sheets of this checkout, or of a branch that has more parts.
@@ -34,7 +35,7 @@ LINES = ("features", "depth", "part")
 
 
 def sheets(make, seeds):
-    """(name, the key, the truth) of each sheet that shows one part."""
+    """(name, the key, the truth) of each sheet that shows one part: each part in each style, and each form of a note."""
     for part in make.PARTS:
         if getattr(make.PARTS[part](), "items", None):
             continue
@@ -44,6 +45,10 @@ def sheets(make, seeds):
             for seed in range(seeds):
                 page, labels, truth = trace.traced(make, part, style, seed)
                 yield f"{part}/{style}/{seed}", key.key(page, labels, truth, make.PARTS[part]()), truth
+    for form in trace.forms():
+        for seed in range(seeds):
+            page, labels, truth, part = trace.noted(form, seed)
+            yield f"note/{form}/{seed}", key.key(page, labels, truth, part), truth
 
 
 def ask(binary, keys):
@@ -60,6 +65,8 @@ def table(results):
         count = collections.Counter(r[line] for r in results.values())
         said = ", ".join(f"{count[s]} {s}" for s in (*judge.STATES, "-") if count[s])
         rows.append(f"{line}: {said}, of {len(results)}")
+    at = [r["mark_at_fault"] for r in results.values() if "mark_at_fault" in r]
+    rows.append(f"wrong, marked: a mark stands at what is wrong in {sum(at)} of {len(at)}")
     return "\n".join(rows)
 
 
@@ -85,8 +92,11 @@ def main():
     make = trace.maker(said.sheets)
     if said.one:
         part, style, seed = said.one[0], said.one[1], int(said.one[2])
-        page, labels, truth = trace.traced(make, part, style, seed)
-        given = key.key(page, labels, truth, make.PARTS[part]())
+        if part == "note":
+            page, labels, truth, drawn = trace.noted(style, seed)
+        else:
+            (page, labels, truth), drawn = trace.traced(make, part, style, seed), make.PARTS[part]()
+        given = key.key(page, labels, truth, drawn)
         if said.key:
             print(json.dumps(given, ensure_ascii=False))
             return 0

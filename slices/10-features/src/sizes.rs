@@ -9,10 +9,11 @@ use crate::doubt::Doubt;
 use crate::draft::{Draft, Kind};
 use crate::drawn::Drawn;
 use crate::frame::{Frame, Look, NEAR};
-use crate::nodes::{Coords, Id, Link};
+use crate::nodes::{Coords, Id, Link, Odd};
+use crate::note::rows;
 use crate::sort::Sorted;
-use crate::words::{mm_of, rows};
-use pdf2sc_sheet::{Holds, Point, Reading, Shows, Sort};
+use crate::words::{inch_by_fraction, mm_of};
+use pdf2sc_sheet::{Holds, Point, Reading, Shows, Sort, Span, Unit};
 
 /// A circle of dashes of two lengths with a size: holes stand on it.
 #[derive(Clone, Copy, Debug)]
@@ -125,7 +126,7 @@ fn across_round(
 fn round(
     (drawn, sorted, body): (&Drawn, &[Sorted], &[usize]),
     look: &Look,
-    (n, reading, unit): (usize, &Reading, f64),
+    (n, reading, unit, of_note): (usize, &Reading, f64, f64),
     (middle, radius): (Point, f64),
     drafts: &mut [Draft],
     coords: &mut Coords,
@@ -180,14 +181,14 @@ fn round(
         return;
     };
     draft.said.push(n);
+    let said = rows(&reading.text);
+    let threaded = said.first().is_some_and(|r| r.thread.is_some());
+    draft.rows.extend(said.into_iter().map(|r| (r, of_note, n)));
     match (draft.kind, diameter, draft.sides) {
         (Kind::Round { .. }, ..) => {
-            let said = rows(&reading.text);
-            let threaded = said.first().is_some_and(|r| r.thread.is_some());
-            if let (Some(d), false, None) = (diameter, threaded, draft.size) {
-                draft.size = Some((d, n));
+            if let (Some(d), false) = (diameter, threaded) {
+                draft.sized(d, n);
             }
-            draft.rows.extend(said.into_iter().map(|r| (r, unit, n)));
         }
         // The width of a slot or the diameter of a ring: between the two sides, across the middle.
         (Kind::Slot, Some(d), Some(sides)) => {
@@ -217,6 +218,18 @@ fn round(
     }
 }
 
+/// Is the line of this size as long as its number says in mm?
+fn fits_in_mm(look: &Look, span: &Span, reading: &Reading) -> bool {
+    let (p, q) = (look.mm(span.from), look.mm(span.to));
+    let long = match (span.shows, reading.sort) {
+        (Shows::Round { radius, .. }, Sort::Radius) => [radius * look.k; 2],
+        (Shows::Round { radius, .. }, _) => [2.0 * radius * look.k; 2],
+        _ => [(p[0] - q[0]).abs(), (p[1] - q[1]).abs()],
+    };
+    let near = |v: f64| long.iter().any(|l| (l - v).abs() <= look.near() + 0.01 * v);
+    reading.value.is_some_and(near)
+}
+
 /// Puts each tie at its feature. `body`: the rounds that are the body itself.
 pub(crate) fn tie<D>(
     sheet: &Sheet<D>,
@@ -237,7 +250,6 @@ pub(crate) fn tie<D>(
         if matches!(reading.sort, Sort::General | Sort::Nothing) {
             continue;
         }
-        let unit = reading.unit.map_or(sheet_unit, mm_of);
         let span = tied
             .span
             .and_then(|s| sheet.spans.get(s))
@@ -254,6 +266,17 @@ pub(crate) fn tie<D>(
             }
             continue;
         };
+        let of_note = reading.unit.map_or(sheet_unit, mm_of);
+        let mut unit = of_note;
+        // A depth has no line here: slice 10b looks at it.
+        let is_size = matches!(reading.sort, Sort::Length | Sort::Diameter | Sort::Radius);
+        if is_size
+            && inch_by_fraction(reading, *sheet.settled.unit.value())
+            && !fits_in_mm(&look, span, reading)
+        {
+            unit = mm_of(Unit::Inch);
+            coords.odd.push(Odd::InchByFraction(n));
+        }
         match span.shows {
             Shows::Length if reading.reference => {}
             Shows::Length => match reading.value {
@@ -281,7 +304,7 @@ pub(crate) fn tie<D>(
                 round(
                     (sheet.drawn, sorted, body),
                     &look,
-                    (n, reading, unit),
+                    (n, reading, unit, of_note),
                     at,
                     drafts,
                     coords,

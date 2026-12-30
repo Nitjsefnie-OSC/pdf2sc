@@ -5,6 +5,7 @@
 use crate::Sheet;
 use crate::doubt::Doubt;
 use crate::draft::{Draft, Kind, Saw, drafts};
+use crate::drawn::MOST_IN_VIEWS;
 use crate::explain::Page;
 use crate::feature::{Feature, Features, Rest, Role, Seen, Shape};
 use crate::frame::{Frame, NEAR, frame};
@@ -31,7 +32,8 @@ pub(crate) fn build<D: Clone + PartialEq + From<Doubt>>(sheet: &Sheet<D>) -> Fea
         patterns: Vec::new(),
         rest: with(Claim::only(Rest::default()), doubts),
     };
-    if !sheet.drawn.is_sound() {
+    let most = sheet.views.views.len().max(sheet.readings.len());
+    if !sheet.drawn.is_sound() || most.max(sheet.ties.len()) > MOST_IN_VIEWS[2] {
         return nothing(vec![Doubt::PageNotRead]);
     }
     let (found, mut doubts) = frame(sheet.views, sheet.settled, sheet.body);
@@ -46,6 +48,10 @@ pub(crate) fn build<D: Clone + PartialEq + From<Doubt>>(sheet: &Sheet<D>) -> Fea
         .map(|l| l.map_or(no_box, |l| l.area))
         .collect();
     let lines = sorted(sheet.drawn, &areas);
+    let count = |i: usize| lines.iter().map(|l| l.count()[i]).sum::<usize>();
+    if (0..2).any(|i| count(i) > MOST_IN_VIEWS[i]) {
+        return nothing(vec![Doubt::PageNotRead]);
+    }
     let found: Vec<Shapes> = areas
         .iter()
         .zip(&lines)
@@ -133,6 +139,7 @@ pub(crate) fn build<D: Clone + PartialEq + From<Doubt>>(sheet: &Sheet<D>) -> Fea
         let (reading, doubt) = match odd {
             Odd::NumberAndLine(reading) => (reading, Doubt::NumberAndLine { reading }),
             Odd::TwoNumbers(reading) => (reading, Doubt::TwoNumbers { reading }),
+            Odd::InchByFraction(reading) => (reading, Doubt::InchByFraction { reading }),
         };
         let hit: Vec<usize> = (0..all.len())
             .filter(|i| sources[*i].contains(&reading))
@@ -276,6 +283,7 @@ fn feature(draft: &mut Draft, role: Role, coords: &Coords, frame: &Frame) -> (Fe
         at,
         view: draft.view,
         said: draft.said.clone(),
+        rows: draft.rows.iter().map(|r| (r.0.clone(), r.2)).collect(),
         seen,
         unseen,
         pattern: None,

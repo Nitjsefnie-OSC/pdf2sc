@@ -13,19 +13,22 @@ mod explain;
 mod feature;
 mod frame;
 mod nodes;
+mod note;
 mod rest;
 mod roles;
 mod shapes;
 mod sizes;
 mod sort;
+mod tokens;
 mod walls;
 mod words;
 
 pub use doubt::Doubt;
-pub use drawn::{Arc, Dash, Drawn, Line, MOST};
+pub use drawn::{Arc, Dash, Drawn, Line, MOST, MOST_IN_VIEWS};
 pub use feature::{Feature, Features, Left, Pattern, Rest, Role, Seen, Shape};
 pub use frame::{Frame, Look, NEAR};
-pub use words::{Mouth, Row, Thread, mm_of, rows};
+pub use note::rows;
+pub use words::{Mouth, Row, Thread, inch_by_fraction, mm_of};
 
 use pdf2sc_sheet::{Body, Carries, Claim, Reading, Settled, Slice, Span, Tied, Views, lost, open};
 

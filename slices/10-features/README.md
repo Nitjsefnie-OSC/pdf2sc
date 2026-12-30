@@ -7,7 +7,7 @@ It gets what slices 1 to 9 hand on (`Sheet` in `src/lib.rs`: the lines of the pa
 ## How it is tried
 
 ```
-cargo test                                     # here: three made-up sheets, whole and damaged; the notes at a hole
+cargo test                                     # here: three made-up sheets, whole and damaged; the notes at a hole (words.rs, note_forms.rs)
 python3 sheets/test_judge.py                   # the judge, the damage, and that the keys of the tests are those of today
 ```
 

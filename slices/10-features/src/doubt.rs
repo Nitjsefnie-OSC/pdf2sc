@@ -23,6 +23,8 @@ pub enum Doubt {
     NumberAndLine { reading: usize },
     /// Two sizes give one place two values.
     TwoNumbers { reading: usize },
+    /// A fraction without a sign on a sheet in mm: taken in inches (docs/decisions/301-unit-kinds.md).
+    InchByFraction { reading: usize },
     /// Which way the size measures is not told: both ways or no way fit its number.
     WhichWay { reading: usize },
     /// The count of the note is not the number of shapes that are drawn alike.
@@ -33,7 +35,7 @@ pub enum Doubt {
     },
     /// One size at one of several shapes that are drawn alike, and no count: it is given to each.
     NoCount { reading: usize },
-    /// A word of the note is not known to the slice.
+    /// A word, a sign or a number of the note is not known to the slice, or it says one thing twice.
     NotUnderstood { reading: usize },
     /// A size or a note has a place or a value that nothing uses.
     NotUsed { reading: usize },
@@ -45,7 +47,7 @@ pub enum Doubt {
     WallsDiffer { view: usize },
     /// The note names a counterbore, countersink or spotface, and no round of that size is drawn around the hole.
     MouthNotDrawn { reading: usize },
-    /// The page has more lines than a drawing has, or a place on it is no number: nothing was looked at.
+    /// The page or its views have more lines, rounds or sizes than a drawing has, or a place on it is no number: nothing was looked at.
     PageNotRead,
     /// A round around the same middle as others, and nothing says what it is: taken as the mouth of the hole inside.
     MouthAssumed,

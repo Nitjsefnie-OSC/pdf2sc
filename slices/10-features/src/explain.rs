@@ -137,7 +137,8 @@ pub(crate) fn left(page: &Page, circles: &[HoleCircle], coords: &Coords) -> Vec<
             }
         }
         let used = |arc: &usize| body.contains(arc) || drafts.iter().any(|d| d.arcs.contains(arc));
-        for &arc in lines.rounds.iter().chain(&lines.hidden_rounds) {
+        let rounds = [&lines.rounds, &lines.hidden_rounds, &lines.thin_rounds];
+        for &arc in rounds.into_iter().flatten() {
             if !used(&arc) {
                 out.push(Left::Round { view, arc });
             }

@@ -91,6 +91,18 @@ impl Draft {
         }
     }
 
+    /// A number gives its diameter, in mm. Two that differ, however little, are a doubt (docs/decisions/301-sanity.md); the first
+    /// one stays.
+    pub fn sized(&mut self, mm: f64, reading: usize) {
+        match self.size {
+            None => self.size = Some((mm, reading)),
+            Some((old, _)) if (old - mm).abs() > 1e-6 * old.abs() => {
+                self.doubts.push(Doubt::TwoNumbers { reading });
+            }
+            Some(_) => {}
+        }
+    }
+
     pub fn is_round(&self) -> bool {
         matches!(self.kind, Kind::Round { .. })
     }

@@ -4,8 +4,8 @@
 
 use crate::doubt::Doubt;
 use crate::material::Piece;
-use pdf2sc_features::{Feature, Role, Row, Sheet, mm_of, rows};
-use pdf2sc_sheet::{Holds, Sort};
+use pdf2sc_features::{Feature, Role, Row, Sheet, inch_by_fraction, mm_of, rows};
+use pdf2sc_sheet::{Holds, Sort, Unit};
 
 /// What the words say, in mm.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -23,56 +23,80 @@ pub(crate) struct Words {
     pub open: bool,
     /// What speaks against a hole that goes through.
     pub against: Option<Doubt>,
+    /// The depth is a fraction on a sheet in mm, taken in inches: its number in mm, and the doubt, for a view that shows it so.
+    pub fraction: Option<(f64, Doubt)>,
     /// The readings that said any of it.
     pub by: Vec<usize>,
 }
 
-/// Hears one reading. `for_all`: it is a note for all holes, which speaks only where the hole has no word of its own.
-fn hear<D>(sheet: &Sheet<D>, is_mouth: bool, n: usize, for_all: bool, out: &mut Words) {
+impl Words {
+    fn by_fraction(&mut self, reading: usize, mm: f64) {
+        let doubt = Doubt::DepthByFraction { reading };
+        self.doubts.push(doubt.clone());
+        self.fraction = Some((mm, doubt));
+    }
+}
+
+/// Hears what one reading says, by the rows of it that speak of this feature. `for_all`: it is a note for all holes.
+fn hear<D>(sheet: &Sheet<D>, n: usize, rows: &[&Row], for_all: bool, out: &mut Words) {
     let Some(reading) = sheet.readings.get(n).map(|r| r.value()) else {
         return;
     };
     let whole = *sheet.settled.unit.value();
-    let said = rows(&reading.text);
-    // A note with a row for a mouth speaks to each round of its own; a note without one speaks to the round at which it stands.
-    let split = said.iter().any(|r| r.mouth.is_some());
-    let own = |r: &&Row| !split || r.mouth.is_some() == is_mouth;
     let mut any = false;
-    let mut deep = None;
-    for row in said.iter().filter(own) {
+    let goes = |out: &mut Words, deep: f64| {
+        out.differ |= out.deep.is_some_and(|old| (old - deep).abs() > 0.01 * old);
+        out.deep = out.deep.or(Some(deep));
+    };
+    let alone = reading
+        .value
+        .filter(|_| reading.sort == Sort::Depth && !for_all);
+    for row in rows {
         any |= row.through || row.blind || row.deep.is_some() || row.angle.is_some();
         out.through |= row.through;
         out.blind |= row.blind;
         out.angle = out.angle.or(row.angle);
-        if let (Some(number), None) = (row.deep, deep) {
-            // A number with a sign goes by it. One without goes by the sheet, also where the note has the other unit.
-            let other = reading.unit.is_some_and(|u| u != whole) && row.deep_unit.is_none();
-            if other && reading.sort != Sort::Depth {
-                out.doubts.push(match row.diameter_unit {
-                    Some(_) => Doubt::DepthUnitOpen { reading: n },
-                    None => Doubt::DepthUnit { reading: n },
-                });
-                out.open |= row.diameter_unit.is_some();
-            }
-            deep = Some(number * mm_of(row.deep_unit.unwrap_or(whole)));
+        let (Some(number), None) = (row.deep, alone) else {
+            continue;
+        };
+        if row.deep_fraction && row.deep_unit.is_none() && whole == Unit::Mm {
+            out.by_fraction(n, number);
+            goes(out, number * mm_of(Unit::Inch));
+            continue;
+        }
+        // A number with a sign goes by it. One without goes by the sheet, also where the note has the other unit.
+        let other = reading.unit.is_some_and(|u| u != whole) && row.deep_unit.is_none();
+        if other && reading.sort != Sort::Depth {
+            out.doubts.push(match row.diameter_unit {
+                Some(_) => Doubt::DepthUnitOpen { reading: n },
+                None => Doubt::DepthUnit { reading: n },
+            });
+            out.open |= row.diameter_unit.is_some();
+        }
+        goes(out, number * mm_of(row.deep_unit.unwrap_or(whole)));
+    }
+    if let Some(value) = alone {
+        any = true;
+        if inch_by_fraction(reading, whole) {
+            out.by_fraction(n, value);
+            goes(out, value * mm_of(Unit::Inch));
+        } else {
+            goes(out, value * mm_of(reading.unit.unwrap_or(whole)));
         }
     }
-    if reading.sort == Sort::Depth
-        && !for_all
-        && let Some(value) = reading.value
-    {
-        deep = Some(value * mm_of(reading.unit.unwrap_or(whole)));
-        any = true;
-    }
-    if let (Some(old), Some(new)) = (out.deep, deep)
-        && (old - new).abs() > 0.01 * old
-    {
-        out.differ = true;
-    }
-    out.deep = out.deep.or(deep);
     if any {
         out.by.push(n);
     }
+}
+
+/// Does a note for all holes say more than that they go through or how deep they are? Then it may not mean each of them: ALL HOLES
+/// THRU EXCEPT Ø8 (docs/decisions/201-always-a-file.md; `plugin/src/build/all_through.rs` keeps the mark at each hole too).
+fn says_more(rows: &[Row]) -> bool {
+    let more = |r: &Row| {
+        let named = r.diameter.is_some() || r.thread.is_some() || r.mouth.is_some();
+        named || r.unknown || r.far_side || r.circle
+    };
+    rows.iter().any(more)
 }
 
 /// What speaks against a hole that goes through because nothing says how deep it is: a view that shows hidden lines and none of
@@ -92,21 +116,34 @@ fn against<D>(sheet: &Sheet<D>, all: &[&Feature], feature: &Feature) -> Option<D
 pub(crate) fn words<D>(sheet: &Sheet<D>, all: &[&Feature], feature: &Feature) -> Words {
     let mut out = Words::default();
     let is_mouth = matches!(feature.role, Role::Mouth { .. });
-    feature
-        .said
-        .iter()
-        .for_each(|n| hear(sheet, is_mouth, *n, false, &mut out));
+    for &n in &feature.said {
+        let Some(reading) = sheet.readings.get(n) else {
+            continue;
+        };
+        // A note with a row for a mouth speaks to each round of its own; one without speaks to the round at which it stands.
+        let split = rows(&reading.value().text)
+            .iter()
+            .any(|r| r.mouth.is_some());
+        let own = |r: &&(Row, usize)| r.1 == n && (!split || r.0.mouth.is_some() == is_mouth);
+        let its: Vec<&Row> = feature.rows.iter().filter(own).map(|r| &r.0).collect();
+        hear(sheet, n, &its, false, &mut out);
+    }
     // A note for all holes speaks to a hole that has no word of its own.
     let silent = !out.through && !out.blind && out.deep.is_none();
     if silent && matches!(feature.role, Role::Hole | Role::Tapped(_)) {
         for tie in sheet.ties.iter().filter(|t| t.value().span.is_none()) {
             let n = tie.value().reading;
-            if sheet
-                .readings
-                .get(n)
-                .is_some_and(|r| matches!(r.value().holds, Holds::Each { .. }))
-            {
-                hear(sheet, is_mouth, n, true, &mut out);
+            let Some(reading) = sheet.readings.get(n).map(|r| r.value()) else {
+                continue;
+            };
+            let Holds::Each { marked, .. } = &reading.holds else {
+                continue;
+            };
+            let said = rows(&reading.text);
+            let own: Vec<&Row> = said.iter().filter(|r| r.mouth.is_none()).collect();
+            hear(sheet, n, &own, true, &mut out);
+            if marked.is_some() || says_more(&said) {
+                out.doubts.push(Doubt::NotForAll { reading: n });
             }
         }
     }

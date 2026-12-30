@@ -45,6 +45,7 @@ pub struct Link {
 pub enum Odd {
     NumberAndLine(usize),
     TwoNumbers(usize),
+    InchByFraction(usize),
 }
 
 #[derive(Clone, Debug, Default)]

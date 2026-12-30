@@ -161,7 +161,7 @@ pub fn read(v: &Value) -> Res<Owned> {
             (Value::String(name), _) => Holds::Named(name.clone()),
             (_, each @ Value::String(_)) => Holds::Each {
                 sort: sort(each),
-                marked: None,
+                marked: r["holds"]["marked"].as_str().map(Into::into),
             },
             _ => Holds::Here,
         };

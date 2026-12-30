@@ -103,6 +103,19 @@ python3 -I tests/sheets/causes.py detail --seed 3          # detail-3.pdf and it
 
 [test_causes.py](../../plugin/importer/ci/test_causes.py) opens four of each with SolidCraft.
 
+## Sheets whose note is easily misread
+
+[notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
+
+```sh
+python3 -I tests/sheets/notes.py --list                    # the forms, and what has to come out
+python3 -I tests/sheets/notes.py two-mouths --seed 3       # note-two-mouths-3.pdf and its two files, in target/sheets
+```
+
+Two counterbores in one note, `1-1/2 DEEP`, `↧3/8` on a sheet in mm, `CS` and `C/BORE`, `ALL HOLES THRU EXCEPT Ø8`, two sizes at one round, and more. A note is one label with all its rows. A note for all holes is among the `sizes` too, with `holds`: `each`, and measures nothing. In the truth, `asks` says whether only the depth is not sure, `threads_mm` has the outsides of the threads, and a countersink is a cone: it is in the volume and not among the holes.
+
+The judge of [slices 10 and 10b](../../slices/10b-depth/README.md) counts them. The importer is not tried with them yet.
+
 ## What the importer makes of them
 
 [test_styles.py](../../plugin/importer/ci/test_styles.py) opens the sheets with SolidCraft and judges what comes.
@@ -170,5 +183,6 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [notes.py](notes.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

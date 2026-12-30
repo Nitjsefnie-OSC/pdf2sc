@@ -91,7 +91,7 @@ def key(page, labels, truth, part):
         readings.append({
             "run": n, "sort": SORTS.get(size["kind"], "other"), "text": text, "value": None if letter or gone else size.get("value"),
             "count": size.get("count", 1), "counted": size.get("count", 1) > 1, "reference": bool(size.get("reference")),
-            "unit": None, "holds": {"named": text} if letter else "here", "doubts": []})
+            "unit": None, "holds": {"named": text} if letter else {"each": "diameter"} if size.get("holds") == "each" else "here", "doubts": []})
         measures = size.get("measures") or {}
         if "circle" in measures:
             x, y, r = measures["circle"]

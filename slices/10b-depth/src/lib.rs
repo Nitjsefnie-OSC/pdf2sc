@@ -272,6 +272,15 @@ fn decide(
         _ => None,
     };
     let agree = |deep: f64, far: f64| (deep - far).abs() <= 0.02 * deep + 2.0 * near;
+    // A fraction whose line fits in mm is in mm after all.
+    if let (Some((mm, doubt)), Some(Shown::Blind { deep: far, .. }), Some(inch)) =
+        (&said.fraction, view, word)
+        && agree(*mm, far)
+        && !agree(inch, far)
+    {
+        word = Some(*mm);
+        doubts.retain(|d| d != doubt);
+    }
     let taken = |deep, high, by_view, by_words, doubts| Found {
         deep: Some(deep),
         high,

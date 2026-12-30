@@ -99,6 +99,23 @@ def page_of(s):
     return {"width": s.width, "height": s.height, **drawn}
 
 
+def noted(form, seed=0):
+    """(the true page, the labels, the truth, the part as it is drawn) of one sheet of notes.py. Call `maker` first."""
+    import notes  # noqa: PLC0415  (found beside make.py)
+    with tracing():
+        s, truth, part = notes.sheet(form, seed)
+    return page_of(s), s.labels, truth, part
+
+
+def forms():
+    """The forms of notes.py, or none when the folder of the sheets does not have it."""
+    try:
+        import notes  # noqa: PLC0415
+    except ModuleNotFoundError:
+        return []
+    return list(notes.FORMS)
+
+
 def traced(make, part, style, seed=0):
     """(the true page, the labels, the truth) of one sheet."""
     with tracing():

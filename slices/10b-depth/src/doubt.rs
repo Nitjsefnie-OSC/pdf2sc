@@ -30,7 +30,11 @@ pub enum Doubt {
     WordsDiffer,
     /// The depth names no unit, and the note goes by the other one than the sheet. That of the sheet is taken.
     DepthUnit { reading: usize },
-    /// As before, and the size before it has its own sign, so both units can be meant: open (docs/decisions/301-unit-kinds.md).
+    /// It is a fraction without a sign on a sheet in mm: taken in inches, unless a view shows it in mm (as before).
+    DepthByFraction { reading: usize },
+    /// The note for all holes that gives it says more than that, or holds for some of them only: it may not mean this one.
+    NotForAll { reading: usize },
+    /// The depth names no unit, and the size before it has its own sign, so both units can be meant: open (docs/decisions/301-unit-kinds.md).
     DepthUnitOpen { reading: usize },
     /// No word gives a depth, and this view shows hidden lines and none of this feature: open
     /// (docs/decisions/201-always-a-file.md, as the next one).

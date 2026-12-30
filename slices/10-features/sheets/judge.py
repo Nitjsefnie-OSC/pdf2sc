@@ -61,6 +61,20 @@ def stacks(rounds):
     return out
 
 
+def cone_of(f, ends, long):
+    """A countersink: (axis, at, its diameter at the face, the one at its lower end, from, to, whether the face is at `to`)."""
+    d, a, b = f["shape"]["diameter"], ends["from"], ends["to"]
+    small = d - 2 * (b - a) * math.tan(math.radians((f["role"].get("angle") or 0) / 2))
+    return f["axis"], f["at"], d, small, a, b, abs(b - long[f["axis"]]) < 1e-6
+
+
+def cone_cut(cone):
+    """(volume, middle) of a countersink."""
+    axis, at, d, s, a, b, up = cone
+    far = (b - a) * (s * s + 2 * s * d + 3 * d * d) / (4 * (s * s + s * d + d * d))
+    return math.pi / 12 * (b - a) * (d * d + d * s + s * s), point(axis, at, a + far if up else b - far)
+
+
 def part_of(found, joined=True):
     """What came out as a part: (box, volume, middle of mass, holes), or None when a depth is open. `joined`: rounds around one
     line are one hole with a piece for each diameter, as the truth has them; else each round is a hole by itself."""
@@ -71,7 +85,7 @@ def part_of(found, joined=True):
     else:
         across = [a for a in range(3) if a != turned]
         volume, middle = math.pi / 4 * long[across[0]] ** 2 * long[turned], [n / 2 for n in long]
-    cuts, rounds, rings = [], [], []  # a cut is (volume, middle)
+    cuts, rounds, rings, cones = [], [], [], []  # a cut is (volume, middle)
     for n, f in enumerate(found["features"]):
         ends, shape, axis = depth[n], f["shape"], f["axis"]
         if ends["from"] is None or ends["to"] is None:
@@ -81,6 +95,8 @@ def part_of(found, joined=True):
         if shape["is"] == "round" and f["role"]["is"] == "groove":
             area, at = disc_in_box(f["at"], shape["diameter"] / 2, [0, 0], [long[plane[0]], long[plane[1]]])
             cuts.append((area * (b - a), point(axis, at, (a + b) / 2)))
+        elif shape["is"] == "round" and f["role"]["is"] == "countersink":
+            cones.append(cone_of(f, ends, long))
         elif shape["is"] == "round":
             rounds.append((axis, f["at"], shape["diameter"], a, b))
         elif shape["is"] == "slot":
@@ -96,11 +112,14 @@ def part_of(found, joined=True):
         for a, b in zip(ends, ends[1:]):
             left = min((d for d, low, high in rings if low <= a + 1e-9 and high >= b - 1e-9), default=whole)
             cuts.append((math.pi / 4 * (whole**2 - left**2) * (b - a), point(turned, [middle[k] for k in range(3) if k != turned], (a + b) / 2)))
-    holes = stacks(rounds) if joined else rounds
+    # Where a cone is, the holes around the same line begin behind it; the truth has it by its volume, and not among the holes.
+    is_cone = lambda h: any(h[0] == c[0] and close(h[1], c[1]) and h[2] == c[2] and c[4] - 1e-9 <= h[3] and h[4] <= c[5] + 1e-9 for c in cones)
+    holes = [h for h in stacks(rounds + [(c[0], c[1], c[2], c[4], c[5]) for c in cones]) if not is_cone(h)] if joined else rounds
+    cuts += [cone_cut(c) for c in cones]
     cuts += [(math.pi / 4 * d * d * (b - a), point(axis, at, (a + b) / 2)) for axis, at, d, a, b in holes]
     left = volume - sum(v for v, _ in cuts)
     mass = [(volume * middle[k] - sum(v * m[k] for v, m in cuts)) / left for k in range(3)] if left > 0 else middle
-    return {"box": long, "volume": left, "mass": mass,
+    return {"box": long, "volume": left, "mass": mass, "pieces": holes,
             "holes": [(d, point(axis, at, a), point(axis, at, b)) for axis, at, d, a, b in holes]}
 
 
@@ -154,6 +173,41 @@ def marks(found, which):
     return out
 
 
+def is_at_fault(found, truth):
+    """Of a part that is wrong and marked: does a mark stand at a thing that is wrong? A hole and its mouths are one thing, and it is right
+    when all its pieces are those of the truth. Of a hole that is not there at all the rest has to speak. When each hole is right, or no
+    way to stand fits the box, nothing says what is wrong: then the marks of all that is no plain hole count, and those of the rest."""
+    deep, some = {d["feature"]: d for d in found["depths"]}, found["features"]
+    marked = lambda f, n: bool(f["doubts"] or deep[n]["doubts"])
+    line = lambda axis, p: (axis, *(n for k, n in enumerate(p) if k != axis))
+    pieces = [(line(axis, point(axis, at, 0)), (d, point(axis, at, a), point(axis, at, b))) for axis, at, d, a, b in part_of(found)["pieces"]]
+    best = None
+    for order, signs in turns():
+        if not close([truth["box_mm"][k] for k in order], found["body"]["long"]):
+            continue
+        turn = lambda p: [s * p[k] + (0 if s > 0 else truth["box_mm"][k]) for k, s in zip(order, signs)]
+        right = [(h["diameter"], turn(h["from"]), turn(h["to"])) for h in truth["holes_mm"]]
+        way = lambda h: max(range(3), key=lambda k: abs(h[1][k] - h[2][k]))
+        wrong = [at for at, piece in pieces if not any(same_hole(piece, h, True) for h in right)]
+        wrong += [line(way(h), h[1]) for h in right if not any(same_hole(piece, h, True) for _, piece in pieces)]
+        if best is None or len(wrong) < len(best):
+            best = wrong
+    rest = bool(found["rest"]["doubts"])
+    if not best:
+        return rest or any(marked(f, n) for n, f in enumerate(some) if best is None or f["role"]["is"] not in ("hole", "tapped"))
+    here = lambda f: [n for n in best if f["shape"]["is"] == "round" and n[0] == f["axis"] and close(n[1:], f["at"])]
+    if any(marked(f, n) for n, f in enumerate(some) if here(f)):
+        return True
+    return rest and any(not any(at in here(f) for f in some) for at in best)
+
+
+def threads_agree(found, truth):
+    """The outsides of the threads, where the truth has them."""
+    said = sorted(f["role"]["nominal"] or 0 for f in found["features"] if f["role"]["is"] == "tapped")
+    want = truth.get("threads_mm")
+    return want is None or len(said) == len(want) and close(said, sorted(want))
+
+
 def state(right, marked, asked, must_ask):
     """One of STATES. A sheet that must not give a part without a question is wrong when it is right in silence: that was a guess."""
     if asked:
@@ -166,7 +220,7 @@ def state(right, marked, asked, must_ask):
 
 
 def judge(found, truth):
-    """{"features": state, "depth": state, "part": state} for one sheet."""
+    """{"features": state, "depth": state, "part": state} for one sheet; for a part that is wrong and marked also `mark_at_fault`."""
     must_ask = bool(truth.get("must_ask"))
     if "failed" in found or found.get("body") is None:
         lost = "asked" if marks(found, "all") else "WRONG WITHOUT A MARK"
@@ -182,12 +236,17 @@ def judge(found, truth):
     open_depth = whole is None
     # The features alone: each hole on its line with its diameter, whatever its depth. Steps, slots and rings have no entry of
     # their own in the truth: they count in the part, by its volume and its middle of mass.
-    where = agree(part_of(through_all(found), joined=False), truth, with_ends=False, with_mass=False)
+    threads = threads_agree(found, truth)
+    where = threads and agree(part_of(through_all(found), joined=False), truth, with_ends=False, with_mass=False)
     # The depth alone: each hole from its one end to its other, where the features are right. Else it has no line: "-".
     deep = not open_depth and agree(whole, truth, with_mass=False)
-    part = not open_depth and agree(whole, truth)
-    return {
-        "features": state(where, bool(marks(found, "features")), False, must_ask),
+    part = not open_depth and threads and agree(whole, truth)
+    out = {
+        # What only the depth can know is asked of the depth.
+        "features": state(where, bool(marks(found, "features")), False, must_ask and truth.get("asks") != "depth"),
         "depth": state(deep, bool(marks(found, "depth")), open_depth, False) if where else "-",
         "part": state(part, bool(marks(found, "all")), open_depth, must_ask),
     }
+    if out["part"] == "wrong, marked":
+        out["mark_at_fault"] = is_at_fault(found, truth)
+    return out

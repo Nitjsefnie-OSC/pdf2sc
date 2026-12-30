@@ -89,6 +89,49 @@ class Judge(unittest.TestCase):
         self.assertEqual(judge.judge(got, truth)["depth"], "WRONG WITHOUT A MARK")
 
 
+    def test_a_countersink_is_a_cone(self):
+        # From 10 to 16 mm wide at 90 degrees: 3 mm deep. A cone that is cut off is a third of its height times its three areas.
+        cone = math.pi / 12 * 3 * (16**2 + 16 * 10 + 10**2)
+        hole = math.pi / 4 * 10**2 * 17
+        left = 48000 - cone - hole
+        high = 17 + 3 * (10**2 + 2 * 10 * 16 + 3 * 16**2) / (4 * (10**2 + 10 * 16 + 16**2))
+        truth = {**TRUTH, "volume_mm3": left, "holes_mm": [{"diameter": 10.0, "from": [20.0, 15.0, 0.0], "to": [20.0, 15.0, 17.0]}],
+                 "center_of_mass_mm": [(48000 * 30 - (cone + hole) * 20) / left, (48000 * 20 - (cone + hole) * 15) / left,
+                                       (48000 * 10 - hole * 8.5 - cone * high) / left]}
+        got = found()
+        got["features"].append({"shape": {"is": "round", "diameter": 16.0}, "role": {"is": "countersink", "of": 0, "angle": 90.0}, "axis": 2,
+                                "at": [20.0, 15.0], "doubts": []})
+        got["depths"].append({"feature": 1, "from": 17.0, "to": 20.0, "doubts": []})
+        self.assertEqual(judge.judge(got, truth), {"features": "right", "depth": "right", "part": "right"})
+        got["features"][1]["role"]["angle"] = 60.0
+        self.assertEqual(judge.judge(got, truth)["part"], "WRONG WITHOUT A MARK")
+
+    def test_a_thread_of_another_size_is_wrong(self):
+        got = found()
+        got["features"][0]["role"] = {"is": "tapped", "nominal": 12.0}
+        self.assertEqual(judge.judge(got, {**TRUTH, "threads_mm": [12.0]})["part"], "right")
+        self.assertEqual(judge.judge(got, {**TRUTH, "threads_mm": [254.0]})["part"], "WRONG WITHOUT A MARK")
+
+    def test_what_only_the_depth_can_know_is_asked_of_the_depth(self):
+        must = {**TRUTH, "must_ask": "a guess", "asks": "depth"}
+        self.assertEqual(judge.judge(found(), must)["features"], "right")
+        self.assertEqual(judge.judge(found(), must)["part"], "WRONG WITHOUT A MARK")
+
+    def test_a_mark_at_another_hole_is_not_at_what_is_wrong(self):
+        cut = math.pi / 4 * 4**2 * 20
+        left = LEFT - cut
+        truth = {**TRUTH, "volume_mm3": left, "center_of_mass_mm": [(48000 * 30 - CUT * 20 - cut * 50) / left, (48000 * 20 - CUT * 15 - cut * 30) / left, 10.0],
+                 "holes_mm": [*TRUTH["holes_mm"], {"diameter": 4.0, "from": [50.0, 30.0, 0.0], "to": [50.0, 30.0, 20.0]}]}
+        got = found()
+        got["features"].append({"shape": {"is": "round", "diameter": 4.0}, "role": {"is": "hole"}, "axis": 2, "at": [50.0, 30.0], "doubts": MARK})
+        got["depths"].append({"feature": 1, "from": 0.0, "to": 20.0, "doubts": []})
+        self.assertNotIn("mark_at_fault", judge.judge(got, truth))
+        got["depths"][0]["from"] = 8.0
+        self.assertEqual((judge.judge(got, truth)["part"], judge.judge(got, truth)["mark_at_fault"]), ("wrong, marked", False))
+        got["depths"][0]["doubts"] = MARK
+        self.assertTrue(judge.judge(got, truth)["mark_at_fault"])
+
+
 class Damage(unittest.TestCase):
     GOOD = {"readings": [{"value": 10.0}, {"value": None}, {"value": 4.0}], "ties": [{"reading": 0}, {"reading": 2}],
             "views": [{"area": [10, 10, 50, 40], "part": 0, "in_line": [], "doubts": []}],

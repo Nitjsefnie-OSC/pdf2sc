@@ -6,6 +6,9 @@ use pdf2sc_sheet::Point;
 
 /// A page with more lines than this is no drawing of one part, or it is hostile (as MOST_LINES in `reader/src/page.rs`).
 pub const MOST: usize = 60_000;
+/// What is compared each with each: the lines in the views, the rounds in them, and the readings, the ties and the views themselves.
+/// More than that is no drawing of one part, and would take very long.
+pub const MOST_IN_VIEWS: [usize; 3] = [10_000, 1_000, 1_000];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dash {

@@ -1,6 +1,6 @@
 //! Which lines of the page are in which view, and of which kind: an edge that is seen (a full line of the widest pen), a hidden
 //! edge (dashes), a middle line (dashes of two lengths). Thin full lines are dimension lines, leaders and hatching: they are
-//! the marks of slice 6 and are not looked at here.
+//! the marks of slice 6 and are not looked at here. A whole round is none of these, however thin: it is handed on to be named.
 //! Provenance: original code. That a hidden line is told by its dashes and a seen edge by the widest pen is how
 //! `plugin/src/build/page.rs` sorts them today.
 
@@ -20,6 +20,21 @@ pub struct Sorted {
     pub rounds: Vec<usize>,
     pub hidden_rounds: Vec<usize>,
     pub middle_rounds: Vec<usize>,
+    /// Whole rounds of a full line that is too thin for an edge.
+    pub thin_rounds: Vec<usize>,
+}
+
+impl Sorted {
+    /// How many lines, and how many rounds, are compared with each other.
+    pub fn count(&self) -> [usize; 2] {
+        [
+            self.edges.len() + self.hidden.len() + self.middles.len(),
+            self.rounds.len()
+                + self.hidden_rounds.len()
+                + self.middle_rounds.len()
+                + self.thin_rounds.len(),
+        ]
+    }
 }
 
 fn holds(area: &Area, p: Point, by: f64) -> bool {
@@ -59,6 +74,7 @@ pub fn sorted(drawn: &Drawn, areas: &[Area]) -> Vec<Sorted> {
             };
             match arc.dash {
                 Dash::None if inside && arc.width >= THICK * widest => view.rounds.push(i),
+                Dash::None if inside && arc.is_whole() => view.thin_rounds.push(i),
                 Dash::Dash if inside => view.hidden_rounds.push(i),
                 Dash::Chain if holds(area, arc.centre, NEAR) => view.middle_rounds.push(i),
                 _ => {}

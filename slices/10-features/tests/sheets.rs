@@ -6,7 +6,7 @@
 mod key;
 
 use key::Any;
-use pdf2sc_features::{Doubt, Features, Mouth, Role, Shape, features};
+use pdf2sc_features::{Doubt, Features, Left, MOST_IN_VIEWS, Mouth, Role, Shape, features};
 use pdf2sc_sheet::{Raised, What, lost, open};
 use serde_json::{Value, json};
 
@@ -202,4 +202,87 @@ fn numbers_that_point_nowhere_end_without_a_panic() {
         key["drawn"]["arcs"][0]["radius"] = json!(0.0);
         let _ = found(&key);
     }
+}
+
+#[test]
+fn two_sizes_at_one_round_that_differ_a_little_are_a_doubt() {
+    let mut key = given("plate");
+    let mut other = key["readings"][9].clone();
+    other["value"] = json!(0.88);
+    other["text"] = json!("\u{d8}0.880");
+    let n = key["readings"].as_array().expect("readings").len();
+    let mut tie = key["ties"][9].clone();
+    tie["reading"] = json!(n);
+    key["readings"]
+        .as_array_mut()
+        .expect("readings")
+        .push(other.clone());
+    key["ties"].as_array_mut().expect("ties").push(tie);
+    let doubt = Doubt::TwoNumbers { reading: n };
+    assert!(has(&found(&key), &doubt));
+    // The same size twice is none.
+    key["readings"][n] = key["readings"][9].clone();
+    assert!(!has(&found(&key), &doubt));
+}
+
+#[test]
+fn a_fraction_on_a_sheet_in_mm_is_in_inches_and_says_so() {
+    let mut key = given("bracket");
+    // Hole 1 is drawn 11 mm wide, which is no 7/16 in, but nearly.
+    key["readings"][7]["text"] = json!("\u{d8}7/16 THRU");
+    key["readings"][7]["value"] = json!(0.4375);
+    let out = found(&key);
+    assert!(has(&out, &Doubt::InchByFraction { reading: 7 }));
+    let hole = out.features[1].value();
+    assert!(matches!(hole.shape, Shape::Round { diameter } if close(diameter, 11.1125)));
+    // One whose line fits in mm stays in mm.
+    key["readings"][7]["text"] = json!("\u{d8}22/2 THRU");
+    key["readings"][7]["value"] = json!(11.0);
+    let out = found(&key);
+    assert!(all(&out).is_empty(), "{:?}", all(&out));
+}
+
+/// The number of the first full line of the page that lies in the first view.
+fn edge_of_first_view(key: &Value) -> usize {
+    let n = |v: &Value| v.as_f64().expect("a number");
+    let area = &key["views"][0]["area"];
+    let within = |p: &Value| {
+        (0..2).all(|i| n(&area[i]) - 0.1 <= n(&p[i]) && n(&p[i]) <= n(&area[i + 2]) + 0.1)
+    };
+    let all = key["drawn"]["lines"].as_array().expect("lines");
+    all.iter()
+        .position(|one| one["dash"] == "none" && within(&one["a"]) && within(&one["b"]))
+        .expect("one in the view")
+}
+
+#[test]
+fn a_round_that_is_drawn_thin_is_named() {
+    let mut key = given("plate");
+    let middle = key["spans"][9]["shows"]["round"].clone();
+    let arcs = key["drawn"]["arcs"].as_array_mut().expect("arcs");
+    let n = arcs
+        .iter()
+        .position(|a| a["centre"][0] == middle[0] && a["centre"][1] == middle[1])
+        .expect("the hole is drawn");
+    arcs[n]["width"] = json!(0.3);
+    let out = found(&key);
+    let left = &out.rest.value().lines;
+    assert!(left.contains(&Left::Round { view: 0, arc: n }), "{left:?}");
+}
+
+#[test]
+fn a_page_that_would_take_very_long_is_not_read() {
+    let mut key = given("block");
+    let edge = key["drawn"]["lines"][edge_of_first_view(&key)].clone();
+    key["drawn"]["lines"] = json!(vec![edge; MOST_IN_VIEWS[0] + 1]);
+    assert!(has(&found(&key), &Doubt::PageNotRead));
+    let mut key = given("block");
+    let circle = &key["spans"][5]["shows"]["round"];
+    let circle = json!({"centre": [circle[0], circle[1]], "radius": circle[2], "from": 0, "sweep": 360, "width": 1, "dash": "none"});
+    key["drawn"]["arcs"] = json!(vec![circle; MOST_IN_VIEWS[1] + 1]);
+    assert!(has(&found(&key), &Doubt::PageNotRead));
+    let mut key = given("block");
+    let one = key["ties"][0].clone();
+    key["ties"] = json!(vec![one; MOST_IN_VIEWS[2] + 1]);
+    assert!(has(&found(&key), &Doubt::PageNotRead));
 }

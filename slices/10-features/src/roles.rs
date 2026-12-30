@@ -32,18 +32,34 @@ pub(crate) fn mouths(drafts: &mut [Draft]) {
                 Some(said) => (said / 2.0 - d.radius).abs() <= 0.02 * d.radius + 0.05,
                 None => d.rows.is_empty(),
             };
-            let target = (0..drafts.len())
-                .find(|&j| j != i && around_same(&drafts[i], &drafts[j]) && fits(&drafts[j]));
-            match target {
+            // One round is one mouth: a second row about a mouth of the same size is about something that is not drawn.
+            let is_free = |d: &Draft| d.rows.iter().all(|r| r.0.mouth.is_none());
+            let target = (0..drafts.len()).find(|&j| {
+                let d = &drafts[j];
+                j != i && around_same(&drafts[i], d) && fits(d) && is_free(d)
+            });
+            let j = match target {
                 Some(j) => {
-                    if let (Some(d), None) = (row.wide(unit), drafts[j].size) {
-                        drafts[j].size = Some((d, n));
-                    }
                     drafts[j].said.push(n);
-                    drafts[j].rows.insert(0, (row, unit, n));
+                    j
                 }
-                None => drafts[i].doubts.push(Doubt::MouthNotDrawn { reading: n }),
+                None => {
+                    let doubt = Doubt::MouthNotDrawn { reading: n };
+                    drafts[i].doubts.push(doubt);
+                    // The note may stand at the mouth itself: then its row stays there.
+                    if row.diameter.is_none() || !fits(&drafts[i]) || !is_free(&drafts[i]) {
+                        continue;
+                    }
+                    i
+                }
+            };
+            if row.is_inch_by_fraction(unit) {
+                drafts[j].doubts.push(Doubt::InchByFraction { reading: n });
             }
+            if let Some(d) = row.wide(unit) {
+                drafts[j].sized(d, n);
+            }
+            drafts[j].rows.insert(0, (row, unit, n));
         }
     }
 }
@@ -102,12 +118,12 @@ pub(crate) fn roles(drafts: &mut [Draft]) -> Vec<Role> {
                 )),
             ) => {
                 let mut thread = thread;
-                // A thread that is named M has its diameter and its pitch in mm, whatever the unit of the sheet is: a metric
-                // thread may stand on an inch sheet (rule 48 of docs/standards/RULES.md).
+                // A thread that is named M has its diameter and its pitch in mm, and one of the inch series has them in inches,
+                // whatever the unit of the sheet is (rule 48 of docs/standards/RULES.md).
                 let own = if thread.name.starts_with('M') {
                     1.0
                 } else {
-                    unit
+                    25.4
                 };
                 thread.nominal = thread.nominal.map(|n| n * own);
                 thread.pitch = thread.pitch.map(|n| n * own);

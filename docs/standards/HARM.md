@@ -201,3 +201,23 @@ way-375; rule 24; not in the tests
 - Example: A triangle with B on the outline of a pin Ø24, away from its size, on an ASME sheet.
 - Wrong, and nobody sees it: The wall of the pin becomes the datum, and the holes are checked from the wrong place.
 - Must come out: The middle line of the pin is datum B. On an ISO sheet of 1983 it is the face; unknown standard: marked.
+
+## Found later
+
+Not among the 25 and not ranked with them. A review of the depth slice found them by reading its code ([#347](https://github.com/mkinney/pdf2sc/pull/347)). The sheets are in [tests/sheets/notes.py](../../tests/sheets/notes.py).
+
+### Two mouths in one note
+
+rules 171, 174, 183; in the tests
+
+- Example: `Ø.25 THRU ⌴ Ø.5 ↧.5 ⌴ Ø.75 ↧.25`, no view that shows the inside.
+- Wrong, and nobody sees it: Both counterbores get the first depth, .5. The same with a countersink behind a counterbore: its angle is not used.
+- Must come out: Each mouth has its own row: Ø.5 is .5 deep, Ø.75 is .25 deep.
+
+### A stroke in the name of a mouth
+
+rule 171; in the tests
+
+- Example: `Ø.25 C/BORE Ø.5 X .2 DEEP`, and the counterbore is not drawn.
+- Wrong, and nobody sees it: The short words are passed over, and the hole Ø.25 is .2 deep.
+- Must come out: A counterbore Ø.5, .2 deep; what is not drawn is marked, and so is each short word that is not known, as `CS`.

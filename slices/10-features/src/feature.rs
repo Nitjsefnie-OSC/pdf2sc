@@ -5,7 +5,7 @@
 //! sheets has it. Provenance: original code.
 
 use crate::frame::Frame;
-use crate::words::{Mouth, Thread};
+use crate::words::{Mouth, Row, Thread};
 use pdf2sc_sheet::{Carries, Claim, Raised};
 
 /// The flat shape, in the two edges of the body that are not `axis`, the lower one first.
@@ -64,6 +64,8 @@ pub struct Feature {
     pub view: usize,
     /// The readings of slice 4 that speak of it, by their numbers.
     pub said: Vec<usize>,
+    /// The rows of these readings that speak of it, each with its reading: of a note with two counterbores each has its own.
+    pub rows: Vec<(Row, usize)>,
     pub seen: Vec<Seen>,
     /// The views from the side that show hidden lines and no wall of this feature: they speak against one that goes through.
     pub unseen: Vec<usize>,

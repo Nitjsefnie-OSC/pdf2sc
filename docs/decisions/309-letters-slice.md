@@ -21,7 +21,7 @@ A letter can reach us in three ways: as strokes of a pen, as a filled shape, or 
 1. **Pieces.** Strokes that touch are one piece; a filled outline with its holes is one; in a picture, ink that hangs together is one. What is larger than a letter can be is a line of the drawing and is left alone.
 2. **Rows.** Pieces of like height that stand beside each other are a row, level or upright, or aslant when three or more say so. The row gives the height of a capital and the foot line. Small marks (point, comma, degree, minus) are put to the row at which they stand, and pieces above each other are one sign (±, =, :, i). A row that says nothing gives its marks back, so that digits beside lines of the drawing are not lost among them.
 3. **Two witnesses for each sign.** A small network says how likely each sign is. A second witness that works in another way compares the shape with kept examples. *Sure* is a sign only when both name it and the next best is clearly behind. If not, the best ones are handed on as `alts` and the claim is narrow. What neither knows is the sign `�` with a doubt. There is no percent in what is handed on ([rule 2](301-slices.md)).
-4. **The row decides what a shape cannot.** 0, O and o; 1, I, l and a bare stroke; a large and a small letter of the same shape are the same ink in many hands. The signs of the word that have no such twin are the witnesses: between digits the digit is taken and the letter stays as an `alt`; one witness against a clear shape leaves the sign unsure; alone, both are handed on.
+4. **The row decides what a shape cannot.** 0, O and o; 1, I, l and a bare stroke; a large and a small letter of the same shape are the same ink in many hands. The signs of the word that have no such twin are the witnesses: between digits the digit is taken and the letter stays as an `alt`; one witness against a clear shape leaves the sign unsure; alone, both are handed on. A digit that comes out of a letter, or a letter out of a digit, needs a second witness, also for S and 5, B and 8, Z and 2, G and 6: `NO.10` is no `N0.10`, and `R10` no `RIO`.
 5. **Nothing beside a text is dropped in silence.** A sign with a ring around it, a row from which a line was left out, a text beside ink that could not be read, a gap in a coarse picture where a point can be lost: each is a doubt of its own. What stands alone is handed on, marked, when it is as high as the letters of the page.
 6. **What is handed on:** `Claim<Text, Doubt>` of the crate `sheet`, one for each row, and the texts that the PDF names go through unchanged. The slice reads no value and uses no line of the drawing as evidence.
 
@@ -34,7 +34,7 @@ A letter can reach us in three ways: as strokes of a pen, as a filled shape, or 
 
 ## The trial that chose the way
 
-Three ways were tried on 2026-12-29 on the 1,581 signs of `tests/signs`, with the same pieces and rows before them. Ink in zones against kept examples: 109 right, 1 wrong without a mark. A distance map against kept examples: 104 right, 0 wrong. A small network alone: 592 right, 3 wrong. **The network and the distance map together: 581 right, 0 wrong**, and that is the way. On the 1,916 signs of today: 726 right, 0 wrong. Fonts and hands are counted apart in [the folder of the slice](../../slices/02-letters/README.md), with the made-up sheets: 2 texts wrong without a mark of 9,502.
+Three ways were tried on 2026-12-29 on the 1,581 signs of `tests/signs`, with the same pieces and rows before them. Ink in zones against kept examples: 109 right, 1 wrong without a mark. A distance map against kept examples: 104 right, 0 wrong. A small network alone: 592 right, 3 wrong. **The network and the distance map together: 581 right, 0 wrong**, and that is the way. On the 1,916 signs of today: 724 right, 0 wrong. Fonts and hands are counted apart in [the folder of the slice](../../slices/02-letters/README.md), with the made-up sheets: 1 text wrong without a mark of 9,502.
 
 ## What was dropped
 
@@ -46,7 +46,7 @@ Three ways were tried on 2026-12-29 on the 1,581 signs of `tests/signs`, with th
 
 ## What it cannot do
 
-- **Not solved: wrong without a mark.** 2 of 9,502 texts of the made-up sheets, 10 of 960 that were damaged on purpose, and 1 to 46 of 2,718 on sheets that are worn on purpose (faint ink 22, broken strokes 28, thick strokes 46). The first 12 stand by name in [known.txt](../../slices/02-letters/tests/known.txt), and CI is red when one more comes. Rule 4 of [301-slices.md](301-slices.md) wants 0.
+- **Not solved: wrong without a mark.** 1 of 9,502 texts of the made-up sheets, 4 of 960 that were damaged on purpose, and up to 45 of 2,718 on sheets that are worn on purpose (faint ink 15, broken strokes 22, thick strokes 45). The first 5 stand by name in [known.txt](../../slices/02-letters/tests/known.txt), and CI is red when one more comes. Rule 4 of [301-slices.md](301-slices.md) wants 0.
 - A text whose ink hangs together with a line of the drawing is marked `Crossed`, and often not read.
 - Letters that touch each other come out as `�`.
 - A fraction with a level bar, and one number above another, come out as rows of their own; slice 3 puts them together.

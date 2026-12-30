@@ -39,6 +39,8 @@ jobs:
         run: |
           python3 -I slices/02-letters/tests/doors.py pack
           python3 -I slices/02-letters/tests/run.py doors
+      - name: No word with letters and digits that look alike is wrong without a mark
+        run: python3 -I slices/02-letters/tests/alike.py
       - name: Made-up sheets, whole, against the list of known faults
         run: |
           python3 -I slices/02-letters/tests/sheets.py pack

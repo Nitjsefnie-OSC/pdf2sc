@@ -348,7 +348,7 @@ pub fn read_page(
         }));
     }
     (loose.iter()).for_each(|l: &(usize, super::Size)| sheet.others[l.0] = Some(Why::Note));
-    from_picture(&mut sizes, &mut notes, page);
+    from_picture(&mut sizes, &mut notes, page, lines.as_ref());
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
     let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);

@@ -98,6 +98,8 @@ pub enum Doubt {
     LinesLeft,
     /// An arrow head of this size is so slim, small or blurred that only the grey of the picture shows it.
     FaintHead,
+    /// A picture whose lengths agree on no scale: nothing confirms a number that was read from its letters.
+    NoScale,
     /// The file names a font that it does not have.
     FontMissing,
     AsNear,
@@ -206,6 +208,9 @@ impl Doubt {
             }
             Self::FaintHead => {
                 "An arrow head of this size is hard to see in the picture. Look whether the size ends where the drawing shows it."
+            }
+            Self::NoScale => {
+                "The lines of the sizes of this picture agree on no scale, so one of the numbers may be read wrong. Compare this number with the drawing."
             }
             Self::FontMissing => {
                 "The file names letters that it does not have, so a sign can be missing here. Compare this size with the drawing."

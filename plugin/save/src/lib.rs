@@ -48,6 +48,8 @@ mod ask {
         pub mild: bool,
         /// About all sizes at once. The page asks for the unit itself, so none is.
         pub of_all: bool,
+        /// From a picture, as the importer reads one. The page asks about each size of a scan itself, so none is.
+        pub pictured: bool,
     }
 
     impl Question {
@@ -57,6 +59,7 @@ mod ask {
                 whole: whole.into(),
                 mild: false,
                 of_all: false,
+                pictured: false,
             }
         }
     }
@@ -87,6 +90,7 @@ use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::build::sides::READ;
 use pdf2sc_plugin::build::thread_depth::CAN_BE_DEEPER;
 use pdf2sc_plugin::build::turned_reading::{NO_SIGN, Round};
+use pdf2sc_plugin::build::unseen::ONLY_END;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::sketches::{Sketches, title};
@@ -241,9 +245,11 @@ pub fn ready(
     if let Ok(plan) = plan_with(&file, Which::None) {
         round = Round::taken(&plan.assumed);
         let text = |i: usize| file.dimensions[i].text.clone().unwrap_or_default();
+        // A window is no hole, and goes through by the same rule (open_windows.rs).
         let is_taken = |t: &&String| {
-            let ends = [AS_THE_EDGE, NO_SIGN].iter().any(|end| t.ends_with(end));
-            ends || t.starts_with(HOLE) || t.contains(ONE_MIDDLE)
+            let ends = [ONLY_END, AS_THE_EDGE, NO_SIGN];
+            let by_its_end = ends.iter().any(|end| t.ends_with(end));
+            t.starts_with(HOLE) || by_its_end || t.contains(ONE_MIDDLE)
         };
         for told in plan.assumed.iter().filter(is_taken) {
             let many = if told.ends_with(CAN_BE_DEEPER) { 2 } else { 1 };

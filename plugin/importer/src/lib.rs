@@ -1,4 +1,4 @@
-//! The importer of pdf2sc (#166, #168): a PDF drawing that is opened in SolidCraft, or dropped on its window, becomes a new
+//! The importer of pdf2sc (#166, #168): a drawing that is opened in SolidCraft, or dropped on its window, as a PDF or a picture, becomes a new
 //! design with the part that its sizes make, and the sheet as a hidden picture; or without a part, the sheet with its lines.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
@@ -74,8 +74,11 @@ mod one_plate;
 #[cfg(test)]
 mod one_plate_tests;
 mod one_size;
+mod opened;
 mod part;
 mod path;
+#[cfg(test)]
+mod pictured_tests;
 mod points;
 mod report;
 mod rows;
@@ -125,10 +128,11 @@ mod work_tests;
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
+use opened::{Seen, by_one_pen, seen};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::sizes::{Aside, Unit};
-use pdf2sc_reader::{Drawing, Page, Refusal};
+use pdf2sc_reader::{Page, Refusal};
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
@@ -248,19 +252,17 @@ pub fn open(
 ) -> Result<Opened, Refusal> {
     let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
-    let drawing = Drawing::open(bytes)?;
-    let (page, turn) = drawing.read_upright(0)?;
-    let (first, is_part) = one_way(&drawing, &sha256, (page, turn, 0), name, want, host)?;
-    if is_part || !one_pen::may(&want) {
+    let (seen, drawing) = seen(bytes, name)?;
+    let (first, is_part) = one_way(seen, &sha256, 0, name, want, host)?;
+    // No part from a PDF: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part
+    // is marked. A picture is read one way only.
+    let Some(drawing) = drawing.filter(|_| !is_part && one_pen::may(&want)) else {
         return Ok(first);
-    }
-    // No part: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part is marked.
-    let (mut page, turn) = drawing.read_upright(0)?;
-    let taken = page.thin_by_one_pen();
-    if taken == 0 {
+    };
+    let Some((again, taken)) = by_one_pen(&drawing)? else {
         return Ok(first);
-    }
-    match one_way(&drawing, &sha256, (page, turn, taken), name, want, host) {
+    };
+    match one_way(again, &sha256, taken, name, want, host) {
         Ok((second, true)) => Ok(second),
         _ => Ok(first),
     }
@@ -269,18 +271,24 @@ pub fn open(
 /// One way through the page. `taken`: how many lines of one pen were told apart before, on the second way.
 /// The flag says if there is a part.
 fn one_way(
-    drawing: &Drawing,
+    seen: Seen,
     sha256: &str,
-    (mut page, turn, taken): (Page, Option<pdf2sc_reader::Turn>, usize),
+    taken: usize,
     name: &str,
     want: Want,
     host: &mut dyn Host,
 ) -> Result<(Opened, bool), Refusal> {
-    let painted = drawing.paint_turned(0, turn)?;
+    let Seen {
+        mut page,
+        painted,
+        pages,
+        kind,
+    } = seen;
     let source = Source {
         name,
         sha256,
-        pages: drawing.pages(),
+        pages,
+        kind,
     };
     let sizes = page
         .sizes_in(want.unit)
@@ -289,7 +297,7 @@ fn one_way(
         page.thin_by_color(sizes);
         page.without_pictures(sizes);
     }
-    let mut report = Report::new(&page, drawing.pages(), painted.is_some());
+    let mut report = Report::new(&page, pages, painted.is_some());
     if let Ok(sizes) = &sizes {
         report.asides = page.asides(sizes);
     }

@@ -28,6 +28,7 @@ use super::notes::in_lists;
 use super::order::order;
 use super::own::of_sheet;
 use super::pairs::pairs_of;
+use super::pictured::{by_words, from_picture, is_aside};
 use super::places::{Placed, at_lines, in_views, place};
 use super::reading::{Reading, Sort};
 use super::rings;
@@ -277,7 +278,7 @@ pub fn read_page(
     let Placed { mut items, mut got } = place(items, &done, &head, &mut sheet);
     // The lines say a scale: then each size is compared with it below (finish.rs).
     let times = per_point.is_none().then(|| {
-        let by_words = weigh(sheet.scale.as_ref(), Vec::new(), unit, None).per_words;
+        let by_words = by_words(page, sheet.scale.as_ref(), unit);
         rings::share(&mut items, &mut got, &drawn, by_words)
     });
     // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
@@ -319,6 +320,7 @@ pub fn read_page(
         unknown: &unknown,
     };
     let (mut sizes, mut at, mut notes) = (Vec::new(), Vec::new(), Vec::new());
+    let mut loose = Vec::new();
     for (i, (item, got)) in items.iter().zip(&got).enumerate() {
         let reads = [&item.main].into_iter().chain(&item.more);
         notes.extend(reads.filter_map(|read| note(read, &item.run, &ground, &unknown)));
@@ -327,6 +329,10 @@ pub fn read_page(
         }
         let (mut size, round_at) = finish(item, got.as_ref(), &whole);
         doubt_file(page, &mut size);
+        if is_aside(page, &mut size) {
+            loose.push((item.id, size));
+            continue;
+        }
         let odd = |w: &&String| !is_harmless(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)
@@ -341,6 +347,8 @@ pub fn read_page(
             times,
         }));
     }
+    (loose.iter()).for_each(|l: &(usize, super::Size)| sheet.others[l.0] = Some(Why::Note));
+    from_picture(&mut sizes, &mut notes, page);
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
     let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);
@@ -364,6 +372,7 @@ pub fn read_page(
     if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }
+    let scale = weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref());
     Ok(Sizes {
         unit: by.map(|n| n.0),
         by: by.map(|n| n.1),
@@ -371,8 +380,9 @@ pub fn read_page(
         marks,
         foreign,
         both,
-        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref()),
+        scale: scale.seen_on(page, unit),
         sizes,
+        loose: loose.into_iter().map(|l| l.1).collect(),
         notes,
         left,
         plan,

@@ -130,6 +130,10 @@ pub enum Doubt {
     Crowd,
     Frame,
     Comment(String),
+    /// The page is a picture: its letters and lines were recognized.
+    Picture,
+    /// A sign of it that was not clear on the picture, and what else it can be.
+    Sign(char, Option<char>),
     /// The file has comments that are not looked at.
     MoreComments,
     Hidden(String),
@@ -216,6 +220,7 @@ impl Doubt {
             }
             Self::Crowd => "So many texts stand around it that nobody can tell which belong to it.",
             Self::Frame => "A tolerance frame stands at it, and is not read.",
+            Self::Picture => "Check this: it was read from a picture.",
             Self::MoreComments => {
                 "The file has comments that are not read: they are too many, or their place is not clear. One of them can change this size."
             }
@@ -332,6 +337,11 @@ impl fmt::Display for Doubt {
                 f,
                 "{t} stands a little away from the number, and is taken as its number of times."
             ),
+            Self::Sign(c, Some(o)) => write!(
+                f,
+                "Check this: on the picture its {c} is not clear, and can also be {o}."
+            ),
+            Self::Sign(c, None) => write!(f, "Check this: on the picture its {c} is not clear."),
             Self::Left(t) => write!(f, "In its text also stands {t}, and that is not read."),
             Self::Row(t) => write!(
                 f,

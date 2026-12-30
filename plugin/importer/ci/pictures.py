@@ -1,0 +1,44 @@
+"""Picture files in the importer: the part of the drawing that was painted, each size with "check this", and no part when a number of the
+picture is another one than the lines say. Used by test_import.py. Original code."""
+
+import collections
+import struct
+import zlib
+
+from clicks import LIST
+from only_end import without_unit
+from units import MARK, MEASURE, ROOT, is_plate
+
+MM = {"unit": "Millimeters"}
+
+
+def grey(wide, high, pixel, says=None):
+    """A PNG in grey, written as its public specification says (w3.org/TR/png). `says`: another size in its header."""
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + bytes(pixel(x, y) for x in range(wide)) for y in range(high))
+    head = struct.pack(">IIBBBBB", *(says or (wide, high)), 8, 0, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", head) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
+
+
+def from_pictures(host, truth):
+    """A plate as a screenshot: with the unit chosen it is built with its volume, and nothing is taken as sure."""
+    right = truth["mm-by-tolerance"]
+    for name in ("plate.png", "plate.jpg"):
+        path = ROOT / "tests/pictures" / name
+        reply, (measured, listed) = host.open(path, MEASURE, LIST, **MM)
+        report = reply["loss_report"]
+        assert report["summary"].startswith("The part is built, but nobody has checked it yet."), (name, report)
+        is_plate(name, measured, right, 1)
+        sizes = without_unit(name, listed, sure=True)
+        left = collections.Counter(round(n, 6) for n in right["sizes_mm"])
+        left.subtract(round(p["value"], 6) for p in sizes)
+        assert min(left.values()) >= 0, (name, +left, -left)
+        assert all(p["comment"].startswith(MARK) and "read from a picture" in p["comment"] for p in sizes), (name, sizes)
+        assert sum(i["code"] == "scanned" for i in report["items"]) == 1, (name, report)
+        print(f"{name}: built with its volume and box, each of its {len(sizes)} sizes to check", flush=True)
+    for name in ("plate-dark.png", "plate-smaller.webp"):
+        reply, (measured,) = host.open(ROOT / "tests/pictures" / name, MEASURE, **MM)
+        if measured["bodies"]:
+            is_plate(name, measured, right, 1)
+        print(f"{name}: {reply['loss_report']['summary']}", flush=True)

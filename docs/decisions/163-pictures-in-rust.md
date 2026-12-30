@@ -1,0 +1,48 @@
+# 163: The plugin reads pictures itself, with a small text reader of our own
+
+**Status:** accepted, as recorded in [pull request #275](https://github.com/mkinney/pdf2sc/pull/275#issuecomment-8205041050).
+
+**Chosen:** the importer opens PNG, JPEG and WebP. Lines, circles, arrows and numbers are found in Rust (`reader/src/scan`), and go to the same rules and the same builder as those of a PDF. The numbers are read by a small net of our own that knows 79 signs.
+
+**Why now:** the first person who tried the plugin has only pictures of clean drawings, and was told that they are "damaged".
+
+## Which text reader
+
+The one that invents least was to be taken. Compared on clean pictures: the drawings of `tests/drawings`, painted at 100, 150 and 200 dpi (155 sizes that have a value), and 21 pictures of a user that are not public (293 sizes, read by eye).
+
+| | Made up, 100 dpi: right / wrong | 150 dpi | 200 dpi | The 21 pictures: right / wrong |
+|---|---|---|---|---|
+| Own net, in the plugin | 117 / 7 | 136 / 6 | 144 / 3 | 163 / 18 |
+| The page's reader with Tesseract, before [#287](https://github.com/mkinney/pdf2sc/pull/287) | 98 / 40 | 143 / 10 | 145 / 6 | 115 / 79 |
+
+At 150 dpi the page reads seven sizes more, and at 200 dpi one. It has more wrong ones at each. No wrong size of the plugin is without a doubt of its own beside "read from a picture".
+
+The page reads clean pictures in a new way since then ([163-pictures.md](163-pictures.md)). That file counts 108 right, 62 wrong and 37 invented on the same 21 pictures, with a judge of its own; the table was not measured again. On its nine made-up pictures ([tests/shots](../../tests/README.md)) the page is ahead: it builds nine of nine parts, and the plugin none yet. The plugin does not read a second unit in brackets, `40 [1.575in]`, well. It says so and builds nothing.
+
+- **ocrs 0.14.0** (MIT or Apache-2.0) cannot be compared by sizes without the rest of our reader, so only its texts were: it found 226 of 322 numbers on the 21 pictures and 61 that are not there; the own net 271 and 44. On the made-up ones it found 101, 96 and 86 of 155; the own net 141, 146 and 146. It needs 745 to 903 MB of memory on a computer, and SolidCraft gives a plugin 128 MB. Its models are 12 MB, learned from pictures under CC BY-SA 4.0, and their own licence is not clear. Not taken.
+- **Tesseract as a part of the plugin** was not built. What is published is made for JavaScript and needs its functions, and building it for a plugin needs a second compiler with its library. It is wrong more often too. Not taken.
+
+## The own net
+
+- 60 KB, in `signs.bin`. `reader/examples/signs` paints the signs and teaches it; the same command gives the same file. An exam of 40 000 painted signs: 39 485 right. It was sure of 37 714, and 69 of these were wrong, mostly O for 0.
+- It learned from 69 free fonts, all under the SIL Open Font License 1.1, from [google/fonts](https://github.com/google/fonts). Neither the fonts nor their outlines are in the repository or in the plugin: Aldrich, Arimo (upright, italic), B612, B612 Mono, Barlow (light, regular, medium, italic), Barlow Semi Condensed, Carlito, Chakra Petch, Comfortaa, Courier Prime, Cousine, DM Sans, Dosis, Electrolize, Exo 2, Fira Mono, Fira Sans (light, regular), Heebo, IBM Plex Sans, Inter, JetBrains Mono, Jura, Kanit, Karla, Lato (light, regular), M PLUS Rounded 1c, Manrope, Michroma, Nanum Gothic Coding, Noto Sans, Nunito, Open Sans, Orbitron, Overpass, Overpass Mono, Oxanium, Oxygen Mono, PT Sans, PT Serif, Play, Public Sans, Quantico, Questrial, Quicksand, Rajdhani, Roboto (upright, italic), Roboto Mono, Rubik, Saira, Sawarabi Gothic, Share Tech, Share Tech Mono, Source Sans 3, Space Grotesk, Space Mono, Teko, Tinos, Titillium Web, Varela, Varela Round, Work Sans, Zilla Slab.
+- **How sure it is counts only against it.** A sign below 97 percent is a doubt with its other reading; below 50 percent nothing is read. A large piece of ink beside a number that is not explained is a doubt too, since a digit may be missing.
+
+## What is accepted, and what is not
+
+- **Each size from a picture says "check this: it was read from a picture".** The report says it once.
+- **A number is a size only at a dimension line or a leader**, as on a PDF.
+- **The unit has to be named or chosen.** A picture does not know how large its paper was, so the scale proves nothing. What the sheet says in words counts.
+- **A sheet that lies on its side or stands on its head is refused** in one sentence. 60 on its head is a clean 09. The page asks the person which way is up; the plugin can only say it.
+- **Refused in one sentence:** a photo or a shaded picture, a picture without numbers, one with far too much on it, one with too many pixels, a broken one.
+- **Limits.** 12.5 million pixels, and 100 million for a PNG that is not interlaced, which is made smaller while it is read; known from the header before anything is unpacked. A drawing of 4000 x 3000 took 1.9 to 2.6 seconds within SolidCraft's 128 MB and 30 seconds. Noise, dust, grids and hatching over the whole picture were refused within 1.5 seconds.
+- `png`, `zune-jpeg` and `image-webp` (MIT or Apache-2.0) unpack the files. The first two are in the plugin already, for the pictures inside of PDFs.
+
+## Beside the page's JavaScript
+
+The lines, circles, arrows and letters of `web/page/scan*.js` are ported here, and the page still has its own. [#167](https://github.com/mkinney/pdf2sc/issues/167) moves the page to the Rust rules; the page's reader of pictures goes then. It stays until the Rust one also has what it lacks: a size in two units with brackets, a sheet that is folded, askew or photographed, the question which way is up, and tolerance frames.
+
+## Dropped
+
+- To take a picture inside of a PDF as a drawing. The report says to save the page as a picture.
+- To guess the size of the paper from the number of pixels.

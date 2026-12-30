@@ -33,6 +33,7 @@ pub fn read_from(bytes: Vec<u8>) -> Read {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
     read(&page, &sizes, &source, None, crate::tried::Doubt::Build).expect("read")

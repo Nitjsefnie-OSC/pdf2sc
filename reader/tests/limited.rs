@@ -104,7 +104,12 @@ fn a_line_that_is_not_understood_limits_it() {
         "DIMENSIONS OF PINS",
         "DIMENSIONS IN VIEW A",
         "SIZES OF FLANGES",
-    ] {
+        "SIZE OF PINS",
+    ]
+    .into_iter()
+    .flat_map(|by| [by.to_string(), format!("{by}:")])
+    {
+        let by = by.as_str();
         is_limited(&[(VALUE, 300.0, 200.0, 7.0), (by, 300.0, 191.0, 7.0)], by);
         let above = [(by, 300.0, 209.0, 7.0), (VALUE, 300.0, 200.0, 7.0)];
         is_limited(&above, by);

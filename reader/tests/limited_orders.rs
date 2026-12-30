@@ -32,6 +32,8 @@ const LIMITS: [(&str, bool); 6] = [
     ("DIMENSIONS IN VIEW A", false),
     ("SIZES OF FLANGES", false),
 ];
+/// Where the value begins in the row of its label at x 300: close behind it, in the next column, and far away.
+const BESIDE: [f64; 4] = [342.0, 360.0, 400.0, 440.0];
 const VALUES: [&str; 2] = ["GENERAL TOLERANCES ±0.5", "GENERAL TOLERANCES ISO 2768-m"];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,8 +44,8 @@ enum Line {
     Empty(&'static str, bool),
     /// A label, and its value in a line of its own right below it.
     Pair(&'static str, &'static str),
-    /// The same in one row, with a gap between.
-    Row(&'static str, &'static str),
+    /// The same in one row; the value begins at this x.
+    Row(&'static str, &'static str, f64),
 }
 
 fn put(words: &str, x: f64, y: f64) -> String {
@@ -65,8 +67,8 @@ fn sheet(lines: &[Line], apart: f64) -> String {
                 y -= apart;
                 out += &put(value, 300.0, y);
             }
-            Line::Row(label, value) => {
-                out += &(put(label, 300.0, y) + &put(value, 360.0, y));
+            Line::Row(label, value, x) => {
+                out += &(put(label, 300.0, y) + &put(value, x, y));
             }
         }
         y -= apart;
@@ -144,22 +146,58 @@ fn a_word_right_at_the_value_limits_it_in_each_order() {
     assert!(lost.is_empty(), "{} lost: {:#?}", lost.len(), &lost[..1]);
 }
 
+/// The value in the row of a label is its value, also when the word below the label is nearer.
+#[test]
+fn a_label_with_its_value_beside_it_takes_no_word_below_it() {
+    let (mut asked, mut lost) = (0, Vec::new());
+    let full = FULL.map(Line::Full);
+    let empty = EMPTY.map(|(label, coded, _)| Line::Empty(label, coded));
+    let mut others = full.into_iter().chain(empty).cycle();
+    for (i, value) in VALUES.into_iter().enumerate() {
+        for (word, can) in LIMITS {
+            for (label, _, own) in EMPTY {
+                for x in BESIDE {
+                    let row = Line::Row(label, own, x);
+                    let three = vec![Line::Value(value), Line::Limit(word, can), row];
+                    let mut sets = vec![three.clone()];
+                    // Each time another fourth line, for one of the two values.
+                    if i == 0 {
+                        sets.extend(others.next().map(|o| [&three[..], &[o]].concat()));
+                    }
+                    let all = sets.iter().flat_map(|s| orders(s));
+                    for order in all.filter(|o| has_to_ask(o)) {
+                        for apart in [9.0, 11.0] {
+                            asked += 1;
+                            if is_sure(&order, apart) {
+                                lost.push((order.clone(), apart));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("{asked} sheets with a row and a limit, {} lost", lost.len());
+    assert!(asked > 5000);
+    assert!(lost.is_empty(), "{} lost: {:#?}", lost.len(), &lost[..1]);
+}
+
 #[test]
 fn a_tidy_block_asks_nothing_in_each_order() {
     let (mut read, mut doubted) = (0, Vec::new());
-    for value in VALUES {
-        let pairs = EMPTY.map(|(label, _, value)| Line::Pair(label, value));
-        let rows = EMPTY.map(|(label, _, value)| Line::Row(label, value));
-        for filled in pairs.into_iter().chain(rows) {
-            let mut sets = vec![vec![Line::Value(value), filled]];
-            for one in FULL.map(Line::Full) {
-                sets.push(vec![Line::Value(value), filled, one]);
-            }
-            for other in pairs.into_iter().chain(rows).filter(|o| *o != filled) {
-                sets.push(vec![Line::Value(value), filled, other]);
-            }
-            for order in sets.iter().flat_map(|s| orders(s)) {
-                for apart in [9.0, 17.0] {
+    for (x, apart) in [(360.0, 9.0), (380.0, 11.0), (342.0, 17.0)] {
+        for value in VALUES {
+            let pairs = EMPTY.map(|(label, _, value)| Line::Pair(label, value));
+            let rows = EMPTY.map(|(label, _, value)| Line::Row(label, value, x));
+            for filled in pairs.into_iter().chain(rows) {
+                let mut sets = vec![vec![Line::Value(value), filled]];
+                for one in FULL.map(Line::Full) {
+                    sets.push(vec![Line::Value(value), filled, one]);
+                }
+                for other in pairs.into_iter().chain(rows).filter(|o| *o != filled) {
+                    sets.push(vec![Line::Value(value), filled, other]);
+                }
+                for order in sets.iter().flat_map(|s| orders(s)) {
                     read += 1;
                     if !is_sure(&order, apart) {
                         doubted.push((order.clone(), apart));

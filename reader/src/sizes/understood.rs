@@ -3,7 +3,7 @@
 //! the drawing asks (#73): PINS, VIEW A, PART 2. No list has all such words, so this one names what is known.
 //! Provenance: original code; the orders are those of the notes in `tests/` and of `web/tests/limited.mjs`, of this repository.
 
-use super::captions::is_caption;
+use super::captions::is_of_sizes;
 use super::ground::Ground;
 use super::idle::is_idle;
 use super::pattern::patterns;
@@ -22,10 +22,6 @@ patterns! {
     /// The unit, the projection and the standard of the drawing, and how smooth its surfaces are.
     SHEET = any_case(r"^(?:UNITS?(?![A-Z])|(?:FIRST|THIRD|1ST|3RD)[ -]ANGLE|(?:GEOMETRIC )?(?:DIMENSIONING|TOLERANCING)(?![A-Z])|SURFACE (?:FINISH|ROUGHNESS|TEXTURE)(?![A-Z])|INCH(?:ES)?$|METRIC$)");
     HEAD = any_case(r"^(?:(?:GENERAL |OTHER )?NOTES?|ANMERKUNGEN|HINWEISE?|SPECIFICATIONS?|(?:DEFAULT|BLOCK) TOL(?:ERANCES?|S)?\.?) ?:?$");
-    /// Begins with a word about sizes. Only when all of it is known does it limit nothing: not DIMENSIONS OF PINS.
-    OF_SIZES = any_case(r"^(?:(?:ALL )?DIM|SIZE|(?:GENERAL )?TOL|UNLESS|ALLGEMEINTOL|FREIMA|MA(?:SS|ß)E)");
-    /// The size of the paper.
-    PAPER = any_case(r"^SIZE ?:? ?[A-F]\d?$");
     /// These are idle in a list of notes, but right below a tolerance they say what it is for.
     CAPTION = any_case(r"^(?:SECTION|VIEW|DETAIL|SCHNITT|ANSICHT|EINZELHEIT)(?![A-ZÄÖÜ])");
 }
@@ -46,7 +42,7 @@ pub fn is_understood(text: &str) -> bool {
 
 /// A field of the title block, or a note that is usual there.
 fn is_field(text: &str) -> bool {
-    is_label(text) && (!OF_SIZES.is(text) || is_caption(text) || PAPER.is(text))
+    is_label(text) && !is_of_sizes(text)
 }
 
 /// Does it say how the sheet is to be read, or begin a list?
@@ -102,6 +98,8 @@ mod tests {
             "NOTES:",
             "ALL DIMENSIONS IN MM",
             "SIZE",
+            "SIZE:",
+            "SIZE DWG. NO. REV",
             "SIZE A3",
         ] {
             assert!(is_understood(text), "{text}");
@@ -120,6 +118,8 @@ mod tests {
             "DIMENSIONS OF PINS",
             "DIMENSIONS IN VIEW A",
             "SIZES OF FLANGES",
+            "SIZES OF PINS:",
+            "SIZE OF PART",
             "TOLERANCES OF PINS",
             "UNLESS ON PINS",
         ] {

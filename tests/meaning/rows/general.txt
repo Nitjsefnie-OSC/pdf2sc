@@ -26,7 +26,7 @@ FRACTIONS ±1/64 | inch | general | fractions 0.015625 -0.015625 | taken | for s
 FRACTIONAL ±1/32 | inch | general | fractions 0.03125 -0.03125 | taken | for sizes that are fractions
 TOLERANCES: FRACTIONS ±1/64 DECIMALS ±.005 ANGLES ±1/2° | inch | general | fractions 0.015625 -0.015625 + decimals 0.005 -0.005 + angles 0.5 -0.5 | taken | as on old US sheets
 FRACT. ±1/64 | inch | general | fractions 0.015625 -0.015625 | taken | a short form
-ANGLES ±1° | inch | general | angles 1 -1 | asked | alone it can be of one place
+ANGLES ±1° | inch | general | angles 1 -1 | marked | alone it is the one of all angles, with a mark (https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8211474069, point 4)
 TOLERANCES: ANGULAR ±1° | inch | general | angles 1 -1 | taken | for angles
 TOL ±.005 | inch | general | all 0.005 -0.005 | taken | for all sizes
 TOLERANCE: +/-0.005 | inch | general | all 0.005 -0.005 | taken | for all sizes

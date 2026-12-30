@@ -84,6 +84,17 @@ fn each_text_outside_of_the_frame_is_said() {
     }
 }
 
+/// A name on the margin of a film says nothing about the drawing. Inside of the frame it is a sign of several parts.
+#[test]
+fn a_name_outside_of_the_frame_is_no_sign_of_several_parts() {
+    let name = |x: f64| sheet(&text("PUMP ASSEMBLY", x, 230.0));
+    let outside = name(500.0);
+    let its = outside.left.iter().find(|l| l.text == "PUMP ASSEMBLY");
+    assert_eq!(its.map(|l| l.why), Some(Why::Outside));
+    assert!(outside.assembly.is_empty(), "{:?}", outside.assembly);
+    assert_eq!(name(300.0).assembly.len(), 1);
+}
+
 /// A sheet without a border: a plate of 340 by 260 on a page of 600 by 400, with 15 lengths inside of it.
 fn plate(more: &str) -> Sizes {
     let mut out = String::from("120 70 m 460 70 l 460 330 l 120 330 l 120 70 l S\n");

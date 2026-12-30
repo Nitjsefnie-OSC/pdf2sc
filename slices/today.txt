@@ -15,7 +15,7 @@
 3 reader/src/sizes: alone.rs apart.rs areas.rs assembly.rs balloons.rs blocks.rs boxes.rs callouts.rs circled.rs frame.rs further.rs grids.rs idle.rs level.rs marks.rs notes.rs own.rs parts.rs phrases.rs rows.rs run.rs slanted.rs stack.rs title.rs zones.rs
 3 reader/tests: balloons.rs callouts.rs dates.rs fractions.rs frame_inside.rs zones.rs
 
-4 reader/src/sizes: agree.rs asides.rs bores.rs budget.rs dates.rs depth.rs frames.rs gather.rs general.rs hole_cells.rs hole_table.rs limited.rs limits.rs lost.rs meaning.rs measure.rs no_sizes.rs notation.rs note.rs odd.rs one_side.rs order.rs pitches.rs reading.rs second.rs sheets.rs size_table.rs sound.rs speaks.rs statement.rs steps.rs sums.rs synonyms.rs threads.rs times.rs tried.rs tubes.rs turned.rs twice.rs two_lines.rs unit_signs.rs unsaid.rs value.rs whole.rs word_behind.rs words.rs works.rs
+4 reader/src/sizes: agree.rs asides.rs bores.rs budget.rs dates.rs depth.rs facts.rs frames.rs gather.rs general.rs hole_cells.rs hole_table.rs limited.rs limits.rs lost.rs meaning.rs measure.rs no_sizes.rs notation.rs note.rs odd.rs one_side.rs order.rs pitches.rs reading.rs second.rs size_table.rs sound.rs speaks.rs statement.rs steps.rs sums.rs synonyms.rs threads.rs times.rs tried.rs tubes.rs turned.rs twice.rs two_lines.rs unit_lean.rs unit_signs.rs unit_word.rs unsaid.rs value.rs whole.rs word_behind.rs words.rs works.rs
 4 reader/tests: asides.rs counts.rs limits.rs no_sizes.rs size_table.rs through.rs two_units.rs unit_signs.rs
 
 5 plugin/src/build: axes.rs beside.rs beyond.rs bridges.rs broken.rs by_kind.rs closed.rs cut.rs dashes.rs detail.rs divided.rs enlarged.rs frame.rs heads.rs heaps.rs in_line.rs in_pieces.rs letters.rs meets.rs of_a_size.rs one_width.rs outer.rs ovals.rs page.rs pictures.rs readings.rs sides.rs strokes.rs twice.rs views.rs zigzag.rs
@@ -32,7 +32,7 @@
 7 reader/src/sizes: assign.rs beside.rs finish.rs hole_rows.rs join.rs likelier.rs places.rs rings.rs twin.rs
 7 reader/tests: crowded.rs
 
-8 plugin/importer/src: mixed.rs not_to_scale.rs unit.rs
+8 plugin/importer/src: choice.rs mixed.rs not_to_scale.rs unit.rs
 8 plugin/src/build: not_to_scale.rs rounding.rs sane.rs scale.rs straight.rs sure_scale.rs true_scale.rs which_end.rs which_side.rs
 8 reader/src/sizes: convert.rs dual.rs dual_text.rs kinds.rs main_unit.rs named.rs said.rs scale.rs tries.rs unit.rs unit_scale.rs words_of.rs
 8 reader/tests: said.rs

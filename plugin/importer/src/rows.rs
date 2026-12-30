@@ -20,6 +20,10 @@ pub fn behind(topic: Topic) -> (&'static str, &'static str) {
     const NOTHING: &str = "Nothing was made from it. If it is about the shape, change the part.";
     match topic {
         Topic::General => ("general", "No size has this tolerance."),
+        Topic::Angles => (
+            "general",
+            "It stands alone on the sheet. If it is of one place only, the other angles have none.",
+        ),
         Topic::Tolerances => ("tolerances", "No size has it, and one may need it."),
         Topic::NoNumber => ("no_number", "Look on the drawing which size it is."),
         Topic::Drawn => (
@@ -74,6 +78,7 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         _ => {}
     }
     let row = |[text, why]: &[String; 2]| match aside.topic {
+        Topic::Angles => format!("Check \"{text}\": it was taken for all angles"),
         Topic::General if why.is_empty() => {
             format!("General tolerance for angles \"{text}\": it is not clear")
         }

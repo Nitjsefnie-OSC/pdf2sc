@@ -8,6 +8,7 @@ use super::letters::{tidy, upper};
 use super::pattern::{Pattern, patterns};
 use super::reading::About;
 use super::unit_scale::{is_clear, usual};
+use super::unit_word::What;
 use super::{Doubt, Kind, Sizes, State, Unit};
 use crate::Page;
 
@@ -40,11 +41,13 @@ patterns! {
 
 /// What speaks for one unit.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Side {
+pub(super) struct Side {
     /// Each as the end of a sentence.
-    signs: Vec<String>,
+    pub(super) signs: Vec<String>,
     /// How many kinds of signs that is. A weak sign is none, and a text that is a sign already is not another one.
     kinds: usize,
+    /// What each of the signs is about.
+    pub(super) about: Vec<What>,
 }
 
 /// What speaks for one unit and what for the other.
@@ -53,11 +56,11 @@ pub struct UnitSigns {
     mm: Side,
     inch: Side,
     /// The scale of the title block and the lines fit each other in one unit only.
-    by_title: bool,
+    pub(super) by_title: bool,
     /// The unit in which the numbers are written, and whether that is more than a weak sign.
-    numbers: Option<(Unit, bool)>,
+    pub(super) numbers: Option<(Unit, bool)>,
     /// The same, when it is clear by itself.
-    written: Option<Unit>,
+    pub(super) written: Option<Unit>,
 }
 
 /// All signs together.
@@ -90,7 +93,7 @@ fn shown(all: &[String]) -> String {
     format!("({})", out.join(", "))
 }
 
-fn found(texts: &[String], is: &Pattern) -> Vec<String> {
+pub(super) fn found(texts: &[String], is: &Pattern) -> Vec<String> {
     texts.iter().filter(|t| is.is(t)).cloned().collect()
 }
 
@@ -105,16 +108,17 @@ fn is_new(texts: &[String], used: &[String], numbers: &[String]) -> bool {
 
 impl UnitSigns {
     /// `is_kind`: it counts as a kind of its own.
-    fn add(&mut self, unit: Unit, text: String, is_kind: bool) {
+    fn add(&mut self, unit: Unit, what: What, text: String, is_kind: bool) {
         let side = match unit {
             Unit::Mm => &mut self.mm,
             Unit::Inch => &mut self.inch,
         };
         side.signs.push(text);
+        side.about.push(what);
         side.kinds += usize::from(is_kind);
     }
 
-    fn side(&self, unit: Unit) -> &Side {
+    pub(super) fn side(&self, unit: Unit) -> &Side {
         match unit {
             Unit::Mm => &self.mm,
             Unit::Inch => &self.inch,
@@ -165,13 +169,23 @@ impl UnitSigns {
         let mut out = [Vec::new(), Vec::new()];
         if as_inch || both {
             let text = format!("numbers are written as inches are {}", shown(&inch));
-            self.add(Unit::Inch, text, is_strong || (both && only > 0));
+            self.add(
+                Unit::Inch,
+                What::Numbers,
+                text,
+                is_strong || (both && only > 0),
+            );
             self.numbers = Some((Unit::Inch, is_strong));
             out[1] = inch;
         }
         if as_mm || both {
             let text = format!("numbers are written as mm are {}", shown(&mm));
-            self.add(Unit::Mm, text, are_mm(bare) || (both && bare > 0));
+            self.add(
+                Unit::Mm,
+                What::Numbers,
+                text,
+                are_mm(bare) || (both && bare > 0),
+            );
             self.numbers = Some((Unit::Mm, are_mm(bare)));
             out[0] = mm;
         }
@@ -191,16 +205,21 @@ impl UnitSigns {
             n => format!("{n} sizes have {name} behind their number"),
         };
         let mut is_kind = marks > 0 || is_general || is_new(limits, &[], numbers);
-        for (is_there, text) in [
+        for (is_there, what, text) in [
             (
                 !limits.is_empty(),
+                What::Limits,
                 format!("tolerances of {name} {}", shown(limits)),
             ),
-            (marks > 0, at_sizes),
-            (is_general, format!("the general tolerance is in {name}")),
+            (marks > 0, What::Marks, at_sizes),
+            (
+                is_general,
+                What::Limits,
+                format!("the general tolerance is in {name}"),
+            ),
         ] {
             if is_there {
-                self.add(unit, text, std::mem::take(&mut is_kind));
+                self.add(unit, what, text, std::mem::take(&mut is_kind));
             }
         }
     }
@@ -214,7 +233,7 @@ impl UnitSigns {
                 "the scale {said} fits the lengths of the lines only in {}",
                 word(unit)
             );
-            self.add(unit, text, true);
+            self.add(unit, What::Lines, text, true);
             return;
         }
         // A sheet that was printed smaller has a scale that says nothing. The title block shows it, when it names one.
@@ -232,7 +251,7 @@ impl UnitSigns {
             "the lines are drawn at a usual scale only in {} ({at})",
             word(unit)
         );
-        self.add(unit, text, true);
+        self.add(unit, What::Lines, text, true);
     }
 }
 
@@ -263,7 +282,8 @@ impl Page {
             out.limits(unit, sizes, &limits, &numbers);
             if !all.is_empty() {
                 let is_kind = is_new(&all, &limits, &numbers);
-                out.add(unit, format!("{what} {}", shown(&all)), is_kind);
+                let text = format!("{what} {}", shown(&all));
+                out.add(unit, What::Bought, text, is_kind);
             }
         }
         // The paper of a picture has no known size, so its lines have no scale that could be a usual one.
@@ -286,7 +306,7 @@ mod tests {
     use super::{
         INCH_DRILL, INCH_IN_NOTE, INCH_LIMIT, INCH_THREAD, MM_IN_NOTE, MM_LIMIT, MM_THREAD,
     };
-    use super::{Says, Unit, UnitSigns, is_new};
+    use super::{Says, Unit, UnitSigns, What::Numbers, is_new};
 
     fn are(p: &Pattern, yes: &[&str], no: &[&str]) {
         for t in yes {
@@ -339,9 +359,9 @@ mod tests {
     fn one_sign_is_too_few_and_two_sides_are_none() {
         let signs = |mm: usize, inch: usize, weak: usize| {
             let mut out = UnitSigns::default();
-            (0..mm).for_each(|_| out.add(Unit::Mm, "x".into(), true));
-            (0..inch).for_each(|_| out.add(Unit::Inch, "x".into(), true));
-            (0..weak).for_each(|_| out.add(Unit::Inch, "x".into(), false));
+            (0..mm).for_each(|_| out.add(Unit::Mm, Numbers, "x".into(), true));
+            (0..inch).for_each(|_| out.add(Unit::Inch, Numbers, "x".into(), true));
+            (0..weak).for_each(|_| out.add(Unit::Inch, Numbers, "x".into(), false));
             out
         };
         assert_eq!(signs(0, 0, 0).says(), Says::TooFew);

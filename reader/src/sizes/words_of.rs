@@ -9,7 +9,7 @@ use super::letters::{tidy, upper};
 use super::main_unit::other;
 use super::pattern::patterns;
 use super::run::{Run, over};
-use super::unit::units_of;
+use super::unit::{says_both, units_of};
 use super::unit_signs::{INCH_LIMIT, MM_LIMIT};
 use std::collections::HashSet;
 
@@ -45,7 +45,7 @@ pub fn words_of(runs: &[Run], others: &[Option<Why>], ids: impl Iterator<Item = 
     let mut out = Words::default();
     for i in ids {
         let text = upper(&tidy(&runs[i].text));
-        if text.starts_with('[') {
+        if text.starts_with('[') || says_both(&text) {
             continue;
         }
         let helps = ONLY_HELPS.find(&text).or_else(|| INSIDE.find(&text));

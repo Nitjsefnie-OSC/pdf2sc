@@ -26,6 +26,11 @@ fn unclear(doubts: &mut Vec<Doubt>, text: &str, corners: &[Point; 4], signs: &[D
     }
 }
 
+/// 2. was 2.2, and its last digit is lost.
+fn open_end(text: &str) -> Option<char> {
+    text.chars().last().filter(|c| ".,".contains(*c))
+}
+
 /// The space of 2 1/2 is often lost, and no shop drawing writes 21/2 for a length.
 fn is_lost_space(text: &str) -> bool {
     let digits = |s: &str| -> String { s.chars().take_while(char::is_ascii_digit).collect() };
@@ -53,6 +58,10 @@ pub fn is_aside(page: &Page, size: &mut Size) -> bool {
         return false;
     };
     unclear(&mut size.doubts, &size.text, &size.corners, signs);
+    // A note may end with a point, a size may not.
+    if let Some(point) = open_end(&size.text) {
+        size.doubts.push(Doubt::Sign(point, None));
+    }
     is_loose(size.points.len(), &size.text)
 }
 
@@ -104,6 +113,13 @@ impl Scale {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_that_ends_with_a_point_has_lost_a_digit() {
+        assert_eq!(open_end("Ø2."), Some('.'));
+        assert_eq!(open_end("2,"), Some(','));
+        assert_eq!(open_end("2.2"), None);
+    }
 
     #[test]
     fn a_fraction_of_more_than_one_has_lost_its_space() {

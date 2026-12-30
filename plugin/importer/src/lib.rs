@@ -22,6 +22,8 @@ mod both_tests;
 #[cfg(test)]
 mod by_shape_tests;
 #[cfg(test)]
+mod check_tests;
+#[cfg(test)]
 mod choice_tests;
 #[cfg(test)]
 mod color_tests;
@@ -56,6 +58,9 @@ mod measured;
 #[cfg(test)]
 mod measured_tests;
 mod meet;
+mod mixed;
+#[cfg(test)]
+mod mixed_tests;
 mod model;
 #[cfg(test)]
 mod mouth_tests;
@@ -67,20 +72,31 @@ mod not_to_scale_tests;
 mod nothing;
 #[cfg(test)]
 mod odd_tests;
+mod one_pen;
+#[cfg(test)]
+mod one_pen_tests;
 mod one_plate;
 #[cfg(test)]
 mod one_plate_tests;
 mod one_size;
 mod opened;
+#[cfg(test)]
+mod over_round_tests;
 mod part;
 mod path;
 #[cfg(test)]
 mod pictured_tests;
+#[cfg(test)]
+mod plain_report_tests;
+#[cfg(test)]
+mod plain_tests;
 mod points;
 mod report;
 mod rows;
 #[cfg(test)]
 mod said_tests;
+#[cfg(test)]
+mod same_part_tests;
 #[cfg(test)]
 mod sane;
 pub mod saved;
@@ -96,11 +112,18 @@ mod shot;
 mod side_holes_tests;
 mod sizes;
 mod solid;
+mod some_views;
+#[cfg(test)]
+mod some_views_tests;
+mod stands;
+#[cfg(test)]
+mod stands_tests;
 mod surfaces;
 #[cfg(test)]
 mod tests;
 mod texts;
 mod thick;
+mod thick_note;
 mod thoughts;
 mod tried;
 #[cfg(test)]
@@ -117,7 +140,7 @@ mod work_tests;
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
-use opened::{Seen, seen};
+use opened::{Seen, by_one_pen, seen};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::sizes::{Aside, Unit};
@@ -186,18 +209,19 @@ fn built(
     host: &mut dyn Host,
 ) -> Result<More, Why> {
     let built = &tried.built;
-    let made = written(&built.features, &built.params.names, &built.body, FIRST);
+    let body = tried.guesses.body(built);
+    let made = written(&built.features, &built.params.names, &body, FIRST);
     let params = [built.params.all.as_slice(), &made.params].concat();
     let more = More {
         params,
         unit: tried.unit.clone(),
         features: made.features,
-        body: Some(built.body.clone()),
-        from: Some(built.solid.ends[0][0]),
+        body: Some(body.clone()),
+        from: Some(built.ends()[0][0]),
         title: tried.guesses.title(built, name),
         ..More::default()
     };
-    compare(host, &whole(&more), &built.body, &built.solid).map_err(|why| Why {
+    compare(host, &whole(&more), &body, (&built.solid, built.stood)).map_err(|why| Why {
         more: format!("What it made was not kept: {why}."),
         ..Why::new("SolidCraft makes something else from its sizes")
     })?;
@@ -235,15 +259,41 @@ pub fn open(
 ) -> Result<Opened, Refusal> {
     let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
+    let (seen, drawing) = seen(bytes, name)?;
+    let (first, is_part) = one_way(seen, &sha256, 0, name, want, host)?;
+    // No part from a PDF: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part
+    // is marked. A picture is read one way only. When the second look fails, the report of the first one stands.
+    let Some(drawing) = drawing.filter(|_| !is_part && one_pen::may(&want)) else {
+        return Ok(first);
+    };
+    let Ok(Some((again, taken))) = by_one_pen(&drawing) else {
+        return Ok(first);
+    };
+    match one_way(again, &sha256, taken, name, want, host) {
+        Ok((second, true)) => Ok(second),
+        _ => Ok(first),
+    }
+}
+
+/// One way through the page. `taken`: how many lines of one pen were told apart before, on the second way.
+/// The flag says if there is a part.
+fn one_way(
+    seen: Seen,
+    sha256: &str,
+    taken: usize,
+    name: &str,
+    want: Want,
+    host: &mut dyn Host,
+) -> Result<(Opened, bool), Refusal> {
     let Seen {
         mut page,
         painted,
         pages,
         kind,
-    } = seen(bytes, name)?;
+    } = seen;
     let source = Source {
         name,
-        sha256: &sha256,
+        sha256,
         pages,
         kind,
     };
@@ -268,6 +318,12 @@ pub fn open(
         (Ok(sizes), Ok(choice)) => read(&page, sizes, &source, choice.as_ref(), want.answers.doubt),
         (Err(why), _) | (_, Err(why)) => Err(why.clone()),
     };
+    let read = read.map(|mut read| {
+        if taken > 0 {
+            one_pen::mark(&mut read, taken);
+        }
+        read
+    });
     // This reason goes before all others: in the right unit there would be no part either. The sizes alone can still be seen.
     let stop = want.answers.doubt == Doubt::Stop;
     let several = sizes.as_ref().ok();
@@ -335,8 +391,9 @@ pub fn open(
     }
     let picture =
         painted.and_then(|p| mark::marked(&p, more.body.is_some()).or_else(|| p.packed()));
-    Ok(Opened {
+    let opened = Opened {
         design: whole(&more, picture.as_ref()),
         report: report.json(),
-    })
+    };
+    Ok((opened, more.body.is_some()))
 }

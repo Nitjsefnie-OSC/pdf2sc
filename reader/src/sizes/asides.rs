@@ -42,6 +42,8 @@ pub enum Topic {
     Notes,
     /// Tolerance frames, surface signs, tables and numbers in a circle or a hexagon.
     Marks,
+    /// A finish, a hardness, a coat, a torque, a weight, each with what it is.
+    Works,
     /// Texts of the title block that are in none of its fields.
     TitleBlock,
     Pictures,
@@ -186,7 +188,7 @@ fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
     text.contains(|c: char| c.is_ascii_digit()) || text.split_whitespace().count() > 2
 }
 
-fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
+fn left(sizes: &Sizes) -> [Option<Aside>; 5] {
     let of = |is: &dyn Fn(&Left) -> bool| -> Vec<&Left> {
         let free = |l: &&Left| is(l) && !l.used && !is_idle(&l.text, l.why == Why::Title);
         sizes.left.iter().filter(free).collect()
@@ -209,6 +211,7 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
         }
         _ => false,
     });
+    let works = once(&of(&|l| matches!(l.why, Why::Work(_))));
     let block = of(&|l| l.why == Why::Title && is_loose_in_title(sizes, &l.text));
     let one = |topic, all: Vec<&Left>, why, before: &str| {
         let each = once(&all);
@@ -237,6 +240,17 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
             true,
             "They stand on the drawing, and are not read",
         ),
+        named(
+            &works
+                .iter()
+                .map(|[text, what]| format!("{what} {text}"))
+                .collect::<Vec<_>>(),
+        )
+        .map(|all| Aside {
+            topic: Topic::Works,
+            text: format!("They say how the part is made, and are no sizes: {all}."),
+            each: works,
+        }),
         one(
             Topic::TitleBlock,
             block,
@@ -334,7 +348,7 @@ fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 7] {
 
 /// The most important ones first.
 pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
-    let [tolerances, notes, marks, block] = left(sizes);
+    let [tolerances, notes, marks, works, block] = left(sizes);
     let [
         drawn,
         unseen,
@@ -375,6 +389,7 @@ pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
         scales,
         notes,
         marks,
+        works,
         block,
         pictures,
         pictorial,

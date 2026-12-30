@@ -1,19 +1,24 @@
 //! Straight lines and circles from the thinned lines of a picture, each with how heavy it is drawn. Pieces in one line that are as
 //! heavy are put together, and so are round pieces of one circle.
-//! Provenance: port of `joined` and `rounded` in `web/page/scan-lines.js`, of this repository; how heavy a line is, is original code.
+//! Provenance: port of `joined` in `web/page/scan-lines.js`, of this repository; how heavy a line is, is original code.
 
 use super::closed::closed;
 use super::crowd::{framed, longest};
 use super::fit::{Circle, Sums, minus};
 use super::grey::{Grey, Ink};
-use super::joined::{absorbed, joined};
+use super::heavy::by_weight;
+use super::joined::{absorbed, flattened, joined};
 use super::split::split;
+use super::square::squared;
 use super::thin::Chain;
+use super::through::through;
 use crate::shapes::{Point, distance};
 use std::f64::consts::TAU;
 
 /// Two weights are of one kind of line when they differ by less than this.
 pub const ALIKE: f64 = 1.45;
+/// What is not so dark, as a part of the paper, is a gap.
+const FAINT: f64 = 0.12;
 /// More pieces of lines than this are not put together: it would take minutes.
 const MOST: usize = 6000;
 
@@ -132,6 +137,15 @@ impl Sight<'_> {
         0.9 + 0.03 * self.cap
     }
 
+    /// Is the picture dark all the way between two places? Where a line lies over another one, or its ink is lost beside a darker one, it is.
+    pub fn is_dark(&self, [a, b]: [Point; 2]) -> bool {
+        let n = distance(a, b).ceil().max(1.0);
+        (0..=n as usize).all(|k| {
+            let [x, y] = [0, 1].map(|i| a[i] + (b[i] - a[i]) * k as f64 / n);
+            self.paper - self.pic.between(x, y) > FAINT * self.paper
+        })
+    }
+
     pub fn weigh_line(&self, a: Point, b: Point) -> Option<f64> {
         let long = distance(a, b);
         let way = minus(b, a).map(|v| v / long.max(1e-9));
@@ -144,7 +158,24 @@ impl Sight<'_> {
         weigh(self.pic, self.paper, 0.6 * self.cap, &on)
     }
 
-    fn weigh_bow(&self, c: &Circle, points: &[Point]) -> Option<f64> {
+    /// The weight at each pixel from one place to another.
+    pub fn weights(&self, a: Point, b: Point) -> Vec<f64> {
+        let long = distance(a, b).max(1e-9);
+        let way = minus(b, a).map(|v| v / long);
+        let at = |i: usize| [0, 1].map(|k| a[k] + way[k] * i as f64);
+        let one = |i| {
+            across(
+                self.pic,
+                self.paper,
+                at(i),
+                [-way[1], way[0]],
+                0.6 * self.cap,
+            )
+        };
+        (0..=long as usize).map(one).collect()
+    }
+
+    pub fn weigh_bow(&self, c: &Circle, points: &[Point]) -> Option<f64> {
         let on = points.iter().map(|p| {
             let out = minus(*p, c.centre);
             let long = out[0].hypot(out[1]).max(1e-9);
@@ -156,21 +187,23 @@ impl Sight<'_> {
     }
 
     /// All lines and circles. Of far too many pieces only the longest are taken, and `left` says how many are not.
-    pub fn lines_of(&self, chains: &[Chain]) -> Found {
+    pub fn lines_of(&self, chains: Vec<Chain>) -> Found {
         let cap = self.cap;
+        let near = 0.42 + 0.008 * cap;
+        let chains = through(chains, self, near);
         let least = (0.45 * cap) as usize;
         let (mut straight, mut round) = (Vec::new(), Vec::new());
-        for c in chains {
+        for c in &chains {
             // A short run with a free end grows out of the corner of a thick line or of an arrow: it is no line of its own.
             let one_free = c.open[0] != c.open[1];
             if one_free && (c.points.len() as f64) < 0.28 * cap {
                 continue;
             }
-            for part in split(&c.points, 0.42 + 0.008 * cap, least) {
+            for part in split(&c.points, near, least) {
                 let points = &c.points[part.from..part.to];
                 match part.round {
                     Some(circle) => round.push((circle, points.to_vec())),
-                    None => straight.push(points),
+                    None => straight.extend(by_weight(points, self)),
                 }
             }
         }
@@ -206,13 +239,15 @@ impl Sight<'_> {
         // A piece can come before what it touches has grown up to it, so it is done until nothing changes.
         for _ in 0..5 {
             let before = strokes.len();
-            strokes = joined(strokes, slip, 0.24 * cap);
+            strokes = joined(strokes, slip, 0.24 * cap, self);
             if strokes.len() == before {
                 break;
             }
         }
+        flattened(&mut strokes, &mut bows, slip, self);
         absorbed(&mut strokes, &mut bows, slip);
         closed(&mut strokes, &mut bows, self.ink, slip);
+        squared(&mut strokes, &mut bows, self);
         strokes.retain(|s| s.long() > 0.2 * cap);
         for s in &mut strokes {
             s.weight = self.weigh_line(s.a, s.b).or(s.weight);
@@ -223,81 +258,5 @@ impl Sight<'_> {
             left,
             margin: margin.is_some(),
         }
-    }
-
-    /// Round pieces with the same middle and radius become one circle or arc.
-    fn rounded(&self, mut round: Vec<(Circle, Vec<Point>)>) -> Vec<Bow> {
-        let cap = self.cap;
-        round.sort_by_key(|r| std::cmp::Reverse(r.1.len()));
-        let mut groups: Vec<(Circle, Vec<Point>, Option<f64>)> = Vec::new();
-        for (circle, points) in round {
-            let weight = self.weigh_bow(&circle, &points);
-            // A short arc alone says little about its circle; both together have to lie on one.
-            let mut best: Option<(f64, usize, Circle)> = None;
-            for (k, (g, its, w)) in groups.iter().enumerate() {
-                if !alike(*w, weight) || g.worst(&points) > 2.0 + 0.1 * g.radius {
-                    continue;
-                }
-                let both = [its.as_slice(), &points].concat();
-                let Some(c) = Circle::through(&both) else {
-                    continue;
-                };
-                let off = c.worst(&both);
-                let may = 1.2 + (0.004 * c.radius).min(0.05 * cap) + 0.02 * cap;
-                if off < may && best.is_none_or(|b| off < b.0) {
-                    best = Some((off, k, c));
-                }
-            }
-            match best {
-                Some((_, k, c)) => {
-                    groups[k].0 = c;
-                    groups[k].1.extend(points);
-                }
-                None => groups.push((circle, points, weight)),
-            }
-        }
-        let bows = groups.into_iter();
-        bows.filter_map(|(c, points, _)| self.bow(c, points))
-            .collect()
-    }
-
-    fn bow(&self, circle: Circle, points: Vec<Point>) -> Option<Bow> {
-        let weight = self.weigh_bow(&circle, &points);
-        let n = (TAU * circle.radius).round().max(24.0);
-        let hits = (0..n as usize).filter(|i| {
-            let p = circle.at(TAU * *i as f64 / n);
-            self.ink.near(p[0], p[1])
-        });
-        let share = hits.count() as f64 / n;
-        let many = points.len() as f64;
-        if share > 0.9 && many > 0.45 * n {
-            return Some(Bow {
-                circle,
-                from: 0.0,
-                sweep: TAU,
-                weight,
-            });
-        }
-        // The part of the circle that its own points cover, without its largest gap.
-        let mut at: Vec<f64> = points.iter().map(|p| circle.angle(*p)).collect();
-        at.sort_by(f64::total_cmp);
-        let (first, last) = (*at.first()?, *at.last()?);
-        let (mut gap, mut from) = (first + TAU - last, first);
-        for pair in at.windows(2) {
-            if pair[1] - pair[0] > gap {
-                (gap, from) = (pair[1] - pair[0], pair[1]);
-            }
-        }
-        let sweep = TAU - gap;
-        let long = sweep * circle.radius;
-        if long < 0.4 * self.cap || many < 0.3 * long {
-            return None;
-        }
-        Some(Bow {
-            circle,
-            from,
-            sweep,
-            weight,
-        })
     }
 }

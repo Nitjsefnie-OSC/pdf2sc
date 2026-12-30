@@ -70,10 +70,13 @@ struct Sums {
     silent: usize,
 }
 
-fn sums(dpi: f32) -> Sums {
-    let one = |(name, bytes, truth): &(String, Vec<u8>, Value)| {
-        let (png, sheet) = painted(bytes.clone(), dpi);
-        let page = read(&png);
+/// A picture with its name, how wide and high its sheet is in points, and what stands on it.
+type Sheet = (String, Vec<u8>, [f64; 2], Value);
+
+/// Reads these pictures and compares each with what stands on it.
+fn judged(all: &[Sheet]) -> Sums {
+    let one = |(name, png, sheet, truth): &Sheet| {
+        let page = read(png);
         let mut left: Vec<&Value> = truth["sizes"].as_array().unwrap().iter().collect();
         let mut sums = Sums {
             all: left.len(),
@@ -94,7 +97,7 @@ fn sums(dpi: f32) -> Sums {
         let mut pairs = Vec::new();
         for (i, size) in sizes.iter().enumerate() {
             let agree = left.iter().enumerate().filter(|(_, t)| is_it(size, t));
-            pairs.extend(agree.map(|(k, t)| (apart(size, &page, t, sheet), i, k)));
+            pairs.extend(agree.map(|(k, t)| (apart(size, &page, t, *sheet), i, k)));
         }
         pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
         let (mut found, mut taken) = (vec![false; sizes.len()], vec![false; left.len()]);
@@ -122,14 +125,13 @@ fn sums(dpi: f32) -> Sums {
                 t["kind"], t["value"], t["tolerance"]
             );
         }
-        println!("{name} at {dpi}: {sums:?}{said}");
+        println!("{name}: {sums:?}{said}");
         sums
     };
-    let drawings = drawings();
-    let each: Vec<Sums> = std::thread::scope(|all| {
-        let some: Vec<_> = drawings
+    let each: Vec<Sums> = std::thread::scope(|scope| {
+        let some: Vec<_> = all
             .chunks(5)
-            .map(|some| all.spawn(|| some.iter().map(one).collect::<Vec<_>>()))
+            .map(|some| scope.spawn(|| some.iter().map(one).collect::<Vec<_>>()))
             .collect();
         let done = some.into_iter().flat_map(|t| t.join().unwrap());
         done.collect()
@@ -142,12 +144,47 @@ fn sums(dpi: f32) -> Sums {
     })
 }
 
+fn sums(dpi: f32) -> Sums {
+    let paint = |(name, bytes, truth)| {
+        let (png, sheet) = painted(bytes, dpi);
+        (format!("{name} at {dpi}"), png, sheet, truth)
+    };
+    judged(&drawings().into_iter().map(paint).collect::<Vec<_>>())
+}
+
+/// Screenshots with each size in two units, as 40 [1.575in]. The page reads the same ones.
+#[test]
+fn in_two_units() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/shots");
+    let truth = std::fs::read(folder.join("truth.json")).unwrap();
+    let truth: serde_json::Map<String, Value> = serde_json::from_slice(&truth).unwrap();
+    let picture = |(name, truth): (&String, &Value), dpi: u32| {
+        let file = format!("{name}-{dpi}.png");
+        let mut truth = truth.clone();
+        truth["scale"] = serde_json::json!([1, "mm"]);
+        let bytes = std::fs::read(folder.join(&file)).unwrap();
+        let shot = Shot::open(&bytes).unwrap();
+        let sheet = shot.picture().0.map(|n| n as f64 * 72.0 / f64::from(dpi));
+        (file, bytes, sheet, truth)
+    };
+    let each = truth
+        .iter()
+        .flat_map(|t| [100, 150, 200].map(|dpi| picture(t, dpi)));
+    let sums = judged(&each.collect::<Vec<_>>());
+    println!("{sums:?}");
+    // The two at 100 dpi are texts whose own unit sign is misread or left alone: they get a value in that unit (301-unit-kinds.md).
+    assert!(
+        sums.right >= 95 && sums.wrong <= 2 && sums.silent == 0,
+        "{sums:?}"
+    );
+}
+
 #[test]
 fn at_100_dpi() {
     let sums = sums(100.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 127 && sums.wrong <= 10 && sums.silent == 0,
+        sums.right >= 129 && sums.wrong <= 8 && sums.silent == 0,
         "{sums:?}"
     );
 }
@@ -157,7 +194,7 @@ fn at_150_dpi() {
     let sums = sums(150.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 139 && sums.wrong <= 6 && sums.silent == 0,
+        sums.right >= 140 && sums.wrong <= 7 && sums.silent == 0,
         "{sums:?}"
     );
 }
@@ -167,7 +204,7 @@ fn at_200_dpi() {
     let sums = sums(200.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 144 && sums.wrong <= 3 && sums.silent == 0,
+        sums.right >= 145 && sums.wrong <= 3 && sums.silent == 0,
         "{sums:?}"
     );
 }

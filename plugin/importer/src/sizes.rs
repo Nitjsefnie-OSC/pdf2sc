@@ -11,7 +11,7 @@ use crate::nothing;
 use crate::one_size::{is_doubtful, kind_of, words};
 use crate::part::Why;
 use crate::several;
-use crate::sheet::{far, general, known, lines, title};
+use crate::sheet::{assumed, far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
 use pdf2sc_plugin::build::in_line::set_in_line;
 use pdf2sc_plugin::build::not_to_scale::{only_it, without_it};
@@ -21,7 +21,7 @@ use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_plugin::unusable::Unusable;
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
-use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, State, Unit};
+use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, Unit};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -59,7 +59,8 @@ impl Read {
         let doubt = doubt.map(|q| q.whole.as_str());
         // A sheet with both units does not name the one that was taken.
         let by_drawing = self.file.drawing.unit_from == Some(UnitFrom::Drawing);
-        let both = self.unit.as_ref().filter(|_| by_drawing);
+        let is_open = by_drawing && !self.guesses.unit_is_said;
+        let both = self.unit.as_ref().filter(|_| is_open);
         Named::new(&self.file, doubt.or(both.map(|b| b[1].as_str())))
     }
 }
@@ -169,6 +170,13 @@ impl List {
         if !placed && size.kind == Kind::Length {
             return self.unusable(size, "its line was not found");
         }
+        // Its line or its fraction alone says the unit: the number of the file is right only with that unit behind the text.
+        let taken_in = size.doubts.iter().find_map(|d| match d {
+            Doubt::TakenIn(unit) => Some(format!("{read} {}", unit.sign())),
+            Doubt::Fraction => Some(format!("{read} {}", Unit::Inch.sign())),
+            _ => None,
+        });
+        let read = taken_in.unwrap_or(read);
         let mut doubts: Vec<Question> = size.doubts.iter().map(Question::from).collect();
         if size.value.is_none() {
             let whole = format!("{read} was taken because it fits its line.");
@@ -264,24 +272,13 @@ pub fn read_in(
 ) -> Result<Read, Why> {
     let mut about = holes::about(sizes)?;
     let scale = &sizes.scale;
-    // When it fits the lines in the other unit, the unit is what is wrong, and that is said.
-    let plain = choice.map_or(scale, |c| &c.plain.scale);
-    if [scale, plain].iter().all(|s| s.state == State::Differ) {
-        let said = scale.said.as_deref().unwrap_or_default();
-        about.push([
-            format!("The scale {said} does not fit the lines: the sizes were used"),
-            "The scale in the title block is another one than that of the lines.".into(),
-        ]);
-    }
-    if let Some(which) = page.projection().filter(|_| page.projection_is_drawn()) {
-        about.push([
-            format!("Assumed: {which}-angle projection, from the symbol on the sheet"),
-            "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
-        ]);
-    }
+    about.extend(assumed(page, sizes, choice));
     let mut guesses = Guesses {
         // A picture of which pieces were left out can lack a size, whatever its sizes say.
-        of_the_sheet: !about.is_empty() || taken.told.is_some() || page.lines_left > 0,
+        of_the_sheet: !about.is_empty()
+            || (taken.told.is_some() && !taken.is_said)
+            || page.lines_left > 0,
+        unit_is_said: taken.is_said,
         several: several::guess(sizes),
         unit: taken.is_guess.then(|| unit::word(taken.unit)),
         ..Guesses::default()
@@ -370,7 +367,10 @@ pub fn read_in(
     }
     (file.unusable, file.counted) = (list.unusable, list.counted);
     file.not_to_scale = list.not_to_scale;
-    about.extend(as_drawn(&mut file));
+    // Putting a detail back or a broken view together is read from the lines, and still counts as a guess: the name says CHECK (#312).
+    let drawn = as_drawn(&mut file);
+    guesses.of_the_sheet |= !drawn.is_empty();
+    about.extend(drawn);
     let moved = set_in_line(&mut file);
     if !moved.is_empty() {
         about.push(out_of_line(&moved));

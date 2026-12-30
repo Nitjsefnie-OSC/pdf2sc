@@ -3,7 +3,7 @@
 
 use super::fit::{cross, dot, minus};
 use super::lines::{ALIKE, Found, Stroke};
-use super::tidy::off;
+use super::tidy::{level, off};
 use crate::shapes::{Point, distance};
 
 /// The weights of thin and of heavy lines, and where one ends and the other begins.
@@ -171,8 +171,22 @@ pub fn drawn(strokes: &[Stroke], pens: &Pens, cap: f64) -> Vec<Drawn> {
         let b = ends
             .iter()
             .max_by(|p, q| distance(**p, a).total_cmp(&distance(**q, a)));
+        let mut ends = [a, *b.unwrap_or(&s.b)];
+        // Where most of the dashes are level the line is: a short one can lie a pixel beside the others or aslant.
+        let sum = |all: &[usize], v: &dyn Fn(&Stroke) -> f64| -> f64 {
+            all.iter().map(|k| v(&strokes[*k])).sum()
+        };
+        for along in 0..2 {
+            let mut flat = row.clone();
+            flat.retain(|k| level(&strokes[*k]) == Some(along));
+            let long = sum(&flat, &|s| s.long());
+            if long > 0.7 * longs.iter().sum::<f64>() {
+                let mean = sum(&flat, &|s| s.a[1 - along] * s.long()) / long;
+                ends.iter_mut().for_each(|p| p[1 - along] = mean);
+            }
+        }
         out.push(Drawn {
-            ends: [a, *b.unwrap_or(&s.b)],
+            ends,
             width: pens.width(s.weight),
             dash: kind(&longs),
         });

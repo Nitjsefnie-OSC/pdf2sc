@@ -41,14 +41,15 @@ fn judged(sizes: &[Size], truth: &[(Kind, f64)]) -> (usize, usize) {
 #[test]
 fn slim_soft_arrow_heads_are_found_and_said() {
     let page = read(&file("made-pictures/bracket-slim-heads-3.png"));
-    assert!(page.faint_heads.len() >= 6, "{}", page.faint_heads.len());
+    // The heads that touch a line and are only blurred at their tip are found in the ink (scan/blunt.rs) and are not among these.
+    assert!(page.faint_heads.len() >= 4, "{}", page.faint_heads.len());
     let sizes = page.sizes_in(Some(Unit::Mm)).unwrap().sizes;
     let lengths = [60.0, 45.0, 8.0, 8.0, 14.0, 40.0, 30.0, 44.0, 12.0, 16.0];
     let mut truth: Vec<(Kind, f64)> = lengths.map(|v| (Kind::Length, v)).to_vec();
     truth.extend([(Kind::Diameter, 11.0), (Kind::Diameter, 7.0)]);
     let (right, wrong) = judged(&sizes, &truth);
-    // Without the heads that only the grey shows: 6 of the 12.
-    assert!(right >= 11 && wrong == 0, "{right} right, {wrong} wrong");
+    // Without the heads that only the grey shows: 9 of the 12.
+    assert!(right >= 12 && wrong == 0, "{right} right, {wrong} wrong");
     let said = |s: &&Size| s.doubts.contains(&Doubt::FaintHead);
     assert!(sizes.iter().filter(said).count() >= 4);
     // The sizes that the ink alone gives say nothing of it.

@@ -87,6 +87,8 @@ fn beside(words: &str, kind: Kind) -> Beside {
             "TYP" | "TYPICAL" if round => out.typical = true,
             "COUNTERBORE" | "CBORE" | "C'BORE" | "C-BORE" if round => out.wider = true,
             "ALL" | "HOLE" | "HOLES" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
+            // How a round hole is made, or that it is one, says nothing about its shape (#301).
+            "DRILL" | "DRILLED" | "REAM" | "REAMED" | "BORE" | "BORED" | "HOLE" if round => {}
             // What the role of the size says already.
             "BSC" | "BASIC" => {}
             // A fit says how far the hole may be off, and changes nothing about its shape.
@@ -273,9 +275,6 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
                         return refuse("a depth that is no plain number");
                     }
                     (_, None) => return refuse("a depth that belongs to no hole"),
-                    (_, Some(said)) if said.other_unit => {
-                        return refuse("a depth in another unit than the drawing");
-                    }
                     (_, Some(_)) if d.count > 1.0 && hole.is_some_and(|h| h.1 != d.count) => {
                         let (i, n) = hole.unwrap_or_default();
                         let about = format!("{name} {} times, {{{i}}} {n} times", d.count);
@@ -357,4 +356,19 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
     }
     super::bolt_circle::by_words(&mut out.used);
     Ok(out)
+}
+
+/// Where the sizes and the notes about threads are marked, before it is asked whether they can be used.
+pub fn marks(file: &File, turn: &Turn) -> Vec<Given> {
+    let says = |d: &Dimension| {
+        d.kind != Kind::Note
+            || d.about == Some(About::Thread)
+            || super::chamfer_note::note(d).is_some()
+    };
+    let all = file.dimensions.iter().enumerate();
+    let one = |(size, d): (usize, &Dimension)| Given {
+        points: d.points.iter().map(|p| turn.at(*p)).collect(),
+        ..Given::new(size, d.kind)
+    };
+    all.filter(|(_, d)| says(d)).map(one).collect()
 }

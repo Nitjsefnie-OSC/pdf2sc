@@ -142,7 +142,7 @@ reader/src/page.rs reader/src/own_letters.rs 1
 reader/src/sizes/apart.rs reader/src/sizes/pattern.rs 3
 reader/src/sizes/areas.rs reader/src/sizes/pattern.rs 2
 reader/src/sizes/areas.rs reader/src/sizes/said.rs 2
-reader/src/sizes/asides.rs reader/src/sizes/said.rs 2
+reader/src/sizes/asides.rs reader/src/sizes/said.rs 1
 reader/src/sizes/assembly.rs reader/src/sizes/pairs.rs 1
 reader/src/sizes/assembly.rs reader/src/sizes/pattern.rs 3
 reader/src/sizes/bare.rs reader/src/sizes/assign.rs 2
@@ -206,7 +206,7 @@ reader/src/sizes/times.rs reader/src/sizes/scale.rs 1
 reader/src/sizes/times.rs reader/src/sizes/stepped.rs 1
 reader/src/sizes/times.rs reader/src/sizes/strip.rs 3
 reader/src/sizes/title.rs reader/src/sizes/pattern.rs 6
-reader/src/sizes/title.rs reader/src/sizes/said.rs 2
+reader/src/sizes/title.rs reader/src/sizes/said.rs 1
 reader/src/sizes/title.rs reader/src/sizes/speaks.rs 1
 reader/src/sizes/title.rs reader/src/sizes/statement.rs 1
 reader/src/sizes/twin.rs reader/src/sizes/scale.rs 1

@@ -6,7 +6,7 @@ use crate::sizes::{Read, Source, read};
 use crate::tried::{AT_FIRST, Answers, tried};
 use crate::unit::Choice;
 use pdf2sc_reader::scan::Doubtful;
-use pdf2sc_reader::sizes::{Doubt, Says, Sizes, Unit};
+use pdf2sc_reader::sizes::{Doubt, Says, Sizes, Topic, Unit};
 use pdf2sc_reader::{Drawing, Page};
 
 /// As a picture shows it, and nothing on it was unclear.
@@ -135,4 +135,20 @@ fn lose(page: &mut Page, text: &str) {
     };
     page.lines.retain(|(l, _)| !l.iter().all(on));
     page.fills.retain(|f| !f.iter().all(on));
+}
+
+/// A picture of which pieces of lines were left out can lack a size that no other size knows of: the name of the part begins with
+/// "CHECK: " for that alone, and the report has a row that says what to do.
+#[test]
+fn a_crowded_picture_marks_the_part_and_says_so() {
+    let mut page = page("drawings/15-shop-sheet");
+    assert!(!as_read(&page, Unit::Inch).guesses.of_the_sheet);
+    page.lines_left = 500;
+    assert!(as_read(&page, Unit::Inch).guesses.of_the_sheet);
+    let said = page.asides(&sizes(&page, Unit::Inch));
+    let crowded = said.iter().find(|a| a.topic == Topic::Crowded);
+    let rows = crate::rows::of_topic(crowded.expect("it is said"));
+    let row = "Sizes may be missing: 500 small pieces of the picture were left out. Compare with the drawing";
+    assert_eq!(rows, [row]);
+    assert_eq!(crate::rows::behind(Topic::Crowded).0, "crowded");
 }

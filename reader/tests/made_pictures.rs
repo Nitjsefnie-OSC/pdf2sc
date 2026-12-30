@@ -4,7 +4,7 @@
 
 use pdf2sc_reader::Page;
 use pdf2sc_reader::scan::Shot;
-use pdf2sc_reader::sizes::{Doubt, Kind, Size, Unit};
+use pdf2sc_reader::sizes::{Doubt, Kind, Size, Topic, Unit};
 use std::path::Path;
 
 fn file(name: &str) -> Vec<u8> {
@@ -101,6 +101,69 @@ fn crowded() -> Vec<u8> {
     png(w, h, &all)
 }
 
+/// The made-up plate inside of the frame of a sheet, and around the frame the edge of a film: level streaks, each longer than the
+/// short lines of the drawing, and more of them than are followed.
+fn in_a_dirty_margin() -> Vec<u8> {
+    let plate = Shot::open(&file("pictures/plate.png")).unwrap();
+    let ([pw, ph], grey) = plate.picture();
+    let (w, h) = (3600, 2800);
+    let (x0, y0) = ((w - pw) / 2, (h - ph) / 2);
+    let mut all = vec![255_u8; w * h];
+    for y in 0..ph {
+        let row = &grey[y * pw..(y + 1) * pw];
+        all[(y0 + y) * w + x0..(y0 + y) * w + x0 + pw].copy_from_slice(row);
+    }
+    // The frame, three pixels heavy.
+    let (left, top, right, bottom) = (x0 - 170, y0 - 190, x0 + pw + 170, y0 + ph + 190);
+    for k in 0..3 {
+        for x in left..=right {
+            all[(top + k) * w + x] = 0;
+            all[(bottom - k) * w + x] = 0;
+        }
+        for y in top..=bottom {
+            all[y * w + left + k] = 0;
+            all[y * w + right - k] = 0;
+        }
+    }
+    let long = 100;
+    let (mut streaks, mut y) = (0, 12);
+    while y < h - 12 {
+        let mut x = 12 + (y / 8 % 3) * 40;
+        while x + long < w - 12 {
+            let beside = x + long + 30 > left && x < right + 30;
+            if !(beside && y + 30 > top && y < bottom + 30) {
+                for k in 0..long {
+                    all[y * w + x + k] = 0;
+                    all[(y + 1) * w + x + k] = 0;
+                }
+                streaks += 1;
+            }
+            x += long + 10;
+        }
+        y += 8;
+    }
+    assert!(streaks > 6000, "{streaks}");
+    png(w, h, &all)
+}
+
+/// What lies outside of the frame of a sheet is no drawing. Of too many pieces it goes first, however long it is: the longest alone
+/// were the streaks, and the short lines of the drawing went (3 of the 7 lengths were found). Now the sheet gives what it gives
+/// without the streaks: 6, as the letters of so large a picture are small and one number is not read. The page says that pieces
+/// were left out.
+#[test]
+fn the_margin_outside_of_the_frame_goes_before_the_drawing() {
+    let page = read(&in_a_dirty_margin());
+    assert!(page.lines_left > 6000, "{}", page.lines_left);
+    let sizes = page.sizes_in(Some(Unit::Mm)).unwrap().sizes;
+    let lengths = [8.0, 60.0, 30.0, 15.0, 15.0, 70.0, 100.0];
+    let truth: Vec<(Kind, f64)> = lengths.map(|v| (Kind::Length, v)).to_vec();
+    let (right, wrong) = judged(&sizes, &truth);
+    assert!(right >= 6 && wrong == 0, "{right} right, {wrong} wrong");
+    for size in &sizes {
+        assert!(size.doubts.contains(&Doubt::LinesLeft), "{size:?}");
+    }
+}
+
 /// Such a sheet was refused as a whole. Now its longest lines are taken, which are the drawing, and each size says that the
 /// shortest were left out.
 #[test]
@@ -117,6 +180,19 @@ fn of_too_many_strokes_the_longest_are_read_and_the_rest_is_said() {
     for size in &sizes {
         assert!(size.doubts.contains(&Doubt::LinesLeft), "{size:?}");
     }
+    // The page says it once for all of it: a number that was not read at all has no size that could say it.
+    let got = page.sizes_in(Some(Unit::Mm)).unwrap();
+    let said = page.asides(&got);
+    let crowded = said.iter().find(|a| a.topic == Topic::Crowded);
+    let text = &crowded.expect("the page says it").text;
+    assert!(
+        text.contains("were left out") && text.ends_with("compare the sizes with the drawing."),
+        "{text}"
+    );
+    assert_eq!(said[0].topic, Topic::Crowded, "it comes first");
+    let got = plain.sizes_in(Some(Unit::Mm)).unwrap();
+    let said = plain.asides(&got);
+    assert!(said.iter().all(|a| a.topic != Topic::Crowded));
     let on_plain = plain.sizes_in(Some(Unit::Mm)).unwrap().sizes;
     assert!(
         on_plain

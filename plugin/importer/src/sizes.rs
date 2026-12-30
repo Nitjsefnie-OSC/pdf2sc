@@ -280,7 +280,8 @@ pub fn read_in(
         ]);
     }
     let mut guesses = Guesses {
-        of_the_sheet: !about.is_empty() || taken.told.is_some(),
+        // A picture of which pieces were left out can lack a size, whatever its sizes say.
+        of_the_sheet: !about.is_empty() || taken.told.is_some() || page.lines_left > 0,
         several: several::guess(sizes),
         unit: taken.is_guess.then(|| unit::word(taken.unit)),
         ..Guesses::default()

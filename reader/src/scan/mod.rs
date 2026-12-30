@@ -6,6 +6,7 @@ mod arrows;
 mod axes;
 mod beside;
 mod closed;
+mod crowd;
 mod fit;
 mod grey;
 mod joined;
@@ -97,6 +98,7 @@ impl Shot {
 fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
+    let frame = crowd::frame(&all, [pic.w, pic.h]);
     let all = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
     let mut words = words::words_of(&all.list, cap);
     if words.taken.len() > MOST_LETTERS {
@@ -127,8 +129,13 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         ink: &ink,
         paper: f64::from(paper),
         cap,
+        frame,
     };
     let mut found = sight.lines_of(&thin.chains());
+    if let Some(frame) = frame.filter(|_| found.margin) {
+        // What looks like letters out there is dirt too.
+        said.retain(|s| crowd::inside(&frame, s.at, 0.5 * cap));
+    }
     let mut arrows = arrows::arrows_on(&sight, &mut found.strokes, &found.bows);
     arrows.extend(arrows::arrows_on_bows(&sight, &mut found.bows));
     let slack = tidy::Slack::of(cap);

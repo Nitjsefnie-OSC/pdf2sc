@@ -3,6 +3,7 @@
 //! Provenance: port of `joined` and `rounded` in `web/page/scan-lines.js`, of this repository; how heavy a line is, is original code.
 
 use super::closed::closed;
+use super::crowd::{framed, longest};
 use super::fit::{Circle, Sums, minus};
 use super::grey::{Grey, Ink};
 use super::joined::{absorbed, joined};
@@ -113,49 +114,17 @@ pub struct Sight<'a> {
     pub paper: f64,
     /// The height of the letters: everything is measured by it.
     pub cap: f64,
+    /// The frame of the sheet, when it has one: left, top, right, bottom.
+    pub frame: Option<[f64; 4]>,
 }
 
 pub struct Found {
     pub strokes: Vec<Stroke>,
     pub bows: Vec<Bow>,
-    /// So many short pieces were left out, as there were too many.
+    /// So many pieces were left out, as there were too many.
     pub left: usize,
-}
-
-/// A run of points, alone or with something beside it.
-trait Run {
-    fn many(&self) -> usize;
-}
-
-impl Run for &[Point] {
-    fn many(&self) -> usize {
-        self.len()
-    }
-}
-
-impl Run for (Circle, Vec<Point>) {
-    fn many(&self) -> usize {
-        self.1.len()
-    }
-}
-
-/// Keeps the `most` longest, in their order, and says how many went.
-fn crowded<T: Run>(all: &mut Vec<T>, most: usize) -> usize {
-    if all.len() <= most {
-        return 0;
-    }
-    let mut long: Vec<usize> = all.iter().map(Run::many).collect();
-    long.sort_unstable_by(|a, b| b.cmp(a));
-    let least = long[most - 1];
-    let before = all.len();
-    let mut room = most - long.iter().take_while(|n| **n > least).count();
-    all.retain(|r| {
-        let n = r.many();
-        let stays = n > least || (n == least && room > 0);
-        room -= usize::from(n == least && room > 0);
-        stays
-    });
-    before - all.len()
+    /// Among them is all that lies outside of the frame of the sheet.
+    pub margin: bool,
 }
 
 impl Sight<'_> {
@@ -205,8 +174,14 @@ impl Sight<'_> {
                 }
             }
         }
-        // A sheet full of notes, or one with dust, has more pieces than can be put together: the longest are the drawing.
-        let left = crowded(&mut straight, MOST) + crowded(&mut round, MOST);
+        // A sheet full of notes, or one with dust, has more pieces than can be put together. What lies outside of the frame of
+        // the sheet is the edge of a film or the shadow of a scanner; of the rest the longest are the drawing.
+        let is_crowded = straight.len() > MOST || round.len() > MOST;
+        let margin = self.frame.filter(|_| is_crowded);
+        let outside = margin.map_or(0, |f| {
+            framed(&mut straight, &f, 0.5 * cap) + framed(&mut round, &f, 0.5 * cap)
+        });
+        let left = outside + longest(&mut straight, MOST) + longest(&mut round, MOST);
         let mut bows = self.rounded(round);
         let slip = self.slip();
         let lies = |p: &[Point]| {
@@ -246,6 +221,7 @@ impl Sight<'_> {
             strokes,
             bows,
             left,
+            margin: margin.is_some(),
         }
     }
 

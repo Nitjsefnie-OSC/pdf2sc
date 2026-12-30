@@ -209,6 +209,7 @@ pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
         | Topic::Hidden
         | Topic::Comments
         | Topic::Scales
+        | Topic::Crowded
         | Topic::Drawn => true,
         Topic::Pictures => page.pictured > PICTURE && !picture,
         _ => false,

@@ -20,7 +20,7 @@ pub const CUT: &str = r"(?:DRILL(?:ED)?|REAM(?:ED)?|BORED?)\b(?!-)";
 const MEASURE: &str = r"\b(?:LENGTH|LG|LONG|DEPTH|DRILL)\b";
 
 patterns! {
-    THREAD = new(r"^(?:\d{{1,3}} ?[X×] ?)?(?:M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?(?: ?-? ?\d[A-Z]{{1,2}})?|(?:#?\d+|\d+/\d+|\d+[ -]\d+/\d+|\d*\.\d+) ?- ?\d+(?:\.\d+)? ?-? ?(?:UN[A-Z]*|N[CFS]|NPT[A-Z]*|ACME)\b.*|\d+/\d+ ?(?:NPT[A-Z]*|BSP[A-Z]*)\b.*|G ?\d+/\d+|TR ?\d+ ?[X×] ?\d+)(?: ?(?:TAP|THRU|LH|RH|TYP|REF).*)?$");
+    THREAD = new(r"^(?:\d{{1,3}} ?[X×] ?)?(?:M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?(?: ?-? ?\d[A-Z]{{1,2}})?|(?:#?\d+|\d+/\d+|\d+[ -]\d+/\d+|\d*\.\d+) ?- ?\d+(?:\.\d+)? ?-? ?(?:UN[A-Z]*|N[CFS]|NPT[A-Z]*|ACME)\b.*|\d+/\d+ ?(?:NPT[A-Z]*|BSP[A-Z]*)\b.*|G ?\d+/\d+|TR ?\d+ ?[X×] ?\d+)(?: ?(?:TAP|THRU|LH|RH|TYP|REF).*|[ -] ?[A-Z].*)?$");
     /// Without the letters of its standard: 3/8-16, #10-32.
     BARE = new(r"^(?:#\d{{1,2}}|(?:\d+[ -])?\d+[/⁄](?:2|4|8|16|32|64)) ?- ?\d{{1,2}}(?: ?-? ?[123][AB])?$");
     SHORT = new(r"^(?:{NUMBERED}|{ASSOCIATION})(?: (?:TAP|THRU|THROUGH|LH|RH|TYP|REF)\b.*)?$");

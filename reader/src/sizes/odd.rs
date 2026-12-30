@@ -8,7 +8,7 @@ use std::fmt;
 pub enum Odd {
     /// LH, L.H., LEFT HAND at a thread.
     LeftHand,
-    /// A limit as large as its size.
+    /// A lower limit as large as its size.
     LargeLimit,
     /// ±005: a whole number with zeros in front.
     ZerosInFront,
@@ -44,7 +44,7 @@ impl Odd {
     pub fn asks(self) -> &'static str {
         match self {
             Self::LeftHand => "a left-hand thread: is that said to who makes it?",
-            Self::LargeLimit => "its tolerance is as large as the size: is a point lost?",
+            Self::LargeLimit => "its tolerance takes the whole size: is a point lost?",
             Self::ZerosInFront => "is a point lost in its tolerance?",
             Self::ReferenceWithLimits => "for reference, or with this tolerance?",
             Self::LostBlank => "is a blank lost in this fraction?",
@@ -67,7 +67,7 @@ impl fmt::Display for Odd {
                 "A left-hand thread: a right-hand one does not fit it. No thread is cut into the part here, so say its hand to who makes it."
             }
             Self::LargeLimit => {
-                "Its tolerance is as large as the size itself, or larger: a point may be lost. The tolerance is not taken."
+                "With its lower limit the size is zero or less: a point may be lost. The tolerance is not taken."
             }
             Self::ZerosInFront => {
                 "A limit of it is a whole number with zeros in front: its point may be lost. The tolerance is not taken."

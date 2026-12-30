@@ -39,8 +39,8 @@ pub fn limits(read: &mut Reading, written: &str) {
     let Some(limits) = read.tolerance else {
         return;
     };
-    let most = limits.upper.abs().max(limits.lower.abs());
-    let large = read.sort != Sort::Angle && read.value.is_some_and(|v| most >= v);
+    // With its lower limit the size is zero or less. A small round with +.01 as large as itself can be meant.
+    let large = read.sort != Sort::Angle && read.value.is_some_and(|v| v + limits.lower <= 0.0);
     let odd = match (ZEROS.is(written), large) {
         (true, _) => Odd::ZerosInFront,
         (_, true) => Odd::LargeLimit,
@@ -141,26 +141,27 @@ mod tests {
 
     #[test]
     fn a_limit_that_cannot_be_meant_is_not_taken() {
-        for (value, limit, written, odd) in [
-            (0.5, 5.0, "±005", Odd::ZerosInFront),
-            (0.5, 0.005, "+.005 -000", Odd::ZerosInFront),
-            (0.5, 0.5, "±.5", Odd::LargeLimit),
-            (0.5, 5.0, "±5", Odd::LargeLimit),
-            (12.0, 29.0, "-29 -2026", Odd::LargeLimit),
+        for (value, upper, lower, written, odd) in [
+            (0.5, 5.0, -5.0, "±005", Odd::ZerosInFront),
+            (0.5, 0.005, 0.0, "+.005 -000", Odd::ZerosInFront),
+            (0.5, 0.5, -0.5, "±.5", Odd::LargeLimit),
+            (0.5, 5.0, -5.0, "±5", Odd::LargeLimit),
+            (12.0, -29.0, -2026.0, "-29 -2026", Odd::LargeLimit),
         ] {
-            let read = read(value, limit, -limit, written);
+            let read = read(value, upper, lower, written);
             assert_eq!(read.doubts, [Doubt::Odd(odd)], "{written}");
             assert_eq!(read.tolerance, None, "{written}");
         }
-        // The same limits at a larger size, a zero before a point, and a zero alone stay.
-        for (value, limit, written) in [
-            (50.0, 5.0, "±5"),
-            (0.5, 0.05, "±0.05"),
-            (0.5, 0.005, "+.005 -.000"),
-            (25.0, 0.1, "+0.1 0"),
-            (0.6, 0.5, "±.5"),
+        // The same limits at a larger size, a zero before a point, a zero alone, and an upper limit as large as a small size stay.
+        for (value, upper, lower, written) in [
+            (50.0, 5.0, -5.0, "±5"),
+            (0.5, 0.05, -0.05, "±0.05"),
+            (0.5, 0.005, 0.0, "+.005 -.000"),
+            (25.0, 0.1, 0.0, "+0.1 0"),
+            (0.6, 0.5, -0.5, "±.5"),
+            (0.01, 0.01, 0.0, "+.01 0"),
         ] {
-            let read = read(value, limit, -limit, written);
+            let read = read(value, upper, lower, written);
             assert_eq!(read.doubts, [], "{written}");
             assert!(read.tolerance.is_some(), "{written}");
         }

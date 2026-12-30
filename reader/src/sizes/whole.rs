@@ -31,7 +31,7 @@ patterns! {
     /// and what counts it.
     OF_THREAD = new(r"(?<![A-Z\d.,/])(?:UN[A-Z]*|(?:N[CFS]|NEF)(?: ?-? ?[1-5](?![A-Z\d.,/]))?|NPT[A-Z]*|BSP[A-Z]*|ACME|PIPE|(?:[1-6][ABGH]){{1,2}}|THRU(?: ALL)?|THROUGH(?: ALL)?|TAP(?:PED)?|THREAD(?:S|ED)?|THDS?|THRDS?|DRILL(?:ED)?|AND|R\.?H\.?|L\.?H\.?|(?:LEFT|RIGHT)[ -]?HAND(?:ED)?|TYP|REF|HOLES?|PLACES?|PLCS?)(?![A-Z\d])\.?");
     /// A depth is read from the note by who builds the hole.
-    DEEP = new(r#"↧ ?{NUMBER}|[X×]? ?{NUMBER} ?(?:MM|")? ?(?:DEEP|DP\b\.?|DEPTH)"#);
+    DEEP = new(r#"↧ ?{NUMBER}|[X×]? ?{NUMBER} ?(?:MM|")? ?(?:DEEP|DP\b\.?|DEPTH)|(?<![A-Z])(?:DEEP|DP|DEPTH)(?![A-Z])\.?"#);
     /// A metric thread and the number behind its X, when no word says that this is a depth.
     METRIC = new(r#"^M(\d+(?:[.,]\d+)?) ?[X×] ?(\d+(?:[.,]\d+)?)(?![\d.,]| ?(?:MM|")? ?(?:DEEP|DP\b|DEPTH|LG\b|LONG))"#);
     /// A thread without the letters of its series: nothing but its two numbers says that it is one.
@@ -162,6 +162,8 @@ mod tests {
         assert_eq!(thread("1/4-20 UNC-2B THRU", " UNC-2B THRU"), []);
         assert_eq!(thread("M8 6H ↧12", " 6H ↧12"), []);
         assert_eq!(thread("M8 X 12 DEEP", " X 12 DEEP"), []);
+        // The name of the thread has taken the number already.
+        assert_eq!(thread("M8 X 12 DEEP", " DEEP"), []);
         assert_eq!(thread("5/16-18 NC-2", " NC-2"), []);
         assert_eq!(thread("5/16-18 NC-2 X", " NC-2 X"), left("X"));
         assert_eq!(of_thread("M8 TOE", "M8 TOE", " TOE", true), []);

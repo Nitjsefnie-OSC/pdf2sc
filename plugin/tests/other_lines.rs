@@ -293,3 +293,19 @@ fn a_view_that_the_lines_of_its_size_touch_is_seen_too() {
     // The same three lines without a view in them close nothing.
     built(&with(plate(), 0.7, "none", &below), "a plate of");
 }
+
+#[test]
+fn a_title_block_in_another_width_on_the_frame_gives_no_loose_lines() {
+    let page = &shaft()["drawing"]["page"];
+    let [wide, high] = ["width", "height"].map(|k| page[k].as_f64().unwrap());
+    let frame = common::rectangle(20.0, 20.0, wide - 20.0, high - 20.0);
+    let block = [
+        [wide - 220.0, high - 20.0, wide - 220.0, high - 90.0],
+        [wide - 110.0, high - 20.0, wide - 110.0, high - 90.0],
+        [wide - 220.0, high - 90.0, wide - 20.0, high - 90.0],
+    ];
+    let file = with(with(shaft(), 1.4, "none", &frame), 0.5, "none", &block);
+    let text = told(&file);
+    assert!(text.starts_with("Will be built: "), "{text}");
+    assert!(!text.contains("beside the views"), "{text}");
+}

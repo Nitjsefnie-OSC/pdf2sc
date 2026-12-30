@@ -297,6 +297,7 @@ pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<V
         .map(|h| View::new(h.lines, &h.arcs))
         .collect();
     no_other_view((groups, sizes), &outline, &gone, &views, page, &mut left)?;
+    left.loose = without_frame(&left.loose, groups, sizes, page).0;
     for view in &mut views {
         view.axes = axes(groups, view);
         for group in groups.iter().filter(|g| g.dash && g.width < outline.width) {

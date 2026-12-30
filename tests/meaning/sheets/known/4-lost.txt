@@ -1,19 +1,6 @@
 # The reader says nothing about it.
 # A line: how it fails | the file of the row | its texts. ../../README.md says more.
 
-== A general tolerance for angles, fractions or decimals alone
-why: ANGLES ±1°, FRACTIONS ±1/64, DECIMALS ±.005 and LINEAR ±0.5 give no rule and no question.
-repair: statement.rs and general.rs: these labels without the head TOLERANCES (see also ../../known/4-needless.txt, the head DECIMALS).
-lost | general.txt | .XX ±.01 ¦ .XXX ±.005 ¦ ANGLES ±1°
-lost | general.txt | LINEAR ±0.5 ¦ ANGULAR ±1°
-lost | general.txt | ANGLES ±1°
-lost | general.txt | ANGULAR: ±0.5°
-lost | general.txt | ANGULAR ±0°30'
-lost | general.txt | FRACTIONS ±1/64
-lost | general.txt | FRACTIONAL ±1/32
-lost | general.txt | DECIMALS ±.005
-lost | general.txt | FRACTIONS ±1/64 ¦ DECIMALS ±.005 ¦ ANGLES ±1/2°
-
 == A tolerance alone, or the head of a block without a value
 why: ±0.1 far from each size, and UNLESS OTHERWISE SPECIFIED with nothing behind it, raise no question.
 repair: general.rs (general_of): a tolerance that belongs to no size, and a head without its block, are asked.

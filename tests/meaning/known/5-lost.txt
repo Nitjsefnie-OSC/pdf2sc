@@ -11,10 +11,10 @@ repair: unit.rs: the words for sizes in the pattern.
 lost | ? | COTES EN MM ¦ MÅTT I MM ¦ COTAS EN MM
 
 == A part of a general tolerance, alone
-why: FRACTIONS ±1/64 or ANGLES ±1° as a text of its own is one row of a title block. .XXX without its tolerance asks for it.
-repair: statement.rs: one rule with its name is enough for a question; the Swedish words in SPEAKS.
-lost | inch | .XXX ¦ XXX ±.005 ¦ FRACTIONS ±1/64 ¦ FRACTIONAL ±1/32 ¦ FRACT. ±1/64 ¦ ANGLES ±1° ¦ FRACTIONAL ±1/32 // below ANGULAR ±1/2°
-lost | mm | GENERELL TOLERANS ±0,1 ¦ ANGLES ±0°30'
+why: .XXX without its tolerance asks for it. FRACT. with its point is not known as FRACTIONS.
+repair: statement.rs: a label alone is enough for a question; FRACT. as a word; the Swedish words in SPEAKS.
+lost | inch | .XXX ¦ XXX ±.005 ¦ FRACT. ±1/64
+lost | mm | GENERELL TOLERANS ±0,1
 
 == A radius or a bore without a number
 why: FULL R is half the width of a slot. CSK FAR SIDE belongs to a hole.

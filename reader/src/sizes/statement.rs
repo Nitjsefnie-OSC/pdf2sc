@@ -80,6 +80,8 @@ pub struct Statement {
     /// It says how the drawing is to be read.
     pub reads: bool,
     pub angular: bool,
+    /// A word names the class of sizes that it is for: ANGLES, FRACTIONS, DECIMALS, LINEAR.
+    pub classed: bool,
     /// Of each value whether it is in degrees.
     pub turns: Vec<bool>,
     /// How many parts of it are not known here.
@@ -195,6 +197,7 @@ impl Statement {
         ];
         if let Some((_, what)) = subjects.iter().find(|(p, _)| p.is(&up)) {
             self.name(*what);
+            self.classed = true;
         } else if SPEAKS.is(&up) {
             self.speaks = true;
         } else if UNLESS.is(&up) {

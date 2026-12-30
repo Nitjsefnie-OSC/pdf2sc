@@ -170,6 +170,13 @@ pub fn general_of(
         finder.ask(u.id, Open::Alone);
     }
     let weak = std::mem::take(&mut finder.weak);
+    // ANGLES ±1° with no other word about tolerances near it: of all angles, or of one place?
+    for u in weak
+        .iter()
+        .filter(|u| u.s.classed && !sure_ids.contains(&u.id))
+    {
+        finder.ask(u.id, Open::Alone);
+    }
     let sure = used.iter().chain(&weak);
     let sure: Vec<&Used> = sure.filter(|u| sure_ids.contains(&u.id)).collect();
     let has_angle = |u: &&Used| u.s.rules.iter().any(|r| r.of == For::Angles);

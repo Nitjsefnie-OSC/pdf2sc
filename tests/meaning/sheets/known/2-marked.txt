@@ -44,3 +44,10 @@ marked | thickness.txt | 8 x 200 x 450
 why: 4.00, 2.50 and 1.75 are no sign for a unit (docs/decisions/187-unit-from-the-sheet.md: "4.00 says nothing"), so the sheet is unclear and is taken in mm, marked. The row wants inches by RULES 47.
 repair: none without a decision: a program writes mm with two decimals too. The mark is there; whether such zeros lean to inches is for the owner (docs/decisions/311-sheet-facts.md).
 marked | unit-signs.txt | 4.00 ¦ 2.50 ¦ 1.75
+
+== The angles beside the rows for lengths
+why: ANGLES ±1° far from the other rows of the general tolerance: the rules for lengths are read, and the angles are a question, because such a text can be of one place.
+repair: general.rs (general_of): when the sheet has other rows of a general tolerance, the row for angles belongs to them, wherever it stands. The table of texts wants a question for ANGLES ±1° alone, so the two tables have to agree first.
+marked | general.txt | .XX ±.01 ¦ .XXX ±.005 ¦ ANGLES ±1°
+marked | general.txt | LINEAR ±0.5 ¦ ANGULAR ±1°
+marked | general.txt | FRACTIONS ±1/64 ¦ DECIMALS ±.005 ¦ ANGLES ±1/2°

@@ -62,6 +62,8 @@ mod mixed_tests;
 mod model;
 mod more_sheets;
 #[cfg(test)]
+mod more_sheets_tests;
+#[cfg(test)]
 mod mouth_tests;
 #[cfg(test)]
 mod named_tests;

@@ -231,16 +231,20 @@ fn general(row: &Row, general: &General) -> Option<Outcome> {
     let asks = !general.questions.is_empty() || !general.angles.is_empty() || general.in_part;
     if !wanted {
         return match (general.sure(), asks) {
+            (true, _) if !general.alone.is_empty() => Some(Outcome::Marked),
             (true, _) => Some(Outcome::Unmarked),
             (_, true) if row.answer == Answer::Asked => Some(Outcome::Right),
             (_, true) => Some(Outcome::Asked),
             _ => None,
         };
     }
+    let marked = !general.alone.is_empty();
     Some(match row.answer {
         Answer::Asked if asks => Outcome::Right,
         _ if asks => Outcome::Asked,
         _ if !general.sure() => Outcome::Lost,
+        Answer::Marked if marked && is_general(facts, row, general) => Outcome::Right,
+        _ if marked => Outcome::Marked,
         Answer::Taken if is_general(facts, row, general) => Outcome::Right,
         _ => Outcome::Unmarked,
     })

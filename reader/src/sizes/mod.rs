@@ -121,6 +121,7 @@ mod twin;
 mod two_lines;
 mod underline;
 mod unit;
+mod unit_lean;
 mod unit_scale;
 mod unit_signs;
 mod unsaid;
@@ -140,7 +141,7 @@ pub use assembly::{Sign, are_several};
 pub use doubt::{Doubt, Taken, Word};
 pub use facts::{
     About as FactAbout, Asked, Fact, GeneralSaid, PartsSaid, Projection, ScaleSaid, SheetFacts,
-    SheetsSaid, Sure, UnitKind, UnitSaid, sheet_facts,
+    SheetsSaid, Sure, UnitKind, UnitSaid, sheet_facts, unit_that_fits,
 };
 pub use frames::InFrame;
 pub use general::{General, Open, Question};

@@ -1,6 +1,6 @@
 """Draws the sheets of tests/unit (#187): a made-up plate that does not name its unit, or on which no size is found, and one for the
 usual ways to write a size. truth.json has for each its volume and box by school arithmetic, or nothing when no part may come from
-it; the reason stands in plugin/importer/tests/samples.json. Original code, no packages; it draws with tests/drawings/pen.py.
+it. `times`: too little says the unit, and the guess, which is marked, makes the part so many times as large as it is. The reason stands in plugin/importer/tests/samples.json. Original code, no packages; it draws with tests/drawings/pen.py.
 Usage: python3 -I tests/unit/make.py [folder]
 """
 
@@ -38,6 +38,8 @@ ZERO_FIRST = {**DECIMAL, 0.375: "0.375", 0.25: "0.250", 0.5: "0.500"}
 FRACTION = {4: "4", 2.5: "2\u00bd", 0.375: "3/8", 0.25: "\u00bc", 0.5: "\u00bd", 3: "3", 1.5: "1 1/2"}
 # Four digits after the point or none say something about the unit. Two do not.
 NEUTRAL = {4: "4.00", 2.5: "2.50", 0.375: "0.38", 0.25: "0.25", 0.5: "0.50", 3: "3.00", 1.5: "1.50"}
+ROUNDED = Plate(INCH, 4, 2.5, 0.38, 0.25, 0.5)  # as its numbers say it
+ZEROS = Plate(INCH, 8, 6, 1.5, 1.25, 1.75)
 HALF = Plate(INCH, 4, 2.5, 0.5, 0.25, 0.5)  # right with two digits too
 MM2, MM3 = ({n: f"{n:.{digits}f}" for n in (100, 60, 8, 7, 15, 70, 30)} for digits in (2, 3))
 
@@ -205,25 +207,30 @@ SHEETS = {
     # Nothing but the title block says the unit.
     "mm-by-title-alone": (METRIC, lambda: draw(METRIC, MM2, rows=[("SCALE", "1:1")])),
     "inch-by-title-alone": (HALF, lambda: draw(HALF, NEUTRAL, rows=[("SCALE", "1:1")])),
-    # A wrong unit would make these 25.4 times too large or too small.
-    "mm-one-text-of-inches": (None, lambda: draw(METRIC, MM2, rows=[("TOLERANCES", f"{PM}.005 IN")], **SMALLER)),
+    # One text points to the wrong unit: the guess is wrong, and marked (docs/decisions/311-sheet-facts.md, point 2).
+    "mm-one-text-of-inches": (METRIC, lambda: draw(METRIC, MM2, rows=[("TOLERANCES", f"{PM}.005 IN")], **SMALLER), INCH),
     # But one size with its unit, and the lines of the others in inches at the scale of that size, say it (#301).
     "inch-one-size-in-mm": (HALF, lambda: draw(HALF, {**NEUTRAL, 4: f"101,6 mm {PM}0,1"}, **SMALLER)),
-    "mm-three-decimals-inch-thread": (None, lambda: draw(METRIC, MM3, notes=("THREADS OF THE MATING PART: 1/4-20 UNC",), **SMALLER)),
+    "mm-three-decimals-inch-thread": (METRIC, lambda: draw(METRIC, MM3, notes=("THREADS OF THE MATING PART: 1/4-20 UNC",), **SMALLER), INCH),
+    # Signs for both: a wrong unit would make these 25.4 times too large or too small.
     "inch-numbers-mm-lines": (None, lambda: draw(THIN, DECIMAL, 20 * pen.MM)),
-    "mm-numbers-inch-lines": (None, lambda: draw(LARGE, on_paper=pen.INCH / 25)),
+    "mm-numbers-inch-lines": (LARGE, lambda: draw(LARGE, on_paper=pen.INCH / 25), 1 / INCH),
     "mm-numbers-usual-inch-lines": (None, lambda: draw(LARGE, on_paper=pen.INCH / 20)),
     "mm-numbers-inch-tolerance": (None, lambda: draw(METRIC, rows=LIMIT, **SMALLER)),
-    "mm-numbers-inch-thread": (None, lambda: draw(METRIC, notes=("THREADS OF THE MATING PART: 1/4-20 UNC",))),
+    "mm-numbers-inch-thread": (METRIC, lambda: draw(METRIC, notes=("THREADS OF THE MATING PART: 1/4-20 UNC",))),
     "mm-title-inch-tolerance": (None, lambda: draw(METRIC, rows=[*LIMIT, ("SCALE", "1:1")])),
     # The way in which the numbers are written says it alone: a guess, for who wants a part with guesses (#188).
     "one-sign": (METRIC, lambda: draw(METRIC, **SMALLER)),
-    "no-sign": (None, lambda: draw(THIN, NEUTRAL, **SMALLER)),
+    # Nothing says it, so it is taken in mm, marked.
+    "no-sign": (ROUNDED, lambda: draw(ROUNDED, NEUTRAL, **SMALLER), 1 / INCH),
+    # Nothing but zeros at the end: inches.
+    "inch-zeros-at-the-end": (ZEROS, lambda: draw(ZEROS, {n: f"{n:.2f}" for n in (8, 6, 1.5, 1.25, 1.75, 4.5, 2.5)}, pen.INCH / 2, **SMALLER)),
     # What can be mm too, and one text that says it twice.
-    "inch-weak-sign": (None, lambda: draw(THIN, ZERO_FIRST, **SMALLER)),
+    "inch-weak-sign": (THIN, lambda: draw(THIN, ZERO_FIRST, **SMALLER)),
     "inch-weak-sign-at-its-scale": (THIN, lambda: draw(THIN, ZERO_FIRST)),
     "inch-one-text-twice": (THIN, lambda: draw(THIN, {**DECIMAL, 2.5: f"2.500 {PM}.005"}, **SMALLER)),
-    "both-named": (None, lambda: draw(METRIC, rows=[("DIMENSIONS IN", "INCHES")], notes=("ALL DIMENSIONS IN MILLIMETERS",))),
+    # Its numbers and its lines fit mm only.
+    "both-named": (METRIC, lambda: draw(METRIC, rows=[("DIMENSIONS IN", "INCHES")], notes=("ALL DIMENSIONS IN MILLIMETERS",))),
     # No size is found.
     "scan": (None, scan),
     "letters-as-lines": (None, lambda: drawn(False)),
@@ -246,10 +253,12 @@ def main():
     out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
     out.mkdir(parents=True, exist_ok=True)
     truth = {}
-    for name, (part, sheet) in SHEETS.items():
+    for name, (part, sheet, *times) in SHEETS.items():
         s = sheet()
         (out / f"{name}.pdf").write_bytes(s.pdf())
         truth[name] = part and {**part.truth(), "sizes_mm": [n["value"] * part.unit for n in s.sizes if n.get("value")]}
+        if times:
+            truth[name]["times"] = times[0]
     rows = ",\n".join(f" {json.dumps(name)}: {json.dumps(one)}" for name, one in truth.items())
     (out / "truth.json").write_text("{\n" + rows + "\n}\n", encoding="utf-8")
 

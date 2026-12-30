@@ -30,7 +30,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [201-hole-table.md](201-hole-table.md) | A table of holes, and sizes that are measured from the axes of a view |
 | [201-more-sheets-read.md](201-more-sheets-read.md) | Sheets that lie, letters without a table, the projection symbol, and a chamfer around a hole |
 | [303-assumed-about-the-sheet.md](303-assumed-about-the-sheet.md) | What was assumed about the whole sheet goes with the work |
-| [311-sheet-facts.md](311-sheet-facts.md) | What the texts say about the whole sheet, each fact with how sure it is; proposed |
+| [311-sheet-facts.md](311-sheet-facts.md) | What the texts say about the whole sheet, each fact with how sure it is |
 
 ## Building the part
 

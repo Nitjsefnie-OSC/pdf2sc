@@ -34,8 +34,6 @@ patterns! {
     /// In the middle of a note only a thread with all of its name is one: 1/4-20 UNC and M6X1.
     INCH_IN_NOTE = new(r"(?:^|[ X×(])(?:#\d+|\d+/\d+|\d+) ?- ?\d+ ?(?:UN[CFS]?|UNEF|N[CF])\b");
     MM_IN_NOTE = new(r"(?:^|[ X×(])M\d+ ?[X×] ?\d");
-    /// 0.7: a length below one with its zero is the mm way (RULES 47).
-    ZERO = new(r"^0\.\d+$");
     /// A drill with a number or a letter for its name.
     INCH_DRILL = new(r"(?:^|[ (])(?:(?:#|NO\.? ?)\d{{1,2}}|(?:LETTER|LTR\.?) [A-Z]) DRILL\b");
 }
@@ -94,7 +92,7 @@ fn shown(all: &[String]) -> String {
     format!("({})", out.join(", "))
 }
 
-fn found(texts: &[String], is: &Pattern) -> Vec<String> {
+pub(super) fn found(texts: &[String], is: &Pattern) -> Vec<String> {
     texts.iter().filter(|t| is.is(t)).cloned().collect()
 }
 
@@ -244,19 +242,6 @@ impl UnitSigns {
             word(unit)
         );
         self.add(unit, text, true);
-    }
-}
-
-/// Too few signs: the way in which single numbers are written, when none is written the other way. Never more than a mark.
-pub fn lean(sizes: &Sizes) -> Option<Unit> {
-    let plain = sizes.sizes.iter().filter(|s| s.kind != Kind::Angle);
-    let texts = plain.filter(|s| s.value.is_some());
-    let texts: Vec<String> = texts.map(|s| SIGN.without(&tidy(&s.text))).collect();
-    let count = |all: &[&Pattern]| all.iter().map(|p| found(&texts, p).len()).sum::<usize>();
-    match (count(&[&COMMA, &WHOLE, &ZERO]), count(&[&INCH_ONLY])) {
-        (0, 1..) => Some(Unit::Inch),
-        (1.., 0) => Some(Unit::Mm),
-        _ => None,
     }
 }
 

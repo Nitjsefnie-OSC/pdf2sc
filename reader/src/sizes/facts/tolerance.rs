@@ -18,6 +18,10 @@ pub fn tolerance(sizes: &Sizes) -> Fact<GeneralSaid> {
             let why = format!("\"{}\": {}", q.text, q.why);
             Fact::new(value, Sure::Asked, by, why)
         }
+        (None, true) if !g.alone.is_empty() => {
+            let why = "a tolerance for angles stands alone: taken for all angles, and it can be of one place";
+            Fact::new(value, Sure::Marked, by, why)
+        }
         (None, true) => Fact::new(value, Sure::Sure, by, "read from the sheet"),
         (None, false) => Fact::unsaid("no text gives a general tolerance"),
     }

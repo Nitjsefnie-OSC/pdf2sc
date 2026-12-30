@@ -74,7 +74,7 @@ fn texts(page: &Page) -> String {
 /// SolidCraft, which makes the very part that the sizes say, when there is one.
 fn host(page: &Page, want: Want, source: &Source) -> StandIn {
     let made = page.sizes_in(want.unit).ok().and_then(|sizes| {
-        let choice = want.unit.map(|u| crate::unit::Choice::new(page, u));
+        let choice = want.unit.map(|u| crate::choice::Choice::new(page, u));
         let choice = choice.transpose().ok()?;
         let read = read(page, &sizes, source, choice.as_ref(), want.answers.doubt).ok()?;
         tried(read, want.answers, &page.asides(&sizes)).1.ok()

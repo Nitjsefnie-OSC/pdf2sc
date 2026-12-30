@@ -2,9 +2,10 @@
 
 ALL DIMENSIONS ARE IN MILLIMETERS ¦ 40 ¦ 1.375 IN | unit mm | sure | RULES 49: one size with its own IN leaves the unit for this size only (A2009 1.5.4, p.8)
 DIMENSIONS ARE IN INCHES ¦ 2.50 ¦ 1.75 ¦ Ø9 mm | unit inch | sure | RULES 49 and HARM 5
-1.000 [25.40] ¦ 2.500 [63.50] | unit inch | marked | RULES 78 and 160: the size in square brackets is the second unit; no note names the first, so it is marked
-25.40 [1.000] ¦ 63.50 [2.500] | unit mm | marked | RULES 78 and 160
-12.7 [.500] ¦ 6.35 [.250] ¦ 40 | unit mm | marked | RULES 78: the single size follows the first unit
+1.000 [25.40] ¦ 2.500 [63.50] | unit inch | sure | RULES 78 and docs/decisions/311-sheet-facts.md, point 1: the brackets hold the second unit, and 25.4 between the two numbers proves which one is inch
+25.40 [1.000] ¦ 63.50 [2.500] | unit mm | sure | RULES 78 and docs/decisions/311-sheet-facts.md, point 1
+1.000 [25.40] ¦ 2.500 [63.50] ¦ 3.000 [80.00] | unit inch | marked | docs/decisions/311-sheet-facts.md, point 1: two numbers of one size are not 25.4 apart
+12.7 [.500] ¦ 6.35 [.250] ¦ 40 | unit mm | sure | RULES 78 and docs/decisions/311-sheet-facts.md, point 1: the single size follows the first unit
 DIMENSIONS IN INCHES, [ ] IN MILLIMETERS ¦ 1.000 [25.40] | unit inch | sure | RULES 46 and 78: the note names both and says which is first
 DUAL DIMENSIONING: MM [INCH] ¦ 25.40 [1.000] | unit mm | sure | RULES 46 and 78
 1.000 IN ¦ 25 mm ¦ 40 | unit ? | asked | RULES 49: two sizes name different units, and the third one has none

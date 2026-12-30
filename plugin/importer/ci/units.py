@@ -13,7 +13,10 @@ MARK = "?? check this: "
 INCH = 25.4
 SHOP = "drawings/15-shop-sheet.pdf"
 # Only the way in which their numbers are written says the unit.
-GUESSED = {"one-sign", "inch-one-text-twice", "inch-weak-sign-at-its-scale"}
+GUESSED = {"one-sign", "inch-one-text-twice", "inch-weak-sign-at-its-scale", "inch-zeros-at-the-end"}
+# Too little says it, or nothing, or both units are named (docs/decisions/311-sheet-facts.md). Some are guessed wrong, and marked.
+GUESSED |= {"no-sign", "inch-weak-sign", "mm-one-text-of-inches", "mm-three-decimals-inch-thread", "mm-numbers-inch-lines",
+            "mm-numbers-inch-thread", "both-named"}
 
 
 def volume_and_box(name, measured):
@@ -31,17 +34,18 @@ def unit_sheet(host, name, right):
     """A sheet of tests/unit that gives a part: in the right unit, and each number says so when the drawing does not name it."""
     reply, (measured, listed) = host.open(ROOT / "tests" / name, MEASURE, LIST)
     guess = pathlib.Path(name).stem in GUESSED
-    first = "Built, but its unit is not named: it is taken as " if guess else "The part is built, but nobody has checked it yet."
+    two, times = name == "unit/both-named.pdf", right.get("times", 1)
+    first = f"Built, but {'it names mm and inches' if two else 'its unit is not named'}: it is taken as " if guess else "The part is built, but nobody has checked it yet."
     assert reply["loss_report"]["summary"].startswith(first), (name, reply)
-    is_plate(name, measured, right, 1)
+    is_plate(name, measured, right, times)
     mixed = name == "unit/inch-one-size-in-mm.pdf"  # that size and the lines name the unit (#301)
     likely = "/forms-" not in name and not mixed
     sizes = without_unit(name, listed, sure=not (likely or mixed))
-    left = collections.Counter(round(n, 6) for n in right["sizes_mm"])
+    left = collections.Counter(round(n * times, 6) for n in right["sizes_mm"])
     left.subtract(round(p["value"], 6) for p in sizes)
     assert min(left.values()) >= 0, (name, +left, -left)
     for p in sizes:
-        assert ("does not name its unit" in p["comment"] and p["comment"].startswith(MARK)) == likely, (name, p)
+        assert (("names mm and inches" if two else "does not name its unit") in p["comment"] and p["comment"].startswith(MARK)) == likely, (name, p)
     rows = [i["title"] for i in reply["loss_report"]["items"] if i["code"] == "unit"]
     if mixed:
         assert rows == ["This drawing mixes inch and mm: 1 size was taken in mm"], (name, rows)

@@ -17,10 +17,3 @@ asked | thickness.txt | 6 THK ¦ ALL DIMENSIONS IN MM ¦ 80
 asked | thickness.txt | MATERIAL: 6 MM STEEL PLATE
 asked | thickness.txt | MATL: 1018 CRS .125
 asked | thickness.txt | STOCK: 1/2 X 2 X 6
-
-== A tolerance for angles alone
-why: ANGLES ±1° as the only word about tolerances: of all angles, or of one place? The reader asks. The table of texts (../../rows/general.txt) wants this question, this table wants the rule.
-repair: none before the two tables agree: one of them has to change its row.
-asked | general.txt | ANGLES ±1°
-asked | general.txt | ANGULAR: ±0.5°
-asked | general.txt | ANGULAR ±0°30'

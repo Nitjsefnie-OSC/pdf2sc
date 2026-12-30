@@ -2,6 +2,8 @@
 
 **Status:** proposed in the pull request that adds this file, for [#187](https://github.com/mkinney/pdf2sc/issues/187). It is about the importer, which builds a part before a person has looked. The web page keeps its own rules ([30](30-unit.md)).
 
+**Changed by [decision 311](311-sheet-facts.md)** ([comment](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8211474069)): too few signs, or none, no longer mean no part. The part is built in the unit that the few signs speak for, or in mm, and each size is marked. Zeros at the end (`4.00`) lean to inches. What is below is as it was decided first; it still holds for signs that disagree and for "Stop and tell me".
+
 ## The unit
 
 A wrong unit makes a part 25.4 times too large or too small. So when a drawing does not name its unit, the importer collects signs:

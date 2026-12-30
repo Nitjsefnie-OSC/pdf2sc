@@ -23,6 +23,7 @@ mod both_tests;
 mod by_shape_tests;
 #[cfg(test)]
 mod check_tests;
+mod choice;
 #[cfg(test)]
 mod choice_tests;
 #[cfg(test)]
@@ -132,7 +133,6 @@ mod tried;
 #[cfg(test)]
 mod tried_tests;
 mod unit;
-pub mod unit_facts;
 #[cfg(test)]
 mod unit_tests;
 mod volume;
@@ -141,19 +141,19 @@ mod words;
 #[cfg(test)]
 mod work_tests;
 
+use choice::{Choice, in_each_unit};
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
 use opened::{Seen, by_one_pen, seen};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
-use pdf2sc_reader::sizes::{Aside, Unit};
-use pdf2sc_reader::{Page, Refusal};
+use pdf2sc_reader::Refusal;
+use pdf2sc_reader::sizes::Unit;
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
 use tried::{Answers, Doubt, Tried, tried};
-use unit::Choice;
 use without::Without;
 
 /// What the person wants from a drawing: the fields of the form that SolidCraft shows before it opens one.
@@ -230,28 +230,6 @@ fn built(
         ..Why::new("SolidCraft makes something else from its sizes")
     })?;
     Ok(more)
-}
-
-/// Is there no part for the same reason when nobody chooses a unit? Then the choice is not why.
-fn in_each_unit(
-    why: &Why,
-    choice: &Choice,
-    page: &Page,
-    source: &Source,
-    want: Want,
-    asides: &[Aside],
-) -> bool {
-    if several::is_why(why) {
-        return true;
-    }
-    let plain = read(page, &choice.plain, source, None, want.answers.doubt);
-    let made = match want.then {
-        Then::Review => plain.and_then(part::review).map(drop),
-        Then::Model => plain
-            .and_then(|read| tried(read, want.answers, asides).1)
-            .map(drop),
-    };
-    made.is_err_and(|its| its.rule == why.rule)
 }
 
 /// `name`: that of the file.

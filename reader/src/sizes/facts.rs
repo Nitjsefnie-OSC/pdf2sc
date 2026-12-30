@@ -9,6 +9,8 @@ mod sheets;
 mod tolerance;
 mod unit;
 
+pub use unit::unit_that_fits;
+
 use super::{Rule, Sizes, Unit};
 use crate::Page;
 

@@ -1,15 +1,19 @@
 //! In which unit the part is built: the one that the person chose, the one that the drawing names, or the likely one, and then each
-//! number says "?? check this:". When the way of writing numbers is the only sign, the unit is a guess, for who wants a part with
-//! guesses (tried.rs). When the signs of the sheet disagree or are too few, there is no part.
-//! Provenance: original code; the rules are in docs/decisions/187-unit-from-the-sheet.md. What the signs are stands in `reader/`.
+//! number says "?? check this:". When too little on the sheet says the unit, or nothing, it is a guess, for who wants a part with
+//! guesses (tried.rs). When the signs of the sheet disagree, there is no part.
+//! Provenance: original code; the rules are in docs/decisions/187-unit-from-the-sheet.md and 311-sheet-facts.md. What the sheet
+//! says about its unit stands in `reader/`.
 
+use crate::choice::Choice;
 use crate::mixed;
 use crate::part::Why;
+use crate::thoughts::large;
 use crate::tried::Doubt;
-use crate::unit_facts;
 use pdf2sc_plugin::measure::tidy;
-use pdf2sc_reader::sizes::{Both, By, MainSign as Sign, Says, Sizes, Unit, UnitSigns};
-use pdf2sc_reader::{Page, Refusal};
+use pdf2sc_reader::Page;
+use pdf2sc_reader::sizes::{
+    Both, By, MainSign as Sign, Says, Sizes, Sure, Unit, UnitSigns, sheet_facts, unit_that_fits,
+};
 
 pub struct Taken {
     pub unit: Unit,
@@ -19,38 +23,10 @@ pub struct Taken {
     pub doubt: Option<String>,
     /// The row of the report for all sizes, and the reason behind it.
     pub told: Option<[String; 2]>,
-    /// One sign alone says it.
-    pub is_guess: bool,
+    /// Too little says it, or nothing: how the first line of the report says that.
+    pub guess: Option<String>,
     /// Words of the sheet name it, and nothing else on the sheet asks about it.
     pub is_said: bool,
-}
-
-/// The unit that the person chose. It can be left over from the drawing before.
-pub struct Choice {
-    pub unit: Unit,
-    /// The sheet as it is read without the choice, which would hide what is against it.
-    pub plain: Sizes,
-    pub against: Option<Against>,
-    signs: UnitSigns,
-}
-
-/// What the drawing says against the choice.
-#[derive(Clone)]
-pub struct Against {
-    /// For the first line of the report.
-    pub line: String,
-    /// The same with the signs.
-    pub whole: String,
-    /// It can be why there is no part.
-    pub can_be_why: bool,
-}
-
-impl Against {
-    /// The row of the report.
-    pub fn row(&self) -> String {
-        let said = self.line.trim_end_matches('.');
-        format!("Check the unit: {}", said.replacen("You", "you", 1))
-    }
 }
 
 pub fn word(unit: Unit) -> &'static str {
@@ -60,7 +36,7 @@ pub fn word(unit: Unit) -> &'static str {
     }
 }
 
-fn other(unit: Unit) -> Unit {
+pub fn other(unit: Unit) -> Unit {
     match unit {
         Unit::Mm => Unit::Inch,
         Unit::Inch => Unit::Mm,
@@ -114,7 +90,7 @@ fn guessed_row(both: &Both, unit: Unit) -> [String; 2] {
 }
 
 /// The row for a sheet that gives its sizes in both units: the one that was taken, and how far the other one is from it.
-fn both_row(both: &Both, unit: Unit, from: &str) -> [String; 2] {
+pub fn both_row(both: &Both, unit: Unit, from: &str) -> [String; 2] {
     let (yes, no) = (word(unit), word(other(unit)));
     let apart = tidy(both.apart, 3);
     let (short, long) = if apart == "0" {
@@ -162,95 +138,8 @@ fn too_few(signs: &UnitSigns) -> Option<&'static str> {
     }
 }
 
-fn against(plain: &Sizes, signs: &UnitSigns, unit: Unit) -> Option<Against> {
-    // Centimeters are refused in any case.
-    if plain.unit == Some(unit) || plain.foreign.is_some() {
-        return None;
-    }
-    let (yes, no) = (word(unit), word(other(unit)));
-    let signs = signs.strong(other(unit));
-    let says = if plain.unit.is_some() && plain.both.is_none() {
-        format!("the drawing says {no}")
-    } else if plain.units.len() > 1 || plain.both.is_some() {
-        format!("the drawing names {no} too")
-    } else if signs.is_empty() {
-        return None;
-    } else {
-        format!("the sheet speaks for {no}")
-    };
-    let line = format!("You chose {yes}, but {says}");
-    let whole = if let Some(both) = &plain.both {
-        let [_, more] = both_row(both, unit, "");
-        format!("{line}. {more}")
-    } else if plain.unit.is_some() || signs.is_empty() {
-        format!("{line}.")
-    } else {
-        format!("{line}: {}.", signs.join("; "))
-    };
-    Some(Against {
-        line: format!("{line}."),
-        whole,
-        can_be_why: true,
-    })
-}
-
-impl Choice {
-    pub fn new(page: &Page, unit: Unit) -> Result<Self, Refusal> {
-        let plain = page.sizes()?;
-        let signs = page.unit_signs(&plain);
-        Ok(Choice {
-            unit,
-            against: against(&plain, &signs, unit),
-            plain,
-            signs,
-        })
-    }
-
-    /// For the first line of a report with a part: what is against the choice, or that nothing speaks for it.
-    pub fn line(&self) -> Option<String> {
-        if let Some(against) = &self.against {
-            return Some(against.line.clone());
-        }
-        let is_said = self.plain.unit.is_some() || !self.signs.strong(self.unit).is_empty();
-        let yes = word(self.unit);
-        (!is_said).then(|| format!("You chose {yes}; the drawing does not say its unit."))
-    }
-
-    /// The person has the last word. When the drawing says something else, each number tells it.
-    fn taken(&self) -> Taken {
-        let doubt = self.against.as_ref().map(|a| a.whole.clone());
-        let told = match &self.against {
-            Some(against) => Some([against.row(), against.whole.clone()]),
-            None if self.plain.unit.is_some() => {
-                let from = format!("You chose {}.", word(self.unit));
-                let both = self.plain.both.as_ref();
-                both.map(|b| both_row(b, self.unit, &from))
-            }
-            None => {
-                let (yes, no) = (word(self.unit), word(other(self.unit)));
-                let mut whole = format!("The drawing does not name its unit. You chose {yes}.");
-                // Strong ones are in `against`.
-                let weak = self.signs.of(other(self.unit));
-                if !weak.is_empty() {
-                    whole += &format!(" A weak sign for {no}: {}.", weak.join("; "));
-                }
-                let row = format!("Check the unit: you chose {yes}, and the drawing names none");
-                Some([row, whole])
-            }
-        };
-        Taken {
-            unit: self.unit,
-            from: "person",
-            told,
-            doubt,
-            is_guess: false,
-            is_said: false,
-        }
-    }
-}
-
 /// `on_doubt`: what the person wants when something is missing. The person has the last word; else the statements of the sheet
-/// say the unit (unit_facts.rs), and where they come to something else than this program did before, the old way stays.
+/// say the unit (`sheet_facts` of the reader), and all but a unit that the sheet names is marked.
 pub fn taken(
     page: &Page,
     sizes: &Sizes,
@@ -267,72 +156,98 @@ pub fn taken(
         taken.told = mixed::with(taken.told, &sizes.kinds, taken.unit);
         return Ok(taken);
     }
-    let old = old_way(page, sizes, on_doubt);
-    let fact = unit_facts::agreed(page, sizes, &old);
-    match (old, fact.and_then(|f| f.value)) {
-        // The sentences of the report are those of the old way: the two say the same.
-        (Ok(taken), Some(said)) => Ok(Taken {
-            unit: said.unit,
-            ..taken
-        }),
-        (old, _) => old,
+    let fact = sheet_facts(page, sizes).unit;
+    let Some(unit) = sizes.unit else {
+        return not_named(page, sizes, fact.value.map(|v| v.unit), on_doubt);
+    };
+    let both = sizes.both.as_ref().map(|b| guessed_row(b, unit));
+    let is_said = both.is_none() && sizes.by == Some(By::Words) && !sizes.kinds.is_open;
+    let mut told = mixed::with(both, &sizes.kinds, unit);
+    if fact.sure == Sure::Marked && told.is_none() {
+        let row = format!("Check the unit: {} taken, not all sizes agree", word(unit));
+        told = Some([row, format!("{}.", large(&fact.why))]);
     }
+    Ok(Taken {
+        unit,
+        from: "drawing",
+        doubt: None,
+        told,
+        guess: None,
+        is_said,
+    })
 }
 
-/// How the unit was decided before the statements of the sheet were one function.
-pub fn old_way(page: &Page, sizes: &Sizes, on_doubt: Doubt) -> Result<Taken, Why> {
-    if let Some(unit) = sizes.foreign {
-        return Err(Why::new(format!(
-            "it is in {unit}, and only mm and inches are read"
-        )));
-    }
-    if let Some(unit) = sizes.unit {
-        let both = sizes.both.as_ref().map(|b| guessed_row(b, unit));
-        return Ok(Taken {
-            unit,
-            from: "drawing",
-            doubt: None,
-            is_said: both.is_none() && sizes.by == Some(By::Words) && !sizes.kinds.is_open,
-            told: mixed::with(both, &sizes.kinds, unit),
-            is_guess: false,
-        });
-    }
-    if sizes.units.len() > 1 {
-        return Err(refused("it names more than one unit", None));
-    }
+/// The unit of a sheet that does not name one, or that names two. `likely`: what its statements come to.
+fn not_named(
+    page: &Page,
+    sizes: &Sizes,
+    likely: Option<Unit>,
+    on_doubt: Doubt,
+) -> Result<Taken, Why> {
     let signs = page.unit_signs(sizes);
-    let (unit, is_guess) = match signs.says() {
-        Says::Likely(unit) => (unit, false),
-        Says::Written(unit) if on_doubt == Doubt::Build => (unit, true),
-        Says::Differ => {
+    let says = signs.says();
+    let builds = on_doubt == Doubt::Build;
+    if sizes.units.len() > 1 {
+        let fits = unit_that_fits(page, sizes).filter(|_| builds);
+        let Some(unit) = fits.and_then(|f| f.value).map(|v| v.unit) else {
+            return Err(refused("it names more than one unit", None));
+        };
+        let (yes, no) = (word(unit), word(other(unit)));
+        let row = format!("Guess: the unit is {yes}, but the sheet names {no} too");
+        let begin = "The drawing names mm and inches".to_string();
+        let guess = format!("it names mm and inches: it is taken as {yes}.");
+        return Ok(guessed(unit, row, &begin, signs.of(unit), Some(guess)));
+    }
+    let Some(unit) = likely.filter(|_| builds || matches!(says, Says::Likely(_))) else {
+        if says == Says::Differ {
             let line = "its signs for mm and for inches do not agree";
             return Err(refused(line, Some(&signs)));
         }
-        Says::TooFew | Says::Written(_) => {
-            let line = "it does not say whether it is in mm or in inches";
-            let mut why = refused(line, Some(&signs));
-            if let Some(few) = too_few(&signs) {
-                why.about += &format!(" {few}");
-            }
-            return Err(why);
+        let line = "it does not say whether it is in mm or in inches";
+        let mut why = refused(line, Some(&signs));
+        if let Some(few) = too_few(&signs) {
+            why.about += &format!(" {few}");
         }
+        return Err(why);
     };
+    let (its, no) = (word(unit), word(other(unit)));
+    let mut begin = "The drawing does not name its unit".to_string();
+    let row = match says {
+        Says::Likely(_) => {
+            let row =
+                format!("Check the unit: the drawing does not name it. It was taken as {its}");
+            return Ok(guessed(unit, row, &begin, signs.of(unit), None));
+        }
+        Says::Differ => {
+            begin += &format!(", and a thread or a drill is in {no}");
+            format!("Guess: the unit is {its}, but a thread or a drill is in {no}")
+        }
+        Says::TooFew if !signs.of(unit).is_empty() => {
+            format!("Guess: the unit is {its}, and too little on the sheet says so")
+        }
+        Says::TooFew if unit == Unit::Mm => {
+            "Guess: the unit is mm. Nothing on the drawing says it".into()
+        }
+        _ => format!("Guess: the unit is {its}, by the way its numbers are written"),
+    };
+    let guess = format!("its unit is not named: it is taken as {its}.");
+    Ok(guessed(unit, row, &begin, signs.of(unit), Some(guess)))
+}
+
+/// Each number of the part says it, and one row of the report. `guess`: for its first line, when less than two signs say the unit.
+fn guessed(unit: Unit, row: String, begin: &str, signs: &[String], guess: Option<String>) -> Taken {
     let its = word(unit);
-    let text = format!(
-        "The drawing does not name its unit. It was taken as {its}: {}.",
-        signs.of(unit).join("; ")
-    );
-    let row = if is_guess {
-        format!("Guess: the unit is {its}, by the way its numbers are written")
-    } else {
-        format!("Check the unit: the drawing does not name it. It was taken as {its}")
+    let by = match signs {
+        [] => String::new(),
+        all => format!(": {}", all.join("; ")),
     };
-    Ok(Taken {
+    let text = format!("{begin}. It was taken as {its}{by}.");
+    Taken {
         unit,
         from: "default",
         doubt: Some(text.clone()),
         told: Some([row, text]),
-        is_guess,
+        guess,
         is_said: false,
-    })
+    }
 }

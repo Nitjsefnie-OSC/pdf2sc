@@ -5,6 +5,7 @@
 
 use crate::as_drawn::{as_drawn, out_of_line};
 use crate::ask::Question;
+use crate::choice::Choice;
 use crate::guesses::Guesses;
 use crate::holes;
 use crate::nothing;
@@ -12,7 +13,7 @@ use crate::one_size::{is_doubtful, kind_of, words};
 use crate::part::Why;
 use crate::several;
 use crate::sheet::{far, general, known, lines, title};
-use crate::unit::{self, Choice, Taken};
+use crate::unit::{self, Taken};
 use pdf2sc_plugin::build::in_line::set_in_line;
 use pdf2sc_plugin::build::not_to_scale::{only_it, without_it};
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
@@ -292,7 +293,7 @@ pub fn read_in(
         of_the_sheet: !about.is_empty() || (taken.told.is_some() && !taken.is_said),
         unit_is_said: taken.is_said,
         several: several::guess(sizes),
-        unit: taken.is_guess.then(|| unit::word(taken.unit)),
+        unit: taken.guess,
         ..Guesses::default()
     };
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);

@@ -28,6 +28,8 @@ patterns! {
 pub enum Topic {
     /// The general tolerance is a question.
     General,
+    /// A tolerance for angles that stands alone was taken for all of them.
+    Angles,
     /// Tolerances that belong to no size for sure.
     Tolerances,
     /// Dimension lines without a number.
@@ -105,6 +107,17 @@ fn named(all: &[String]) -> Option<String> {
 
 fn general(sizes: &Sizes) -> Option<Aside> {
     let g = &sizes.general;
+    if g.sure() && !g.alone.is_empty() {
+        let each = plain(g.alone.iter().map(|a| shown(a)).collect());
+        let all = list(&each, false)?;
+        return Some(Aside {
+            topic: Topic::Angles,
+            text: format!(
+                "Check the tolerance for angles: {all} stands alone, and was taken for all angles. It can be of one place."
+            ),
+            each,
+        });
+    }
     let asked = g.questions.iter();
     let asked: Vec<[String; 2]> = asked.map(|q| [shown(&q.text), q.why.to_string()]).collect();
     let is_asked = !asked.is_empty();

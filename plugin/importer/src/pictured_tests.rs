@@ -1,10 +1,10 @@
 //! What was read from a picture, up to the comments of the parameters. The pages are those of made-up PDF files that are taken for
 //! pictures, so each test knows what the reader saw. Original code.
 
+use crate::choice::Choice;
 use crate::part::{Built, Why};
 use crate::sizes::{Read, Source, read};
 use crate::tried::{AT_FIRST, Answers, tried};
-use crate::unit::Choice;
 use pdf2sc_reader::scan::Doubtful;
 use pdf2sc_reader::sizes::{Doubt, Says, Sizes, Unit};
 use pdf2sc_reader::{Drawing, Page};

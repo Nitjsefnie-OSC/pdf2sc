@@ -7,8 +7,9 @@ use super::{Fact, Sure, UnitKind, UnitSaid};
 use crate::Page;
 use crate::sizes::letters::{tidy, upper};
 use crate::sizes::unit::units_of;
-use crate::sizes::unit_signs::{UnitSigns, lean};
-use crate::sizes::{By, Says, SheetKind, Sizes, Unit};
+use crate::sizes::unit_lean::lean;
+use crate::sizes::unit_signs::UnitSigns;
+use crate::sizes::{By, Doubt, Says, SheetKind, Sizes, Unit};
 
 /// Texts in a list of witnesses.
 const SHOWN: usize = 6;
@@ -64,9 +65,16 @@ fn named(unit: Unit, sizes: &Sizes) -> Fact<UnitSaid> {
     let both_marks = sizes.marks.mm > 0 && sizes.marks.inch > 0 && !sizes.marks.all_say;
     match sizes.by {
         Some(By::Words) => Fact::new(value, Sure::Sure, said, "named in words"),
-        _ if kind == UnitKind::Both => marked(
+        _ if kind == UnitKind::Both && has_misfit(sizes) => marked(
             witnesses(sizes),
-            format!("each size has both units and no word names the first: {unit} by the numbers"),
+            format!("two numbers of one size are not 25.4 apart: {unit} by the others"),
+        ),
+        // Numbers that are 25.4 apart prove which one is in inches: that is no guess (docs/decisions/201-ends-and-units.md).
+        _ if kind == UnitKind::Both => Fact::new(
+            value,
+            Sure::Sure,
+            witnesses(sizes),
+            format!("each size has both units, 25.4 apart, and the brackets say {unit}"),
         ),
         _ if both_marks => marked(
             witnesses(sizes),
@@ -79,6 +87,12 @@ fn named(unit: Unit, sizes: &Sizes) -> Fact<UnitSaid> {
             "the sizes name their unit themselves",
         ),
     }
+}
+
+/// Does a size have two numbers that are not the same length?
+fn has_misfit(sizes: &Sizes) -> bool {
+    let is = |d: &Doubt| matches!(d, Doubt::NotTheSame { .. });
+    sizes.sizes.iter().any(|s| s.doubts.iter().any(is))
 }
 
 /// No word and no size names it: what the signs say, and mm when they say nothing.
@@ -149,4 +163,25 @@ pub fn unit(page: &Page, sizes: &Sizes) -> Fact<UnitSaid> {
         ),
         None => by_signs(page, sizes),
     }
+}
+
+/// Of a sheet that names two units: the one that its sizes and lines speak for, marked. None when nothing speaks for either, or when
+/// they speak for both: then a person has to say it (docs/decisions/311-sheet-facts.md, point 6).
+pub fn unit_that_fits(page: &Page, sizes: &Sizes) -> Option<Fact<UnitSaid>> {
+    let signs = page.unit_signs(sizes);
+    let [mm, inch] = [Unit::Mm, Unit::Inch].map(|unit| signs.made(unit));
+    let (unit, by) = match (mm.is_empty(), inch.is_empty()) {
+        (false, true) => (Unit::Mm, mm),
+        (true, false) => (Unit::Inch, inch),
+        (true, true) => (lean(sizes)?, Vec::new()),
+        (false, false) => return None,
+    };
+    let kind = kind_of(unit, sizes);
+    let why = "the sheet names mm and inches, and only this one fits its sizes and lines";
+    Some(Fact::new(
+        Some(UnitSaid { unit, kind }),
+        Sure::Marked,
+        by,
+        why,
+    ))
 }

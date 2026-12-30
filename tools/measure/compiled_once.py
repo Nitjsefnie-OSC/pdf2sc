@@ -4,13 +4,15 @@ python3 tools/measure/compiled_once.py <package folder> [--times 3] -- <a test c
 
 solidcraft-cli compiles a plugin at each start, unless `solidcraft-cli plugin precompile` has put it into the compile
 cache. The cache is in XDG_CACHE_HOME. The command is run `--times` with an empty cache (as CI does today) and as often
-with a cache that holds the compiled plugin; the seconds of each run and the middle of both are printed. The package is
+with a cache that holds the compiled plugin; the seconds of each run, those of processor (they hardly change when the
+computer is busy) and the middle of both are printed. The package is
 the importer's (pdf2sc-open) or the plugin's (pdf2sc). `{scratch}` in the command becomes a new empty folder for each run.
 Original code."""
 
 import json
 import os
 import pathlib
+import resource
 import statistics
 import subprocess
 import sys
@@ -54,18 +56,22 @@ def main():
         scratch = pathlib.Path(scratch)
         compiled(package, scratch / "with", scratch / "install")
         (scratch / "empty").mkdir()
-        took = {"empty": [], "with": []}
+        took, cpu = {"empty": [], "with": []}, {"empty": [], "with": []}
+        spent = lambda: sum(resource.getrusage(resource.RUSAGE_CHILDREN)[:2])
         for n in range(times):
             for cache in ("empty", "with"):
                 folder = scratch / f"run-{cache}-{n}"
                 folder.mkdir()
-                start = time.monotonic()
+                start, before = time.monotonic(), spent()
                 done = subprocess.run([c.replace("{scratch}", str(folder)) for c in command], capture_output=True, text=True,
                                       env=dict(os.environ, XDG_CACHE_HOME=str(scratch / cache)))
                 took[cache].append(time.monotonic() - start)
-                print(f"{cache}: {took[cache][-1]:.1f} s, ended with {done.returncode}", flush=True)
+                cpu[cache].append(spent() - before)
+                print(f"{cache}: {took[cache][-1]:.1f} s, {cpu[cache][-1]:.1f} s of processor, ended with {done.returncode}", flush=True)
         a, b = statistics.median(took["empty"]), statistics.median(took["with"])
         print(f"middle: compiled at each start {a:.1f} s, compiled once {b:.1f} s, saved {a - b:.1f} s ({100 * (a - b) / a:.0f} %)")
+        a, b = statistics.median(cpu["empty"]), statistics.median(cpu["with"])
+        print(f"middle, seconds of processor: {a:.1f} and {b:.1f}, saved {a - b:.1f} ({100 * (a - b) / a:.0f} %)")
 
 
 if __name__ == "__main__":

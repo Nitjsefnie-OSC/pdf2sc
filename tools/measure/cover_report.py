@@ -161,7 +161,10 @@ def unreached(files, of, begins):
 def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("--json")
-    ask.add_argument("--unreached")
+    ask.add_argument("--unreached", help="a file for the list of what the stage --of did not reach")
+    ask.add_argument("--of", help="the stage of the list; the last one when not given")
+    ask.add_argument("--new", help="a file for what the last stage reached and the stage --of did not")
+    ask.add_argument("--least", type=int, default=1, help="pieces of fewer lines are counted but not listed")
     ask.add_argument("stages", nargs="+")
     said = ask.parse_args()
     of, (only, begins) = slices(), tests()
@@ -184,8 +187,16 @@ def main():
         rows = {p: {"slice": slice_of(p, of), **{name: counts(files.get(p, {"lines": {}, "branches": {}})) for name, files in stages}}
                 for p in stages[0][1]}
         pathlib.Path(said.json).write_text(json.dumps(rows, indent=1), encoding="utf-8")
-    if said.unreached:
-        rows = unreached(stages[-1][1], of, begins)
+    listed = dict(stages).get(said.of, stages[-1][1])
+    for to, files, title in ((said.unreached, listed, None), (said.new, listed, stages[-1][0])):
+        if not to:
+            continue
+        if title:  # what only the last stage reached: taken out of its counts, the rest of the stage --of is "reached"
+            last = stages[-1][1]
+            files = {p: {**one, "lines": {n: (1 if not c and not last.get(p, one)["lines"].get(n) else c) for n, c in one["lines"].items()}}
+                     for p, one in files.items()}
+            files = {p: {**one, "lines": {n: (0 if not listed[p]["lines"][n] and c == 0 else 1) for n, c in one["lines"].items()}} for p, one in files.items()}
+        rows = unreached(files, of, begins)
         kinds = collections.Counter()
         for where, _, _, lines, kind, _ in rows:
             kinds[(where, kind)] += lines
@@ -195,8 +206,8 @@ def main():
         text += [f"| {w} | " + " | ".join(str(kinds[(w, k)]) for k in kinds_of) + " |" for w in ORDER]
         text += ["", "| slice | file:line | lines | kind | first line |", "|---|---|---|---|---|"]
         rows.sort(key=lambda r: (ORDER.index(r[0]), -r[3]))
-        text += [f"| {w} | {p}:{n} | {lines} | {kind} | `{t[:90].replace('|', '¦')}` |" for w, p, n, lines, kind, t in rows]
-        pathlib.Path(said.unreached).write_text("\n".join(text) + "\n", encoding="utf-8")
+        text += [f"| {w} | {p}:{n} | {lines} | {kind} | `{t[:90].replace('|', '¦')}` |" for w, p, n, lines, kind, t in rows if lines >= said.least and w != "outside"]
+        pathlib.Path(to).write_text("\n".join(text) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

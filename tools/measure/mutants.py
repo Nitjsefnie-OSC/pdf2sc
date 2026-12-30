@@ -4,14 +4,17 @@
 python3 tools/measure/mutants.py choose <out.json> [--each 24] [--seed 328]
     asks `cargo mutants --list --json` in both workspaces and takes, by chance with a fixed seed, so many faults in the files
     of each slice (slices/today.txt): not in tests, at most two in one function and four in one file.
-python3 tools/measure/mutants.py run <chosen.json> <results.jsonl> <work folder> [--workers 4]
-    each worker has a copy of the tree (git archive of HEAD) in the work folder. For each fault: change the one place, run
-    `cargo test --workspace` in plugin/ when the file is there, then `cargo test --workspace --all-features` above, as CI
-    does; stop at the first red. A fault is noticed (a test is red), unnoticed (all green), no fault (it does not build)
-    or too slow (more than 15 minutes, which also counts as noticed: CI has a limit). While the file PAUSE is in the work
-    folder, no new fault is begun. A run that was stopped goes on where it was.
-python3 tools/measure/mutants.py table <chosen.json> <results.jsonl>
-    the count by slice, and the unnoticed ones.
+python3 tools/measure/mutants.py run <chosen.json> <results.jsonl> <work folder> [--workers 4] [--first 12]
+    each worker has a copy of the tree (git archive of HEAD) in the work folder. For each fault: change the one place and
+    run the tests that can see it, the quick ones first, as `cargo test` of the CI has them: for a file of the reader its
+    own tests, those of the reader for the page and those of the importer; for a file of plugin/src the workspace of the
+    plugin and the importer; for a file of the importer its own. Stop at the first red. A fault is noticed (a test is
+    red), unnoticed (all green), no fault (it does not build) or too slow (a step of more than 15 minutes, which counts
+    as noticed: CI has a limit). While the file PAUSE is in the work folder, no new fault is begun. A run that was
+    stopped goes on where it was.
+python3 tools/measure/mutants.py table <chosen.json> <results.jsonl> [--first 12]
+    the count by slice, and the unnoticed ones. `--first N`: of each slice only the first N of the list, which is in an
+    order of chance, so they are a smaller draw of the same kind.
 
 Original code. cargo-mutants only names the faults; it does not run them here, because a fault in plugin/src has to be shown
 to the tests of both workspaces."""
@@ -37,6 +40,10 @@ from cover_report import ORDER, slice_of, slices, tests  # noqa: E402
 
 TOOLCHAIN = "+1.99.1"
 LIMIT = 15 * 60
+# The crates that we use (those that read and paint a PDF above all) are built with some optimization: the same tests then
+# take a third of the time (docs/measured-2026-12.md, C). Our own crates are built as the Cargo.toml says.
+# Without debug information a build folder takes a few GB instead of tens of them.
+QUICK = ["--config", 'profile.test.package."*".opt-level=1', "--config", "profile.test.debug=0"]
 NO_RULE = {"fmt", "new", "default", "from", "eq", "clone"}
 
 
@@ -87,15 +94,26 @@ def cargo(folder, more, limit):
     start = time.monotonic()
     env = dict(os.environ, CARGO_TERM_COLOR="never")
     try:
-        built = subprocess.run(["cargo", TOOLCHAIN, "test", "--locked", "--no-run", *more], cwd=folder, env=env, capture_output=True, text=True, timeout=limit)
+        built = subprocess.run(["cargo", TOOLCHAIN, "test", "--locked", "--no-run", *QUICK, *more], cwd=folder, env=env, capture_output=True, text=True, timeout=limit)
         if built.returncode:
             return "no build", None, time.monotonic() - start
-        done = subprocess.run(["cargo", TOOLCHAIN, "test", "--locked", *more], cwd=folder, env=env, capture_output=True, text=True, timeout=limit)
+        done = subprocess.run(["cargo", TOOLCHAIN, "test", "--locked", *QUICK, *more], cwd=folder, env=env, capture_output=True, text=True, timeout=limit)
     except subprocess.TimeoutExpired:
         return "slow", None, time.monotonic() - start
     red = re.findall(r"^test (\S+) \.\.\. FAILED", done.stdout, re.M)
     program = re.findall(r"error: test failed, to rerun pass `([^`]*)`", done.stderr)
     return ("red" if done.returncode else "green"), (program[:1] + red[:3] if done.returncode else None), time.monotonic() - start
+
+
+def steps_for(tree, file):
+    """The tests that can see a change of this file, the quick ones first: (name, folder, cargo arguments). The reader's tests
+    cannot see a change of the plugin or of the importer, and the plugin's own tests cannot see one of the reader."""
+    importer = ("importer", tree, ["--package", "pdf2sc-importer"])
+    if file.startswith("plugin/importer/"):
+        return [importer]
+    if file.startswith("plugin/"):
+        return [("plugin", tree / "plugin", ["--workspace"]), importer]
+    return [("reader", tree, ["--package", "pdf2sc-reader", "--all-features"]), ("page", tree, ["--package", "pdf2sc-reader-page"]), importer]
 
 
 def judge(tree, fault):
@@ -104,15 +122,11 @@ def judge(tree, fault):
     whole = path.read_text(encoding="utf-8")
     path.write_text(changed(whole, fault["span"], fault["replacement"]), encoding="utf-8")
     try:
-        steps = [(tree, ["--workspace", "--all-features"])]
-        if fault["file"].startswith("plugin/src/"):
-            steps.insert(0, (tree / "plugin", ["--workspace"]))
         took = 0.0
-        for folder, more in steps:
+        for by, folder, more in steps_for(tree, fault["file"]):
             state, red, seconds = cargo(folder, more, LIMIT)
             took += seconds
             if state != "green":
-                by = "plugin" if folder != tree else "above"
                 return {"state": {"red": "noticed", "slow": "too slow", "no build": "no fault"}[state], "by": by, "red": red, "seconds": took}
         return {"state": "unnoticed", "seconds": took}
     finally:
@@ -150,9 +164,19 @@ def results(path):
     return rows
 
 
-def run(chosen, out, work, workers):
-    done, todo = results(out), queue.Queue()
+def first_of(chosen, first):
+    """The faults of the list, of each slice only the first so many; in turns, so that each slice gets its share early."""
+    place, out = collections.Counter(), []
     for fault in json.loads(pathlib.Path(chosen).read_text(encoding="utf-8")):
+        place[fault["slice"]] += 1
+        if place[fault["slice"]] <= first:
+            out.append((place[fault["slice"]], len(out), fault))
+    return [fault for _, _, fault in sorted(out, key=lambda x: x[:2])]
+
+
+def run(chosen, out, work, workers, first):
+    done, todo = results(out), queue.Queue()
+    for fault in first_of(chosen, first):
         if (fault["file"], fault["name"]) not in done:
             todo.put(fault)
     work.mkdir(parents=True, exist_ok=True)
@@ -161,10 +185,10 @@ def run(chosen, out, work, workers):
             f.result()
 
 
-def table(chosen, out):
+def table(chosen, out, first):
     done = results(out)
     count, unnoticed = collections.defaultdict(collections.Counter), []
-    for fault in json.loads(pathlib.Path(chosen).read_text(encoding="utf-8")):
+    for fault in first_of(chosen, first):
         row = done.get((fault["file"], fault["name"]))
         state = row["state"] if row else "not tried"
         count[fault["slice"]][state] += 1
@@ -191,13 +215,14 @@ def main():
     ask.add_argument("--each", type=int, default=24)
     ask.add_argument("--seed", type=int, default=328)
     ask.add_argument("--workers", type=int, default=4)
+    ask.add_argument("--first", type=int, default=10 ** 6, help="run, table: of each slice only the first so many of the list")
     said = ask.parse_args()
     if said.what == "choose":
         choose(said.paths[0], said.each, said.seed)
     elif said.what == "run":
-        run(said.paths[0], said.paths[1], pathlib.Path(said.paths[2]).resolve(), said.workers)
+        run(said.paths[0], said.paths[1], pathlib.Path(said.paths[2]).resolve(), said.workers, said.first)
     else:
-        table(said.paths[0], said.paths[1])
+        table(said.paths[0], said.paths[1], said.first)
 
 
 if __name__ == "__main__":

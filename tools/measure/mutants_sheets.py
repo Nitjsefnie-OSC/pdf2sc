@@ -4,9 +4,9 @@ python3 tools/measure/mutants_sheets.py <chosen.json> <results.jsonl> <out.jsonl
 
 Each worker has the tree of mutants.py in the work folder. It builds tools/measure/open there, opens each PDF once without a
 fault, and then once with each unnoticed fault. A line for each fault: on how many sheets the design or the report differs
-by one letter or more, and on how many of those the part is another one while nothing more is marked (the name has no new
-`CHECK:` and no more sizes say "check this"): only those can be a wrong part without a mark, if the change is a wrong
-one. A fault that changes no sheet is either no fault at all (the code does the same) or in a rule that none of these
+by one letter or more, and on how many of those a part is built and nothing more is marked (the name has no new `CHECK:` and
+no more sizes say "check this"). That is where to look for a wrong part without a mark, and no proof of one: the part can be
+the same and only a mark or a text be gone, so compare the designs. A fault that changes no sheet is either no fault at all (the code does the same) or in a rule that none of these
 sheets reaches. Needs solidcraft-cli on the PATH. Original code."""
 
 import argparse
@@ -25,7 +25,7 @@ from mutants import TOOLCHAIN, changed, results  # noqa: E402
 
 def opened(tree, files):
     """{file: its line}, or None when it does not build."""
-    built = subprocess.run(["cargo", TOOLCHAIN, "build", "--locked", "--manifest-path", "tools/measure/open/Cargo.toml"], cwd=tree, capture_output=True, text=True)
+    built = subprocess.run(["cargo", TOOLCHAIN, "build", "--locked", "--config", "profile.dev.debug=0", "--manifest-path", "tools/measure/open/Cargo.toml"], cwd=tree, capture_output=True, text=True)
     if built.returncode:
         return None
     try:
@@ -58,7 +58,7 @@ def worker(n, work, files, todo, out):
         lost = [f for f in differ if before[f]["outcome"] == "part" and after.get(f, {}).get("outcome") != "part"]
         with open(out, "a", encoding="utf-8") as f:
             f.write(json.dumps({"name": fault["name"], "file": fault["file"], "sheets": len(files), "differ": len(differ),
-                                "another_part_no_new_mark": len(silent), "part_lost": len(lost), "died": after == {} or len(after or {}) < len(files)}) + "\n")
+                                "part_no_new_mark": len(silent), "part_lost": len(lost), "died": after == {} or len(after or {}) < len(files)}) + "\n")
 
 
 def main():

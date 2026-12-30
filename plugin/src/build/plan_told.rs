@@ -4,6 +4,7 @@
 use super::frame::with_frame;
 use super::num::{named, sizes_in};
 use super::plan::Plan;
+use super::turned_reading::LIES;
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -17,10 +18,12 @@ impl Plan {
         } else {
             format!("Not built: {}.", list(&not))
         };
-        let assumed = if self.assumed.is_empty() {
+        let lies = self.stands.then(|| LIES.to_string());
+        let assumed: Vec<String> = self.assumed.iter().cloned().chain(lies).collect();
+        let assumed = if assumed.is_empty() {
             String::new()
         } else {
-            let all = list(&self.assumed);
+            let all = list(&assumed);
             format!(
                 "Assumed: {all}. If this is not so, change it on the web page, or the size in the design."
             )

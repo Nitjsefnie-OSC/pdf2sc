@@ -79,6 +79,8 @@ mod rows;
 #[cfg(test)]
 mod said_tests;
 #[cfg(test)]
+mod same_part_tests;
+#[cfg(test)]
 mod sane;
 pub mod saved;
 #[cfg(test)]
@@ -93,6 +95,12 @@ mod shot;
 mod side_holes_tests;
 mod sizes;
 mod solid;
+mod some_views;
+#[cfg(test)]
+mod some_views_tests;
+mod stands;
+#[cfg(test)]
+mod stands_tests;
 mod surfaces;
 #[cfg(test)]
 mod tests;
@@ -189,11 +197,17 @@ fn built(
         unit: tried.unit.clone(),
         features: made.features,
         body: Some(built.body.clone()),
-        from: Some(built.solid.ends[0][0]),
+        from: Some(built.ends()[0][0]),
         title: tried.guesses.title(built, name),
         ..More::default()
     };
-    compare(host, &whole(&more), &built.body, &built.solid).map_err(|why| Why {
+    compare(
+        host,
+        &whole(&more),
+        &built.body,
+        (&built.solid, built.stood),
+    )
+    .map_err(|why| Why {
         more: format!("What it made was not kept: {why}."),
         ..Why::new("SolidCraft makes something else from its sizes")
     })?;

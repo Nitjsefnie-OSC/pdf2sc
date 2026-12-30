@@ -4,11 +4,13 @@
 
 use super::closed::closed_shapes;
 use super::frame::without_frame;
+use super::heads;
 use super::heaps::{Heap, heaps, line_up};
 use super::lost::TOO_SMALL;
 use super::over::{drawn_for, goes_on};
-use super::page::{Arc, Bounds, Group, Line, MOST, TOO_MANY};
+use super::page::{Arc, Bounds, Group, Line, MOST, P, TOO_MANY, bounds, near};
 use super::places::NO_SIZE;
+use super::twice::apart;
 use super::views::{Chosen, NO_LINE_UP, SMALL_SHAPE};
 use super::{Given, Stop};
 use crate::file::Kind;
@@ -18,6 +20,9 @@ use crate::file::Kind;
 pub const LOOSE: f64 = -1.0;
 /// The same for the lines that only their color made thinner than the edges (#188). Each of them that could be an edge is told.
 pub const COLORED: f64 = -3.0;
+
+/// A double frame has so many lines.
+const FRAME: usize = 8;
 
 impl Chosen {
     /// A refusal with what the sheet itself has to do with it.
@@ -72,7 +77,8 @@ pub fn loosen(groups: &mut [Group]) {
 /// them first: it runs from edge to edge. When a line of a size closes no shape, all that closes none is taken out too, and the
 /// dashed lines count as thinner than the edges.
 pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> bool {
-    let mut whole = (0..groups.len()).filter(|i| !groups[*i].dash);
+    let aside = |g: &Group| is_frame(g, page) || is_far(g, sizes);
+    let mut whole = (0..groups.len()).filter(|i| !groups[*i].dash && !aside(&groups[*i]));
     let (Some(edges), None) = (whole.next(), whole.next()) else {
         return false;
     };
@@ -86,19 +92,22 @@ pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> bool {
     let of_an_angle =
         |c: &Arc| !c.whole() && sizes.iter().any(|s| s.kind == Kind::Angle && goes_on(s, c));
     let (angles, arcs): (Vec<Arc>, _) = all.arcs.iter().copied().partition(of_an_angle);
-    let rest = Group {
+    let mut rest = Group {
         lines: all.lines.clone(),
         arcs,
         ..*all
     };
+    let heads = heads::take(&mut rest);
+    rest.lines = apart(&rest.lines);
     // Too many of them, or too many close to each other.
     let Some(found) = few.then(|| closed_shapes(&[&rest])).flatten() else {
         return all.lines.iter().any(of_a_size);
     };
     let mut taken = found.others;
-    if angles.is_empty() && !taken.lines.iter().any(of_a_size) {
+    if angles.is_empty() && heads.is_empty() && !taken.lines.iter().any(of_a_size) {
         return found.edges.lines.iter().any(of_a_size);
     }
+    taken.lines.extend(heads);
     let marks = small_ones(&without_frame(&found.edges, groups, sizes, page).0);
     let (lines, arcs) = (found.edges.lines.into_iter(), found.edges.arcs.into_iter());
     // Each in its order, which gives the holes their numbers.
@@ -119,6 +128,31 @@ pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> bool {
         }
     }
     true
+}
+
+/// Whether a kind of line draws nothing but the frame of the sheet: a few lines, each along more than half of the page. Programs give the
+/// frame a width of its own, also when all else has one.
+fn is_frame(group: &Group, page: Bounds) -> bool {
+    let long = |(a, b): &Line| {
+        (0..2).any(|k| {
+            (a[k] - b[k]).abs() > 0.5 * (page[k + 2] - page[k]) && near(a[1 - k], b[1 - k], 0.05)
+        })
+    };
+    let few = (1..=FRAME).contains(&group.lines.len());
+    few && group.arcs.is_empty() && group.lines.iter().all(long)
+}
+
+/// Whether a kind of line stands beside all that has a size, as a title block does. A view without a size would be no view that the
+/// builder can use.
+fn is_far(group: &Group, sizes: &[Given]) -> bool {
+    let spots: Vec<P> = sizes.iter().flat_map(|s| s.points.clone()).collect();
+    if spots.is_empty() || group.lines.is_empty() || !group.arcs.is_empty() {
+        return false;
+    }
+    let all = bounds(&spots);
+    let beside =
+        |(a, b): &Line| (0..2).any(|k| a[k].max(b[k]) < all[k] || all[k + 2] < a[k].min(b[k]));
+    group.lines.iter().all(beside)
 }
 
 /// The small closed shapes that are in line with nothing larger, such as the sign of the projection or a letter. They are

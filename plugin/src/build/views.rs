@@ -21,6 +21,9 @@ pub const NOT_THERE: &str = "a view that is not on the sheet";
 pub const NO_PROJECTION: &str = "the sheet does not name its projection";
 pub const EITHER: &str = "a size that may belong to a view of the part or to another one";
 
+/// How the text about the views begins that the person, or a way to read the sheet (readings.rs), left out.
+pub const NOT_CHOSEN: &str = "what you did not choose: ";
+
 /// Points: the middle lines of a view go so far beyond it.
 const BEYOND: f64 = 25.0;
 /// So many views are listed, no more.
@@ -39,6 +42,8 @@ pub struct Chosen {
     pub by_person: bool,
     pub(super) shapes: Vec<Heap>,
     pub(super) page: [f64; 4],
+    /// Which other way to read a turned part is tried (turned_reading.rs).
+    pub(super) reading: Option<usize>,
     /// The width of a line does not say what is an edge (one_width.rs).
     pub(super) one_width: bool,
 }
@@ -56,7 +61,7 @@ pub fn marks(file: &File, turn: &Turn) -> Vec<Given> {
 }
 
 /// Whether two views may be of one part. A round end lies on the middle of its part, however small it is.
-fn belong(a: &Heap, b: &Heap) -> bool {
+pub(super) fn belong(a: &Heap, b: &Heap) -> bool {
     let (p, q) = (&a.bounds, &b.bounds);
     let middle = |k: usize| near(p[k] + p[k + 2], q[k] + q[k + 2], 2.0);
     let beside = |k: usize| p[k + 2] < q[k] || q[k + 2] < p[k];
@@ -222,6 +227,7 @@ impl Chosen {
             by_person: !file.picked.is_empty() || file.plate.is_some(),
             shapes,
             page,
+            reading: None,
             one_width,
         };
         if let Some(at) = file.plate {
@@ -293,7 +299,7 @@ impl Chosen {
                     names(&others)
                 )
             };
-            let text = format!("what you did not choose: {}{its}", views.join(", "));
+            let text = format!("{NOT_CHOSEN}{}{its}", views.join(", "));
             self.told.push(on_part(&text, &file.drawing));
         }
         self.no_place(&nowhere);

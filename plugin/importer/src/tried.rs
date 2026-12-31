@@ -196,7 +196,13 @@ pub fn tried(
     let found = first.as_ref().err();
     let found = found.and_then(|why| heights(views.as_ref().unwrap_or(why)));
     let first = match found {
-        Some(Ok((rows, made))) => return (rows, Ok(made)),
+        Some(Ok((rows, made))) => {
+            let made = match typed.doubt {
+                Doubt::Build => Ok(made),
+                Doubt::Stop => with_all_holes(made),
+            };
+            return (rows, made);
+        }
         Some(Err(why)) => Err(why),
         None => first,
     };
@@ -265,14 +271,17 @@ fn small_side(its: &str) -> Why {
     }
 }
 
-/// Why there is no part when a hole can be missing and nothing may be guessed.
-fn hole_missing(its: &str) -> Why {
-    Why {
+/// The part, or why there is none when a hole can be missing in it and nothing may be guessed. For each way that builds one.
+fn with_all_holes(made: Tried) -> Result<Tried, Why> {
+    let Some(its) = made.built.missing.first() else {
+        return Ok(made);
+    };
+    Err(Why {
         about: format!(
             "On the drawing {its}. With \"{BUILD}\" you get the part, and the sizes near it are marked."
         ),
         ..Why::new(NO_ROUND)
-    }
+    })
 }
 
 /// From the sizes to a part, in the projection of the sheet or in the one that fits.
@@ -295,10 +304,7 @@ fn by_all_shapes(
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
         let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
-        let made = made.and_then(|made| match &made.built.missing {
-            Some(its) => Err(hole_missing(its)),
-            None => Ok(made),
-        });
+        let made = made.and_then(with_all_holes);
         let made = made.and_then(|made| match &made.guesses.circles {
             Some(circles) => Err(asked(circles)),
             None => Ok(made),

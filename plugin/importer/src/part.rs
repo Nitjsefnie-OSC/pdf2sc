@@ -120,8 +120,8 @@ pub struct Built {
     pub texts: Vec<String>,
     /// The line that does not fit, when the part is built all the same.
     pub odd: Option<String>,
-    /// Where a hole can be missing, when a chain line of the drawing says so.
-    pub missing: Option<String>,
+    /// Where a hole can be missing, when chain lines of the drawing say so.
+    pub missing: Vec<String>,
     /// The note ALL HOLES THROUGH, when a hole of the part goes through by it; or the text why it does not count, which `not` names.
     pub noted: Option<String>,
     /// Which other parts with places of different height the views fit too (levels.rs).
@@ -387,7 +387,7 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
         can_be_edge: plan.can_be_edge,
         texts: plan.texts.clone(),
         odd,
-        missing: missing.first,
+        missing: missing.places,
         noted,
         levels: plan.levels.clone(),
         params,

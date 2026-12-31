@@ -69,7 +69,7 @@ The list has all sizes that the part needs from the lines, also those that would
 
 **When a crossing counts.** Both lines have to lead there. One that belongs to nothing does. One through a row of holes does when it goes on past its last hole. One that shows that both sides are alike does when the other line belongs to nothing, or when it has holes itself, goes on past them, and the holes on the other line are not even about it: then the one that is missing is the one that would make them even.
 
-**What still stops the part.** A round chain line through no holes. A line along the middle of a bar that is as high as it is deep, when no view shows its end: it could be round. And with "Stop and tell me" each place that would get the mark.
+**What still stops the part.** A round chain line through no holes. A line along the middle of a bar that is as high as it is deep, when the line ends inside of the view and no view shows the end of the bar: it could be round. When the line goes on beyond the view, nothing is said, as before. And with "Stop and tell me" each place that would get the mark, whichever way built the part.
 
 **What can go wrong.** A hole is missing in the middle of an even pattern, where two lines of symmetry cross: nothing tells it from a plate without that hole, and nothing is said. The same for a row whose line goes on far beyond the view, as if a size were measured from it.
 

@@ -75,6 +75,8 @@ pub struct View {
     pub axes: Vec<Line>,
     /// Whether the sheet has a length along the paper's x or y of it that could not be read (middle_line.rs).
     pub unread: [bool; 2],
+    /// Whether the sheet has a length whose line was not found and that has room in it (middle_line.rs).
+    pub lost: bool,
     pub role: Role,
 }
 
@@ -216,6 +218,7 @@ impl View {
             middles: Vec::new(),
             axes: Vec::new(),
             unread: [false; 2],
+            lost: false,
             role: Role::Front,
         }
     }

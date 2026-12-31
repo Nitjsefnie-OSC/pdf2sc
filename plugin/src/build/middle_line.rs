@@ -4,10 +4,10 @@
 //! a line that is not in the middle, nor where the sheet has a length that could not be read: what lacks a size stays a question.
 //! Provenance: original code; plane geometry. The lines of the page only say which places are meant, never how far apart.
 
-use super::about::{About, Run, is_about};
+use super::about::{About, Run, is_about, too_large};
 use super::axes::{EXACT, middle_of};
 use super::follows::{EQUAL, Long, long, reach, step, tell};
-use super::given::Turn;
+use super::given::{Sizes, Turn};
 use super::num::Num;
 use super::page::{P, View, dist, near};
 use super::places::{AGREE, Solver};
@@ -20,14 +20,20 @@ use crate::unusable::unusable;
 const ONE_PLACE: f64 = 0.6;
 
 /// Notes at each view along which way the sheet has a length that could not be read, such as a letter whose number stands in a table.
-/// It can be the one that would follow from the middle line, and it can say something else.
-pub fn unread_lengths(views: &mut [View], file: &File, turn: &Turn) {
+/// It can be the one that would follow from the middle line, and it can say something else. So can a length whose line was not found,
+/// unless it is larger than the view: the same rule as where a size is missing (lack.rs).
+pub fn unread_lengths(views: &mut [View], file: &File, turn: &Turn, sizes: &Sizes) {
     let lines = file.unread.iter().flatten();
     let lines = lines.map(|l| l.map(|p| turn.at(p)));
-    let sizes = unusable(file, turn).into_iter();
-    let sizes = sizes.filter(|u| u.kind == Kind::Length);
-    let sizes = sizes.filter_map(|u| <[P; 2]>::try_from(u.points).ok());
-    let all: Vec<[P; 2]> = lines.chain(sizes).collect();
+    let lengths = unusable(file, turn).into_iter();
+    let lengths = lengths.filter(|u| u.kind == Kind::Length);
+    let (lost, placed): (Vec<_>, Vec<_>) = lengths.partition(|u| u.points.is_empty());
+    let placed = placed
+        .into_iter()
+        .filter_map(|u| <[P; 2]>::try_from(u.points).ok());
+    let all: Vec<[P; 2]> = lines.chain(placed).collect();
+    let aside = sizes.aside.iter().map(|a| &a.0);
+    let sizes: Vec<&Given> = sizes.used.iter().chain(aside).collect();
     for v in views {
         for k in 0..2 {
             let ends = reach(v, k);
@@ -35,15 +41,17 @@ pub fn unread_lengths(views: &mut [View], file: &File, turn: &Turn) {
             let is = |l: &[P; 2]| ends.iter().any(|at| is_about(l, &whole(*at), v));
             v.unread[k] = all.iter().any(is);
         }
+        v.lost = lost.iter().any(|u| !too_large(u, v, &sizes));
     }
 }
 
-/// Whether such a length runs along the same axis as the paper's k of this view, in any view.
+/// Whether such a length can be about the line of this view: it runs along the same axis as the paper's k of it, in any view, or its line
+/// was not found.
 fn says_more(solver: &Solver, view: usize, k: usize) -> bool {
     let axis = |v: &View, k: usize| runs(v.role)[k].0;
     let own = axis(&solver.views[view], k);
     let mut all = solver.views.iter().flat_map(|v| [(v, 0), (v, 1)]);
-    all.any(|(v, j)| v.unread[j] && axis(v, j) == own)
+    solver.views[view].lost || all.any(|(v, j)| v.unread[j] && axis(v, j) == own)
 }
 
 /// Whether something of any view lies so close beside the line that the solver would take it for a place on the line.

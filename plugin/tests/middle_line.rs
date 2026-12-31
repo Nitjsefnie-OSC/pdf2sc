@@ -6,6 +6,8 @@ mod common;
 use common::sheet::{Drawing, across, box_of, down, round};
 use common::{asked, built, set, size, told};
 use pdf2sc_plugin::build::plan::plan;
+use pdf2sc_plugin::file::Kind;
+use pdf2sc_plugin::unusable::Unusable;
 use serde_json::{Value, json};
 use std::f64::consts::TAU;
 
@@ -119,26 +121,54 @@ fn a_short_cross_is_no_middle_line_of_the_outline() {
     assert!(text.starts_with("The part cannot be built: "), "{text}");
 }
 
-/// A dimension line across the whole plate, and nobody could read its number: it can say something else than twice the half.
-#[test]
-fn a_length_that_could_not_be_read_speaks_against_the_line() {
+/// A plate with one size from its middle line to its right end. The views from the right and from above say how thick it is.
+fn half() -> Drawing {
     let mut d = plate(300.0, &[]);
     d.sizes[0] = across(50.0, 300.0, 500.0, 380.0);
-    // The views from the right and from above say how thick it is.
     d.solid.extend(box_of(100.0, 20.0, 500.0, 52.0));
     d.solid.extend(box_of(560.0, 100.0, 592.0, 340.0));
     d.sizes.push(across(8.0, 560.0, 592.0, 380.0));
-    let made = |unread: Vec<[[f64; 2]; 2]>| {
-        let mut file = pdf2sc_plugin::file::read(d.file().to_string().as_bytes())
-            .ok()
-            .unwrap();
-        file.unread = Some(unread);
-        plan(&file).map(|_| ()).map_err(|why| why.rule)
-    };
-    assert_eq!(made(Vec::new()), Ok(()));
-    let whole = [[100.0, 400.0], [500.0, 400.0]];
-    assert_eq!(made(vec![whole]), Err(NO_PLACE.to_string()));
+    d
+}
+
+/// Whether it is a part with these dimension lines without a number and these sizes that no part can go by.
+fn made(unread: Vec<[[f64; 2]; 2]>, unusable: Vec<Unusable>) -> Result<(), String> {
+    let bytes = half().file().to_string();
+    let mut file = pdf2sc_plugin::file::read(bytes.as_bytes()).ok().unwrap();
+    (file.unread, file.unusable) = (Some(unread), unusable);
+    plan(&file).map(|_| ()).map_err(|why| why.rule)
+}
+
+/// A dimension line across the whole plate, and nobody could read its number: it can say something else than twice the half.
+#[test]
+fn a_length_that_could_not_be_read_speaks_against_the_line() {
+    let with = |line| made(vec![line], Vec::new());
+    assert_eq!(made(Vec::new(), Vec::new()), Ok(()));
+    assert_eq!(
+        with([[100.0, 400.0], [500.0, 400.0]]),
+        Err(NO_PLACE.to_string())
+    );
     // One that runs the other way says nothing about it.
-    let high = [[40.0, 100.0], [40.0, 340.0]];
-    assert_eq!(made(vec![high]), Ok(()));
+    assert_eq!(with([[40.0, 100.0], [40.0, 340.0]]), Ok(()));
+}
+
+/// A size whose line was not found can be the one across the whole plate, unless it is no length or larger than the whole view, which is
+/// 116.6 mm from corner to corner.
+#[test]
+fn a_length_without_its_line_speaks_against_the_line() {
+    let made = |kind, value| {
+        let one = Unusable {
+            kind,
+            text: "101".into(),
+            value,
+            points: Vec::new(),
+        };
+        made(Vec::new(), vec![one])
+    };
+    for value in [Some(101.0), Some(25.4), None] {
+        let why = made(Kind::Length, value);
+        assert_eq!(why, Err(NO_PLACE.to_string()), "{value:?}");
+    }
+    assert_eq!(made(Kind::Length, Some(120.0)), Ok(()));
+    assert_eq!(made(Kind::Diameter, Some(25.4)), Ok(()));
 }

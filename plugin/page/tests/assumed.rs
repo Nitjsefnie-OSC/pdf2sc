@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use std::f64::consts::TAU;
 
 /// A plate of 80 x 40 x 10 mm with a hole that has no place, 3 points for a mm.
-fn plate(at: [f64; 2]) -> Value {
+fn plate_drawing(at: [f64; 2]) -> Drawing {
     let ([x, y], r) = (at, 9.0);
     let mut d = Drawing::new();
     d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
@@ -28,7 +28,11 @@ fn plate(at: [f64; 2]) -> Value {
         across(10.0, 440.0, 470.0, 300.0),
         round("diameter", 6.0, at, r, [0.3, 2.4, 4.5]),
     ]);
-    d.file()
+    d
+}
+
+fn plate(at: [f64; 2]) -> Value {
+    plate_drawing(at).file()
 }
 
 const BESIDE: [f64; 2] = [190.0, 190.0];
@@ -56,6 +60,28 @@ fn a_measured_place_is_said_and_no_size_of_the_page_is_named_for_it() {
     // The page has four sizes, and opens the one with the number that stands here.
     let given = |c: &Value| c["size"].as_u64().is_some_and(|i| i < 4);
     assert!(can["check"].as_array().unwrap().iter().all(given), "{can}");
+}
+
+/// The cross of a hole that is not drawn (#384), between the edges and a hole whose two places were measured: no size of the page leads
+/// there, and the page says it all the same.
+#[test]
+fn a_hole_that_can_be_missing_is_said_beside_measured_sizes_too() {
+    let of = |chain: &[[f64; 4]]| {
+        let mut d = plate_drawing(BESIDE);
+        d.chain.extend(chain);
+        let can = said(&d.file(), json!({}));
+        assert_eq!(can["state"], "can", "{can}");
+        can
+    };
+    let crosses = |can: &Value| {
+        can["not"]
+            .to_string()
+            .contains("two middle lines cross in ")
+    };
+    assert!(!crosses(&of(&[])));
+    let can = of(&[[120.0, 165.0, 140.0, 165.0], [130.0, 155.0, 130.0, 175.0]]);
+    assert!(!can["check"].to_string().contains("middle lines"), "{can}");
+    assert!(crosses(&can), "{can}");
 }
 
 #[test]

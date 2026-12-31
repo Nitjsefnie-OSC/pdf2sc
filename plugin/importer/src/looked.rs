@@ -12,8 +12,8 @@ use serde_json::Value;
 
 /// What the chain lines say about the part.
 pub struct Missing {
-    /// The first place where a hole can be missing.
-    pub first: Option<String>,
+    /// The places where a hole can be missing.
+    pub places: Vec<String>,
     /// The questions for it, each with the number of its size.
     pub asks: Vec<(usize, Question)>,
     /// What is only said.
@@ -32,7 +32,7 @@ pub fn missing(sheet: &Sheet, shots: &[Value], unit: (f64, &str)) -> Missing {
         asks.extend(stray.sizes.iter().map(|i| (*i, ask.clone())));
     }
     Missing {
-        first: holes.into_iter().next().map(|s| s.text),
+        places: holes.into_iter().map(|s| s.text).collect(),
         asks,
         remarks: remarks.into_iter().map(|s| s.text).collect(),
     }

@@ -42,8 +42,8 @@
 | A place with a size, and on the other side of the line the same thing drawn without one | It is as far from the line |
 
 - The line has to run along nine tenths of the view, and to lie within 0.12 points of its middle: as far as the places of a file are rounded. Anything else within 0.6 points beside it, such as the middle of a hole, and it is not used.
-- It is not used where sizes say something else, nor where the sheet has a length that way that could not be read, as a letter whose number stands in a table: that length can say something else.
-- On a sheet with a section a chain line across a whole view can be the line of the cut, so it says nothing there.
+- It is not used where sizes say something else, nor where the sheet has a length that way that could not be read, as a letter whose number stands in a table: that length can say something else. A length whose line was not found can be about any place, so it counts each way, unless it is [larger than the whole view](201-assumed.md#what-speaks-against-it).
+- On a sheet with a section a chain line that goes on beyond its view can be the line of the cut, so it says nothing there. One that ends inside of its view still counts.
 - What is not used stays a question, as before. What can go wrong: something stands beside the middle by less than the lines show, and the sheet does not say so.
 
 **Dropped.**

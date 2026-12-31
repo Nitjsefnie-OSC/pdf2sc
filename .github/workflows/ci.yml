@@ -36,7 +36,7 @@ jobs:
       - name: No slice uses more of a later slice than slices/ahead.txt says (#328)
         run: python3 scripts/ahead.py HEAD^1
       # The list of free drawings with a model (#115). The run over the drawings themselves needs their sources: no part of CI.
-      - run: python3 tools/roundtrip/test_free_sheets.py
+      - run: python3 tools/roundtrip/test_free_sheets.py && python3 tools/roundtrip/test_step_judge.py
   # "Send a drawing": the page, the Worker and the fetching side in Cloudflare's local simulator, no account.
   send:
     needs: changes

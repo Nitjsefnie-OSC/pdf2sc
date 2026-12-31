@@ -46,6 +46,8 @@ pub enum Why {
     Joined,
     /// A tolerance that stands at no size, or as near to two.
     Tolerance,
+    /// The 0 of a row of sizes from one edge: a place, and no size (zero_edge.rs).
+    Nil,
     /// A finish, a hardness and so on: by its words, wherever it stands (works.rs).
     Work(Work),
 }
@@ -74,6 +76,7 @@ impl Why {
             Self::Strange => "a letter of it cannot be read",
             Self::Second => "the same size in another unit",
             Self::Joined => "taken by a size beside it",
+            Self::Nil => "the zero of a row of sizes",
             Self::Work(work) => work.said(),
             Self::Tolerance => "a tolerance that belongs to no size for sure",
         }

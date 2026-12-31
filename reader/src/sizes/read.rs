@@ -36,6 +36,7 @@ use super::synonyms::says_no_more;
 use super::times::Counts;
 use super::title::title_of;
 use super::unsaid::text_of;
+use super::zero_edge::says_places;
 use super::{By, Left, Sizes, Unit};
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -75,7 +76,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         is_of_sheet,
         is_text,
         mut items,
-        drawn,
+        mut drawn,
     } = places;
     let unit = taken.unit;
     // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
@@ -94,7 +95,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         &crowded,
         &seen.runs,
         &mut seen.sheet,
-        &drawn,
+        &mut drawn,
         &seen.ground,
         unit,
     );
@@ -230,7 +231,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
             loose.push((item.id, size));
             continue;
         }
-        let odd = |w: &&String| !says_no_more(w);
+        let odd = |w: &&String| !says_no_more(w) && !says_places(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)
         {

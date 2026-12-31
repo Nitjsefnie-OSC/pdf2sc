@@ -4,8 +4,9 @@
 //! Provenance: original code; plane geometry.
 
 use super::Given;
-use super::frame::{Left, from_line};
+use super::frame::from_line;
 use super::given::Turn;
+use super::left_lines::Left;
 use super::page::{Bounds, Line, P, TOUCH, View, bounds, dist, near};
 use crate::file::File;
 

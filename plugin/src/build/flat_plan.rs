@@ -16,7 +16,7 @@ use super::plan::Plan;
 use super::unseen::no_word_against;
 use super::unused::{Left, left_out};
 use super::views::Chosen;
-use super::{Given, Res, stop};
+use super::{Given, Res, left_lines, stop};
 use crate::file::File;
 
 /// CENTERED beside a length has to be true in the part, as far as the rounding of the sizes lets anybody say: its two ends
@@ -58,8 +58,13 @@ pub fn in_the_middle(s: &Given, net: &Net, truth: &[P], (tie, known): &(Tie, Kno
     Err(stop(MIDDLE, &about))
 }
 
-/// `per_mm`: points of the page for a mm, by the scale of the file.
-pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>) -> Res<Plan> {
+/// `per_mm`: points of the page for a mm, by the scale of the file. `strange`: no note names a thread whose turns were taken out.
+pub fn flat_plan(
+    file: &File,
+    chosen: &Chosen,
+    all: &Sizes,
+    (per_mm, strange): (Option<f64>, bool),
+) -> Res<Plan> {
     let Flat {
         draft,
         sheet,
@@ -86,6 +91,13 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         texts,
     } = left_out(file, chosen, &sizes, aside, &draft.steps, &bored);
     not.extend(draft.not);
+    // A thread that is drawn on the outline: its turns are taken out before anything is built (drawn_turns.rs).
+    let turned = left_lines::Left {
+        turns: chosen.groups.iter().map(|g| g.turns).sum(),
+        strange,
+        ..Default::default()
+    };
+    not.extend(turned.told(chosen.page));
     assumed.extend(draft.assumed);
     if bare(&sheet) && file.plate.is_none() {
         assumed.push(ASSUMED.into());
@@ -96,7 +108,7 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         not,
         texts,
         over,
-        can_be_edge: false,
+        can_be_edge: strange,
         otherwise: Vec::new(),
         rounded: Vec::new(),
         levels: None,

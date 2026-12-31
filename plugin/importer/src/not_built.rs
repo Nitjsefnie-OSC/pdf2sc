@@ -5,7 +5,7 @@
 use crate::points::ROW;
 use crate::some_views::LEFT_OUT;
 use crate::thoughts::large;
-use pdf2sc_plugin::build::frame::of_the_sheet;
+use pdf2sc_plugin::build::left_lines::{TURNS, of_the_sheet};
 
 /// What the other views show and a flat plate does not have: a row for each view, and one for their sizes.
 fn other_views(text: &str) -> Option<Vec<String>> {
@@ -81,6 +81,10 @@ fn one_left(text: &str) -> String {
     ];
     if let Some((lines, _)) = words.iter().find_map(|w| before.split_once(w)) {
         return format!("Compare {lines}: {}?", ask(lines));
+    }
+    // Without a note about such a thread they can be a shape of the part. With "Compare" three digits would have no room.
+    if let Some(lines) = before.strip_suffix(TURNS).filter(|_| before != text) {
+        return format!("{lines}like turns of a thread: are they edges of the part?");
     }
     if let Some((shapes, _)) = before.split_once(", in line with no view") {
         let shapes = shapes.split(" in ").next().unwrap_or(shapes);

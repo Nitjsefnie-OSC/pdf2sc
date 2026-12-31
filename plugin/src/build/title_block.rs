@@ -4,7 +4,7 @@
 //! Provenance: original code; plane geometry.
 
 use super::Given;
-use super::frame::Shape;
+use super::left_lines::Shape;
 use super::page::{Bounds, P, TOUCH, View, near};
 use std::collections::BTreeSet;
 

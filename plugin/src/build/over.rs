@@ -2,8 +2,8 @@
 //! the lines of a size. They are counted and told before and after the part is built.
 //! Provenance: original code; the distances are those of our own drawings (tools/roundtrip/sheet.py).
 
-use super::frame::KNOWN;
 use super::inside::{Known, can_be_edges};
+use super::left_lines::KNOWN;
 use super::letters::{LETTERS, letters_in};
 use super::look_thread::Threaded;
 use super::of_a_size::{ARROW, ends_at, from_line, is_between, runs_along};

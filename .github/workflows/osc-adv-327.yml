@@ -33,6 +33,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: |
           cargo build --release --package pdf2sc-reader --example read --example sizes
+          cargo build --release --manifest-path tests/charts/tolerances/probe/Cargo.toml --target-dir target/charts-probe
           python3 -I tests/charts/run_cases.py 'std-*' | tail -60
       - if: ${{ !cancelled() }}
         run: cargo clippy --locked --package pdf2sc-importer --all-targets -- -D warnings

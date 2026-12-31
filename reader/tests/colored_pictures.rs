@@ -158,3 +158,27 @@ fn numbers_on_a_part_that_stands_aslant() {
         }
     }
 }
+
+/// A pale blue watermark is taken out of the grey of a picture and not out of its colors: the black lines over it are not blue then,
+/// and none of them is cut in two where it begins.
+#[test]
+fn under_a_watermark_no_line_has_a_color() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/made-pictures");
+    let shot = Shot::open(&std::fs::read(path.join("bracket-watermark-3.png")).unwrap()).unwrap();
+    let ([w, h], grey) = shot.picture();
+    let blue = |g: &u8| match 255 - u32::from(*g) {
+        pale @ 0..110 => [pale * 13 / 10, pale * 9 / 10, pale / 5].map(|v| 255 - v as u8),
+        _ => [*g; 3],
+    };
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, w as u32, h as u32);
+    encoder.set_color(png::ColorType::Rgb);
+    let mut writer = encoder.write_header().unwrap();
+    let pixels: Vec<u8> = grey.iter().flat_map(blue).collect();
+    writer.write_image_data(&pixels).unwrap();
+    writer.finish().unwrap();
+    let page = Shot::open(&out).unwrap().read().unwrap();
+    assert!(page.washed && !page.by_color);
+    let pens = page.lines.iter().filter_map(|(_, pen)| pen.as_ref());
+    assert!(pens.clone().count() > 100 && pens.clone().all(|p| p.color.is_none()));
+}

@@ -69,6 +69,10 @@ BASE = {
     # copies; `blue`: a blueprint. `lost`: nobody can read one of its sizes.
     "yellow": 0, "uneven": 0, "ran": 0, "faint": 0, "dust": 0, "creases": 0, "torn": 0, "stains": 0, "back": 0, "atop": None, "bent": 0, "hard": False,
     "copies": 0, "blue": 0, "lost": None,
+    # Large pale words in wide strokes that lie under the whole drawing (asides.py): how dark they are, 0 is none.
+    "watermark": 0,
+    # Each second filled arrow head is worn to a lump, grown together with the line at its tip.
+    "worn": False,
     # A picture of the screen keeps its colours (raster.py); and a red stamp was pressed over the first view (asides.py).
     "colours": False, "pressed": False,
 }
@@ -138,6 +142,12 @@ PICTURES = {
                    "dpi": [110, 130], **PAINTED, "thin_share": (0.75, 0.95), "arrows": "fill", "arrow": (6.5, 8.5), "spread": (0.16, 0.22), "soft": (2.0, 3.0)},
     "dots": {"about": "a clean picture of the screen whose dimension lines end in small filled rounds, not in arrow heads", "picture": "screen",
              "dpi": [130, 150, 200], **PAINTED, "arrows": "dot"},
+    "wide-heads": {"about": "a clean picture of the screen whose arrow heads are filled, short and as wide as 80 to 90 degrees", "picture": "screen",
+                   "dpi": [150, 200], **PAINTED, "arrows": "fill", "arrow": (3.6, 4.6), "spread": (0.72, 0.78)},
+    "watermark": {"about": "a clean picture of the screen whose black drawing lies over large, pale words in wide strokes", "picture": "screen",
+                  "dpi": [130, 150, 200], **PAINTED, "arrows": "fill", "watermark": (0.24, 0.32)},
+    "worn-heads": {"about": "a clean picture of the screen on which one of the two arrow heads of each size is worn to a lump", "picture": "screen",
+                   "dpi": [130, 150, 200], **PAINTED, "arrows": "fill", "worn": True},
     # Pictures in colours whose lines all have one width (#361): only their form and their colour tell the sizes from the edges.
     "coloured-sizes": {"about": "a clean picture of the screen: thin black edges, and sizes in one colour, all lines of one width", **COLOURED,
                        "ink_sizes": [(0, 0.7, 0), (0, 0.2, 0.9), (0.85, 0, 0), (0.7, 0, 0.7)]},

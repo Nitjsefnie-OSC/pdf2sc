@@ -73,6 +73,9 @@ A trouble that keeps the reader of pictures from finding the lines of real pictu
 |---|---|
 | `slim-heads` | a small, soft picture of the screen, 110 or 130 dots per inch: the dimension lines are nearly as heavy as the edges, and the arrow heads are short and slim. In black and white such a head is a flat bump on its line |
 | `dots` | a clean picture of the screen, 130 to 200 dots per inch: each dimension line ends in a small filled round on its extension line, not in an arrow head |
+| `wide-heads` | a clean picture of the screen, 150 or 200 dots per inch: the arrow heads are filled, short, and as wide as 80 to 90 degrees |
+| `watermark` | a clean picture of the screen, 130 to 200 dots per inch: the black drawing lies over large, pale words in wide strokes, from corner to corner |
+| `worn-heads` | a clean picture of the screen, 130 to 200 dots per inch: each second arrow head is worn to a lump that has grown together with the line at its tip |
 | `coloured-sizes` | a picture of the screen in colors ([#361](https://github.com/mkinney/pdf2sc/issues/361)): thin black edges and sizes in one color, all lines of one width. The frame is wider |
 | `coloured-edges` | the same the other way round: the edges have a color, the sizes are black |
 | `one-colour` | the sheet of `coloured-sizes` with edges and sizes in one color: only the form of the lines tells them apart |

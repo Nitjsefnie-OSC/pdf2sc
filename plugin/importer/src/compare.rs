@@ -25,9 +25,21 @@ const VOLUME: f64 = 0.01;
 
 /// mm: the same place, when it was measured once and given another time.
 const NEAR: f64 = 0.1;
+/// mm: the same place, when it was worked out twice from the same sizes. Only the rounding of the computer is between the two, and how
+/// exactly a curve is followed (curves.rs).
+const WORKED_OUT: f64 = 1e-6;
 
 /// Whether two ways through one drawing make the same part.
 pub fn are_alike(a: &Solid, b: &Solid) -> bool {
+    are_within(a, b, NEAR)
+}
+
+/// Whether two readings of the same sizes make the same part (either_way.rs). A hole just beside the middle is at two places.
+pub fn are_one(a: &Solid, b: &Solid) -> bool {
+    are_within(a, b, WORKED_OUT) && are_within(b, a, WORKED_OUT)
+}
+
+fn are_within(a: &Solid, b: &Solid, slack: f64) -> bool {
     let all = |s: &Solid| {
         let skin = Skin::new(s);
         let (edges, bent, low) = (skin.edges(), skin.curves()?, skin.ends()?[0]);
@@ -40,7 +52,7 @@ pub fn are_alike(a: &Solid, b: &Solid) -> bool {
     let (Some(a), Some(b)) = (all(a), all(b)) else {
         return false;
     };
-    let is = |p: &[f64; 4], q: &[f64; 4]| (0..4).all(|k| (p[k] - q[k]).abs() < NEAR);
+    let is = |p: &[f64; 4], q: &[f64; 4]| (0..4).all(|k| (p[k] - q[k]).abs() < slack);
     a.len() == b.len() && a.iter().all(|p| b.iter().any(|q| is(p, q)))
 }
 
@@ -106,4 +118,57 @@ pub fn compare(
         return Err("its edges are longer or shorter".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::features;
+    use pdf2sc_plugin::build::steps::Step;
+
+    /// A block of 64 x 38 x 34 mm with a hole from side to side that is so far from its front, and one from above that crosses it.
+    fn block(far: f64) -> Solid {
+        let mm = |n: f64| format!("{n} mm");
+        let step = |command: &str, args: Value| (command.to_string(), args);
+        let round = |plane: &str, centre: [f64; 2], wide: f64, long: f64| -> [Step; 3] {
+            let circle = json!({"center": centre.map(mm), "diameter": mm(wide)});
+            let cut = json!({"name": "cut", "operation": "cut", "distance": mm(long)});
+            [
+                step("sketch.create", json!({"plane": plane, "offset": "0 mm"})),
+                step("sketch.circle.center", circle),
+                step("solid.extrude", cut),
+            ]
+        };
+        let outline = [
+            [0.0, 0.0],
+            [64.0, 0.0],
+            [64.0, 38.0],
+            [0.0, 38.0],
+            [0.0, 0.0],
+        ];
+        let new = json!({"name": "new", "operation": "new", "distance": "34 mm"});
+        let mut steps = vec![
+            step("sketch.create", json!({"plane": "XY", "offset": "0 mm"})),
+            step("sketch.line", json!({"points": outline.map(|p| p.map(mm))})),
+            step("solid.extrude", new),
+        ];
+        steps.extend(round("YZ", [far, 16.0], 14.0, 64.0));
+        steps.extend(round("XY", [26.0, far], 9.0, 34.0));
+        Solid::new(&features(&steps, &[]).expect("known steps")).expect("a solid")
+    }
+
+    #[test]
+    fn holes_just_beside_the_middle_make_two_parts() {
+        let bent = Skin::new(&block(19.0)).curves().map(|all| all.len());
+        assert_eq!(bent, Some(2), "the holes cross");
+        for off in [0.04, 0.01, 0.001] {
+            let (one, other) = (block(19.0 + off), block(38.0 - (19.0 + off)));
+            assert!(are_alike(&one, &other), "{off}: as near as if measured");
+            assert!(!are_one(&one, &other), "{off}");
+        }
+        // The same place, worked out in two orders.
+        for far in [19.0, 0.1 + 0.2 + 18.7] {
+            assert!(are_one(&block(far), &block(38.0 - far)), "{far}");
+        }
+    }
 }

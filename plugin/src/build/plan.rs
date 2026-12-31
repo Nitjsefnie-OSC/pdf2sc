@@ -326,7 +326,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     sheet.with_side_holes(&side_found.holes, &sizes);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
     sheet.sizes.extend(thick);
-    (sheet.asked, sheet.noted) = (draft.asked, draft.deep);
+    (sheet.asked, sheet.noted, sheet.cut) = (draft.asked, draft.deep, cut.is_some());
     sheet.rounded = by_its_print(file, &sizes);
     sheet.beyond = super::look_middle::beyond(d);
     // Of a plate the other views are left out, with their dashed lines.

@@ -2,12 +2,14 @@
 //! such curve: it took one for a window, a pocket or a hidden edge, and there was no part. So when the sheet makes none, it is
 //! planned once more without these lines, and then they are put back. Each has to lie at a hole that meets a slanted edge or
 //! another round in some view; else the first answer stays (hole_ends.rs). The built part is compared with every line of the sheet all
-//! the same (look.rs, look_curve.rs). An edge that runs over a hole, as the bottom of a groove does, is drawn in pieces from rim to
+//! the same (look.rs, look_curve.rs). Where nobody compares them, on a sheet that is not to scale, no line is set aside: it could be an edge,
+//! and nothing would say that it is not in the part. An edge that runs over a hole, as the bottom of a groove does, is drawn in pieces from rim to
 //! rim; for the plan it is one line.
 //! Provenance: original code; plane geometry.
 
 use super::given::{Turn, marks};
 use super::hole_ends::{bent_ends, ends_there, holds};
+use super::not_to_scale::no_witness;
 use super::page::{Arc, Group, Line, P, dist, near, outlines};
 use super::plan::{Plan, Which};
 use super::sheet::{Lines, Shown};
@@ -269,7 +271,7 @@ pub(super) fn without_curves(file: &File, turn: &Turn, which: Which) -> Option<P
     let mut chosen = Chosen::new(file, turn).ok()?;
     let groups = chosen.groups.clone();
     let many = groups.iter().map(|g| g.lines.len() + g.arcs.len());
-    if many.sum::<usize>() > MOST {
+    if many.sum::<usize>() > MOST || no_witness(file).is_some() {
         return None;
     }
     let outline = outlines(&groups, &marks(file, turn)).ok()?;

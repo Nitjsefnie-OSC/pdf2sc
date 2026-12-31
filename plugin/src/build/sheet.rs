@@ -128,6 +128,9 @@ pub struct Sheet {
     /// The side view of a turned part.
     pub side: Option<usize>,
     pub section: Option<Section>,
+    /// A view is hatched as a section, also when nothing shows where it is cut.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
     pub threads: Vec<Threaded>,
     /// Floors that no view shows and that the person is asked about (bites.rs): the axis, and how far along it on the page.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -213,6 +216,7 @@ impl Sheet {
             views: views.iter().map(|v| shown(groups, v)).collect(),
             side,
             section,
+            cut: section.is_some(),
             asked: Vec::new(),
             noted: Vec::new(),
             rounded: Vec::new(),

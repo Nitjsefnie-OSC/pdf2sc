@@ -40,6 +40,8 @@ pub struct Why {
     /// The one line that does not fit the others, on the page as it is turned.
     #[allow(dead_code)] // only the page lights it up (plugin/save)
     pub odd: Option<Line>,
+    /// A view of the sheet is a section, as far as that is known here.
+    pub cut: bool,
 }
 
 type Doubts = BTreeMap<usize, Vec<Question>>;
@@ -58,6 +60,7 @@ impl Why {
             about: String::new(),
             more: String::new(),
             odd: None,
+            cut: false,
         }
     }
 }
@@ -106,6 +109,8 @@ pub struct Built {
     pub assumed: Vec<String>,
     /// Whether the part has hidden lines that the sheet leaves out.
     pub left_out: bool,
+    /// Whether a view of the sheet is a section.
+    pub cut: bool,
     /// What stands on the drawing and is not in the part.
     pub not: Vec<String>,
     /// One of these is a line inside of a view that can be an edge.
@@ -146,6 +151,7 @@ fn refused(stop: &Stop, rows: &[Row]) -> Why {
         },
         more: advice(&stop.rule).into(),
         odd: None,
+        cut: false,
     }
 }
 
@@ -333,11 +339,13 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
     let unlike = |(why, odd): (String, Option<Odd>)| match odd {
         None => Why {
             about: format!("{}.", told(&why, &rows)),
+            cut: sheet.cut,
             ..Why::new(UNLIKE)
         },
         Some(odd) => Why {
             about: format!("{}.", text(&odd)),
             odd: Some(odd.line),
+            cut: sheet.cut,
             ..Why::new(ODD)
         },
     };
@@ -373,6 +381,7 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
         body: body_name(&kept, &[]),
         assumed: all(&[assumed, left_off(&plan.sheet, &shots)].concat()),
         left_out: some_left_out(&plan.sheet, &shots),
+        cut: plan.sheet.cut,
         not: all(&[plan.not.as_slice(), &plan.over].concat()),
         can_be_edge: plan.can_be_edge,
         texts: plan.texts.clone(),

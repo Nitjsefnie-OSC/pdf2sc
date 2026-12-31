@@ -1,10 +1,11 @@
 //! A sheet that does not name its projection (#375). Where the views alone do not tell it (`plugin/src/build/which_end.rs`), both parts are
 //! made and each is compared with all lines of the sheet. When only one has them, seen and hidden, it is the one, and the report says
 //! so. The same part either way is no question, two parts are one. When neither can be, the reason is what does not fit. A part whose
-//! hidden lines the sheet leaves out is not told by its lines: then it stays the question that it was.
+//! hidden lines the sheet leaves out is not told by its lines: then it stays the question that it was. So does a sheet with a section,
+//! which cuts away what would hide an edge, and often does not show what lies behind it (docs/decisions/201-always-a-file.md).
 //! Provenance: original code; the meaning of full and dashed lines, as every book of drawing has it.
 
-use crate::compare::are_alike;
+use crate::compare::are_one;
 use crate::part::{UNLIKE, Why};
 use crate::sizes::Read;
 use crate::tried::{Tried, Way, Went};
@@ -22,6 +23,7 @@ fn fits((rows, made): Went) -> Went {
     let made = made.and_then(|made| match &made.built.odd {
         Some(odd) => Err(Why {
             about: format!("One line does not fit the others: {odd}."),
+            cut: made.built.cut,
             ..Why::new(UNLIKE)
         }),
         None => Ok(made),
@@ -70,8 +72,15 @@ pub fn either_way(read: Read, way: Way, go: &dyn Fn(Read) -> Went) -> Went {
     // It fits all lines, and none that it needs is missing.
     let is_shown = |made: &Tried| !made.built.left_out;
     let ((rows, third), (other_rows, first)) = (with(Projection::Third), with(Projection::First));
+    let is_cut = |made: &Result<Tried, Why>| match made {
+        Ok(made) => made.built.cut,
+        Err(why) => why.cut,
+    };
+    if is_cut(&third) || is_cut(&first) {
+        return as_it_is;
+    }
     match (third, first) {
-        (Ok(third), Ok(first)) if are_alike(&third.built.solid, &first.built.solid) => {
+        (Ok(third), Ok(first)) if are_one(&third.built.solid, &first.built.solid) => {
             if first.guesses.steps < third.guesses.steps {
                 (other_rows, Ok(first))
             } else {

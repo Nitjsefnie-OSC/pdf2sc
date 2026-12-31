@@ -7,8 +7,9 @@ use super::given::{Note, Sizes, Turn};
 use super::lack::{Lack, Lines, Open, with_lack};
 use super::page::{Group, View, near};
 use super::sides::roles;
-use super::tap_lines::{Shown, holes_of};
+use super::tap_lines::{Shown, holes_of, is_plain_through};
 use super::tap_marks::without_marks;
+use super::tap_words::{FLOOR_DRAWN, all_say_through, drawn_through, says_through};
 use super::threads::{Tap, Thread};
 use super::turned::turned_roles;
 use super::{Depth, Given, Res, Stop, stop};
@@ -40,13 +41,15 @@ pub struct Drilled {
 pub struct Clean {
     pub views: Vec<View>,
     pub groups: Vec<Group>,
+    /// What is said about holes whose lines do not show what their notes say.
+    pub told: Vec<String>,
 }
 
 /// Whether a hole can be the one of this note. `by`: how many mm of the part a point of the page is.
 fn fits(note: &Note, tap: &Tap, one: &Shown, by: f64) -> bool {
     let [threaded, drilled, _] = one.deep();
-    if tap.through || one.through {
-        return tap.through == one.through || tap.deep.is_none();
+    if one.through {
+        return tap.through || tap.deep.is_none();
     }
     let slip = MARK * by;
     match (&note.depth, &tap.deep) {
@@ -146,19 +149,55 @@ pub fn tapped_holes(
     (side, first, by): (Option<usize>, bool, Option<f64>),
 ) -> Res<Option<Clean>> {
     let Some(by) = by else { return Ok(None) };
-    let (mut clean, mut lines) = (views.to_vec(), None);
+    let (mut clean, mut lines, mut told) = (views.to_vec(), None, Vec::new());
     match side {
         Some(i) => turned_roles(&mut clean, i, first),
         // Views that do not line up are a question of its own, later.
         None => _ = roles(&mut clean, first),
     }
     let mut notes = std::mem::take(&mut all.threads);
+    // The threads of which one hole is known to go through by now.
+    let (said, mut through) = (notes.clone(), Vec::new());
     for note in notes.iter_mut().filter(|n| n.confirmed) {
         let (Thread::Hole(tap) | Thread::NoDrill(tap)) = note.thread.clone() else {
             continue;
         };
-        let its = |one: &Shown| fits(note, &tap, one, by) && side.is_none_or(|i| i == one.view);
-        let Some(holes) = holes_of(&clean, (&tap, note.count), &all.used, by, its) else {
+        let here = |one: &Shown| side.is_none_or(|i| i == one.view);
+        let known = (&tap, note.count);
+        // Where words settle it, no line is asked how deep the hole goes.
+        let settled = says_through(note, &said);
+        let ask = settled.is_none() && !(all.noted && tap.deep.is_none());
+        let its = |one: &Shown| here(one) && fits(note, &tap, one, by) && (one.through || ask);
+        let Some(holes) = holes_of(&clean, known, &all.used, by, its) else {
+            // Lines with a floor are drawn on only when no other hole can be meant.
+            let Some(by_words) = settled.filter(|_| {
+                !through.contains(&tap.name)
+                    && all_say_through(&tap, &said)
+                    && !is_plain_through(&clean, &tap, by)
+            }) else {
+                continue;
+            };
+            let floor = |one: &Shown| here(one) && !one.through;
+            let holes = holes_of(&clean, known, &all.used, by, floor);
+            let whole = |all: &Vec<Shown>| {
+                let many = |view: usize| all.iter().filter(|o| o.view == view).count();
+                all.iter().all(|o| many(o.view) == note.count as usize)
+            };
+            let Some(mut holes) = holes.filter(whole) else {
+                continue;
+            };
+            let mut on_page = lines.clone().unwrap_or_else(|| groups.to_vec());
+            let Some(has_floor) =
+                drawn_through(&mut clean, &mut on_page, &mut holes, side.is_some())
+            else {
+                continue;
+            };
+            let size = by_words.size;
+            let what = || format!("the hole {{{size}}} is cut through: {FLOOR_DRAWN}");
+            told.extend(has_floor.then(what));
+            without_marks(&mut clean, &mut on_page, &holes, &tap, by);
+            lines = Some(on_page);
+            through.push(tap.name);
             continue;
         };
         let one = &holes[0];
@@ -175,11 +214,15 @@ pub fn tapped_holes(
         }
         let lines = lines.get_or_insert_with(|| groups.to_vec());
         without_marks(&mut clean, lines, &holes, &tap, by);
+        if one.through {
+            through.push(tap.name);
+        }
     }
     all.threads = notes;
     Ok(lines.map(|groups| Clean {
         views: clean,
         groups,
+        told,
     }))
 }
 

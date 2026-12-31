@@ -78,6 +78,11 @@ impl Shown {
         near(self.threaded, self.end, SAME)
     }
 
+    /// As long as the drill, and from face to face: nobody knows its mouth, and nothing is in the way.
+    fn is_plain(&self) -> bool {
+        self.through && self.is_even()
+    }
+
     /// Whether another view, or another hole, shows the same.
     fn is_like(&self, other: &Shown) -> bool {
         let same = self.deep().into_iter().zip(other.deep());
@@ -142,17 +147,21 @@ impl Shown {
     }
 }
 
-/// Whether something ends or begins here all across the hole and beside it: a face of the part, or the floor of a wider bore.
-fn is_face(v: &View, along: usize, at: f64, [low, high]: [f64; 2]) -> bool {
+/// Whether something ends or begins here all across the hole and beside it: a face of the part, or the floor of a wider bore. Its line can
+/// be drawn in pieces that end at the walls of the hole: then one stands on each side.
+pub(super) fn is_face(v: &View, along: usize, at: f64, [low, high]: [f64; 2]) -> bool {
     let across = 1 - along;
-    let mut all = v.lines.iter().chain(&v.dashed);
-    all.any(|(a, b)| {
-        let level = near(a[along], at, SAME) && near(b[along], at, SAME);
+    let all = v.lines.iter().chain(&v.dashed);
+    let level = all.filter(|(a, b)| near(a[along], at, SAME) && near(b[along], at, SAME));
+    let (mut below, mut above, mut whole) = (false, false, false);
+    for (a, b) in level {
         let ends = [a[across].min(b[across]), a[across].max(b[across])];
-        level
-            && (ends[0] < low - SAME && ends[1] > low + SAME
-                || ends[1] > high + SAME && ends[0] < high - SAME)
-    })
+        let (before, behind) = (ends[0] < low - SAME, ends[1] > high + SAME);
+        whole |= before && ends[1] > low + SAME || behind && ends[0] < high - SAME;
+        below |= before && ends[1] > low - SAME;
+        above |= behind && ends[0] < high + SAME;
+    }
+    whole || below && above
 }
 
 /// Where two slanted lines from the ends of the walls meet in the middle.
@@ -222,9 +231,8 @@ fn in_view(view: usize, v: &View, tap: &Tap, by: f64) -> Vec<Shown> {
                         half: [*half, wide],
                     };
                     one.tip = tip(v, &one).filter(|_| !one.through);
-                    // As long as the drill, and from face to face: nobody knows its mouth, and nothing is in the way.
                     let is_known = |o: &Shown| o.is_like(&one) && near(o.middle, middle, SAME);
-                    if !out.iter().any(is_known) && !(one.through && one.is_even()) {
+                    if !out.iter().any(is_known) {
                         out.push(one);
                     }
                 }
@@ -253,6 +261,12 @@ fn is_real(views: &[View], tap: &Tap, sizes: &[Given], by: f64) -> bool {
     sizes.iter().any(sized) || views.iter().any(seen)
 }
 
+/// Whether a view shows a hole of this thread from face to face, with a thread as long as its drill.
+pub fn is_plain_through(views: &[View], tap: &Tap, by: f64) -> bool {
+    let mut all = views.iter().enumerate();
+    all.any(|(i, v)| in_view(i, v, tap, by).iter().any(Shown::is_plain))
+}
+
 /// The holes of a note about a thread, all of one kind, in each view that shows them from the side. `count`: how many it is for.
 /// `fits`: whether a hole can be the one of the note. None when nobody can say it in one way.
 pub fn holes_of(
@@ -269,7 +283,7 @@ pub fn holes_of(
     }
     let all = views.iter().enumerate();
     let mut all: Vec<Shown> = all.flat_map(|(i, v)| in_view(i, v, tap, by)).collect();
-    all.retain(fits);
+    all.retain(|one| !one.is_plain() && fits(one));
     let first = all.first()?;
     let alike = all.iter().all(|s| s.is_like(first));
     let many = |view: usize| all.iter().filter(|s| s.view == view).count();
@@ -278,14 +292,14 @@ pub fn holes_of(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::tap_marks::without_marks;
     use super::super::threads::{Thread, thread};
     use super::*;
     use crate::file::Unit;
 
     /// How many mm a point of the page is, at 1:1.
-    const BY: f64 = 25.4 / 72.0;
+    pub const BY: f64 = 25.4 / 72.0;
 
     fn tap() -> Tap {
         match thread("M10X1.5", Unit::Mm) {
@@ -295,7 +309,7 @@ mod tests {
     }
 
     /// The side of a round 60 long, 40 thick, with dashed lines (x, y from the middle) on both sides of its middle. All in mm.
-    fn side(dashes: &[[f64; 4]]) -> View {
+    pub fn side(dashes: &[[f64; 4]]) -> View {
         let at = |x: f64, y: f64| [x / BY, y / BY];
         let ends = [[0.0, -20.0], [60.0, -20.0], [60.0, 20.0], [0.0, 20.0]].map(|[x, y]| at(x, y));
         let edges = (0..4).map(|i| (ends[i], ends[(i + 1) % 4]));
@@ -305,12 +319,12 @@ mod tests {
         v
     }
 
-    fn found(v: &View, sizes: &[Given]) -> Option<Vec<Shown>> {
+    pub fn found(v: &View, sizes: &[Given]) -> Option<Vec<Shown>> {
         holes_of(std::slice::from_ref(v), (&tap(), 1), sizes, BY, |_| true)
     }
 
     /// The thread 14 deep with a line across its end, its run-out, the drill 20 deep and its point.
-    const HOLE: [[f64; 4]; 5] = [
+    pub const HOLE: [[f64; 4]; 5] = [
         [46.0, 5.0, 60.0, 5.0],
         [46.0, 0.0, 46.0, 5.0],
         [44.5, 4.25, 46.0, 5.0],
@@ -338,5 +352,17 @@ mod tests {
         let mut bore = Given::new(0, Kind::Diameter);
         bore.value = 10.0;
         assert_eq!(found(&side(&HOLE), &[bore]), None);
+    }
+
+    #[test]
+    fn a_far_face_in_pieces_is_one() {
+        // The line of the face at x = 0 ends at each wall of the thread, and begins again behind it.
+        let through = [[46.0, 5.0, 60.0, 5.0], [0.0, 4.25, 60.0, 4.25]];
+        let mut v = side(&through);
+        let at = |y: f64| [0.0, y / BY];
+        v.lines.retain(|(a, b)| a[0].max(b[0]) > SAME);
+        assert!(!found(&v, &[]).is_some_and(|all| all[0].through));
+        v.lines.extend([(at(-20.0), at(-5.0)), (at(5.0), at(20.0))]);
+        assert!(found(&v, &[]).is_some_and(|all| all[0].through));
     }
 }

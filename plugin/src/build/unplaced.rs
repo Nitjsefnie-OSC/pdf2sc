@@ -9,6 +9,7 @@ use super::given::{Note, Sizes};
 use super::look_thread::{EITHER, shown_as, with_size};
 use super::no_drill::{measured_drill, without_drill};
 use super::page::{Arc, P, View, circle, dist, near};
+use super::tap_words::is_said_again;
 use super::thread_depth::{deep_told, fits_in};
 use super::thread_groups::{in_pieces, no_count};
 use super::threads::{Tap, Thread, drill_told};
@@ -215,6 +216,12 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
         ));
     }
     for note in &sizes.threads {
+        if let Thread::Hole(tap) = &note.thread
+            && is_said_again(note, &sizes.threads)
+            && fitting(&open, &wanted(note, tap), scale).len() == 1
+        {
+            continue; // The hole has the other note.
+        }
         in_pieces(views, &open, note, &out, scale)?;
         no_count(views, &open, note, &sizes.threads, &out, scale)?;
         if let Thread::NoDrill(tap) = &note.thread

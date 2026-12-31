@@ -38,6 +38,7 @@ plugin/src/build/diameters.rs plugin/src/build/axis_holes.rs 1
 plugin/src/build/diameters.rs plugin/src/build/lack.rs 1
 plugin/src/build/diameters.rs plugin/src/build/look_thread.rs 1
 plugin/src/build/diameters.rs plugin/src/build/round_sizes.rs 1
+plugin/src/build/diameters.rs plugin/src/build/tap_words.rs 1  # whether a note only says the thread of another one again is said there once, as unplaced.rs takes it
 plugin/src/build/diameters.rs plugin/src/build/thread_depth.rs 1
 plugin/src/build/diameters.rs plugin/src/build/threads.rs 2
 plugin/src/build/diameters.rs plugin/src/build/unplaced.rs 2

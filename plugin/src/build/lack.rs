@@ -216,9 +216,11 @@ impl Sheet<'_> {
         };
         let v = &self.views[*view];
         let scale = self.scale(*view);
-        // What looks even or equal there proves nothing.
-        if let Scale::Wrong(why) = scale {
-            return Err(why);
+        // What looks even or equal there proves nothing. An angle has no scale.
+        if let Scale::Wrong(why) = &scale
+            && !matches!(open, Open::Point { .. })
+        {
+            return Err(why.clone());
         }
         // What can be taken, and what a size that is not known has to be about to speak against it.
         let (about, found) = match *open {

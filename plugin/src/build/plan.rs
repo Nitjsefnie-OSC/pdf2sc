@@ -208,6 +208,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let clean = tapped_holes(known, on_page, &mut all, (side, first, by))?;
     if let Some(clean) = &clean {
         (views, groups) = (clean.views.clone(), &clean.groups);
+        assumed.extend(clean.told.iter().cloned());
     }
     // What is for reference only is not used, but it may be what the person looks for.
     let hint = |why: Stop| {

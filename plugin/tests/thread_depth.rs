@@ -140,3 +140,13 @@ fn a_thread_in_the_end_of_a_turned_part_is_as_deep_as_both_say() {
         assert_eq!(text.starts_with("Will be built"), says == CAN_BE_DEEPER);
     }
 }
+
+#[test]
+fn a_word_that_forbids_thru_is_no_thru() {
+    // HARM.md: the word is found, and the hole goes through where a floor has to stay.
+    for note in ["M3 DO NOT DRILL THRU", "M3 6 DEEP, DO NOT DRILL THRU"] {
+        let text = said(8.0, note);
+        assert!(text.starts_with("The part cannot be built: "), "{text}");
+        assert!(text.contains("DO NOT"), "{note}: {text}");
+    }
+}

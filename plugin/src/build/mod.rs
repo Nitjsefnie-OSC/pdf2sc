@@ -118,6 +118,7 @@ mod sure_scale;
 pub mod tap_drill;
 pub mod tap_lines;
 mod tap_marks;
+pub mod tap_words;
 pub mod thread_depth;
 pub mod thread_groups;
 pub mod thread_table;

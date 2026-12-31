@@ -49,7 +49,7 @@ pub fn without_marks(
 }
 
 /// The line across the end of the drill, so wide.
-fn is_floor((a, b): &Line, one: &Shown, half: f64) -> bool {
+pub(super) fn is_floor((a, b): &Line, one: &Shown, half: f64) -> bool {
     let [p, q] = [one.from(*a), one.from(*b)];
     let level = [p, q].iter().all(|e| near(e[0], one.deep()[1], APART));
     level && near((p[1] - q[1]).abs(), 2.0 * half, SAME) && near(p[1] + q[1], 0.0, SAME)

@@ -128,7 +128,7 @@ mod tests {
         let mut out = BTreeSet::new();
         for file in std::fs::read_dir(folder).expect("the builder") {
             let text = std::fs::read_to_string(file.expect("a file").path()).expect("its text");
-            let code = text.split("\nmod tests").next().unwrap_or_default();
+            let code = text.split("mod tests {").next().unwrap_or_default();
             for line in code.lines().filter(|l| !l.trim_start().starts_with("//")) {
                 let line = line.replace("'\"'", "").replace("\\\"", "'");
                 for said in line.split('"').skip(1).step_by(2) {

@@ -54,6 +54,25 @@ Up to 40 missing lengths are [measured without a question](201-assumed.md), each
 
 The list has all sizes that the part needs from the lines, also those that would be taken without it: the person sees them all before the yes. When measured sizes do not add up, even by a hundredth of a mm, there is no part.
 
+## A middle line without a round
+
+*Proposed in the pull request that adds this part ([#384](https://github.com/mkinney/pdf2sc/issues/384)), not decided.* Such a line stopped the part before. Now the finished part is compared with each straight chain line of its views, inside of them and beyond ([look_chain.rs](../../plugin/src/build/look_chain.rs)):
+
+| The line | Then |
+|---|---|
+| is a side of a closed box of four, and no corner is the middle of a round | nothing is said: a frame for a note |
+| goes through the middle of the outline, or between two equal holes that lie evenly about it | nothing is said: both sides are alike |
+| belongs to a round of the part | nothing is said, as before |
+| is none of these, and another view shows that nothing is there: it looks along the line, the sheet has hidden lines in one of the two views, and no middle line stands at that place | a remark under "Not in the part" |
+| is none of these, and no view shows it | a mark: the sizes that lead there say "is a hole missing near it?" |
+| crosses another one inside of the view, and the part has no hole there | the same mark, at the sizes of both ways |
+
+**When a crossing counts.** Both lines have to lead there. One that belongs to nothing does. One through a row of holes does when it goes on past its last hole. One that shows that both sides are alike does when the other line belongs to nothing, or when it has holes itself, goes on past them, and the holes on the other line are not even about it: then the one that is missing is the one that would make them even.
+
+**What still stops the part.** A round chain line through no holes. A line along the middle of a bar that is as high as it is deep, when no view shows its end: it could be round. And with "Stop and tell me" each place that would get the mark.
+
+**What can go wrong.** A hole is missing in the middle of an even pattern, where two lines of symmetry cross: nothing tells it from a plate without that hole, and nothing is said. The same for a row whose line goes on far beyond the view, as if a size were measured from it.
+
 ## One line that does not fit
 
 Only a line that is there and should not be: when it is taken away, and nothing else, each view looks like the part. The question names the view, how long the line is and how far from its end, and the page lights it up. The view has the number that its sketch has in the browser of SolidCraft, such as "View 2 (from above)". A yes is for that line only. When another line does not fit after a change, it is asked again.

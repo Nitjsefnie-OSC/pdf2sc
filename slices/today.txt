@@ -53,7 +53,7 @@
 10b slices/10b-depth/tests: depth.rs notes.rs settled.rs
 
 11 plugin/importer/src: compare.rs cutters.rs edges.rs meet.rs path.rs shot.rs solid.rs surfaces.rs volume.rs
-11 plugin/src/build: inside.rs look.rs look_ask.rs look_bend.rs look_hidden.rs look_middle.rs look_mouth.rs look_odd.rs look_thread.rs lost.rs over.rs rounded.rs sheet.rs small_sides.rs
+11 plugin/src/build: inside.rs look.rs look_ask.rs look_bend.rs look_chain.rs look_hidden.rs look_middle.rs look_mouth.rs look_odd.rs look_thread.rs lost.rs over.rs rounded.rs sheet.rs small_sides.rs
 
 12 plugin/importer/src: ask.rs design.rs doubts.rs features.rs formula.rs guesses.rs holes.rs hollow.rs kept.rs mark.rs measured.rs model.rs nothing.rs one_plate.rs pages.rs points.rs reasons.txt report.rs rows.rs sha256.rs stands.rs texts.rs thoughts.rs unread.rs without.rs words.rs
 

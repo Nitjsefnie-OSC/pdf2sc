@@ -31,7 +31,7 @@ fn crosses(l: &Line, k: usize, v: &View) -> bool {
 
 /// Whether these are two middle lines, one level and one upright, and each crosses the whole view: the axes that a sheet measures
 /// from. One alone can be the only trace of a hole that the builder does not see, and so can a third one.
-pub fn are_axes(lines: &[Line], v: &View) -> bool {
+fn are_axes(lines: &[Line], v: &View) -> bool {
     matches!(lines, [a, b] if (0..2).any(|k| crosses(a, k, v) && crosses(b, 1 - k, v)))
 }
 

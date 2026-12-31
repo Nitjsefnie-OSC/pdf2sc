@@ -276,7 +276,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let threads = all_threads(&views, &sizes, &side_found.holes);
     let cut = section.map(|s| s.view).or(hatched);
     let holes = &side_found.holes;
-    let mut over = no_line_beyond(groups, &views, &sizes, holes, page, cut.is_some())?;
+    let (mut over, across) = no_line_beyond(groups, &views, &sizes, holes, page, cut.is_some())?;
     if side.is_none() {
         each_depth_used(&sizes, &draft.steps)?;
     }
@@ -323,7 +323,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     sheet.with_side_holes(&side_found.holes, &sizes);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
     sheet.sizes.extend(thick);
-    sheet.asked = draft.asked;
+    (sheet.asked, sheet.across) = (draft.asked, across);
     sheet.rounded = by_its_print(file, &sizes);
     sheet.beyond = super::look_middle::beyond(d);
     // Of a plate the other views are left out, with their dashed lines.

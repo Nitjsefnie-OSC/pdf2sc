@@ -63,6 +63,7 @@ pub mod letters;
 pub mod look;
 pub mod look_ask;
 mod look_bend;
+pub mod look_chain;
 pub mod look_hidden;
 pub mod look_middle;
 mod look_mouth;

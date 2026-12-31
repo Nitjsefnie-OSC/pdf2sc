@@ -5,6 +5,7 @@
 use super::Given;
 use super::axes::{compare, middle_of};
 use super::axis_holes::is_at_a_hole;
+use super::beyond::Across;
 use super::bolt_circle::Bolt;
 use super::diagonal::{aslant, each_way, holes};
 use super::look_middle::usual;
@@ -144,6 +145,8 @@ pub struct Sheet {
     /// The views with a middle line through their middle, and the paper's way across it: a size can end there (middle_line.rs).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub evens: Vec<(usize, usize)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub across: Vec<Across>,
 }
 
 impl Marked {
@@ -220,6 +223,7 @@ impl Sheet {
             rounded: Vec::new(),
             beyond: usual(),
             no_witness: false,
+            across: Vec::new(),
         }
     }
 

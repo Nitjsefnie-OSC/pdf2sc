@@ -10,7 +10,7 @@ use crate::part::{ODD, Why};
 use crate::report::Report;
 use crate::sizes::Read;
 use crate::tests::StandIn;
-use crate::tried::{AT_FIRST, Answers, Doubt, STOP, Tried, tried, two};
+use crate::tried::{AT_FIRST, Answers, Doubt, NO_ROUND, STOP, Tried, tried, two};
 use serde_json::{Value, json};
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 
@@ -319,4 +319,20 @@ fn each_row_is_whole_and_about_the_drawing() {
             }
         }
     }
+}
+
+/// The cross of a hole that the drawing does not show (#384): a mark, and with "Stop" a question.
+#[test]
+fn where_a_hole_can_be_missing_is_marked_and_with_stop_asked() {
+    let mut d = angle(false, &[], &[]);
+    assert!(made(&d, None, Doubt::Stop).is_ok());
+    let cross = [[80.0, 330.0, 100.0, 330.0], [90.0, 320.0, 90.0, 340.0]];
+    d.chain.extend(cross);
+    let stop = made(&d, None, Doubt::Stop).err().expect("a question");
+    assert_eq!(stop.rule, NO_ROUND);
+    let there = "On the drawing two middle lines cross in ";
+    assert!(stop.about.starts_with(there), "{}", stop.about);
+    let tried = made(&d, None, Doubt::Build).map_err(|w| w.rule);
+    let checks = tried.expect("a part").built.params.checks;
+    assert!(checks.iter().any(|c| c.ask == "is a hole missing near it?"));
 }

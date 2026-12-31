@@ -84,6 +84,7 @@ pub enum Way {
 
 /// The reasons of the importer itself (reasons.txt).
 pub const TWO: &str = "two different parts that fit equally well";
+pub const NO_ROUND: &str = "a middle line where no round is";
 pub const NO_THICKNESS: &str = "views that make no part, and a flat plate without a thickness";
 
 /// A part that looks like its drawing, before SolidCraft has built it.
@@ -247,6 +248,16 @@ fn small_side(its: &str) -> Why {
     }
 }
 
+/// Why there is no part when a hole can be missing and nothing may be guessed.
+fn hole_missing(its: &str) -> Why {
+    Why {
+        about: format!(
+            "On the drawing {its}. With \"{BUILD}\" you get the part, and the sizes near it are marked."
+        ),
+        ..Why::new(NO_ROUND)
+    }
+}
+
 /// The same from all shapes on the sheet. Last: why the views alone make no part, when it is a plate all the same.
 fn by_all_shapes(
     read: Read,
@@ -262,6 +273,10 @@ fn by_all_shapes(
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
         let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
+        let made = made.and_then(|made| match &made.built.missing {
+            Some(its) => Err(hole_missing(its)),
+            None => Ok(made),
+        });
         return (rows, made, None);
     }
     let views = |read| go(read, Way::Views);

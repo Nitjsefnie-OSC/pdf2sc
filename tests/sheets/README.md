@@ -137,7 +137,7 @@ python3 -I tests/sheets/chains.py --list                   # the forms, and what
 python3 -I tests/sheets/chains.py gone-corner --seed 1     # chain-gone-corner-1.pdf and its two files, in target/sheets
 ```
 
-In half of the seeds the lines go on beyond the view, in the others they end inside of it: the builder has looked at the two in different places. [test_middles.py](../../plugin/importer/ci/test_middles.py) opens them with `--of chains`.
+In half of the seeds the lines go on beyond the view, in the others they end inside of it: the builder has looked at the two in different places. [test_middles.py](../../plugin/importer/ci/test_middles.py) opens them with `--of chains`; a sheet of a `gone-` form is right there when it asks or says "check this".
 
 ## Sheets whose note is easily misread
 

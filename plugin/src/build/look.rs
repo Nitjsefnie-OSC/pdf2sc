@@ -5,10 +5,11 @@
 //! Provenance: original code; plane geometry. The rules of tools/roundtrip/looks.py, and more for a slight bend.
 
 use super::look_bend::slight;
+use super::look_chain::can_be_round;
 use super::look_hidden::{bare, none, shown_elsewhere};
-use super::look_middle::{on_middle, pitch, ring};
+use super::look_middle::{pitch, ring};
 use super::look_mouth::through_the_mouth;
-use super::look_thread::{as_built, in_place, reach, walls};
+use super::look_thread::{as_built, in_place, walls};
 use super::page::{Arc, Line, P, View, dist, near};
 use super::places::AGREE;
 use super::rounded::nearest;
@@ -252,7 +253,7 @@ pub fn built(sheet: &Sheet, shots: &[Value]) -> Result<(f64, Vec<Built>), String
 }
 
 /// The holes that this view shows only from the side: the paper's way across their walls, their middle and radius in points.
-fn side_holes(sheet: &Sheet, view: usize, scale: f64) -> Vec<(usize, f64, f64)> {
+pub(super) fn side_holes(sheet: &Sheet, view: usize, scale: f64) -> Vec<(usize, f64, f64)> {
     let mut out = Vec::new();
     for size in &sheet.sizes {
         if let Marked::Side(_, radius, sides) = size {
@@ -309,7 +310,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
     // The sheet may have no hidden lines at all. On a turned part each diameter has its size in the side view.
     let bare = bare(sheet);
     for (i, (part, on)) in built.iter().zip(&sheet.views).enumerate() {
-        let (side, where_) = (sheet.side == Some(i), part.view.called());
+        let where_ = part.view.called();
         let wrong = |what: &str| Err(format!("{where_} {what}"));
         let moved = |lines: &Lines, own: [&Lines; 2]| {
             let there = |l: &Line| {
@@ -349,21 +350,9 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
                 "lacks a hidden line of the part"
             });
         }
-        let middles = &on.middles;
-        let thread = |at: P| reach(sheet, i, at, scale);
-        let holes = side_holes(sheet, i, scale);
-        if !middles.lines.iter().all(|l| {
-            on_middle(
-                l,
-                middles,
-                part,
-                &built,
-                (side, &holes),
-                thread,
-                sheet.beyond,
-            )
-        }) || !middles.arcs.iter().all(|c| pitch(part, c))
-        {
+        // Of the straight ones only what can be the axis of a round part stops here. look_chain.rs says the others.
+        let arcs = &on.middles.arcs;
+        if !arcs.iter().all(|c| pitch(part, c)) || can_be_round(sheet, &built, scale, i) {
             return wrong("has a middle line where the part has no round");
         }
     }

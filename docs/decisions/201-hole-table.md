@@ -32,7 +32,7 @@
 
 **The check of the built part.** The part has no edge at an axis, so a length from there cannot be found in it. Each one is compared with another one from the same axis: the two holes have to be as far apart as the two numbers say. One such length alone is not enough, and there is no part, unless the line is in the middle of the outline: that place is known in the built part too.
 
-**A middle line without a round** is still a question, unless it is one of two axes and a length of the drawing is measured from it.
+**A middle line without a round** is [said or marked](201-asked.md#a-middle-line-without-a-round), unless it is one of two axes and a length of the drawing is measured from it.
 
 **The number at the edge** is marked "check this", as before.
 

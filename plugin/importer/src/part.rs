@@ -11,6 +11,7 @@ use crate::solid::{P3, Solid};
 use crate::stands::{stood, upright};
 use pdf2sc_plugin::build::advice::advice;
 use pdf2sc_plugin::build::all_through::{Note, note};
+use pdf2sc_plugin::build::look_chain::strays;
 use pdf2sc_plugin::build::look_hidden::left_off;
 use pdf2sc_plugin::build::look_odd::{Odd, agree};
 use pdf2sc_plugin::build::num::{named, sizes_in};
@@ -110,6 +111,8 @@ pub struct Built {
     pub texts: Vec<String>,
     /// The line that does not fit, when the part is built all the same.
     pub odd: Option<String>,
+    /// Where a hole can be missing, when a chain line of the drawing says so.
+    pub missing: Option<String>,
     /// The note ALL HOLES THROUGH, when a hole of the part goes through by it; or the text why it does not count, which `not` names.
     pub noted: Option<String>,
 }
@@ -344,6 +347,15 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
         let ask = Question::new("one line does not fit it. Is it right?", whole);
         asks.extend(odd.sizes.iter().map(|i| (*i, ask.clone())));
     }
+    let (missing, remarks): (Vec<_>, Vec<_>) = strays(&sheet, &shots, unit)
+        .into_iter()
+        .partition(|s| !s.sizes.is_empty());
+    for stray in &missing {
+        let whole = format!("On the drawing {}. Look if a hole is missing.", stray.text);
+        let ask = Question::new("is a hole missing near it?", whole);
+        asks.extend(stray.sizes.iter().map(|i| (*i, ask.clone())));
+    }
+    let remarks: Vec<String> = remarks.into_iter().map(|s| s.text).collect();
     for (i, mm) in rounded(&plan.sheet, &shots) {
         let its = on_the_part(mm, its_unit);
         let whole = format!(
@@ -368,10 +380,11 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
     Ok(Built {
         body: body_name(&kept, &[]),
         assumed: all(&[assumed, left_off(&plan.sheet, &shots)].concat()),
-        not: all(&[plan.not.as_slice(), &plan.over].concat()),
+        not: all(&[plan.not.as_slice(), &plan.over, &remarks].concat()),
         can_be_edge: plan.can_be_edge,
         texts: plan.texts.clone(),
         odd,
+        missing: missing.into_iter().next().map(|s| s.text),
         noted,
         params,
         stood: up.is_some(),

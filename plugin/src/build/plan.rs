@@ -260,7 +260,10 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             let on_page = (views.as_mut_slice(), groups);
             let known = (sizes.as_slice(), side_found.holes.as_slice(), &all.angles);
             let made = match file.levels {
-                Some(nth) => levels(nth, on_page.0, known, first, hatched, &edges),
+                Some(nth) => {
+                    let made = levels(nth, on_page.0, known, first, hatched, &edges);
+                    made.map(|draft| (draft, None))
+                }
                 None => prism(on_page, known, first, hatched, &edges, thick),
             };
             let made = made.map_err(|why| with_lack(hint(why), file, turn, &views, &all, None))?;

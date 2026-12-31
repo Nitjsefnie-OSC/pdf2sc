@@ -3,8 +3,9 @@
 use super::super::page::{Line, Role, View};
 use super::fit::fits;
 use super::grid::Net;
-use super::shape::{What, shape};
+use super::shape::{UNDERCUT, What, shape};
 use super::slant::slanted;
+use super::squares::SLANTED;
 
 fn view(role: Role, lines: &[[f64; 4]], dashed: &[[f64; 4]]) -> View {
     let line = |l: &[f64; 4]| -> Line { ([l[0], l[1]], [l[2], l[3]]) };
@@ -97,4 +98,69 @@ fn two_hidden_walls_are_two_parts() {
     let net = Net::new(&views).expect("a net");
     let all = fits(&net).expect("parts");
     assert!(all.len() >= 2, "{}", all.len());
+}
+
+/// A box of 80 x 60 x 30 from which this is cut or left, as the front view and the one from above show it: the lines inside of both.
+fn block(front: &[[f64; 4]], dashed: &[[f64; 4]], above: &[[f64; 4]]) -> Net {
+    let front = [frame(0.0, 100.0, 80.0, 130.0), front.to_vec()].concat();
+    let above = [frame(0.0, 0.0, 80.0, 60.0), above.to_vec()].concat();
+    let views = [
+        view(Role::Front, &front, dashed),
+        view(Role::Above, &above, &[]),
+    ];
+    Net::new(&views).expect("a net")
+}
+
+#[test]
+fn a_pocket_is_cut_from_the_area_around_it() {
+    // 20 deep, from 10 to 70 and from 15 to 45.
+    let dashed = [
+        [10.0, 100.0, 10.0, 120.0],
+        [70.0, 100.0, 70.0, 120.0],
+        [10.0, 120.0, 70.0, 120.0],
+    ];
+    let net = block(&[], &dashed, &frame(10.0, 15.0, 70.0, 45.0));
+    let all = fits(&net).expect("a part");
+    assert_eq!(all.len(), 1);
+    let its = shape(&net, &all[0], 1).expect("a shape");
+    let what: Vec<What> = its.acts.iter().map(|a| a.what).collect();
+    assert_eq!(what, [What::Body { to: 2 }, What::Lower { from: 2, to: 1 }]);
+    // Nine cells, and only the one in the middle is cut.
+    let cut: Vec<usize> = (0..9).filter(|i| its.acts[1].cells[*i]).collect();
+    assert_eq!(cut, [4]);
+}
+
+#[test]
+fn a_hollow_below_a_narrower_one_is_left_out() {
+    let net = block(
+        &[],
+        &[
+            [20.0, 100.0, 20.0, 110.0],
+            [60.0, 100.0, 60.0, 110.0],
+            [10.0, 110.0, 20.0, 110.0],
+            [60.0, 110.0, 70.0, 110.0],
+            [10.0, 110.0, 10.0, 120.0],
+            [70.0, 110.0, 70.0, 120.0],
+            [10.0, 120.0, 70.0, 120.0],
+        ],
+        &frame(20.0, 20.0, 60.0, 40.0),
+    );
+    let all = fits(&net).expect("a part");
+    let refused = |full| shape(&net, full, 1).err().map(|why| why.rule);
+    let all: Vec<Option<String>> = all.iter().map(refused).collect();
+    assert!(
+        all.iter().all(|why| why.as_deref() == Some(UNDERCUT)),
+        "{all:?}"
+    );
+}
+
+#[test]
+fn a_dashed_slanted_line_is_left_out() {
+    let front = frame(0.0, 100.0, 80.0, 130.0);
+    let views = [
+        view(Role::Front, &front, &[[10.0, 110.0, 30.0, 125.0]]),
+        view(Role::Above, &frame(0.0, 0.0, 80.0, 60.0), &[]),
+    ];
+    let why = Net::new(&views).err().map(|why| why.rule);
+    assert_eq!(why.as_deref(), Some(SLANTED));
 }

@@ -19,7 +19,7 @@ const LINES: [&str; 14] = [
     "lines inside a view that form no closed window",
     "lines inside a view: a pocket, a rib or a step that no outline shows",
     "dashed lines that no round and no outline explains",
-    "a side that no view shows",
+    NO_VIEW,
     "a window that could be a pocket: its lines are also those of something else",
     "a window that is not shown to go through",
     "something inside of a window",
@@ -30,6 +30,9 @@ const LINES: [&str; 14] = [
     "a hole through one wall or through more",
     "what its sizes make does not look like the drawing",
 ];
+
+/// The one of them that says what is missing by itself.
+const NO_VIEW: &str = "a side that no view shows";
 
 /// What this way says better than the older ones: a shape that is left out, or the size that is missing.
 const SAID: [&str; 5] = [SLANTED, UNDERCUT, BLIND_SIDE, ROOTS, NO_SIZE];
@@ -89,8 +92,11 @@ pub fn levels(
         let (rows, made) = go(read);
         return Some(made.map(|made| (rows, made)));
     }
-    let better = first.filter(|why| SAID.contains(&why.rule.as_str()));
-    better.map(Err)
+    // Where a view of a side is missing, a size of that side is no better reason.
+    let is_better = |new: &Why| {
+        SAID.contains(&new.rule.as_str()) && !(new.rule == NO_SIZE && why.rule == NO_VIEW)
+    };
+    first.filter(is_better).map(Err)
 }
 
 /// The areas that could be otherwise, as one text: the first three of them.

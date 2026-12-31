@@ -2,8 +2,8 @@
 python3 test_levels.py <package folder> <empty folder> [solidcraft-cli] [--luck 40]
 
 Each part of tests/sheets/heights.py in some looks, and once without each of its sizes; then parts by chance, also hollow ones and ones with only two
-views. A part is right, or has a mark, or there is a question. What two solids can be is never built in silence, and what is left out is
-a question. How many of each part become the right one stands in LEAST, and may only grow. Original code."""
+views. A part is right, or has a mark, or there is a question. What two solids can be is never built in silence, and not at all with
+"Stop and tell me"; what is left out is a question. How many of each part become the right one stands in LEAST, and may only grow. Original code."""
 
 import argparse
 import collections
@@ -16,13 +16,15 @@ import time
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[2] / "tests/sheets")]
+from asked import STOP  # noqa: E402
 from heights import PARTS  # noqa: E402
 from levels import sheet, write, write_luck  # noqa: E402
-from test_styles import WORKERS, one, ready  # noqa: E402
+from test_styles import MEASURE, WORKERS, one, ready  # noqa: E402
 
 SEEDS = 4
 # Of the 4 sheets of a part, so many at least become the right part. A part that is not here gives questions only.
-LEAST = {"one-step": 4, "two-steps": 4, "pad": 4, "corners": 4, "side-hole": 3, "three-view-step": 4}
+LEAST = {"one-step": 4, "two-steps": 4, "pad": 4, "round-pad": 4, "rim": 4, "round-rim": 4, "pocket-and-step": 3, "three-heights": 3, "window": 4,
+         "corners": 4, "cut-pad": 4, "holes": 4, "boss": 4, "side-hole": 3, "deep-rim": 4, "three-view-step": 4}
 
 
 def jobs_of(luck):
@@ -58,6 +60,12 @@ def judged(results):
     return wrong
 
 
+def is_built_after_stop(host, path):
+    """Whether "Stop and tell me" gives a part all the same."""
+    _, (measured, *_) = host.open(path, MEASURE, **STOP)
+    return bool(measured["bodies"])
+
+
 def table(results):
     """How many of each kind came out how."""
     count = collections.defaultdict(collections.Counter)
@@ -79,19 +87,23 @@ def main():
     for i in range(WORKERS):
         hosts.put(ready(said.cli, said.package, scratch / f"host-{i}"))
 
-    def tried(path):
+    def with_host(go, *more):
         host = hosts.get()
         try:
-            return one(host, path, True)
+            return go(host, *more)
         finally:
             hosts.put(host)
 
+    either = [key for key in paths if key[0] in PARTS and PARTS[key[0]][2] == "two"]
+
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
-        results = dict(zip(paths, pool.map(tried, paths.values())))
+        results = dict(zip(paths, pool.map(lambda path: with_host(one, path, True), paths.values())))
+        built = pool.map(lambda key: with_host(is_built_after_stop, paths[key]), either)
+        wrong = [f"{name} {seed}: two solids give these views, and \"Stop\" did not ask" for (name, seed, _), is_built in zip(either, built) if is_built]
     for (name, seed, lost), (now, why) in results.items():
         print(f"{name} {seed} {lost}: {now}. {why}")
     print(f"\n{table(results)}\n\n{len(results)} sheets in {time.monotonic() - start:.0f} s", flush=True)
-    if wrong := judged(results):
+    if wrong := wrong + judged(results):
         sys.exit("\n".join(["", *wrong, "", "To make a sheet again: python3 -I tests/sheets/levels.py <part> --seed <seed>, or --luck <seed>"]))
 
 

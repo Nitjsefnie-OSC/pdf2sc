@@ -20,7 +20,6 @@ use super::page::View;
 use super::prism::Prism;
 use super::ready::{Ready, ready};
 use super::scale::on_part;
-use super::sheet::Section;
 use super::side_holes::SideHole;
 use super::sides::{roles, toward};
 use super::steps::Script;
@@ -108,7 +107,7 @@ pub fn levels(
     first: bool,
     hatched: Option<usize>,
     chamfers: &Chamfers,
-) -> Res<(Draft, Option<Section>)> {
+) -> Res<Draft> {
     roles(views, first)?;
     let views = &*views;
     let ways: BTreeSet<usize> = views.iter().map(|v| toward(v.role).0).collect();
@@ -171,7 +170,7 @@ pub fn levels(
         part.solver.name_lengths(&mut draft, false);
         draft.steps = script.steps;
         draft.levels = Some(others(&net, &all, i, &named));
-        return Ok((draft, None));
+        return Ok(draft);
     }
     let more = || stop(NO_MORE, "");
     Err(if made > 0 {

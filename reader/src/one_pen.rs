@@ -73,6 +73,8 @@ pub(crate) struct OnePen {
     /// Their numbers on the page.
     pub which: Vec<usize>,
     pub which_arcs: Vec<usize>,
+    /// The ends of edges that run on as lines of sizes, cut off from `lines` (runs_on.rs).
+    pub cut: Vec<(usize, Line)>,
     /// The slashes in another pen.
     pub slashes: Vec<usize>,
 }
@@ -126,8 +128,8 @@ impl Page {
     }
 
     /// Which lines of the pen of the edges belong to a size, by their form (size_lines.rs). `least`: so many arrow heads have to be
-    /// there. None: there is no such pen, too many lines have it, or too few heads are on the page.
-    pub(crate) fn one_pen_lines(&self, least: usize) -> Option<OnePen> {
+    /// there. `for_sketch`: is an edge that runs on as an extension line cut there (runs_on.rs), and are dashes in a row in doubt (in_rows.rs)? None: there is no such pen, too many lines have it, or too few heads are on the page.
+    pub(crate) fn one_pen_lines(&self, least: usize, for_sketch: bool) -> Option<OnePen> {
         let width = self.width_of_edges()?;
         let whole = |pen: &Pen| pen.dash == "none";
         let its = |pen: &Pen| whole(pen) && is_one(pen.width, width);
@@ -165,6 +167,11 @@ impl Page {
         lines.round_shafts(&heads);
         lines.between(&heads);
         lines.at_texts(&self.texts);
+        let cut = if for_sketch {
+            lines.cut_at_corners(&heads)
+        } else {
+            Vec::new()
+        };
         for (i, line) in lines.all.iter().enumerate() {
             let at_tip = |h: &Head| !h.slash && off(h.tip, *line) < AT;
             if lines.is[i] == Is::Edge && heads.iter().any(at_tip) {
@@ -181,9 +188,17 @@ impl Page {
         if let Some(colors) = &colors {
             lines.by_color(colors);
         }
+        if for_sketch {
+            let dashed = self
+                .lines
+                .iter()
+                .filter(|(_, p)| p.as_ref().is_some_and(|p| p.dash != "none"));
+            lines.in_rows(&dashed.map(|(line, _)| *line).collect::<Vec<Line>>());
+        }
         let slashes = heads.iter().filter_map(|h| h.tick.map(|t| others[t]));
         Some(OnePen {
             width,
+            cut,
             slashes: slashes.collect(),
             lines,
             which,
@@ -194,7 +209,7 @@ impl Page {
     /// Gives the lines of the sizes a thinner pen when they are drawn with the pen of the edges, and the dashed lines too. How many
     /// lines that were: none when the sheet tells them apart by itself, or when it shows too few arrow heads to go by.
     pub fn thin_by_one_pen(&mut self) -> usize {
-        let Some(pen) = self.one_pen_lines(HEADS) else {
+        let Some(pen) = self.one_pen_lines(HEADS, false) else {
             return 0;
         };
         let (width, is) = (pen.width, &pen.lines.is);

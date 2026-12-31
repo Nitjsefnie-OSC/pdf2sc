@@ -57,6 +57,11 @@ pub fn size_lines(page: &Page) -> SizeLines {
     SizeLines {
         lines: its.lines.iter().map(line).collect(),
         arcs: its.arcs.iter().map(arc).collect(),
+        ends: its
+            .ends
+            .iter()
+            .map(|(_, [a, b])| [a[0], a[1], b[0], b[1]])
+            .collect(),
     }
 }
 

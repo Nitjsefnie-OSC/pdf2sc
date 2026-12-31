@@ -6,7 +6,7 @@
 use crate::build::frame::from_line;
 use crate::build::given::Turn;
 use crate::build::heaps::Heap;
-use crate::build::page::{Arc, Line, dist, near};
+use crate::build::page::{Arc, Line, P, dist, near};
 
 /// So many real lines and arcs make a view of what only doubtful lines close.
 const LEAST: usize = 3;
@@ -18,6 +18,8 @@ const SAME: f64 = 0.1;
 pub struct SizeLines {
     pub lines: Vec<([f64; 4], bool)>,
     pub arcs: Vec<([f64; 5], bool)>,
+    /// The ends of edges that run on as the extension line of a size.
+    pub ends: Vec<[f64; 4]>,
 }
 
 /// How many of them a sketch would have had as edges.
@@ -38,6 +40,7 @@ impl Counted {
 pub struct Placed {
     lines: Vec<(Line, bool)>,
     arcs: Vec<(Arc, bool)>,
+    ends: Vec<Line>,
 }
 
 impl SizeLines {
@@ -59,6 +62,11 @@ impl SizeLines {
         Placed {
             lines: self.lines.iter().map(line).collect(),
             arcs: self.arcs.iter().map(arc).collect(),
+            ends: self
+                .ends
+                .iter()
+                .map(|[a, b, c, d]| (turn.at([*a, *b]), turn.at([*c, *d])))
+                .collect(),
         }
     }
 }
@@ -68,6 +76,27 @@ impl Placed {
     fn line(&self, (a, b): &Line) -> Option<bool> {
         let on = |l: &Line| from_line(*a, *l).max(from_line(*b, *l)) < SAME;
         self.lines.iter().find(|(l, _)| on(l)).map(|l| l.1)
+    }
+
+    /// Cuts an edge where it begins to be the line of a size, and says how many ends went.
+    fn cut(&self, line: &mut Line) -> usize {
+        let mut went = 0;
+        for (a, b) in &self.ends {
+            if from_line(*a, *line).max(from_line(*b, *line)) >= SAME || dist(*a, *b) < SAME {
+                continue;
+            }
+            let is = |p: &P, q: &P| dist(*p, *q) < SAME;
+            for (end, edge) in [(a, b), (b, a)] {
+                if is(end, &line.0) {
+                    line.0 = *edge;
+                    went += 1;
+                } else if is(end, &line.1) {
+                    line.1 = *edge;
+                    went += 1;
+                }
+            }
+        }
+        went
     }
 
     fn arc(&self, c: &Arc) -> Option<bool> {
@@ -82,6 +111,9 @@ impl Placed {
     /// Takes them out of a view, counts them, and gives those that are doubtful.
     pub fn taken_out(&self, shape: &mut Heap, counted: &mut Counted) -> (Vec<Line>, Vec<Arc>) {
         let mut doubtful = (Vec::new(), Vec::new());
+        for line in &mut shape.lines {
+            counted.left_out += self.cut(line);
+        }
         if self.lines.is_empty() && self.arcs.is_empty() {
             return doubtful;
         }

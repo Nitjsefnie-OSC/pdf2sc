@@ -115,10 +115,10 @@ impl Kept {
         let Counted { left_out, doubtful } = self.of_sizes;
         if doubtful > 0 {
             let row = format!(
-                "{} for construction: of a size, or an edge?",
+                "{} for construction: is it an edge?",
                 many(doubtful, "line")
             );
-            let more = "These lines of the sketches hang on the lines of a size or have their color, and can still be edges. If one is an edge, make it a real line.";
+            let more = "These lines of the sketches hang on the lines of a size, have their color or stand in a row as dashes do, and can still be edges. If one is an edge, make it a real line.";
             add("size_lines", row, more);
         }
         if left_out > 0 {

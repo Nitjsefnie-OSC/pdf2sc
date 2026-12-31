@@ -1,6 +1,7 @@
 //! The pen of a stroke, from the way that the file sets it.
 //! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0).
 
+use crate::shapes::Point;
 use hayro_interpret::kurbo::Affine;
 use hayro_interpret::{Paint, StrokeProps};
 
@@ -59,4 +60,6 @@ impl Pen {
 pub struct OfSizes {
     pub lines: Vec<(usize, bool)>,
     pub arcs: Vec<(usize, bool)>,
+    /// The ends of edges that run on as the extension line of a size, each with the number of its line.
+    pub ends: Vec<(usize, [Point; 2])>,
 }

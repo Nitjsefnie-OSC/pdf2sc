@@ -8,6 +8,7 @@ mod by_color;
 mod clip;
 mod comments;
 mod enlarge;
+mod in_rows;
 mod line_colors;
 mod linework;
 mod numbered;
@@ -22,6 +23,7 @@ mod page_sizes;
 mod pen;
 #[cfg(feature = "picture")]
 pub mod picture;
+mod runs_on;
 pub mod scan;
 pub mod shapes;
 mod sight;

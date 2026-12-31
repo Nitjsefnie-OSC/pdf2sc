@@ -42,7 +42,7 @@ pub(crate) struct Lines {
 }
 
 /// The two ends of an arc, each with the way in which it would go on.
-fn ends_of(arc: &Arc) -> [(Point, Point); 2] {
+pub(crate) fn ends_of(arc: &Arc) -> [(Point, Point); 2] {
     [(arc.from, 1.0), (arc.from + arc.sweep, -1.0)].map(|(angle, sign)| {
         let (y, x) = angle.sin_cos();
         let at = [
@@ -85,7 +85,7 @@ fn leads_to(end: Point, way: Point, text: &Text) -> bool {
 }
 
 /// Where two lines cross, not at their ends.
-fn cross_at([a, b]: Line, [c, d]: Line) -> Option<Point> {
+pub(crate) fn cross_at([a, b]: Line, [c, d]: Line) -> Option<Point> {
     let (u, v) = (minus(b, a), minus(d, c));
     let by = cross(u, v);
     if by.abs() < SAME_WAY * distance(a, b) * distance(c, d) {
@@ -121,7 +121,7 @@ fn through([a, b]: Line, arc: &Arc) -> impl Iterator<Item = Point> {
 
 impl Lines {
     /// Whether an end of line `i` is loose: no other line that is still an edge comes to it, and no round.
-    fn is_loose(&self, i: usize, end: Point) -> bool {
+    pub fn is_loose(&self, i: usize, end: Point) -> bool {
         // A line that is drawn twice does not hold itself.
         let same = |l: &Line| {
             let [a, b] = self.all[i];
@@ -343,7 +343,7 @@ impl Lines {
 impl Page {
     /// The lines in the pen of the edges that belong to a size. `Default`: none, or no arrow head says that there are sizes.
     pub fn of_sizes(&self) -> OfSizes {
-        let Some(pen) = self.one_pen_lines(1) else {
+        let Some(pen) = self.one_pen_lines(1, true) else {
             return OfSizes::default();
         };
         let taken = |is: &[Is], which: &[usize]| {
@@ -353,6 +353,7 @@ impl Page {
         OfSizes {
             lines: taken(&pen.lines.is, &pen.which),
             arcs: taken(&pen.lines.round_is, &pen.which_arcs),
+            ends: pen.cut.iter().map(|(i, l)| (pen.which[*i], *l)).collect(),
         }
     }
 }

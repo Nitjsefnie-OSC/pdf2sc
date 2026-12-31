@@ -36,7 +36,7 @@ jobs:
       - name: No slice uses more of a later slice than slices/ahead.txt says (#328)
         run: python3 scripts/ahead.py HEAD^1
       # The list of free drawings with a model (#115). The run over the drawings themselves needs their sources: no part of CI.
-      - run: python3 tools/roundtrip/test_free_sheets.py
+      - run: python3 tools/roundtrip/test_free_sheets.py && python3 tools/roundtrip/test_step_judge.py
   # "Send a drawing": the page, the Worker and the fetching side in Cloudflare's local simulator, no account.
   send:
     needs: changes
@@ -229,27 +229,12 @@ jobs:
     with:
       all: ${{ github.event_name == 'push' }}
   # The PDF reader and the importer that opens a PDF in SolidCraft (#166). It is in no release yet.
-  # Side by side: `rust` has the tests of the code, `compare` the page's reader against the Rust reader, and `open` what SolidCraft
-  # does with the importer.
+  # Side by side: `rust` has the lint and the tests of the code, in three jobs (rust.yml), `compare` the page's reader against the Rust
+  # reader, and `open` what SolidCraft does with the importer.
   rust:
     needs: changes
     if: needs.changes.outputs.text_only != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - name: Install Rust
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
-          rustup default 1.99.1
-      - run: cargo fmt --all --check
-      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - name: Clippy on the part that only the WebAssembly build has
-        run: |
-          cargo clippy --locked --package pdf2sc-importer --lib --target wasm32-unknown-unknown -- -D warnings
-          cargo clippy --locked --package pdf2sc-reader-page --lib --target wasm32-unknown-unknown -- -D warnings
-      - run: cargo test --locked --workspace --all-features
+    uses: ./.github/workflows/rust.yml
   compare:
     needs: reader
     runs-on: ubuntu-latest
@@ -312,8 +297,8 @@ jobs:
             !target/pdf2sc-open/tests/
           if-no-files-found: error
           retention-days: 30
-      - name: Home drawings, the simplest parts that a person at home draws, give their part (#301)
-        run: python3 plugin/importer/ci/test_plain.py target/pdf2sc-open "$RUNNER_TEMP/plain"
+      - name: Home drawings, the simplest parts that a person at home draws, give their part (#301), and sheets without a thickness sketches that follow their sizes (#359)
+        run: for so in plain outlines; do python3 plugin/importer/ci/test_$so.py target/pdf2sc-open "$RUNNER_TEMP/$so" || exit 1; done
       - name: The family of home drawings, 208 sheets of 13 simple parts, against the list of what gives no part yet (#301)
         run: python3 plugin/importer/ci/test_family.py target/pdf2sc-open "$RUNNER_TEMP/family"
       # Last, because a change of the reader makes it red more often than the others.

@@ -4,6 +4,8 @@ Each drawing in this repository has a row here. No row, no drawing.
 
 Untidy made-up sheets, each with its known part, are made by one command and not kept here: [sheets/README.md](sheets/README.md). So are the charts that try one skill of the reader each, a font, a sign or a way of dimensioning: [charts/README.md](charts/README.md). Two more folders hold tests that are made when they run: [signs/README.md](signs/README.md), one sign of a drawing at a time, and [hunt/README.md](hunt/README.md), sheets that were made to get a wrong part.
 
+Sheets with one view and no thickness, each with one thing in its outline (right angles, a slope, an angle, a circle, a size too few, too many, or wrong), are made while they are tested, and not kept: `python3 -I tests/outlines/make.py <folder>` ([#359](https://github.com/mkinney/pdf2sc/issues/359)). All are made up, no real part. [test_outlines.py](../plugin/importer/ci/test_outlines.py) opens them in SolidCraft and changes each size of their sketches.
+
 Small sheets with round and flat parts whose sizes have no diameter sign are made while they are counted, and not kept: `python3 -I tests/round-or-flat/score.py <example program "sizes" of reader/>` ([#301](https://github.com/mkinney/pdf2sc/issues/301)). With `--asked` it also counts the right lengths that ask whether they are diameters. [web/tests/no-sign.mjs](../web/tests/no-sign.mjs) takes the same sheets through the question of the web page.
 
 | File | What it shows | Source, figure and page | Licence |
@@ -65,7 +67,7 @@ What stands on these two made-up pictures is in their test, [reader/tests/made_p
 
 The made-up tests of signs, texts and fonts, and what the CI does with each (#311). "Before" is the state before this table was written: the small sets with each pull request, the large ones once a day, and four sets nowhere. Now each set runs in full with each pull request that touches code, but for one: of the 78,753 single signs a pull request runs one of four, always the same 19,554, and each push to `main` runs all. Nothing in a pull request is chosen by chance: the same commit gives the same answer. New seeds run on `main` only, and a find there becomes a fixed case by a line in [signs/found.txt](signs/found.txt).
 
-"Here" is one run on a desk computer with 16 cores that did other work too; "CI" is the step on a runner of GitHub with 4 cores, in four runs on 2026-12-30; the same step took up to half as long again from one run to the next. The jobs run side by side on one build of the reader ([reader.yml](../.github/workflows/reader.yml), about 4 minutes), in [signs.yml](../.github/workflows/signs.yml); the two tables of texts run in the job `rust` of [ci.yml](../.github/workflows/ci.yml) with `cargo test`.
+"Here" is one run on a desk computer with 16 cores that did other work too; "CI" is the step on a runner of GitHub with 4 cores, in four runs on 2026-12-30; the same step took up to half as long again from one run to the next. The jobs run side by side on one build of the reader ([reader.yml](../.github/workflows/reader.yml), about 4 minutes), in [signs.yml](../.github/workflows/signs.yml); the two tables of texts run in `rust` of [ci.yml](../.github/workflows/ci.yml), in its job `others` ([rust.yml](../.github/workflows/rust.yml)), with `cargo test`.
 
 | Set | Asks | Cases | Here | CI | Job | Before | Now |
 |---|---|---|---|---|---|---|---|

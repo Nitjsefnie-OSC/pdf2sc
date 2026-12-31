@@ -163,6 +163,7 @@ impl Page {
             return None;
         }
         let mut pointed = lines.through_slashes(&heads);
+        let slashed = pointed.len();
         heads.iter().for_each(|head| lines.shafts(head));
         lines.round_shafts(&heads);
         lines.between(&heads);
@@ -184,7 +185,7 @@ impl Page {
         let (sure, closed) = lines.known(if is_picture { LETTER } else { 0.0 });
         let colors = (of_lines.collect(), of_arcs.collect());
         let colors = Told::new(colors, &sure, &closed, is_picture);
-        lines.loose_ends(pointed, colors.as_ref());
+        lines.loose_ends(pointed, slashed, colors.as_ref());
         if let Some(colors) = &colors {
             lines.by_color(colors);
         }

@@ -157,6 +157,26 @@ mod tests {
         assert!(lines(&SIDES).cut_at_corners(&[]).is_empty(), "no arrow");
     }
 
+    /// An edge ends at a round, and so does a leader with a slash there: the slash tells it.
+    #[test]
+    fn a_round_does_not_hold_a_leader_with_a_slash() {
+        let leader = [[100.0, 0.0], [140.0, -30.0]];
+        let is = |slashed: usize| {
+            let mut all = lines(&[leader, [[140.0, -30.0], [140.0, 50.0]]]);
+            all.rounds = vec![Arc {
+                centre: [0.0, 0.0],
+                radius: 100.0,
+                from: 0.0,
+                sweep: std::f64::consts::TAU,
+                off: 0.0,
+            }];
+            all.round_is = vec![Is::Edge];
+            all.loose_ends(vec![0], slashed, None);
+            all.is[0]
+        };
+        assert_eq!((is(1), is(0)), (Is::OfASize, Is::Edge));
+    }
+
     #[test]
     fn an_extension_line_that_crosses_an_edge_has_no_corner_there() {
         let from_a_hole = [[50.0, 20.0], [50.0, 90.0]];

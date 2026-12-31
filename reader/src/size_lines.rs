@@ -122,6 +122,10 @@ fn through([a, b]: Line, arc: &Arc) -> impl Iterator<Item = Point> {
 impl Lines {
     /// Whether an end of line `i` is loose: no other line that is still an edge comes to it, and no round.
     pub fn is_loose(&self, i: usize, end: Point) -> bool {
+        self.meets_no_line(i, end) && !self.is_at_round(end)
+    }
+
+    fn meets_no_line(&self, i: usize, end: Point) -> bool {
         // A line that is drawn twice does not hold itself.
         let same = |l: &Line| {
             let [a, b] = self.all[i];
@@ -130,7 +134,7 @@ impl Lines {
         };
         let others = (0..self.all.len()).filter(|j| *j != i && self.is[*j] == Is::Edge);
         let mut others = others.map(|j| self.all[j]).filter(|l| !same(l));
-        !others.any(|l| off(end, l) < AT) && !self.is_at_round(end)
+        !others.any(|l| off(end, l) < AT)
     }
 
     fn is_at_round(&self, end: Point) -> bool {
@@ -284,8 +288,8 @@ impl Lines {
 
     /// What a head points at, and what hangs on a line of a size, is of a size too when one of its ends is loose. Again and again:
     /// a line that went leaves the end of the next one loose. `colors`: a line in the plain color of the edges does not go because
-    /// it hangs on something.
-    pub fn loose_ends(&mut self, mut pointed: Vec<usize>, colors: Option<&Told>) {
+    /// it hangs on something. `slashed`: so many of `pointed` have a slash. A leader can end with it at a round, which does not hold it.
+    pub fn loose_ends(&mut self, mut pointed: Vec<usize>, slashed: usize, colors: Option<&Told>) {
         let by_head = pointed.len();
         for _ in 0..PASSES {
             // What ends at a line of a size hangs on it: the shoulder of a leader, an extension line without a piece beyond.
@@ -305,7 +309,10 @@ impl Lines {
             let mut changed = pointed.len() > before;
             for (n, &i) in pointed.iter().enumerate() {
                 let line = self.all[i];
-                if self.is[i] == Is::Edge && line.iter().any(|end| self.is_loose(i, *end)) {
+                let is_loose = |end: &Point| {
+                    self.is_loose(i, *end) || n < slashed && self.meets_no_line(i, *end)
+                };
+                if self.is[i] == Is::Edge && line.iter().any(is_loose) {
                     let own_color = colors.is_some_and(|c| c.is_of_a_size(i));
                     let sure =
                         own_color || !self.goes_in(i) && (n < by_head || self.is_shoulder(i));

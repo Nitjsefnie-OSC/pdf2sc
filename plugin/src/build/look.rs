@@ -6,7 +6,7 @@
 
 use super::look_bend::slight;
 use super::look_curve::{Bend, curves};
-use super::look_hidden::{bare, none, shown_elsewhere};
+use super::look_hidden::{bare, has_hidden, shown_elsewhere};
 use super::look_middle::{on_middle, pitch, ring};
 use super::look_mouth::through_the_mouth;
 use super::look_thread::{as_built, in_place, reach, walls};
@@ -342,13 +342,11 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
             return wrong("has a hidden line that the part lacks");
         }
         let cut = sheet.section.is_some_and(|s| s.view == i);
-        // A floor that is only asked about would be among the hidden lines of a sheet that has some.
-        let floors: &[_] = if bare { &sheet.asked } else { &[] };
-        let left_out =
-            bare && sheet.side.is_some() || none(&on.hidden) && shown_elsewhere(i, &built, floors);
+        let without = !has_hidden(sheet, i);
+        let left_out = bare && sheet.side.is_some() || without && shown_elsewhere(i, &built, sheet);
         // A hidden line behind one that is seen is not drawn.
         if !left_out && !cut && !part.hidden.all_on(&[&hidden, &seen]) {
-            return wrong(if none(&on.hidden) {
+            return wrong(if without {
                 "shows no hidden lines, and the part has some there: without them the builder cannot check what it makes"
             } else {
                 "lacks a hidden line of the part"

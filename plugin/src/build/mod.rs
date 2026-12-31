@@ -321,6 +321,8 @@ pub struct Draft {
     drilled: BTreeSet<usize>,
     /// The floors that a question names (sheet.rs).
     asked: Vec<(usize, f64)>,
+    /// Those whose depth a note says.
+    deep: Vec<(usize, f64)>,
 }
 
 impl Draft {
@@ -341,6 +343,7 @@ impl Draft {
             bosses: 0,
             drilled: BTreeSet::new(),
             asked: Vec::new(),
+            deep: Vec::new(),
         }
     }
 
@@ -354,6 +357,12 @@ impl Draft {
         if !all.contains(&told) {
             all.push(told);
         }
+    }
+
+    /// Keeps the last floor when it is that of a hole whose note says how deep it is: the axis, and how far along it on the page.
+    fn noted(&mut self, views: &[page::View], given: &Given, floors: &[explain::Floor]) {
+        let floor = floors.last().filter(|_| given.depth.is_some());
+        self.deep.extend(floor.and_then(|f| f.on_page(views)));
     }
 
     /// What was taken for the holes, asked about or not: unseen.rs looks for what speaks against each of them.

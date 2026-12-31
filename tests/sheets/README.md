@@ -136,6 +136,24 @@ python3 -I tests/sheets/meeting.py slant-mm-drawn          # meeting-slant-mm-dr
 
 [test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
 
+## Sheets that leave hidden lines out
+
+[leftout.py](leftout.py) makes sheets of a turned part with a blind bore from the back (`shaft`) and of a plate with a blind threaded hole, whose outside is a dashed circle (`plate`), in mm and in inch ([#374](https://github.com/mkinney/pdf2sc/issues/374)):
+
+```sh
+python3 -I tests/sheets/leftout.py --list                  # the sheets, and what has to come out
+python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-none-0.pdf and its two files, in target/sheets
+```
+
+| How | The hidden lines | What has to come out |
+|---|---|---|
+| `all` | all are there | the part |
+| `view` | one view has none, and another one shows the same place | the part, and which view has none |
+| `none` | no view has any, and the note at the thread says how wide and how deep its hole is (only `plate`) | the part |
+| `line` | a single one is missing in a view that has others | a question |
+
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
+
 ## Sheets whose note is easily misread
 
 [notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
@@ -216,6 +234,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [leftout.py](leftout.py), [test_leftout.py](test_leftout.py) | the sheets that leave hidden lines out, and their test |
 | [laid.py](laid.py), [meeting.py](meeting.py), [test_meeting.py](test_meeting.py) | how a sheet with views of its own is laid out; the sheets whose holes end in a curve, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 

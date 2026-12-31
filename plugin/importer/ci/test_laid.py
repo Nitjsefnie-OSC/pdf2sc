@@ -20,7 +20,7 @@ from test_styles import WORKERS, one, ready  # noqa: E402
 
 SEEDS = 2
 # File in tests/sheets: so many of its sheets become the right part.
-LEAST = {"meeting": 60}
+LEAST = {"meeting": 60, "leftout": 20}
 
 
 def main():

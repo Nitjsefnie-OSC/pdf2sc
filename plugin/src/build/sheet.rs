@@ -132,6 +132,9 @@ pub struct Sheet {
     /// Floors that no view shows and that the person is asked about (bites.rs): the axis, and how far along it on the page.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asked: Vec<(usize, f64)>,
+    /// Floors of holes whose note says how deep they are, as above (#374).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub noted: Vec<(usize, f64)>,
     /// How far a length can be off by its last decimal, in mm, by its number in the file (rounded.rs).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rounded: Vec<(usize, f64)>,
@@ -211,6 +214,7 @@ impl Sheet {
             side,
             section,
             asked: Vec::new(),
+            noted: Vec::new(),
             rounded: Vec::new(),
             beyond: usual(),
             no_witness: false,

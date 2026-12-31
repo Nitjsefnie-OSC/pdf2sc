@@ -18,6 +18,7 @@ use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::given::{Sizes, Turn, sizes_of};
 use super::lack::with_lack;
 use super::look_hidden::{ASSUMED, bare};
+use super::look_thread::without_signs;
 use super::lost::no_shared_width;
 use super::mouths::restored;
 use super::not_to_scale::by_sizes_alone;
@@ -241,6 +242,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
                 at: 0.0,
             });
             threads_inside(&all.threads, &views, i, by, &mut sizes, &mut assumed)?;
+            without_signs(&mut views, &sizes);
             let known = (edges.edges.as_slice(), &all.angles);
             let draft = turned_with_holes(groups, &views, i, &sizes, known);
             let lacks = |why| with_lack(hint(why), file, turn, &views, &all, side);
@@ -253,6 +255,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             let found = side_holes::place(&mut views, groups, &all, first, by, &mut assumed);
             let lacks = |why| with_lack(why, file, turn, &views, &all, None);
             (side_found, sizes) = found.map_err(lacks)?;
+            without_signs(&mut views, &sizes);
             let thick = all.thick.as_ref();
             let on_page = (views.as_mut_slice(), groups);
             let known = (sizes.as_slice(), side_found.holes.as_slice(), &all.angles);
@@ -323,7 +326,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     sheet.with_side_holes(&side_found.holes, &sizes);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
     sheet.sizes.extend(thick);
-    sheet.asked = draft.asked;
+    (sheet.asked, sheet.noted) = (draft.asked, draft.deep);
     sheet.rounded = by_its_print(file, &sizes);
     sheet.beyond = super::look_middle::beyond(d);
     // Of a plate the other views are left out, with their dashed lines.

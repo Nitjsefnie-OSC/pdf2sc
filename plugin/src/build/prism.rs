@@ -387,6 +387,7 @@ impl Prism<'_> {
             view,
             share: (floor.value - low.value) / (high.value - low.value),
         });
+        draft.noted(self.solver.views, given, floors);
         Ok(Cut::Blind {
             top,
             depth,

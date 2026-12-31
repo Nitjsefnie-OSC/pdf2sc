@@ -73,6 +73,16 @@ The finished part is compared with every line and size of its drawing. Three dif
 - **One view without its hidden lines,** when other views have theirs: a CAD program can leave them out of one view. Each hidden edge of the part in that view has to be a visible line in another one. A view with some hidden lines has to have them all, and a floor that is only asked about has to be drawn. The part is built, and the report names the view under "Assumed". That is a guess like any other, so the name of the design gets `CHECK: ` for it ([#263](https://github.com/mkinney/pdf2sc/pull/263)). A section is not named: it has no hidden lines as a rule.
 - **A long cross in the middle of a hole,** up to three radii and 7 points from its middle; on a fine picture the 7 are [as many more pixels](163-pictures.md) as for any middle line. It has to be even about the hole, or it could be the middle line of something else.
 
+### What else explains a view without hidden lines
+
+*Proposed for [#374](https://github.com/mkinney/pdf2sc/issues/374), not decided here.* A hidden line of the part in a view that shows none is also explained by
+
+- **a hidden line of another view,** when the sheet has hidden lines there: that view has to have them all, so they have been compared;
+- **a note at the hole** that says how deep it is: for the floor of that hole, on a sheet without any hidden line too;
+- for a hidden circle: the same circle in a view from the same or the other side, or both of its sides, in one view across when it lies about the axis of a turned part, else in the views across both ways.
+
+The dashed circle of a thread about its hole is the sign of the thread. It does not make a sheet one that shows its hidden lines ([look_thread.rs](../../plugin/src/build/look_thread.rs)). A view with some hidden lines still has to have them all. **What can go wrong:** on a sheet without any hidden line nothing but the note says how deep the hole is, so a wrong number there gives a wrong depth. The design has its mark `CHECK: ` then, as for each sheet without hidden lines.
+
 ### What a view without hidden lines proves
 
 *Proposed in the pull request that adds this part, not decided.* Since one view may lack its hidden lines, that a line is missing there says little. So a view proves that something is **not** there only when it shows hidden lines of its own, or when what is missing would have to be seen in full lines. On a sheet without any hidden line it stays as it was: "Assumed" says it once for all of it. Three rules asked less before:

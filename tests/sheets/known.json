@@ -26,7 +26,7 @@
  "block/hand": {"is": "marked", "why": "It asks at the counterbored hole, whose leader ends at the larger circle: which of two circles does .406 mean, and does \"THRU\" belong to .688?"},
  "washer/strokes": {"is": "question", "why": "No part: one size was not found. The dashes stand as single lines"},
  "plate/strokes": {"is": "marked", "why": "It is built as one flat plate, and the report asks if 0.375 is how thick it is. It also asks at one hole that was measured from the right and the upper edge. The dashes of its holes stand as single lines"},
- "block/strokes": {"is": "question", "why": "No part: its sizes make another shape than the drawing shows. The dashes of the counterbored hole stand as single lines"},
+ "block/strokes": {"is": "marked", "why": "It asks which of two circles 0.406 means, and if the words behind it belong to 0.688. The dashes of the counterbored hole stand as single lines, so one view has no hidden lines, and the report says which"},
  "plate/section": {"is": "marked", "why": "It asks if the words SECTION G-G belong to 0.375, and says that one hole was measured from the right edge"},
  "bracket/section": {"is": "question", "why": "No part: it is not clear where the section is cut. A line with two letters says it"},
  "block/section": {"is": "marked", "why": "It asks at the counterbored hole, as on the other sheets of the block; what sign stands before 0.750, which is a length; and which of two lines a size belongs to, at 3.000 and at 2.000"},

@@ -54,13 +54,23 @@ fn a_plate_that_stands_aslant_has_four_sides_and_a_hole() {
     }
 }
 
+/// A picture gives an edge and its extension line as one line when there is no gap between them. The edge stays: the side view has
+/// its outline of seven lines, and the other view its three circles.
+#[test]
+fn edges_that_run_on_as_extension_lines_stay() {
+    for end in ["png", "jpg"] {
+        let (views, _) = read(&format!("bushing-one-colour-1.{end}"));
+        assert_eq!(views, [7, 3], "{end}");
+    }
+}
+
 #[test]
 fn a_stamp_over_a_view_is_for_construction_and_the_view_stays() {
     for end in ["png", "jpg"] {
         let (views, rows) = read(&format!("bracket-red-stamp-1.{end}"));
         // The three views of the bracket, and the sign in the title block.
         assert!(views.len() >= 3, "{end}: {views:?}");
-        let said = |r: &String| r.contains("for construction: of a size, or an edge?");
+        let said = |r: &String| r.contains("for construction: is it an edge?");
         assert!(rows.iter().any(said), "{end}: {rows:?}");
     }
 }

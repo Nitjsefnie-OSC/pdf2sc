@@ -23,7 +23,7 @@ fn drawn(of_sizes: &[(usize, bool)]) -> Option<(usize, usize, Counted)> {
             .iter()
             .map(|(i, sure)| (sides[*i], *sure))
             .collect(),
-        arcs: Vec::new(),
+        ..SizeLines::default()
     };
     let all = Sketches::new(&file, false)?;
     let features = all.features(1);

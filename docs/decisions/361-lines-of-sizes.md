@@ -16,6 +16,8 @@ A picture in thin lines of one width came in with its dimension lines, extension
 | edge that closes something | of a size | doubtful |
 | edge | a third color, on a picture: a stamp | doubtful |
 
+A picture gives an edge and its extension line as one line when no gap shows between them. Such a line is cut at the last corner of the outline ([runs_on.rs](../../reader/src/runs_on.rs)): the edge stays, and the end behind it, where the arrow points, is of the size. Short loose lines in a row are the dashes of a middle line that nobody put together, and are doubtful ([in_rows.rs](../../reader/src/in_rows.rs)). Both are asked for the sketches only.
+
 **What happens to them** ([size_lines.rs](../../plugin/src/size_lines.rs) of the plugin). In the sketches of a drawing without a part, a line of a size is left out, and a doubtful one goes in for construction. The report counts both. "Original drawing" keeps them all. A view that only a doubtful line closes stays a view.
 
 **Parts from a picture.** The rule for a sheet in one width whose sizes have a color ([#188](../../reader/src/by_color.rs), [#277](https://github.com/mkinney/pdf2sc/pull/277)) knew colors only from a PDF. It hears those of a picture now, as strictly as before. The digits are read from the grey picture as before.

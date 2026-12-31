@@ -69,6 +69,8 @@ BASE = {
     # copies; `blue`: a blueprint. `lost`: nobody can read one of its sizes.
     "yellow": 0, "uneven": 0, "ran": 0, "faint": 0, "dust": 0, "creases": 0, "torn": 0, "stains": 0, "back": 0, "atop": None, "bent": 0, "hard": False,
     "copies": 0, "blue": 0, "lost": None,
+    # Large pale words in wide strokes that lie under the whole drawing (asides.py): how dark they are, 0 is none.
+    "watermark": 0,
 }
 
 # What a sheet needs that becomes a picture: raster.py paints lines and shapes, no text and no dashes of the PDF.
@@ -135,6 +137,8 @@ PICTURES = {
              "dpi": [130, 150, 200], **PAINTED, "arrows": "dot"},
     "wide-heads": {"about": "a clean picture of the screen whose arrow heads are filled, short and as wide as 80 to 90 degrees", "picture": "screen",
                    "dpi": [150, 200], **PAINTED, "arrows": "fill", "arrow": (3.6, 4.6), "spread": (0.72, 0.78)},
+    "watermark": {"about": "a clean picture of the screen whose black drawing lies over large, pale words in wide strokes", "picture": "screen",
+                  "dpi": [130, 150, 200], **PAINTED, "arrows": "fill", "watermark": (0.24, 0.32)},
 }
 ALL = {**STYLES, **PICTURES}
 

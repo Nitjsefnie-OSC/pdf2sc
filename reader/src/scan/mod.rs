@@ -47,6 +47,7 @@ mod tidy;
 mod tones;
 mod twofold;
 mod walls;
+mod wash;
 mod ways;
 mod words;
 
@@ -90,19 +91,22 @@ impl Shot {
     /// The page as the rules for the sizes know it, in points.
     pub fn read(&self) -> Result<Page, Refusal> {
         let paper = self.pic.paper().ok_or(Refusal::Photo)?;
-        let ink = self.pic.ink(paper, REACH);
-        let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-        let seen = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
-        let most = (MOST_PIXELS / self.pic.g.len() as f64).sqrt();
+        let (mut ink, mut all, mut seen) = looked(&self.pic, paper)?;
+        let washed = wash::washed(&self.pic, paper, seen);
+        if let Some(pic) = &washed {
+            (ink, all, seen) = looked(pic, paper)?;
+        }
+        let pic = washed.as_ref().unwrap_or(&self.pic);
+        let most = (MOST_PIXELS / pic.g.len() as f64).sqrt();
         let k = (CAP / seen).min(3.0).min(most).max(1.0);
         let page = if k > 1.05 {
             drop((ink, all));
-            let large = self.pic.enlarged(k);
+            let large = pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
             traced(&large, ink, all, paper)?.page()
         } else {
-            traced(&self.pic, ink, all, paper)?.page()
+            traced(pic, ink, all, paper)?.page()
         };
         if page.lines.is_empty() && page.arcs.is_empty() {
             let shaded = page.images > 0;
@@ -114,6 +118,14 @@ impl Shot {
         }
         Ok(page)
     }
+}
+
+/// The ink of a picture, its pieces, and how high its letters are.
+fn looked(pic: &Grey, paper: u8) -> Result<(Ink, Pieces, f64), Refusal> {
+    let ink = pic.ink(paper, REACH);
+    let all = ink.pieces().ok_or(Refusal::TooMuch)?;
+    let seen = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
+    Ok((ink, all, seen))
 }
 
 #[derive(Clone, Copy)]

@@ -44,7 +44,7 @@ The way from a drawing to a part is divided into thirteen slices, each with its 
 - **Never a wrong answer without a mark.** A doubt is handed on to the next slice, never dropped.
 - Take the rows of the slice in [HARM.md](docs/standards/HARM.md) first: the ways to write a size that give a wrong part in silence.
 - Counting on real drawings is a working rule of the maintainers and no duty of a contributor ([comment](https://github.com/mkinney/pdf2sc/pull/325#issuecomment-8203734598)): they count a change of what is read or built on private drawings before it goes in. Only the counts are named in public.
-- Two pull requests that change the same code are not open at the same time: the second one waits for the first. A clash only in a list (`slices/today.txt`, a changelog, an index) does not count. At most ten are open; drafts and those of outside contributors do not count. They still go in one at a time.
+- There is no limit on open pull requests. They go in one at a time. When one clashes with what went in before it, its author merges `main` in and repairs the clash; a clash in code gets a short second review, one in a list (`slices/today.txt`, a changelog, an index) does not.
 
 ## What a person sees
 

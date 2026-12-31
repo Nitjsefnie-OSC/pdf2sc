@@ -11,7 +11,7 @@ This file has the rules that make the split hold in the code. For a first look a
 - **The folders** are `slices/NN-name/`, as in the table below. They stand outside of `reader/` and `plugin/`, because the plugin has a lock file and a release of its own, and both use the slices.
 - **The projection:** slice 5 says which projections the views fit, and slice 8 chooses.
 - **A pull request that must touch two slices** says in its text which ones and why, and its reviewer checks that reason. There is no label that only the owner can set.
-- **No two pull requests on the same code are open** at a time, and at most ten in all (changed on 2026-12-31; it was five at first, because everybody changed the same files). `AGENTS.md` has the words.
+- **There is no limit on open pull requests** (changed on 2026-12-31; it was five at first, because everybody changed the same files). `AGENTS.md` says what happens when two clash.
 
 ## The slices
 

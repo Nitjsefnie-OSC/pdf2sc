@@ -3,7 +3,8 @@
 //! Provenance: original code; plane geometry.
 
 use super::closed::closed_shapes;
-use super::frame::{Left, SMALL, encloses_nothing, from_line, hangs_on_frame, is_frame, place};
+use super::frame::{SMALL, encloses_nothing, from_line, hangs_on_frame, is_frame, place};
+use super::left_lines::Left;
 use super::meets::{NOTHING, wider};
 use super::page::{Arc, Bounds, Group, Line, P, TOUCH, View, bounds, near};
 use super::views::SMALL_SHAPE;

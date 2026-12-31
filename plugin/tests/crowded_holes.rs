@@ -105,3 +105,49 @@ fn a_full_frame_in_the_only_width_hides_no_line_of_a_size() {
     built(&full, "hole 1 (4 times)");
     assert!(!told(&full).contains(NOT_LOOKED_FOR), "{}", told(&full));
 }
+
+/// A note in strokes as wide as the outline: rows of letters that are open zigzags, between the holes of the plate.
+fn note_in_strokes() -> Vec<L> {
+    let letter = |x: f64, y: f64| {
+        let at = move |k: usize| [x + 0.6 * k as f64, y + 5.0 * (k % 2) as f64];
+        let line = move |k: usize| [at(k)[0], at(k)[1], at(k + 1)[0], at(k + 1)[1]];
+        (0..8).map(line)
+    };
+    let row = |y: f64| (0..30).flat_map(move |i| letter(182.0 + 8.0 * f64::from(i), y));
+    let rows = [108.0, 118.0, 128.0, 138.0, 295.0, 305.0, 315.0, 325.0];
+    rows.into_iter().flat_map(row).collect()
+}
+
+/// The letters are inside of the view, so they are one shape with it until they are taken out.
+#[test]
+fn a_long_note_inside_of_a_view_hides_no_hole() {
+    let words = note_in_strokes();
+    assert!(words.len() > MOST);
+    for width in [1.4, 1.0] {
+        let mut file = with_thin(plate(width));
+        draw(&mut file, 1.4, "none", &words, &[]);
+        built(&file, "hole 1 (4 times)");
+        for r in [12.0, 2.4] {
+            let mut lost = file.clone();
+            draw(&mut lost, 1.0, "none", &[], &[circle([300.0, 220.0], r)]);
+            asked(&lost, "a circle without a size");
+        }
+    }
+}
+
+/// A length for reference has its mark outside of the frame. Then the frame is not known while the holes are looked for, and it is one
+/// shape with all that is in it; the plan does not go by that length, and knows the frame.
+#[test]
+fn a_frame_that_is_known_late_hides_no_hole() {
+    let mut file = with_thin(plate(1.4));
+    let low = file["drawing"]["page"]["height"].as_f64().unwrap() - 4.0;
+    let marks = [[100.0, low], [500.0, low]];
+    size(&mut file, "length", 100.0, &marks, Some("for reference"));
+    let whole = full(&file, 1.4);
+    built(&whole, "hole 1 (4 times)");
+    for r in [12.0, 2.4] {
+        let mut lost = whole.clone();
+        draw(&mut lost, 1.0, "none", &[], &[circle([300.0, 220.0], r)]);
+        asked(&lost, "");
+    }
+}

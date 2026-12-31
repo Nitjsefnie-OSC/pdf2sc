@@ -139,6 +139,26 @@ def ruled(s):
     return x, y, w - m, h - m
 
 
+ROOMS = {"COVER": (20, 70, ((2, 13), (47, 58))), "SLEEVE": (15, 49, ((8.8, 13.2), (26.8, 31.2)))}  # mm: along, and up, where no edge is
+
+
+def words(view):
+    """A long note inside of the view, its letters in strokes as wide as the edges: no word, but the form of one."""
+    a, b, bands = ROOMS[view.part.title]
+    high, wide, step = 4.4, 4.0, 6.0  # points
+    spots = []
+    for low, top in bands:
+        (x0, y0), (x1, y1) = view.flat((a, 0, low)), view.flat((b, 0, top))
+        rows, columns = int((y1 - y0 + 2) // (high + 2)), int((x1 - x0) // step)
+        spots += [(x0 + step * i, y0 + (high + 2) * k) for k in range(rows) for i in range(columns)]
+    n = math.ceil(view.s.many / len(spots))
+    for x, y in spots:
+        curve(view.s, [(x + wide * i / n, y + high * (i % 2)) for i in range(n + 1)])
+
+
+NOTES = {"SLEEVE": "M24 X 2 - 6g", "COVER": "M26 X 2 - 6g"}  # as wide as the thread that `turns` draws
+
+
 def scribble(view, luck):
     """So many strokes all over the view that nobody could say what it shows."""
     a, b, c, d = view.box()
@@ -178,6 +198,8 @@ CROWDS = {
     "plain": ("nothing but the views and their sizes", (), "part"),
     "hatch": ("one view is cut, with close hatching", ("hatch",), "part"),
     "turns": ("the turns of a thread are drawn one by one", ("turns",), "part"),
+    "noted": ("the same turns, and a note that names the thread", ("turns", "note"), "part"),
+    "words": ("a long note inside of a view, its letters in strokes", ("words",), "part"),
     "picture": ("a picture of the part at an angle, its curves in fine steps", ("picture",), "part"),
     "logo": ("a logo of many short strokes in a box of the title block", ("logo",), "part"),
     "frame": ("a frame with a rule along it, marks of its zones, and a table", ("frame",), "part"),
@@ -189,10 +211,15 @@ CROWDS = {
 }
 
 
+def comes(crowd, part):
+    """What has to come out. No size of the sleeve stands at its long edges alone, so the builder does not take the strokes for letters."""
+    return "question" if (crowd, part) == ("words", "sleeve") else CROWDS[crowd][2]
+
+
 def sheet(crowd, part, seed=0, hole=None):
     """(the sheet, the truth of its part). `hole`: which one of HOLES the front view of the cover shows too."""
-    words, has = f"{crowd}/{part}/{seed}", CROWDS[crowd][1]
-    luck = Luck(words)
+    name_of, has = f"{crowd}/{part}/{seed}", CROWDS[crowd][1]
+    luck, has_to = Luck(name_of), "question" if hole else comes(crowd, part)
     look, part = looks("tidy", luck), PARTS[part]()
     look |= {"clear": 24, "first": 50, "lift": 40, "over": 4, "arrows": "fill", "hatch": 2.2 if "hatch" in has else look["hatch"], "zones": "frame" in has or look["zones"]}
     k = pen.MM
@@ -207,7 +234,7 @@ def sheet(crowd, part, seed=0, hole=None):
         for name, one in views.items():
             if cuts and (at := plane(part, name)) is not None:
                 views[name] = Cut(on, part, name, one.asked, k, at, "A")
-        return views, {"picture": Picture(on, part, Luck(words + "/picture"))} if "picture" in has else {}
+        return views, {"picture": Picture(on, part, Luck(name_of + "/picture"))} if "picture" in has else {}
 
     def draw(views, name):
         one = views[name]
@@ -219,7 +246,9 @@ def sheet(crowd, part, seed=0, hole=None):
             turns(one)
         for crowd_of, fill in (("scribble", scribble), ("arcs", arcs), ("circles", circles)):
             if crowd_of in has and name == "front":
-                fill(one, Luck(f"{words}/{crowd_of}"))
+                fill(one, Luck(f"{name_of}/{crowd_of}"))
+        if "words" in has and name == "front":
+            words(one)
         if hole and name == "front":
             lost_hole(one, hole)
 
@@ -247,6 +276,12 @@ def sheet(crowd, part, seed=0, hole=None):
         taken.append(logo(s, s.width - MARGIN, MARGIN + title.high))
     if "frame" in has:
         taken.append(ruled(s))
+    if "note" in has:
+        note = NOTES[part.title]
+        reach_of = 0, -2, s.wide(note, 9), 9
+        x, y = free(reach_of, taken, s, luck)
+        s.is_other("note", s.put(x, y, note, 9), note)
+        taken.append(moved(reach_of, x, y))
     views, more = drawn(s)
     for name, one in more.items():
         at[name] = free(reach[name], taken, s, luck)
@@ -255,7 +290,7 @@ def sheet(crowd, part, seed=0, hole=None):
         one.x, one.y = at[name]
         s.measure()
         draw(views, name) if name in views else one.draw()
-    s.labels = {"format": FORMAT, "made": {"crowd": crowd, "seed": seed, "comes": "question" if hole else CROWDS[crowd][2], **({"hole": hole} if hole else {})},
+    s.labels = {"format": FORMAT, "made": {"crowd": crowd, "seed": seed, "comes": has_to, **({"hole": hole} if hole else {})},
                 "page": {"width": s.width, "height": s.height, "unit": "point", "from": "top left"},
                 "unit": part.unit, "projection": look["angle"], "points_per_unit": round(k, 6), **s.labels}
     return s, part.truth() | ({"must_ask": "a hole without a size"} if hole else {})
@@ -283,7 +318,7 @@ def main():
     ask.add_argument("--list", action="store_true", help="the crowds")
     said = ask.parse_args()
     if said.list:
-        print(*(f"{n:9} {about}: a {comes}" for n, (about, _, comes) in CROWDS.items()), sep="\n")
+        print(*(f"{n:9} {about}: a {out}" for n, (about, _, out) in CROWDS.items()), sep="\n")
     elif said.crowd and said.part and (said.part == "cover" or not said.hole):
         print(write(said.out, said.crowd, said.part, said.seed, said.hole))
     else:

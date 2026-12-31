@@ -3,8 +3,9 @@
 //! Provenance: original code, the same rules as tools/roundtrip/linework.py of this repository.
 
 use super::axes::axes;
-use super::frame::{Left, without_frame};
+use super::frame::without_frame;
 use super::heaps::{heaps, no_other_view, views_among};
+use super::left_lines::Left;
 use super::too_full::not_too_full;
 use super::{Given, Res, stop};
 use crate::file::Kind;
@@ -44,6 +45,8 @@ pub struct Group {
     pub arcs: Vec<Arc>,
     /// How many lines the turns of its threads were, which are taken out (drawn_turns.rs).
     pub turns: usize,
+    /// How wide each of these threads is drawn, across its axis.
+    pub threads: Vec<f64>,
 }
 
 /// Where a view stands: in front, or on one side of the front view.

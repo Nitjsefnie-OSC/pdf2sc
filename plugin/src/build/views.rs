@@ -44,6 +44,8 @@ pub struct Chosen {
     pub(super) reading: Option<usize>,
     /// The width of a line does not say what is an edge (one_width.rs).
     pub(super) widths: Widths,
+    /// A shape was too full to look for holes in it.
+    pub(super) is_passed: bool,
 }
 
 /// Whether two views may be of one part. A round end lies on the middle of its part, however small it is.
@@ -171,6 +173,7 @@ fn without(groups: &[Group], out: &[&Heap], kept: &[&Heap]) -> Vec<Group> {
     let left = |g: &Group| Group {
         lines: g.lines.iter().filter(line).copied().collect(),
         arcs: g.arcs.iter().filter(arc).copied().collect(),
+        threads: g.threads.clone(),
         ..*g
     };
     groups.iter().map(left).collect()
@@ -195,7 +198,7 @@ impl Chosen {
         let d = &file.drawing;
         let page = bounds(&[[0.0, 0.0], turn.at([d.page.width, d.page.height])]);
         let sizes = marks(file, turn);
-        let (groups, widths) = settled(file, turn, &sizes, page);
+        let (groups, widths, is_passed) = settled(file, turn, &sizes, page);
         let shapes = shapes(&groups, &sizes, page);
         let mut out = Chosen {
             groups,
@@ -207,6 +210,7 @@ impl Chosen {
             page,
             reading: None,
             widths,
+            is_passed,
         };
         let made = if let Some(at) = file.plate {
             out.plate(file, &sizes, turn.at(at))

@@ -6,7 +6,7 @@ use crate::points::ROW;
 use crate::thoughts::large;
 use pdf2sc_plugin::build::alike::ONE_MIDDLE;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
-use pdf2sc_plugin::build::frame::of_the_sheet;
+use pdf2sc_plugin::build::left_lines::{TURNS, of_the_sheet};
 use pdf2sc_plugin::build::not_to_scale::{ALONE, NOT_COMPARED};
 use pdf2sc_plugin::build::over::BY_COLOR;
 use pdf2sc_plugin::build::over_round::OVER_ROUND;
@@ -197,6 +197,10 @@ fn one_left(text: &str) -> String {
             "is it an edge"
         };
         return format!("{lines}: {ask} of the part?");
+    }
+    // Without a note about such a thread they can be a shape of the part.
+    if let Some(lines) = before.strip_suffix(TURNS).filter(|_| before != text) {
+        return format!("{lines}like turns of a thread: are they edges of the part?");
     }
     if let Some((shapes, _)) = before.split_once(", in line with no view") {
         let shapes = shapes.split(" in ").next().unwrap_or(shapes);

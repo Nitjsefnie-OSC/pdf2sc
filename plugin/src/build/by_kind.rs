@@ -42,6 +42,7 @@ pub fn by_kind(lines: &[LineKind], turn: &Turn) -> Vec<Group> {
                 lines: Vec::new(),
                 arcs: Vec::new(),
                 turns: 0,
+                threads: Vec::new(),
             });
             out.len() - 1
         });

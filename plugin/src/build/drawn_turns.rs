@@ -207,7 +207,7 @@ fn follow(all: &[Run], mut same: Vec<usize>) -> Option<(Vec<usize>, f64)> {
     (same.len() >= TURNS && pitch > CLOSE && even).then_some((same, pitch))
 }
 
-/// Takes the turns of threads out of the group, and counts their lines.
+/// Takes the turns of threads out of the group, counts their lines, and keeps how wide each thread is.
 pub fn without_turns(group: &mut Group) {
     let Runs { all, nodes, places } = runs(group);
     if all.len() < TURNS {
@@ -229,6 +229,8 @@ pub fn without_turns(group: &mut Group) {
             Some((turns, pitch)) if all[i].is_half_a_turn(pitch) => {
                 let ends = [turns[0], turns[turns.len() - 1]].map(|k| all[k].at[0][0]);
                 turns_gone.extend(turns);
+                let [low, high] = all[i].across();
+                group.threads.push(high - low);
                 found.push((i, ends, pitch));
             }
             _ => others.extend(same),

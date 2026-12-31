@@ -118,8 +118,8 @@ fn is_full(group: &Group) -> bool {
 }
 
 /// A group with more lines than can be looked through, without what is sure to hold no line of a size, and what that is: first what
-/// hangs on the frame of the sheet, then the fullest shapes at which no size stands, such as a picture of the part or a logo, until it is
-/// not too full. They stay among the edges as they are: the builder sorts them out later. Other groups are not changed.
+/// hangs on the frame of the sheet, then the fullest shapes at which no size stands and that are in line with none that has one, such as
+/// a picture of the part or a logo, until it is not too full. They stay among the edges as they are: the builder sorts them out later. Other groups are not changed.
 fn without_crowds(all: &Group, groups: &[Group], sizes: &[Given], page: Bounds) -> (Group, Group) {
     if !is_full(all) {
         return (all.clone(), Group::default());
@@ -137,8 +137,9 @@ fn without_crowds(all: &Group, groups: &[Group], sizes: &[Given], page: Bounds) 
                 || h.arcs.iter().any(|c| goes_on(s, c))
         })
     };
-    let mut shapes = heaps(&left);
-    shapes.retain(|h| !has_size(h));
+    // What is in line with a shape that has sizes can be another view of it.
+    let (sized, mut shapes): (Vec<Heap>, Vec<Heap>) = heaps(&left).into_iter().partition(has_size);
+    shapes.retain(|h| !sized.iter().any(|s| line_up(&s.bounds, &h.bounds)));
     shapes.sort_by_key(|h| std::cmp::Reverse(h.many()));
     for mut h in shapes {
         if !is_full(&left) {

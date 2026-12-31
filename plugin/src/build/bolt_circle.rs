@@ -55,10 +55,11 @@ struct Said {
 fn said(words: &str) -> Option<Said> {
     let mut out = Said::default();
     let (mut equally, mut bolt) = (false, false);
-    for word in pieces(words) {
-        let upper = word.trim_end_matches('.').to_uppercase();
-        match upper.as_str() {
-            "" | "ON" | "A" | "HOLE" | "HOLES" | "THRU" | "THROUGH" | "ALL" | "DIA" | "Ø" => {}
+    let all = pieces(words).map(|w| w.trim_end_matches('.').to_uppercase());
+    let all: Vec<String> = all.filter(|w| !w.is_empty()).collect();
+    for (i, word) in all.iter().enumerate() {
+        match word.as_str() {
+            "ON" | "A" | "HOLE" | "HOLES" | "THRU" | "THROUGH" | "ALL" | "DIA" | "Ø" => {}
             "EQ" | "EQUALLY" | "EVENLY" => equally = true,
             "SP" | "SPACED" if equally => out.even = true,
             "EQ.SP" | "EQSP" => (equally, out.even) = (true, true),
@@ -66,8 +67,14 @@ fn said(words: &str) -> Option<Said> {
             "BOLT" => bolt = true,
             "CIRCLE" if bolt => out.circle = true,
             number => {
+                // HOLES 6 EQ SP B.C.: a number alone can be how many there are.
+                let before = i.checked_sub(1).map_or("", |i| all[i].as_str());
+                let after = all.get(i + 1).map_or("", String::as_str);
+                let is_wide = number.starts_with('Ø')
+                    || ["ON", "A", "DIA", "Ø"].contains(&before)
+                    || ["DIA", "Ø"].contains(&after);
                 let number = number.trim_start_matches('Ø');
-                decimal_of(number)?;
+                decimal_of(number).filter(|_| is_wide)?;
                 if out.wide.replace(number.into()).is_some() {
                     return None;
                 }
@@ -348,6 +355,9 @@ mod tests {
             B.C. = circle
             BOLT CIRCLE = circle
             ON Ø68 B.C. = circle 68
+            EQ SP ON 68 B.C. = even circle 68
+            EQ SP ON A 68 B.C. = even circle 68
+            EQ SP DIA 68 B.C. = even circle 68
             THRU EQ SP = even";
         for line in all.lines() {
             let (words, right) = line.trim().split_once(" = ").unwrap();
@@ -357,7 +367,7 @@ mod tests {
             text.extend(s.wide);
             assert_eq!(text.join(" "), right, "{words}");
         }
-        for words in "EQ; SPACED; ON Ø68; BOLT; EQ SP ON Ø68; Ø68 Ø70 B.C.; EQ SP ON 1,250 B.C.; NOT EQ SP; C'BORE EQ SP; REF".split("; ") {
+        for words in "EQ; SPACED; ON Ø68; BOLT; EQ SP ON Ø68; Ø68 Ø70 B.C.; EQ SP ON 1,250 B.C.; NOT EQ SP; HOLES 6 EQ SP B.C.; 6 HOLES EQ SP B.C.; EQ SP 68 B.C.; HOLES 6 EQ SP ON Ø68 B.C.; C'BORE EQ SP; REF".split("; ") {
             assert_eq!(said(words), None, "{words}");
         }
     }

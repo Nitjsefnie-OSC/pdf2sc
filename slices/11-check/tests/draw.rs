@@ -3,7 +3,7 @@
 use pdf2sc_check::draw::{Drawn, Frame, cut_open, draw};
 use pdf2sc_check::flat::Path;
 use pdf2sc_check::geo::FULL;
-use pdf2sc_check::part::{Body, Corner, Num, Part, Shape, block, rod};
+use pdf2sc_check::part::{Body, Corner, Does, Num, Part, Shape, block, rod};
 
 fn view(bodies: Vec<Body>, frame: Frame) -> Drawn {
     draw(&Part { bodies }.made(&[]), &frame)
@@ -51,7 +51,7 @@ fn pushed(axis: usize, corners: &[(f64, f64, f64)], from: f64, to: f64, cut: boo
             from: Num::fixed(from),
             to: Num::fixed(to),
         },
-        cut,
+        does: if cut { Does::Cut } else { Does::Add },
     }
 }
 

@@ -100,6 +100,10 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
     let mut rows: Vec<Row> = Vec::new();
     let mut circles = vec![None; given.sizes.len()];
     for (n, size) in given.sizes.iter().enumerate() {
+        if size.place == Place::NoWord {
+            findings.push(Finding::NoWord { size: n });
+            continue;
+        }
         let Some((look, at, _)) = views.get(size.view) else {
             findings.push(Finding::NoPlace { size: n });
             continue;
@@ -117,6 +121,7 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             Tie::NoNumber => findings.push(Finding::NoNumber { size: n }),
             Tie::Aslant => findings.push(Finding::Aslant { size: n }),
             Tie::NoView => findings.push(Finding::NotLaid { size: n }),
+            Tie::NoWord => {}
         }
     }
     let steps: Vec<f64> = given.sizes.iter().map(|s| s.step).collect();
@@ -155,6 +160,7 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
         counted
             .loose
             .iter()
+            .filter(|&&unknown| !by_no_word(given, &model, unknown))
             .map(|&unknown| Finding::Loose { unknown }),
     );
     findings.extend(
@@ -171,9 +177,22 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
     for (size, _) in &counted.twice {
         witnessed[*size] = true;
     }
-    let (more, exact) = exact(given, &model, &x, &views, &circles, &witnessed, fine.near);
+    let (more, exact) = exact(given, &model, &x, &views, &circles, &witnessed, fine);
     findings.extend(more);
     Verdict { findings, exact }
+}
+
+/// Whether a size that the check has no word for goes into this number: then a size says it, and only the check cannot ask it.
+fn by_no_word(given: &Given, model: &Model, unknown: usize) -> bool {
+    let is = |size: &usize| {
+        let its = given.sizes.get(*size);
+        its.is_some_and(|s| s.place == Place::NoWord)
+    };
+    model.unknowns[unknown]
+        .num
+        .by
+        .iter()
+        .any(|(size, _)| is(size))
 }
 
 /// The sentences of a verdict, the questions first.

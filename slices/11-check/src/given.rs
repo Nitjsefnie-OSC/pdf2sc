@@ -23,6 +23,11 @@ pub enum Place {
     Between { from: P2, to: P2, line: [P2; 2] },
     /// At a round of a view.
     Round { middle: P2, radius: f64 },
+    /// At no line: how thick all of the part is towards the eye of its view, as a note says it.
+    Thick,
+    /// At something that the check has no word for, such as a thread. It says nothing about this size, so whoever makes the
+    /// input has to look at it: no doubt about it is closed here, and what it fixes is not called loose.
+    NoWord,
 }
 
 /// A size at its place: slices 4, 6 and 7 together.
@@ -79,7 +84,7 @@ impl Size {
 
 /// One of the last digit of a number as it is written: 0.001 for 0.375, 1 for 12, and an eighth for 1 3/8. Of a text with
 /// both, the finer one.
-fn last_digit(text: &str) -> f64 {
+pub fn last_digit(text: &str) -> f64 {
     let digits = |s: &str| s.chars().take_while(char::is_ascii_digit).count();
     let places = text.rsplit_once('.').map_or(0, |(_, d)| digits(d));
     let part = text.split_once('/').and_then(|(over, under)| {

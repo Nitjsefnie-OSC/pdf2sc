@@ -1,10 +1,10 @@
 # Slice 11: does the part, drawn again, show the sheet?
 
-The check of [#301](https://github.com/mkinney/pdf2sc/issues/301): [#319](https://github.com/mkinney/pdf2sc/issues/319) and [#323](https://github.com/mkinney/pdf2sc/issues/323). The design and what it cannot do: [docs/decisions/319-check-slice.md](../../docs/decisions/319-check-slice.md) (proposed). A crate of its own, `pdf2sc-check`; its one dependency is the crate [`sheet`](../../sheet). Nobody uses it yet: the check that runs in SolidCraft is `plugin/src/build/look.rs`.
+The check of [#301](https://github.com/mkinney/pdf2sc/issues/301): [#319](https://github.com/mkinney/pdf2sc/issues/319) and [#323](https://github.com/mkinney/pdf2sc/issues/323). The design and what it cannot do: [docs/decisions/319-check-slice.md](../../docs/decisions/319-check-slice.md) (accepted). A crate of its own, `pdf2sc-check`; its one dependency is the crate [`sheet`](../../sheet). The importer runs it beside `plugin/src/build/look.rs` (`plugin/importer/src/again*.rs`).
 
 ## What it does
 
-`check::check(&Given, &Fine) -> Verdict`. `Given` is the answer of all slices before it: the part, the views, the sizes at their places, the strokes of the sheet. The verdict is a list of findings, each one plain sentence (`check::words`), and its state is **fits** (nothing to say), **marked** (the part, with "check this" at a size or a place) or **asked** (no part without an answer).
+`check::check(&Given, &Fine) -> Verdict`. `Given` is the answer of all slices before it: the part, the views, the sizes at their places, the strokes of the sheet. The verdict is a list of findings, each one plain sentence (`check::words`), and its state is **fits** (nothing to say), **marked** (the part, with "check this" at a size or a place) or **asked** (what follows from that is [the choice of the person](../../docs/decisions/319-check-slice.md#the-verdict)).
 
 | It asks | A finding sounds like |
 |---|---|
@@ -16,6 +16,8 @@ The check of [#301](https://github.com/mkinney/pdf2sc/issues/301): [#319](https:
 | Is each number as long as its line, as far as the sheet is exact? | "The size 24 does not fit its line, which is 26 long: check the number." |
 | Has each number a second witness, its line or *other* sizes that can tell it from the next number? | "Nothing but its number says the size 3.000: no line of the sheet shows it to scale. Compare it with the sheet." |
 
+A line that rounds to the number itself speaks for it. A round may be read a little too wide where a file draws it with curves (`Fine.round`). A size may stand at no line: `Place::Thick` is a note of how thick the part is, and `Place::NoWord` something that the check has no word for, such as a thread; no doubt about that one is closed.
+
 What it could not ask it hands on as a mark: a size in a detail that could not be laid on the part, and dashes that a section draws and the part has not. A section may leave out what is hidden, so the other way round there is only the note that hidden lines were not compared.
 
 It repairs nothing. `seam::close` closes a doubt about a size with the right of `Slice::Check` and a reason, and only where the size has a second witness, and neither that size, nor its witness, nor the sheet as a whole is marked (where a finding names two or more sizes, each of them counts as marked); every other doubt goes on. A witness is another size: an equation that follows from the size alone (the circle through counterbored holes, which are two rounds with one middle) is none. And it speaks for a number only where it fits that number better than the next one, closer than half of one last digit: 14 and 26 say 40, and they do not say 41, though whole mm may be rounded and nobody is asked. One last digit of 3/8 is an eighth. That witness speaks for the number alone, so it closes no doubt of another kind: that a thread is left-hand, that a page was not read, that a part is folded or a tube.
@@ -24,7 +26,7 @@ It repairs nothing. `seam::close` closes a doubt about a size with the right of 
 
 | File | What |
 |---|---|
-| `part.rs`, `outline.rs`, `solid.rs` | The part: an outline pushed along an axis, or a round along an axis, added or cut. Each number is a formula of the sizes. |
+| `part.rs`, `outline.rs`, `solid.rs` | The part: an outline pushed along an axis, or a round along an axis, added, cut, or kept (all outside of it goes). Each number is a formula of the sizes. |
 | `curves.rs`, `meets.rs`, `draw.rs`, `flat.rs`, `geo.rs` | The projector: the lines of the part from one side, seen and hidden. |
 | `ink.rs`, `compare.rs` | The strokes of a view by their pen, and the four questions between them and the part. |
 | `model.rs`, `ties.rs`, `count.rs`, `exact.rs` | What the sizes fix, what a moved size moves, and each number against its line. |
@@ -40,11 +42,10 @@ The slice alone. Its input is the true answer of all slices before it, taken fro
 
 ```sh
 python3 -I slices/11-check/tools/truth.py --sheets tests/sheets --out target/check-cases --seeds 3
-cd slices/11-check
-cargo run --release --example measure -- ../../target/check-cases            # the table; ends with 1 when a part is wrong without a mark, or a wrong number has a witness
-cargo run --release --example measure -- ../../target/check-cases --scan     # each stroke and place up to 0.4 points beside
-cargo run --release --example say -- ../../target/check-cases                # what the check says to each sheet
-cargo run --release --manifest-path before/Cargo.toml -- ../../target/check-cases   # main's comparison, the same cases
+cargo run --release -p pdf2sc-check --example measure -- target/check-cases            # the table; ends with 1 when a part is wrong without a mark, or a wrong number has a witness
+cargo run --release -p pdf2sc-check --example measure -- target/check-cases --scan     # each stroke and place up to 0.4 points beside
+cargo run --release -p pdf2sc-check --example say -- target/check-cases                # what the check says to each sheet
+cargo run --release --manifest-path slices/11-check/before/Cargo.toml -- target/check-cases   # main's comparison, the same cases
 ```
 
 `measure` takes each sheet as it is, and then breaks it on purpose, one fault at a time. `same.rs` says whether the part is still the right one: a part that is its own mirror image is not wrong when it is mirrored, and a hole that is made deeper inside of a wider hole is the same part.
@@ -109,13 +110,13 @@ Before, 7643 of 77 585 broken sheets are wrong without a mark, and 117 of the sh
 
 **What "before" is, and is not.** It is main's rule of comparing a built part with the sheet, `plugin/src/build/look.rs`, given the same sheets and the same broken parts. It has two answers and no mark. It is not all of main: the projector of this slice stands in for SolidCraft's drawing; main's rule is not told the centre lines, the threads and which view is the side view of a turned part, because the true input has no word for them, and some of the 138 right sheets that it refuses are refused for that; other parts of main, which are not measured here, catch some sizes that contradict, and a size that is missing or cannot be read is asked about before anything is built. 1811 cases are not counted before: the projector cannot draw their part, or a view of them has no outline, so main's form of them could not be made. Where main has no mark, "a size missing" counts as right for it: the part is right, and nobody is told that a size was taken as drawn.
 
-**As after a scan** (each end of a stroke and each place up to 0.4 points beside, lines compared to 1.5 points): of 879 right sheets 252 fit, 591 are marked and 36 are asked without need; of the 90 434 broken ones none is wrong without a mark. The marks say that the drawing is too coarse to show a last digit, which is true of a scan; most of the 36 are told of a hidden line that differs. So the check is safe on a scan and not yet quiet on one.
+**As after a scan** (each end of a stroke and each place up to 0.4 points beside, lines compared to 1.5 points): of 879 right sheets 424 fit, 419 are marked and 36 are asked without need; of the 90 434 broken ones none is wrong without a mark. The marks say that the drawing is too coarse to show a last digit, which is true of a scan; most of the 36 are told of a hidden line that differs. So the check is safe on a scan and not yet quiet on one.
 
 **What the input leaves out.** A sheet that looks drawn by hand has its lines as they were meant, each one stroke, and not as the pen ran: short pieces, ends that miss a corner. On a sheet with a size that nobody can read, the tool takes one number away by the seed; the size that is blotted on the picture of that sheet can be another one. The workflow `check-slice.yml` runs all of this with the same 3 seeds as the gate of the slice, for each pull request that touches it and for `main`: one job as drawn and one as after a scan, side by side. `measure` also ends with 1 when a case cannot be read or when there is none, and `truth.py` when a sheet cannot be made.
 
 `tests/charts` has no part, so it is no input of this slice.
 
-**Real sheets.** Looked at, in private, for what they do; counts only. Of 150 real PDF files, 97 are drawn with strokes; 92 of those have more than one width of line and 5 have one; 38 use dashes of the pen. So the one rule that tells an edge from a line of a size, by the pen, has its ground on most of them, and on the few with one width the check says that it compares less. Counted before the last merge of `main`, and only what the strokes look like: the check itself has seen no real sheet, because nothing makes its input from one yet.
+**Real sheets.** Looked at, in private, for what they do; counts only. Of 150 real PDF files, 97 are drawn with strokes; 92 of those have more than one width of line and 5 have one; 38 use dashes of the pen. So the one rule that tells an edge from a line of a size, by the pen, has its ground on most of them, and on the few with one width the check says that it compares less. Counted before the last merge of `main`, and only what the strokes look like: that count is of the pens and not of the check. The check itself has since run on 11 real parts, through the importer: 8 got a verdict (3 fit, 2 marked, 3 asked) and 3 none.
 
 ## A case file
 
@@ -144,4 +145,4 @@ stroke arc x y r <from> <sweep> <width> <dash|->
 
 ## Before it can take the place of `look.rs`
 
-`look.rs` looks at the part that SolidCraft has built, from the plan of the builder. That plan gives no formula of the sizes for a place of the part, and this slice has no word yet for what `look.rs` judges beside the edges: centre lines, threads, slight bends, and the mouth of a counterbore whose drill is drawn through it. Put in its place today, it would lose those checks. The order that is proposed on the board, [#319](https://github.com/mkinney/pdf2sc/issues/319): first the builder's plan becomes a `Given`, then this check runs beside `look.rs` and each adds its marks, and only then, counted on real drawings, does one of them go. No mark that `main` sets goes away with it unless a second witness closes it.
+`look.rs` looks at the part that SolidCraft has built, from the plan of the builder. The importer makes a `Given` from that plan, and the check runs beside `look.rs`. But this slice has no word yet for what `look.rs` judges beside the edges: centre lines, threads, slight bends, and the mouth of a counterbore whose drill is drawn through it. Put in its place today, it would lose those checks. With few sizes on a sheet, how exact it is can also come out too fine. Only when that is done, and counted on real drawings, does one of the two go. No mark that `main` sets goes away with it unless a second witness closes it.

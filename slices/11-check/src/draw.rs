@@ -10,6 +10,7 @@ use crate::curves::{Cand, Curve, edges, turns};
 use crate::flat::{Path, Piece, tidy};
 use crate::geo::{FULL, P2, V3, across, add, cross, dot, far, times};
 use crate::outline::Outline;
+use crate::part::Does;
 use crate::solid::{Lump, Made, Solid};
 
 /// How a view looks at the part: what of the room goes to the right on the paper, and what goes up.
@@ -103,7 +104,7 @@ pub fn cut_open(solid: &Solid, frame: &Frame, at: f64) -> Solid {
             from,
             to,
         },
-        cut: true,
+        does: Does::Cut,
     });
     Solid {
         lumps,

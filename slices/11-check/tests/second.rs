@@ -8,7 +8,7 @@ use pdf2sc_check::draw::{Frame, draw};
 use pdf2sc_check::flat::Path;
 use pdf2sc_check::geo::P2;
 use pdf2sc_check::given::{Cut, Given, Kind, Look, Place, Size, Stroke};
-use pdf2sc_check::part::{Body, Corner, Num, Part, Shape};
+use pdf2sc_check::part::{Body, Corner, Does, Num, Part, Shape};
 use pdf2sc_check::seam::proved;
 use pdf2sc_check::verdict::{Finding, Verdict};
 use pdf2sc_sheet::Area;
@@ -97,7 +97,7 @@ fn disc(rounds: usize) -> Given {
             from: Num::fixed(0.0),
             to: by(&[(1, 1.0)]),
         },
-        cut: false,
+        does: Does::Add,
     }];
     for (x, y) in [(0.5, 0.0), (0.0, 0.5), (-0.5, 0.0), (0.0, -0.5)] {
         for wide in [3, 4].into_iter().take(rounds) {
@@ -114,7 +114,7 @@ fn disc(rounds: usize) -> Given {
                     from,
                     to: by(&[(1, 1.0)]),
                 },
-                cut: true,
+                does: Does::Cut,
             });
         }
     }
@@ -201,7 +201,7 @@ fn step(beside: f64) -> Given {
             from: zero.clone(),
             to: by(&[(5, 1.0)]),
         },
-        cut: false,
+        does: Does::Add,
     };
     let (front, above) = ([100.0, 200.0], [100.0, 120.0]);
     let along = |words: &str, view: usize, at: P2, a: f64, b: f64| {
@@ -250,7 +250,13 @@ fn step(beside: f64) -> Given {
 fn a_ring_speaks_for_no_number_that_is_one_last_digit_off() {
     for (beside, near) in [(0.0, Fine::default().near), (0.13, 1.5), (0.15, 1.5)] {
         let given = step(beside);
-        let verdict = check(&given, &Fine { near });
+        let verdict = check(
+            &given,
+            &Fine {
+                near,
+                ..Fine::default()
+            },
+        );
         for size in 0..given.sizes.len() {
             let ring = size < 3;
             assert_eq!(
@@ -265,7 +271,13 @@ fn a_ring_speaks_for_no_number_that_is_one_last_digit_off() {
             for by in [-2.0, -1.0, 1.0, 2.0] {
                 let mut wrong = given.clone();
                 wrong.sizes[size].value = given.sizes[size].value.map(|v| v + by);
-                let verdict = check(&wrong, &Fine { near });
+                let verdict = check(
+                    &wrong,
+                    &Fine {
+                        near,
+                        ..Fine::default()
+                    },
+                );
                 let about = format!("{beside}, {} {by:+}", given.sizes[size].words);
                 assert_eq!(verdict.others_say(size), None, "{about}");
                 assert_eq!(proved(&wrong, &verdict, size), None, "{about}");
@@ -281,7 +293,13 @@ fn a_length_that_is_not_to_scale_needs_a_ring_that_fits_it() {
     let mut given = step(0.0);
     given.sizes[2].not_to_scale = true;
     let unproved = |given: &Given| {
-        let verdict = check(given, &Fine { near: 1.5 });
+        let verdict = check(
+            given,
+            &Fine {
+                near: 1.5,
+                ..Fine::default()
+            },
+        );
         verdict.findings.contains(&Finding::Unproved { size: 2 })
     };
     assert!(!unproved(&given));

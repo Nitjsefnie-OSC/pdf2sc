@@ -49,6 +49,9 @@ pub enum Finding {
     NotLaid { size: usize },
     /// A section has dashes that the part does not have.
     Dashes { view: usize, round: bool },
+    /// The size stands at something that the check has no word for: nothing was asked about it, and the look of the builder
+    /// answers for it.
+    NoWord { size: usize },
     /// The hidden lines of this view were not compared: it draws none, or it is a section.
     HiddenNotCompared { view: usize },
 }
@@ -78,7 +81,9 @@ impl Finding {
             | Finding::NoPlace { .. }
             | Finding::NotBy { .. }
             | Finding::Contradict { .. } => Weight::Ask,
-            Finding::Twice { .. } | Finding::HiddenNotCompared { .. } => Weight::Note,
+            Finding::Twice { .. } | Finding::NoWord { .. } | Finding::HiddenNotCompared { .. } => {
+                Weight::Note
+            }
             _ => Weight::Mark,
         }
     }
@@ -97,6 +102,7 @@ impl Finding {
             | Finding::NoNumber { size }
             | Finding::Aslant { size }
             | Finding::NotLaid { size }
+            | Finding::NoWord { size }
             | Finding::Twice { size, .. } => Some(size),
             _ => None,
         }
@@ -153,6 +159,7 @@ impl Finding {
             Finding::NoNumber { size: s } => format!("The size {} is a letter without a number.", size(*s)),
             Finding::Aslant { size: s } => format!("The size {} runs aslant and was not checked.", size(*s)),
             Finding::NotLaid { size: s } => format!("The size {} stands in a view that could not be compared: compare it with the sheet.", size(*s)),
+            Finding::NoWord { size: s } => format!("The size {} was not checked here.", size(*s)),
             Finding::Dashes { view: v, round } => format!("The {} view has a dashed {} that the part does not have.", view(*v), if *round { "circle or arc" } else { "line" }),
             Finding::Unseen { body } => format!("No view shows {} with a full line, and its hidden lines could not be compared.", given.part.named(*body, &values)),
             Finding::OneWidth => "The sheet has one width of line: only whether each edge of the part is drawn was checked.".to_string(),

@@ -198,6 +198,7 @@ fn arrow_at(size: &Size, p: P2) -> bool {
     match size.place {
         Place::Between { line, .. } => line.iter().any(|e| far(*e, p) < 0.3),
         Place::Round { middle, radius } => (far(middle, p) - radius).abs() < 0.3,
+        Place::Thick | Place::NoWord => false,
     }
 }
 

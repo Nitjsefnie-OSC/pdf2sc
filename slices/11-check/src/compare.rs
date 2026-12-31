@@ -38,11 +38,16 @@ pub struct Odd {
 pub struct Fine {
     /// How far a line may lie from its place: 0.7 for a drawing from a CAD program, as look.rs has it; more for a scan.
     pub near: f64,
+    /// By which share a round can be drawn too wide, beside what all lines are off by. 0 where circles are given as circles.
+    pub round: f64,
 }
 
 impl Default for Fine {
     fn default() -> Self {
-        Self { near: 0.7 }
+        Self {
+            near: 0.7,
+            round: 0.0,
+        }
     }
 }
 

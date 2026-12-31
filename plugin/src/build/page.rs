@@ -67,6 +67,8 @@ pub struct View {
     pub middles: Vec<Line>,
     /// The two middle lines across all of it, which a sheet can measure from (axes.rs).
     pub axes: Vec<Line>,
+    /// Whether the sheet has a length along the paper's x or y of it that could not be read (middle_line.rs).
+    pub unread: [bool; 2],
     pub role: Role,
 }
 
@@ -207,6 +209,7 @@ impl View {
             dashed_arcs: Vec::new(),
             middles: Vec::new(),
             axes: Vec::new(),
+            unread: [false; 2],
             role: Role::Front,
         }
     }

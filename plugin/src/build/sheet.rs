@@ -3,7 +3,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository.
 
 use super::Given;
-use super::axes::compare;
+use super::axes::{compare, middle_of};
 use super::axis_holes::is_at_a_hole;
 use super::bolt_circle::Bolt;
 use super::diagonal::{aslant, each_way, holes};
@@ -141,6 +141,9 @@ pub struct Sheet {
     /// It is not to scale and says so, and its sizes do not fit its lines: these are no witness (not_to_scale.rs).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_witness: bool,
+    /// The views with a middle line through their middle, and the paper's way across it: a size can end there (middle_line.rs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evens: Vec<(usize, usize)>,
 }
 
 impl Marked {
@@ -204,7 +207,10 @@ impl Sheet {
         };
         let mut marks: Vec<Marked> = sizes.iter().flat_map(all).collect();
         compare(&views, &mut marks);
+        let ways = (0..views.len()).flat_map(|i| [(i, 0), (i, 1)]);
+        let evens = ways.filter(|(i, k)| middle_of(&views[*i], *k, section.is_some()).is_some());
         Sheet {
+            evens: evens.collect(),
             sizes: marks,
             threads: threaded(&views, sizes),
             views: views.iter().map(|v| shown(groups, v)).collect(),

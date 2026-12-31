@@ -43,7 +43,6 @@
  "step/hand": {"is": "marked", "why": "It asks which of two lines a size belongs to, at 2.750 and at 1.625, and what sign stands before .625. There is none: it is a length"},
  "clamp/marks": {"is": "marked", "why": "It asks what sign stands before 15. There is none: it is a length"},
  "clamp/no-unit": {"is": "marked", "why": "No word names the unit. It was taken from other signs, and the report asks to check it. It also asks what sign stands before 15"},
- "clamp/colour": {"is": "marked", "why": "It asks if the two holes, 52 apart, are in the middle. A size does say where they are: 10, from the left side to the first hole"},
  "cover/tidy": {"is": "marked", "why": "It asks if 52 and 78, the ways between the four holes, are sizes or stand in a table"},
  "cover/pictures": {"is": "marked", "why": "It asks if 52 and 78, the ways between the four holes, are sizes or stand in a table"},
  "cover/filled": {"is": "marked", "why": "It asks if 52 and 78, the ways between the four holes, are sizes or stand in a table"},

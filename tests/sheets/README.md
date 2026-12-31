@@ -126,7 +126,7 @@ python3 -I tests/sheets/middles.py --list                  # the forms, and what
 python3 -I tests/sheets/middles.py two-lines --seed 1      # middle-two-lines-1.pdf and its two files, in target/sheets
 ```
 
-An even seed is in mm, an odd one in inch, and two of four seeds have a view from the side too. The forms that begin with `off-` are counterexamples: the line, a hole or a step is 0.3 to 2 mm or 0.01 to 0.08 inch beside the middle, and no size says so. No part may come from them without a mark. [test_middles.py](../../plugin/importer/ci/test_middles.py) opens four of each with SolidCraft, and compares the volume and the place of each hole. It is red when a part is wrong, also with a mark where nothing is off.
+An even seed is in mm, an odd one in inch, and two of four seeds have a view from the side too. The forms that begin with `off-` are counterexamples: the line, a hole or a step is 0.3 to 2 mm or 0.01 to 0.08 inch beside the middle, and no size says so. No part may come from them without a mark. [test_middles.py](../../plugin/importer/ci/test_middles.py) opens four of each with SolidCraft, and compares the volume and the place of each hole. It is red when a part is wrong, also with a mark where nothing is off, and when fewer than 32 of the 40 sheets with nothing off are right without a mark. The others ask about a text whose line the reader does not find or doubts.
 
 ## Sheets whose note is easily misread
 

@@ -81,7 +81,7 @@ pub fn prism<'a>(
     solver.solve()?;
     let bent = solver.bent(open, &mut rounds)?;
     let loops = outer_loops(views)?;
-    let follows = follow(&mut solver, &loops)?;
+    let follows = follow(&mut solver, &loops, hatched.is_some())?;
     no_shared_middle(&solver, side)?;
     // Two posts seen from two sides look like four: only a view of the third direction says which places
     // belong together.

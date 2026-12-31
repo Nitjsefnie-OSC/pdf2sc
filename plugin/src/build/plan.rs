@@ -249,6 +249,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             let told = level(&mut views, &all, file);
             assumed.extend(told.iter().map(|t| on_part(t, &file.drawing)));
             across(&views, groups, &mut all.used);
+            super::middle_line::unread_lengths(&mut views, file, turn);
             let found = side_holes::place(&mut views, groups, &all, first, by, &mut assumed);
             let lacks = |why| with_lack(why, file, turn, &views, &all, None);
             (side_found, sizes) = found.map_err(lacks)?;

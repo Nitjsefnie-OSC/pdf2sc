@@ -231,6 +231,11 @@ pub fn built(sheet: &Sheet, shots: &[Value]) -> Result<(f64, Vec<Built>), String
         part.smooth.lines.extend(&edges);
         part.smooth_hidden.lines.extend(edges);
     }
+    for (i, k) in &sheet.evens {
+        if let Some(b) = built.get_mut(*i) {
+            b.places[*k].push(b.middle[*k]);
+        }
+    }
     // A hole seen only from the side has silhouette walls, not a circle; the middle between the built ones is a place too.
     for size in &sheet.sizes {
         if let Marked::Side(_, radius, sides) = size {

@@ -33,6 +33,19 @@
 
 **A line that only divides a face** (proposed in the pull request that adds this paragraph, [#201](https://github.com/mkinney/pdf2sc/issues/201)). Some programs draw a line right across a view where two flat faces meet without a step. It is left out, and "Assumed" names it, when it goes from edge to edge and each view that looks along it shows the edge nearest to the eye going straight on there, in two pieces that meet at that place. The sheet also has to be one that would show a face that leans back or is hollow beside the line, because its ends can look straight all the same: it has the views from both sides of the line, or the one from one side with hidden lines of its own ([why](201-assumed.md#what-a-view-without-hidden-lines-proves)). A view with hatching is none of these views, because a section can have that face cut away. Else the line stays a question. A line over a part of the width, a step, a bend or an edge that is drawn in one piece leaves it as it is (`plugin/src/build/divided.rs`).
 
+**A middle line in the middle of the outline** (proposed in the pull request that adds this paragraph, [#383](https://github.com/mkinney/pdf2sc/issues/383)). A long chain line through the middle of a view says that its outline lies evenly about it. The numbers still come from sizes alone; the line only says that two places are even. "Assumed" names each of these:
+
+| On the sheet | What is taken |
+|---|---|
+| A size for the whole, or from the line to one end | The line has its place, and so has the other end. A hole on the line needs no size that way |
+| One size from one side to the other, its two ends drawn alike: line ends, or whole circles with an equal size | Both lie evenly about the line |
+| A place with a size, and on the other side of the line the same thing drawn without one | It is as far from the line |
+
+- The line has to run along nine tenths of the view, and to lie within 0.12 points of its middle: as far as the places of a file are rounded. Anything else within 0.6 points beside it, such as the middle of a hole, and it is not used.
+- It is not used where sizes say something else, nor where the sheet has a length that way that could not be read, as a letter whose number stands in a table: that length can say something else.
+- On a sheet with a section a chain line across a whole view can be the line of the cut, so it says nothing there.
+- What is not used stays a question, as before. What can go wrong: something stands beside the middle by less than the lines show, and the sheet does not say so.
+
 **Dropped.**
 - To pass over a word or a count in silence when all sizes are there. The first form of these rules did: `CENTERED` at a rib beside the middle was in no list any more.
 - To take the depth of a hole from the distance on the paper. It would be a guess with the precision of the page.

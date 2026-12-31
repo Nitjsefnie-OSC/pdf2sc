@@ -64,10 +64,11 @@ pub struct Joined {
     pub lines: Option<Lines>,
 }
 
-/// `crowded`: the sizes among the lines of a crowded view, by their text. The others find their lines and the scale first.
+/// `behind`: the sizes among the lines of a crowded view, and those that only the second reader of a picture saw, by their text. The
+/// others find their lines and the scale first.
 pub fn join(
     mut items: Vec<Item>,
-    crowded: &HashSet<usize>,
+    behind: &HashSet<usize>,
     runs: &[Run],
     sheet: &mut Sheet,
     drawn: &Drawn,
@@ -79,7 +80,7 @@ pub fn join(
         .map(|i| &runs[i])
         .collect();
     let Candidates { list, head } = candidates(&items, Some(&notes), drawn, ground);
-    let is_late = |c: &Candidate| crowded.contains(&items[c.item].id);
+    let is_late = |c: &Candidate| behind.contains(&items[c.item].id);
     let (late, list): (Vec<_>, Vec<_>) = list.into_iter().partition(is_late);
     let mut done = assign(&items, &list, drawn, None, &[]);
     let mut lines = lengths_say(&items, &done, drawn);

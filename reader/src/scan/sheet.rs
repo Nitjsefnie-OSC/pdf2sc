@@ -23,6 +23,8 @@ pub struct Doubtful {
     pub at: Point,
     pub sign: char,
     pub other: Option<char>,
+    /// Only the second reader saw the number that it is in (second.rs).
+    pub second: bool,
 }
 
 /// All that was found on a picture, in its own pixels.

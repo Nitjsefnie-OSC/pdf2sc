@@ -56,6 +56,7 @@ fn each_parameter_says_that_it_is_from_a_picture() {
         at,
         sign: '4',
         other: Some('9'),
+        second: false,
     }]);
     for note in sizes(&page, Unit::Inch).notes {
         assert!(note.doubts.contains(&Doubt::Picture), "{note:?}");

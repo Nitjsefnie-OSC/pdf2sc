@@ -65,6 +65,14 @@ pub fn is_aside(page: &Page, size: &mut Size) -> bool {
     is_loose(size.points.len(), &size.text)
 }
 
+/// Does a number stand in these corners that only the second reader saw (scan/second.rs)? It finds its line when the others have theirs:
+/// it takes none from a number that was read.
+pub fn is_of_second(page: &Page, corners: &[Point; 4]) -> bool {
+    let [x0, y0, x1, y1] = box_of(corners);
+    let on = |d: &Doubtful| (x0..=x1).contains(&d.at[0]) && (y0..=y1).contains(&d.at[1]);
+    page.scanned.iter().flatten().any(|d| d.second && on(d))
+}
+
 /// How long a point is by the title block alone. On a picture it does not say.
 pub fn by_words(page: &Page, said: Option<&Said>, unit: Option<Unit>) -> Option<f64> {
     let scale = weigh(said, Vec::new(), unit, None);

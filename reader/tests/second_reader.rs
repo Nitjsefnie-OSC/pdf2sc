@@ -5,6 +5,7 @@
 
 use pdf2sc_reader::Page;
 use pdf2sc_reader::scan::Shot;
+use pdf2sc_reader::sizes::Size;
 use std::path::Path;
 
 /// How many times as large the second number is. Letters of two heights are what the first reader is not made for.
@@ -170,4 +171,49 @@ fn an_edge_that_is_read_as_a_1_stays_a_line() {
             "{text} {size}: the edge is gone"
         );
     }
+}
+
+/// The sheet with the level number `text` once more, larger, in the drawing: its top left corner stands at `to`, in pixels.
+fn with_one_in_it(shot: &Shot, text: &str, to: [usize; 2]) -> Vec<u8> {
+    let page = shot.read().unwrap();
+    let ([w, h], grey) = shot.picture();
+    let k = w as f64 / page.width;
+    let is_it = |t: &&pdf2sc_reader::Text| t.text == text && t.along[0] == 1.0;
+    let one = page.texts.iter().find(is_it).unwrap();
+    let high = 0.72 * one.height * k;
+    let (x, y) = (one.at[0] * k, one.at[1] * k - high);
+    let mut out = grey.to_vec();
+    for v in 0..(high * LARGER) as usize {
+        for u in 0..(one.width * k * LARGER) as usize {
+            let from = |n: usize, start: f64| (start + n as f64 / LARGER) as usize;
+            out[(to[1] + v) * w + to[0] + u] = grey[from(v, y) * w + from(u, x)];
+        }
+    }
+    png(w, h, &out)
+}
+
+/// Such a number stands nearer to the line of the 70 than the 70 itself, and is as long. The line stays with the one that the first
+/// reader read.
+#[test]
+fn a_number_of_the_second_reader_takes_no_line_from_one_that_was_read() {
+    let shot = plate();
+    let picture = with_one_in_it(&shot, "70", [480, 727]);
+    let page = Shot::open(&picture).unwrap().read().unwrap();
+    // Without this the test would show nothing.
+    assert_eq!(page.texts.iter().filter(|t| t.text == "70").count(), 2);
+    let sizes = |p: &Page| p.sizes().unwrap().sizes;
+    let all = sizes(&page);
+    for before in sizes(&shot.read().unwrap()) {
+        let same = |s: &Size| distance(s.at, before.at) < 1.0 && s.value == before.value;
+        let has_line = |s: &Size| s.points.len() == before.points.len();
+        assert!(
+            all.iter().any(|s| same(s) && has_line(s)),
+            "{} has lost its line",
+            before.text
+        );
+    }
+}
+
+fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
 }

@@ -195,6 +195,7 @@ impl Row {
             at: place(*n),
             sign: *sign,
             other: *other,
+            second: true,
         });
         Said {
             text: self.letters.iter().collect(),

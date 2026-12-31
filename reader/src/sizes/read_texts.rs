@@ -15,6 +15,7 @@ use super::kinds;
 use super::letters::strange;
 use super::named::named;
 use super::pairs::pairs_of;
+use super::pictured::is_of_second;
 use super::places::in_views;
 use super::run::{Run, runs_of};
 use super::seams::{Seen, Statements, Taken, Texts};
@@ -156,12 +157,15 @@ pub(super) fn statements_as(texts: Texts<'_>, chosen: Option<Unit>, tried: Try) 
             seen.unknown.is_second(&seen.runs[main]);
         }
     }
+    let mut late = crowded;
+    let is_late = |i: &usize| is_of_second(seen.page, &seen.runs[*i].corners(0.0));
+    late.extend((0..seen.runs.len()).filter(is_late));
     Statements {
         seen,
         arrows,
         named,
         taken,
-        crowded,
+        late,
         is_of_sheet,
         is_text,
         items,

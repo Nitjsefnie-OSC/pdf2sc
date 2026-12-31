@@ -16,4 +16,6 @@ crate-type = ["cdylib", "rlib"]
 # No wasm-bindgen: the page hands over the file and gets text back, and three plain functions are enough for that.
 [dependencies]
 pdf2sc-reader = { path = ".." }
+# It finds the views on a page, as in the importer, without its glue to SolidCraft: which circle can be a hole is judged in one place.
+pdf2sc-plugin = { path = "../../plugin", default-features = false }
 serde_json = "1"

@@ -74,6 +74,8 @@ pub struct Page {
     pub outside: Vec<Text>,
     /// The tips of arrow heads of a picture that only its grey shows: too slim, small or blurred for the ink alone.
     pub faint_heads: Vec<Point>,
+    /// The boxes of the ink of a picture in color that is no line, arrow or letter for the reader (scan/leftover.rs).
+    pub unexplained: Vec<[f64; 4]>,
     pub(crate) too_much: bool,
     /// Smooth staircases (`stairs.rs`), and a width for a thin box. The importer does without (#303).
     pub(crate) fine: bool,

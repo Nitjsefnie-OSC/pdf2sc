@@ -20,6 +20,7 @@ mod heavy;
 mod is_text;
 mod joined;
 mod leader;
+mod leftover;
 mod lines;
 #[cfg(test)]
 mod looks;
@@ -114,14 +115,17 @@ impl Shot {
             }
             trace.page()
         };
+        // Nobody builds from the colors of a picture without them, so only then the ink that nothing explains is asked for.
+        let is_colored = self.tint.is_some() && washed.is_none();
+        let marks = |k: f64| is_colored.then_some(k);
         let mut page = if k > 1.05 {
             drop((ink, all));
             let large = pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            told(traced(&large, ink, all, paper)?, k)
+            told(traced(&large, ink, all, paper, marks(k))?, k)
         } else {
-            told(traced(pic, ink, all, paper)?, 1.0)
+            told(traced(pic, ink, all, paper, marks(1.0))?, 1.0)
         };
         page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {
@@ -165,7 +169,14 @@ impl<'a> Look<'a> {
     }
 }
 
-fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
+/// `marks`: how much larger the picture is than the one that came, when the ink that nothing explains is asked for (leftover.rs).
+fn traced(
+    pic: &Grey,
+    mut ink: Ink,
+    mut all: Pieces,
+    paper: u8,
+    marks: Option<f64>,
+) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
     let frame = crowd::frame(&all, [pic.w, pic.h]);
@@ -224,6 +235,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         continued::completed(&mut found, look.at(ink).slip());
         found
     };
+    let whole = &ink;
     // Arrows and dots belong to the sizes, so they are in their tone.
     let (mut found, part, ink) = match &tones {
         Some(t) => (follow(&t.pale), Some(follow(&t.black)), &t.pale),
@@ -273,7 +285,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     let mut lines = pens::drawn(&found.strokes, &pens, cap);
     axes::centered(&mut lines, &found.bows, cap);
     walls::walls(&mut lines, cap);
-    Ok(sheet::Trace {
+    let mut trace = sheet::Trace {
         size: [pic.w, pic.h],
         cap,
         line_colors: vec![None; lines.len()],
@@ -288,7 +300,12 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         outside,
         pens,
         shaded,
-    })
+        unexplained: Vec::new(),
+    };
+    if let Some(k) = marks {
+        trace.unexplained = leftover::leftover(whole, &trace, |i| !is_line(i), k);
+    }
+    Ok(trace)
 }
 
 /// The pieces that can be letters. A number that touches its line stands free when the long lines are out; of what is cut so, only

@@ -74,6 +74,8 @@ pub struct Trace {
     pub pens: Pens,
     /// The boxes of shaded pictures of the part.
     pub shaded: Vec<[usize; 4]>,
+    /// The boxes of the ink that belongs to nothing here (leftover.rs).
+    pub unexplained: Vec<[f64; 4]>,
     /// So many short pieces of lines were left out, as the sheet has too many.
     pub left: usize,
 }
@@ -187,6 +189,14 @@ impl Trace {
             let (a, b) = (to([x0 - 0.5, y0 - 0.5]), to([x1 + 0.5, y1 + 0.5]));
             [a[0], a[1], b[0], b[1]]
         }));
+        page.unexplained = self
+            .unexplained
+            .iter()
+            .map(|b| {
+                let (a, b) = (to([b[0], b[1]]), to([b[2], b[3]]));
+                [a[0], a[1], b[0], b[1]]
+            })
+            .collect();
         page.images = self.shaded.len();
         page.lines_left = self.left;
         let weighed = self.arrows.iter().filter(|a| a.weighed);

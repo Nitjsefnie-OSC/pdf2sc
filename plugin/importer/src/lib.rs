@@ -132,6 +132,12 @@ mod side_holes_tests;
 mod silent_tests;
 mod sizes;
 #[cfg(test)]
+mod small_drawn_tests;
+#[cfg(test)]
+mod small_plates_tests;
+#[cfg(test)]
+mod small_shapes_tests;
+#[cfg(test)]
 mod small_sides_tests;
 mod solid;
 mod some_views;

@@ -35,6 +35,7 @@ use super::sheet::{Marked, Section, Sheet};
 use super::side_drill::all_threads;
 use super::side_holes;
 use super::sides::toward;
+use super::small_lines::unread_marks;
 use super::steps::Step;
 use super::threads::Tap;
 use super::turned::{hatching, turned_roles, without_marks};
@@ -298,6 +299,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let inside = passed_over(groups, &known, &views, &threads, cut, (&arrows, side))?;
     over.extend(inside.told);
     assumed.extend(inside.by_color);
+    assumed.extend(unread_marks(file, turn, &views));
     if file.plate.is_some() {
         over.extend(views.iter().filter_map(|v| hidden_in_face(v, &threads)));
     }

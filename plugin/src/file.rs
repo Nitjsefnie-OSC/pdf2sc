@@ -106,6 +106,9 @@ pub struct File {
     /// All whole lines are equally wide on the sheet, and the importer has made some thinner for their color alone. Never in a file.
     #[serde(skip)]
     pub by_color: bool,
+    /// The boxes of marks on such a sheet, a picture, that nobody could read: no line and no size says what they are. Never in a file.
+    #[serde(skip)]
+    pub unexplained: Vec<[f64; 4]>,
     /// The lines in the pen of the edges that belong to a size by their form (size_lines.rs). Never in a file.
     #[serde(skip)]
     pub size_lines: crate::size_lines::SizeLines,

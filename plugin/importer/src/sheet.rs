@@ -65,6 +65,33 @@ pub fn size_lines(page: &Page) -> SizeLines {
     }
 }
 
+/// A small square is read as a letter by its form, as is a hole. A word has more signs.
+const SIGNS: usize = 3;
+
+/// What stands on a picture and says nothing: the ink that is in nothing that was read, and texts of a few signs that are in no size.
+pub fn unexplained(page: &Page, sizes: &Sizes) -> Vec<[f64; 4]> {
+    let mut out = page.unexplained.clone();
+    if page.scanned.is_some() {
+        let few = sizes
+            .left
+            .iter()
+            .filter(|l| l.text.chars().count() <= SIGNS);
+        out.extend(few.map(|l| {
+            let of = |k: usize, pick: fn(f64, f64) -> f64, from: f64| {
+                l.corners.iter().map(|p| p[k]).fold(from, pick)
+            };
+            let (low, high) = (f64::INFINITY, f64::NEG_INFINITY);
+            [
+                of(0, f64::min, low),
+                of(1, f64::min, low),
+                of(0, f64::max, high),
+                of(1, f64::max, high),
+            ]
+        }));
+    }
+    out
+}
+
 /// Only when it holds without a question.
 pub fn general(sizes: &Sizes) -> Option<Value> {
     let g = Some(&sizes.general).filter(|g| g.sure())?;

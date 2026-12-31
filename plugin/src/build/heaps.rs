@@ -32,6 +32,14 @@ pub fn line_up(a: &Bounds, b: &Bounds) -> bool {
     (0..2).any(|k| same(k) && beside(1 - k))
 }
 
+/// Points: so near at a view the lines of a boss begin, when the edge under them was drawn over their ends.
+const BESIDE: f64 = 3.0;
+
+/// Whether a box touches the one of a view, or nearly so.
+fn is_beside(view: &Bounds, b: &Bounds) -> bool {
+    (0..2).all(|k| view[k] - BESIDE < b[k + 2] && b[k] - BESIDE < view[k + 2])
+}
+
 pub fn heaps(group: &Group) -> Vec<Heap> {
     let lines = group.lines.iter().map(|l| Heap {
         bounds: bounds(&[l.0, l.1]),
@@ -165,6 +173,8 @@ pub fn views_among(all: Vec<Heap>, page: Bounds, left: &mut Left) -> Res<Vec<Hea
         } else if h.closed() {
             let at = place(h.bounds, page);
             return Err(stop(SMALL_SHAPE, &at));
+        } else if large.iter().any(|b| is_beside(b, &h.bounds)) {
+            left.at_view += h.many();
         } else {
             left.small += h.many();
         }

@@ -14,7 +14,7 @@ use serde_json::Value;
 
 /// The same plate, with nearly all of its sizes inside of the view, from edge to edge. So hardly any line of a size is in line with
 /// the end of one, as the edges are: the edges are found by that, whatever pen they have.
-fn from_edge_to_edge(more: &str) -> Vec<u8> {
+pub fn from_edge_to_edge(more: &str) -> Vec<u8> {
     let plate = "100 150 m 300 150 l 300 200 l 200 200 l 200 250 l 100 250 l h S 380 150 20 100 re S 380 200 m 400 200 l S\n[6 3] 0 d 380 165 m 400 165 l S 380 185 m 400 185 l S [] 0 d\n";
     let hole = round(250.0, 175.0, 10.0);
     let mut sizes = thickness(Leads::Closed);

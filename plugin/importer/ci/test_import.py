@@ -22,7 +22,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import flat  # noqa: E402
 import shop  # noqa: E402
-from asked import STOP, asks, names_what_it_lacks  # noqa: E402
+from asked import STOP, asks, names_what_it_lacks, no_plate_with_a_step  # noqa: E402
 from assumed import assumes  # noqa: E402
 from bevel import has_its_bevel  # noqa: E402
 from both_units import both_units  # noqa: E402
@@ -339,8 +339,8 @@ def sample(host, name, why, plates):
         full_sheet(host, name)
     elif name == PIN:
         the_step_pin(host)
-    elif name.startswith("plain/") or why is None and name.startswith("bars/"):
-        return  # test_plain.py and tests/bars/run.py compare each with its part
+    elif name.startswith("plain/") or why is None and name.startswith(("bars/", "one-or-several/")):
+        return  # test_plain.py and tests/bars/run.py compare each with its part; one-or-several/README.md says what is not
     elif why is None:
         assert name == SHOP or name in BY_EDGES, f"{name}: its volume is not known here"
         path = ROOT / "tests" / name
@@ -372,7 +372,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     jobs += [lambda host, folder, one=one: sample(host, *one, plates) for one in samples.items()]
     jobs += [typed_answers, depth_and_thickness, saved_flat_plate, says_what_is_not_used, asks_on_a_full_sheet, names_what_it_cannot_read]
     jobs += [lambda host, folder: goes_through(host, folder, MEASURE, LIST)]
-    more = (assumes, asks, names_what_it_lacks, has_its_bevel, both_units)
+    more = (assumes, asks, no_plate_with_a_step, names_what_it_lacks, has_its_bevel, both_units)
     jobs += [lambda host, folder, test=test: test(host, folder, MEASURE) for test in more]
     jobs += [lambda host, folder: saved_sizes(host), lambda host, folder: the_unit_is_chosen(host, plates)]
     jobs += [lambda host, folder: from_pictures(host, plates)]

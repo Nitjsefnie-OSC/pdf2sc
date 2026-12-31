@@ -73,6 +73,9 @@ A trouble that keeps the reader of pictures from finding the lines of real pictu
 |---|---|
 | `slim-heads` | a small, soft picture of the screen, 110 or 130 dots per inch: the dimension lines are nearly as heavy as the edges, and the arrow heads are short and slim. In black and white such a head is a flat bump on its line |
 | `dots` | a clean picture of the screen, 130 to 200 dots per inch: each dimension line ends in a small filled round on its extension line, not in an arrow head |
+| `wide-heads` | a clean picture of the screen, 150 or 200 dots per inch: the arrow heads are filled, short, and as wide as 80 to 90 degrees |
+| `watermark` | a clean picture of the screen, 130 to 200 dots per inch: the black drawing lies over large, pale words in wide strokes, from corner to corner |
+| `worn-heads` | a clean picture of the screen, 130 to 200 dots per inch: each second arrow head is worn to a lump that has grown together with the line at its tip |
 
 On an old scan a person must be able to read each size that the truth needs, and the title block. So [aged.py](aged.py) looks at each of them after all the damage and gives back ink where too much is gone, and `test_old.py` measures it. Only `unreadable` has a size that is gone, and its truth says `must_ask`.
 
@@ -125,6 +128,17 @@ python3 -I tests/sheets/crowded.py turns sleeve --seed 3       # crowd-turns-sle
 | `too-full` | a view full of strokes | a question that says what the lines are |
 
 The pictures and the logo are made from our own parts. [test_crowded.py](../../plugin/importer/ci/test_crowded.py) opens two of each with SolidCraft.
+
+## Blocks that look like a flat plate from above
+
+[plates.py](plates.py) makes blocks with a slope, a channel or a step that a view from above does not show, or only in dashed lines, and real plates beside them ([#382](https://github.com/mkinney/pdf2sc/issues/382)), with the same three files:
+
+```sh
+python3 -I tests/sheets/plates.py --list                   # the forms, and what has to come out
+python3 -I tests/sheets/plates.py side-slope-odd --seed 2  # side-slope-odd-2.pdf and its two files, in target/sheets
+```
+
+An even seed is in mm, an odd one in inch, and two of four seeds have no hidden lines. No sheet forbids to scale it. The forms that end with `-tall` are as high as they are deep, so that the view from the front is as large as the one from above. The importer tries a flat plate only when the views make no part, so each block is there four times: with all its sizes, without one (`-unsaid`), with one that contradicts the others (`-odd`), and with a letter for one (`-letter`). The truth has the volume of the wrong part too, as `flat_plate_mm3`. [test_plates.py](../../plugin/importer/ci/test_plates.py) opens four of each with SolidCraft, those with a trouble once more with a typed thickness. It is red when a block comes as a flat plate, also as one with a mark, and when a real plate does not come.
 
 ## Sheets whose note is easily misread
 

@@ -126,8 +126,12 @@ python3 -I tests/sheets/crowded.py turns sleeve --seed 3       # crowd-turns-sle
 | `steps` | each edge is written as many short pieces | the part |
 | `all` | all of these on one sheet | the part |
 | `too-full` | a view full of strokes | a question that says what the lines are |
+| `arcs` | a view full of short rounds, thousands of them | the same, in seconds |
+| `circles` | a view with thousands of small circles in another width of line | the same, in seconds |
 
-The pictures and the logo are made from our own parts. [test_crowded.py](../../plugin/importer/ci/test_crowded.py) opens two of each with SolidCraft.
+With `--hole large` or `--hole small` the plate has one more hole, without a size and in another width of line ([decision](../../docs/decisions/201-drawn-holes.md)). On each of these sheets it has to be the same question as on `plain`.
+
+The pictures and the logo are made from our own parts. [test_crowded.py](../../plugin/importer/ci/test_crowded.py) opens two of each with SolidCraft, and one with each hole.
 
 ## Blocks that look like a flat plate from above
 

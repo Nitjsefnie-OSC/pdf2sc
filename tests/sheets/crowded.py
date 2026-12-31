@@ -1,10 +1,11 @@
 """Sheets of a simple part with far more lines than the part has (#367): one kind of crowd each, all of them, or none.
 
-python3 -I tests/sheets/crowded.py <crowd> <part> [--seed 0] [--out folder]    three files, as make.py writes them
+python3 -I tests/sheets/crowded.py <crowd> <part> [--seed 0] [--hole small] [--out folder]    three files, as make.py writes them
 python3 -I tests/sheets/crowded.py --list                                      the crowds, and what has to come out
 
-Each crowd alone is more than 1500 lines as wide as the edges; the hatching is thin, and fewer. The pen and the looks are those of
-make.py. Original code, no packages.
+Each crowd alone is more than 1500 lines as wide as the edges; the hatching is thin, and fewer. `--hole` adds a hole to the cover that has
+no size and is drawn 0.7 times as wide as the edges (docs/decisions/201-drawn-holes.md): it is the same question on each of these sheets.
+The pen and the looks are those of make.py. Original code, no packages.
 """
 
 import argparse
@@ -93,7 +94,9 @@ class Picture:
         self.runs = [[(u * k, v * k) for u, v in run] for run in slanted(part, eye_of(luck))[0]]
 
     def draw(self):
-        fine = sum(math.dist(p, q) for run in self.runs for p, q in zip(run, run[1:])) / self.s.many
+        # Its straight edges are one line each again, however many pieces they have: alone it is over the limit by its curves.
+        many = 3 * ALONE if self.s.many == ALONE else self.s.many
+        fine = sum(math.dist(p, q) for run in self.runs for p, q in zip(run, run[1:])) / many
         for run in self.runs:
             for p, q in zip(run, run[1:]):
                 n = max(1, math.ceil(math.dist(p, q) / fine))
@@ -144,6 +147,31 @@ def scribble(view, luck):
         Paper.line(view.s, x, y, x + 3 * math.cos(turn), y + 3 * math.sin(turn), view.look["thick"])
 
 
+def arcs(view, luck):
+    """The same with short rounds: a file can have thousands, and each two of them can be compared."""
+    a, b, c, d = view.box()
+    for _ in range(3800):
+        start = luck.pick(list(range(0, 360, 30)))
+        view.s.ring(luck.between(a + 8, c - 8), luck.between(b + 8, d - 8), luck.between(2, 6), view.look["thick"], start=start, end=start + 150)
+
+
+def circles(view, luck):
+    """Whole circles in rows, 0.7 times as wide as the edges: each of them could be a hole without a size (lost_hole)."""
+    a, b, c, d = view.box()
+    step = 4.8
+    for i in range(int((c - a - 4) / step)):
+        for k in range(int((d - b - 4) / step)):
+            view.s.ring(a + 4 + step * i, b + 4 + step * k, 1.6, 0.7 * view.look["thick"])
+
+
+HOLES = {"large": 8, "small": 1.6}  # mm: a round of less than 6 points is in no list of what the builder passes over
+
+
+def lost_hole(view, wide):
+    """A hole without a size, in another width of line than the edges."""
+    view.s.ring(*view.flat((24, 0, 22)), HOLES[wide] / 2 * view.k, 0.7 * view.look["thick"])
+
+
 # For each crowd: what it is, what of it is on the sheet, and what has to come out.
 ALL = "hatch", "turns", "picture", "logo", "frame", "steps"
 CROWDS = {
@@ -156,11 +184,13 @@ CROWDS = {
     "steps": ("each edge is written as many short pieces", ("steps",), "part"),
     "all": ("all of these on one sheet", ALL, "part"),
     "too-full": ("a view full of strokes: nobody knows what it shows", ("scribble",), "question"),
+    "arcs": ("a view full of short rounds, thousands of them", ("arcs",), "question"),
+    "circles": ("thousands of small circles in another width of line", ("circles",), "question"),
 }
 
 
-def sheet(crowd, part, seed=0):
-    """(the sheet, the truth of its part)"""
+def sheet(crowd, part, seed=0, hole=None):
+    """(the sheet, the truth of its part). `hole`: which one of HOLES the front view of the cover shows too."""
     words, has = f"{crowd}/{part}/{seed}", CROWDS[crowd][1]
     luck = Luck(words)
     look, part = looks("tidy", luck), PARTS[part]()
@@ -187,8 +217,11 @@ def sheet(crowd, part, seed=0):
             trace(one, cut, "A")
         if "turns" in has and (one is cut or not cut and name == "front"):
             turns(one)
-        if "scribble" in has and name == "front":
-            scribble(one, Luck(words + "/scribble"))
+        for crowd_of, fill in (("scribble", scribble), ("arcs", arcs), ("circles", circles)):
+            if crowd_of in has and name == "front":
+                fill(one, Luck(f"{words}/{crowd_of}"))
+        if hole and name == "front":
+            lost_hole(one, hole)
 
     views, more = drawn(scratch)
     reach = {}
@@ -222,18 +255,18 @@ def sheet(crowd, part, seed=0):
         one.x, one.y = at[name]
         s.measure()
         draw(views, name) if name in views else one.draw()
-    s.labels = {"format": FORMAT, "made": {"crowd": crowd, "seed": seed, "comes": CROWDS[crowd][2]},
+    s.labels = {"format": FORMAT, "made": {"crowd": crowd, "seed": seed, "comes": "question" if hole else CROWDS[crowd][2], **({"hole": hole} if hole else {})},
                 "page": {"width": s.width, "height": s.height, "unit": "point", "from": "top left"},
                 "unit": part.unit, "projection": look["angle"], "points_per_unit": round(k, 6), **s.labels}
-    return s, part.truth()
+    return s, part.truth() | ({"must_ask": "a hole without a size"} if hole else {})
 
 
-def write(out, crowd, part, seed=0):
+def write(out, crowd, part, seed=0, hole=None):
     """The three files; gives the path of the PDF."""
-    s, truth = sheet(crowd, part, seed)
+    s, truth = sheet(crowd, part, seed, hole)
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"crowd-{crowd}-{part}-{seed}.pdf"
+    path = out / f"crowd-{crowd}-{part}-{seed}{f'-{hole}' if hole else ''}.pdf"
     path.write_bytes(s.pdf())
     for what, said in (("truth", truth), ("labels", s.labels)):
         path.with_suffix(f".{what}.json").write_text(in_lines(said) + "\n", encoding="utf-8")
@@ -245,15 +278,16 @@ def main():
     ask.add_argument("crowd", nargs="?", choices=CROWDS)
     ask.add_argument("part", nargs="?", choices=PARTS)
     ask.add_argument("--seed", type=int, default=0, help="another number, another sheet with the same crowd")
+    ask.add_argument("--hole", choices=HOLES, help="with a hole without a size, in another width of line; only on the cover")
     ask.add_argument("--out", default="target/sheets", help="the folder, by default target/sheets")
     ask.add_argument("--list", action="store_true", help="the crowds")
     said = ask.parse_args()
     if said.list:
         print(*(f"{n:9} {about}: a {comes}" for n, (about, _, comes) in CROWDS.items()), sep="\n")
-    elif said.crowd and said.part:
-        print(write(said.out, said.crowd, said.part, said.seed))
+    elif said.crowd and said.part and (said.part == "cover" or not said.hole):
+        print(write(said.out, said.crowd, said.part, said.seed, said.hole))
     else:
-        ask.error("name a crowd and a part, or --list")
+        ask.error("name a crowd and a part, or --list; --hole goes with the cover")
 
 
 if __name__ == "__main__":

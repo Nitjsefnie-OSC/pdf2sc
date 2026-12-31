@@ -9,7 +9,7 @@ import zlib
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from crowded import CROWDS, PARTS, sheet  # noqa: E402
+from crowded import CROWDS, HOLES, PARTS, sheet  # noqa: E402
 from paper import apart  # noqa: E402
 
 MOST = 1500  # the limit of the builder (plugin/src/build/page.rs)
@@ -17,10 +17,10 @@ EACH = [(crowd, part) for crowd in CROWDS for part in PARTS]
 
 
 def strokes(pdf):
-    """How many straight lines the file draws."""
+    """How many straight lines and curves the file draws."""
     streams = re.findall(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S)
     said = b"\n".join(zlib.decompress(s) if s[:1] == b"x" else s for s in streams)
-    return len(re.findall(rb"\bl\b", said))
+    return len(re.findall(rb"\b[lc]\b", said))
 
 
 class Crowded(unittest.TestCase):
@@ -49,6 +49,14 @@ class Crowded(unittest.TestCase):
         for part in PARTS:
             truth = sheet("plain", part)[1]
             self.assertTrue(all(sheet(crowd, part)[1] == truth for crowd in CROWDS), part)
+
+    def test_the_lost_hole_is_one_round_more_and_has_to_be_asked(self):
+        for crowd in ("plain", "frame", "picture"):
+            without = strokes(sheet(crowd, "cover")[0].pdf())
+            for hole in HOLES:
+                s, truth = sheet(crowd, "cover", 0, hole)
+                self.assertEqual(strokes(s.pdf()) - without, 4, (crowd, hole))
+                self.assertIn("must_ask", truth)
 
 
 if __name__ == "__main__":

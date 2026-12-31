@@ -16,7 +16,7 @@ use super::plan::Plan;
 use super::unseen::no_word_against;
 use super::unused::{Left, left_out};
 use super::views::Chosen;
-use super::{Given, Res, stop};
+use super::{Given, Res, frame, stop};
 use crate::file::File;
 
 /// CENTERED beside a length has to be true in the part, as far as the rounding of the sizes lets anybody say: its two ends
@@ -86,6 +86,12 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         texts,
     } = left_out(file, chosen, &sizes, aside, &draft.steps, &bored);
     not.extend(draft.not);
+    // A thread that is drawn on the outline: its turns are taken out before anything is built (drawn_turns.rs).
+    let turned = frame::Left {
+        turns: chosen.groups.iter().map(|g| g.turns).sum(),
+        ..Default::default()
+    };
+    not.extend(turned.told(chosen.page));
     assumed.extend(draft.assumed);
     if bare(&sheet) && file.plate.is_none() {
         assumed.push(ASSUMED.into());

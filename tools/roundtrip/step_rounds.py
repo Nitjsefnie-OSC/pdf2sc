@@ -3,7 +3,7 @@ countersink, bosses and radii; and which of them share one note such as "4X". Pl
 
 import math
 
-from build123d import Vector
+from build123d import Edge, Vector
 from step_part import ROUND, SAME, plus
 
 BESIDE = 0.02  # mm beside a face it is asked where the material is
@@ -62,12 +62,7 @@ def rounds_of(part):
             if all(is_in(r.point(end + way * BESIDE, r.r - BESIDE, t)) for t in turns):
                 floors.append(way)
         r.floors = tuple(floors)
-        if not floors:
-            long = part.box[r.axis]
-            steps = [k * long / 60 + 1e-3 for k in range(60)]
-            r.through = not any(is_in(r.point(z)) for z in steps if not r.low - SAME < z < r.high + SAME)
-            # Two bores of one width with a smaller hole between them are not through.
-            r.through &= not any(all(is_in(r.point(z, r.r - BESIDE, t)) for t in turns) for z in steps if r.low < z < r.high)
+        r.through = not floors and is_free(part, r)
     turns = {}  # some programs cut a round into two halves
     for f in part.faces:
         if f.kind == "cone" and f.axis is not None and f.out < 0:
@@ -91,6 +86,13 @@ def rounds_of(part):
                 if meets and small.r < large.r < 3 * small.r and (large.high - large.low) < 4 * large.r and (small.wide is None or large.r < small.wide.r):
                     small.wide = large
     return rounds
+
+
+def is_free(part, r):
+    """Is the way of the hole free from one side of the part to the other, as wide as the hole is? The kernel says how near the material comes to
+    the axis: a thin wall, a smaller hole in the next wall and a step inside of the bore all come nearer than the radius."""
+    axis = Edge.make_line(r.point(-1.0), r.point(float(part.box[r.axis]) + 1.0))
+    return part.solid.distance_to(axis) > r.r - BESIDE
 
 
 class Word:

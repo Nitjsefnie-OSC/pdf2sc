@@ -57,13 +57,19 @@ def differs(body, holes, model, others):
     return why
 
 
+def is_mark(row):
+    """Does this row of the report ask, or name a doubt? A row about the unit can also be a plain statement, such as "This drawing mixes inch and
+    mm: 1 size was taken in inch": who reads that has no reason to look for a wrong part."""
+    return row["code"] in ("check", "guess", "odd") or row["code"] == "unit" and row["title"].startswith(("Check ", "Guess: "))
+
+
 def judge(bodies, holes, model, report, errors=False):
     """(its state, why): `model` is the body of the STEP file and its holes."""
     rows = report.get("items", [])
-    marks = [r["title"] for r in rows if r["code"] in ("check", "unit", "guess")]
+    marks = [r["title"] for r in rows if is_mark(r)]
     if not bodies:
         said = next((r["title"] for r in rows if r["title"].startswith("No part")), rows[0]["title"] if rows else "no reason is given")
-        return "asked" if any(r["code"] in ("check", "unit") for r in rows) else "no part", said
+        return "asked" if any(is_mark(r) and r["code"] in ("check", "unit") for r in rows) else "no part", said
     why = "an error in the part" if errors else f"{len(bodies)} bodies" if len(bodies) != 1 else differs(bodies[0], holes, *model)
     if why is None:
         return ("marked", "; ".join(marks)) if marks else ("right", "")

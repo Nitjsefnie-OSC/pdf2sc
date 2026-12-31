@@ -23,6 +23,7 @@ class Plan(Slopes):
         self.part, self.turned = part, turned
         self.seen = {}
         self.lengths, self.notes, self.angles, self.general, self.bevels, self.rings = [], [], [], [], [], []
+        self.follow = []  # notes of radii that follow from other sizes, such as a round end as wide as the part
         self.rounds = rounds_of(part)
         self.ties = part.ties() + part.in_line() + [{r.tip.own["tan"]: 1.0} for r in self.rounds if r.tip is not None and abs(abs(r.tip.tan) - DRILL) < 1e-3]
         self.mirrors = [a for a in range(3) if from_middle and not (turned and a == 0) and part.is_mirrored(a)]
@@ -203,6 +204,7 @@ class Plan(Slopes):
             some.sort(key=lambda one: one[1][0].form != "radius")
         for ((view, *_), _), some in sorted(groups.items(), key=lambda g: (not g[0][0][1], -g[1][0][0].r)):
             if not some[0][0].full and all(self.space.says(words[0].row) for _, words in some):
+                self.follow.append((view, some))
                 continue
             circle = on_a_circle([r for r, _ in some], self.rounds) if some[0][0].full else None
             fresh = False
@@ -210,6 +212,7 @@ class Plan(Slopes):
                 for w in words:
                     fresh |= self.space.add(w.row)
             if not fresh and not some[0][0].full:
+                self.follow.append((view, some))
                 continue
             if circle:
                 hub, far = circle
@@ -223,9 +226,12 @@ class Plan(Slopes):
                     self.space.add(row)
                     self.ties.append(row)
                 circle = {"hub": hub, "far": far, "name": name}
-            if view not in self.views:
-                self.views.append(view)
-            self.notes.append({"view": view, "rounds": [r for r, _ in some], "words": [words for _, words in some], "circle": circle})
+            self._note(view, some, circle)
+
+    def _note(self, view, some, circle=None):
+        if view not in self.views:
+            self.views.append(view)
+        self.notes.append({"view": view, "rounds": [r for r, _ in some], "words": [words for _, words in some], "circle": circle})
 
     def _open_side(self, r):
         """(cost, view) of the view that shows this round best, or None."""
@@ -276,8 +282,7 @@ class Plan(Slopes):
         needed = lambda v: v in used or v == "front" or all(axis_in(v, EYE)[0] != axis_in(w, EYE)[0] for w in self.views if w != v) and len(self.views) <= 3
         self.views = [v for v in self.views if needed(v)]
         if len(self.views) == 1:
-            holes = [r for r in self.rounds if r.axis == 0]
-            self.views.append("right" if self.turned and (holes or True) else "above")
+            self.views.append("right" if self.turned else "above")
 
 
 def circle_rows(hub, some, far, name, b, c):

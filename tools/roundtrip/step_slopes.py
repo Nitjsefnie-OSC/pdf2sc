@@ -7,6 +7,7 @@ import numpy as np
 from step_part import ROUND, SAME, LeftOut, plus
 from step_views import COST, EYE, NEAR, RIGHT, UP, VIEWS, axis_in
 
+ALIKE = 0.02  # mm: radii nearer than this are one size, as in step_check.py
 BEVEL = 0.12  # of the longest side: a shorter slope of 45 degrees is a chamfer
 
 
@@ -80,8 +81,7 @@ class Slopes:
     def _roundings(self):
         """The roundings that no view shows as an arc get one note, when they have one size."""
         for out, words in ((-1, "ALL FILLETS"), (1, "ALL ROUNDS")):
-            left = [f for f in self.part.faces if f.kind in ("ring", "cylinder", "sphere") and f.out == out and not self.space.says({f.own["r"]: 1.0})]
-            left = [f for f in left if f.kind != "cylinder" or f.turn < 3.3]
+            left = [f for f in self.part.roundings(out) if not self.space.says({f.own["r"]: 1.0})]
             joined = {f.index for a, b, _ in self.part.joints for f in (a, b)}
             if any(f.kind == "cylinder" and f.axis is None and (f.index not in joined or sum(g.turn for g in left if g.own["r"] == f.own["r"]) > ROUND) for f in left):
                 raise LeftOut("a hole or a round cut that runs aslant")
@@ -95,12 +95,28 @@ class Slopes:
                 raise LeftOut("roundings of several sizes that no view shows as an arc")
             for f in left:
                 self.space.add({f.own["r"]: 1.0})
-            self.general.append({"words": words, "value": left[0].r, "out": out, "names": sorted({f.own["r"] for f in left}, key=str)})
+            self.general.append({"words": words, "value": left[0].r, "out": out})
+            self._note_others(out, left[0].r)
+
+    def _note_others(self, out, value):
+        """Beside "ALL ..." each rounding of another size needs its own number, also one that follows from the rest: else the note is false."""
+        def others():
+            noted = {r.name for one in self.notes for r in one["rounds"]} | {name for one in self.rings for name in one["names"]}
+            return [f for f in self.part.roundings(out) if abs(f.r - value) >= ALIKE and f.own["r"] not in noted]
+
+        if others():
+            self._ring_notes(others())
+        names = {f.own["r"] for f in others()}
+        for view, some in self.follow:
+            if any(r.name in names for r, _ in some):
+                self._note(view, some)
+        if others():
+            raise LeftOut("a note for all roundings that is not true of each")
 
     def _ring_notes(self, faces):
-        """A fillet round a boss is an arc in a view from the side: there its radius stands."""
+        """A fillet round a boss is an arc in a view from the side: there its radius stands, for all rings of this size."""
         for r in sorted({round(f.r, 2) for f in faces if f.kind == "ring" and f.axis is not None}):
-            mine = [f for f in faces if f.kind == "ring" and f.axis is not None and abs(f.r - r) < 0.01]
+            mine = [f for f in self.part.roundings(faces[0].out) if f.kind == "ring" and f.axis is not None and abs(f.r - r) < 0.01]
             best = None
             for f in mine:
                 for name in self.views:
@@ -110,7 +126,8 @@ class Slopes:
             if best:
                 for f in mine:
                     self.space.add({f.own["r"]: 1.0})
-                self.rings.append({"view": best[1], "arc": best[2], "value": mine[0].r, "count": len({f.own["r"] for f in mine})})
+                names = {f.own["r"] for f in mine}
+                self.rings.append({"view": best[1], "arc": best[2], "value": mine[0].r, "count": len(names), "names": names})
 
     def ring_arc(self, name, f):
         """The open arc that a ring shows in a view from its side, or None."""

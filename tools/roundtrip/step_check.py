@@ -1,12 +1,13 @@
 """Do the sizes on a finished sheet of a STEP part give the part (#415)? Reads only what stands on the sheet: the number in each text, the
 points or the round of the view that it measures, and the count. From these numbers alone it reckons where each face of the part lies, and
-from that the volume. A face that stays free, a count that is not the part's or another volume: the sheet is not enough. It does not ask
-step_plan.py what it meant. Original code."""
+from that the volume. A face that stays free, a count that is not the part's or another volume: the sheet is not enough; nor is it when THRU or
+ALL is not true of the part. It does not ask step_plan.py what it meant. Original code."""
 
 import math
 import re
 
 import numpy as np
+from build123d import Plane, Solid
 from step_part import SAME, plus
 from step_views import RIGHT, UP, View, axis_in
 
@@ -15,6 +16,8 @@ SHARE = 1e-3  # of the volume: what rounded numbers may change
 OFF = 0.06  # mm: so far a face may lie from its place, by all rounding together
 ON_PAPER = 0.25  # points: how exactly a place on the paper is known
 FIRST = re.compile(r"(?:(\d+)X )?(?:ALL (?:FILLETS|ROUNDS) |EQ SP ON |CSK |[\u21a7\u2334] ?)*(?:\u00d8|R)?(\d*\.?\d+)")
+BESIDE = 0.02  # mm: so much slimmer than the hole is the rod that has to pass where a note says THRU
+ALIKE = 0.02  # mm: radii nearer than this are one size
 DRILL = 59.0  # degrees: half of the point of a usual drill, which no sheet says
 
 
@@ -41,6 +44,7 @@ class Check:
             if f.kind == "cylinder" and f.axis is not None:
                 self.tubes.setdefault((f.axis, f.own["r"]), []).append(f)
         self.note, self.note_at, self.more = [], None, 0  # the rounds of the note that was read last, and where it points
+        self.noted, self.general = set(), []  # the radii that have a number of their own, and the notes for all: (out, mm, unless noted)
         for axis in labels.get("middle_lines", []):
             self._middle_line(axis)
         for f in part.faces:
@@ -50,6 +54,9 @@ class Check:
             self.rows.append((self.place(axis, 0.0), 0.0))
         for one in labels["sizes"]:
             self._size(one)
+        for out, mm, unless in self.general:
+            if any(abs(f.r - mm) >= ALIKE and not (unless and f.own["r"] in self.noted) for f in part.roundings(out)):
+                raise NotEnough("a note for all roundings that is not true of each")
 
     # --- from the paper to the part
 
@@ -117,8 +124,9 @@ class Check:
         view, measures, mm = self.labels["views"][one["view"]]["name"] if "all" not in one["measures"] else None, one["measures"], value * self.unit
         if "all" in measures:
             out = -1 if measures["all"] == "fillets" else 1
-            for f in self.part.faces:
-                if f.kind in ("ring", "sphere", "cylinder") and f.out == out and abs(f.r - mm) < 0.02 and (f.kind != "cylinder" or f.turn < 3.3):
+            self.general.append((out, mm, "UNLESS NOTED" in one["text"]))
+            for f in self.part.roundings(out):
+                if abs(f.r - mm) < ALIKE:
                     self._say({f.own["r"]: 1.0}, mm, f.r)
         elif "points" in measures:
             i = 0 if measures["along"] == "across" else 1
@@ -158,6 +166,9 @@ class Check:
         kind = one["kind"]
         if kind in ("diameter", "radius"):
             self.note, self.note_at = self._same(first, alike, view, one["count"]), (view, x, y, one["count"])
+            self.noted |= {t[0].own["r"] for t in self.note}
+            if "THRU" in one["text"] and not all(self._is_free(t[0]) for t in self.note):
+                raise NotEnough("THRU at a hole with material in its way")
             for t in self.note:
                 self._say({t[0].own["r"]: 2.0 if kind == "diameter" else 1.0}, mm, t[0].r * (2 if kind == "diameter" else 1))
             return
@@ -182,6 +193,14 @@ class Check:
         if kind == "bolt circle":
             self._bolt_circle(axis, mm)
 
+    def _is_free(self, f):
+        """Does a rod nearly as wide as the hole pass through the whole part without meeting it? By the volume that both have together."""
+        foot = [float(n) for n in f.at]
+        foot[f.axis] = -1.0
+        rod = Solid.make_cylinder(f.r - BESIDE, float(self.part.box[f.axis]) + 2, Plane(origin=tuple(foot), z_dir=tuple(np.eye(3)[f.axis])))
+        both = self.part.solid.intersect(rod)
+        return sum(s.volume for s in (both.solids() if both else [])) < 1e-3
+
     def _ring(self, eye, middle, r, near, count, mm):
         """A radius at the arc that a fillet round a boss shows from the side. It speaks for all rings of this radius, on the same side of the skin."""
         rings = [f for f in self.part.faces if f.kind == "ring" and f.axis is not None and f.axis != eye and abs(f.r - r) < near]
@@ -193,6 +212,7 @@ class Check:
         alike = [f for f in self.part.faces if f.kind == "ring" and f.axis is not None and f.out == first.out and abs(f.r - first.r) < 0.01]
         if len({f.own["r"] for f in alike}) != count:
             raise NotEnough("a note that counts other rings than there are")
+        self.noted |= {f.own["r"] for f in alike}
         for f in alike:
             self._say({f.own["r"]: 1.0}, mm, f.r)
 
@@ -274,7 +294,7 @@ class Check:
             a, b = min(its, key=lambda p: p[axes[0]]), max(its, key=lambda p: p[axes[0]])
             if abs(b[axes[0]] - a[axes[0]] - mm) < 0.02:
                 found[f.own["off"], round(a[axes[0]], 2)] = f, a, b
-        if len(found) < count:
+        if len(found) != count:
             raise NotEnough(f"a note for {count} chamfers where there are {len(found)}")
         for f, a, b in found.values():
             self._say({f.own["rot0"]: 1.0}, 0.0, 0.0)

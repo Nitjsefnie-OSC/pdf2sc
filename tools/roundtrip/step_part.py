@@ -296,6 +296,15 @@ class Part:
                 total += f.out * share * sum(n * change.get(name, 0.0) for name, n in self.moves(f, p).items())
         return total
 
+    def roundings(self, out):
+        """What a note for ALL FILLETS (`out` -1) or ALL ROUNDS (+1) speaks of: balls, rings and pieces of a cylinder, but not the halves into
+        which some programs cut a whole hole or boss."""
+        def is_whole(f):
+            low, high = f.low_high(f.axis) if f.axis is not None else (0.0, 0.0)
+            beside = lambda g: f.axis is None or g.low_high(f.axis)[0] < high - SAME and g.low_high(f.axis)[1] > low + SAME
+            return sum(g.turn for g in self.faces if g.kind == "cylinder" and g.out == out and g.own["r"] == f.own["r"] and beside(g)) > ROUND
+        return [f for f in self.faces if f.out == out and (f.kind in ("ring", "sphere") or f.kind == "cylinder" and f.turn < 3.3 and not is_whole(f))]
+
     # --- symmetry
 
     def is_mirrored(self, axis):

@@ -1,7 +1,7 @@
 """The second maker of drawings (#415) on four made-up parts of our own: python3 tools/roundtrip/test_step_sheets.py
 
 Each part goes through a STEP file into each style that fits it. The sizes of the sheet have to give the volume of school arithmetic; without
-any one of its sizes, or with one wrong number, the sheet has to be refused. A bore from both sides is not THRU, a form that no size can
+any one of its sizes, or with one wrong number, the sheet has to be refused. The views stand as the angle of projection says. A bore from both sides is not THRU, a form that no size can
 tell gets no drawing, and the same command gives the same bytes. It needs build123d (Apache-2.0). Original code."""
 
 import copy
@@ -72,8 +72,19 @@ def refused(part, labels, said):
     raise AssertionError(f"{said}, and the sheet is called enough")
 
 
-def goes_through(folder, name):
-    solid, volume = PARTS[name]()
+def stands_as_said(labels, which):
+    """In third angle a view lies on the side of the front view from which it looks at the part, in first angle on the other side."""
+    boxes = {v["name"]: v["box"] for v in labels["views"]}  # left, top, right, bottom, from the top of the page down
+    left, top, right, bottom = boxes["front"]
+    beside = {"right": lambda b: b[0] >= right, "left": lambda b: b[2] <= left, "above": lambda b: b[3] <= top, "below": lambda b: b[1] >= bottom}
+    other = {"right": "left", "left": "right", "above": "below", "below": "above"}
+    found = [beside[name if labels["projection"] == "third" else other[name]](box) for name, box in boxes.items() if name in beside]
+    assert found and all(found), (which, labels["projection"], boxes)
+
+
+def goes_through(folder, name, build, spare=()):
+    """`spare`: the numbers that stand there although they follow from another one."""
+    solid, volume = build()
     path = folder / f"{name}.step"
     assert export_step(solid, str(path))
     part, _ = load(path)
@@ -85,9 +96,12 @@ def goes_through(folder, name):
         assert abs(truth["volume_by_the_sizes_mm3"] - volume) < 1e-3 * volume, (name, style, truth)
         assert s.pdf().startswith(b"%PDF-") and s.pdf() == make(path, style, "mm")[0].pdf(), (name, style)
         labels, sizes = s.labels, s.labels["sizes"]
-        assert labels["projection"] == ("first" if style == "first" else labels["projection"]), labels["projection"]
+        assert labels["projection"] == ("first" if style == "first" else "third"), (name, style, labels["projection"])
+        stands_as_said(labels, (name, style))
         assert style != "dual" or all("[" in one["text"] for one in sizes if one["kind"] in ("length", "diameter")), [one["text"] for one in sizes]
         for i, one in enumerate(sizes):
+            if one["text"].split()[0] in spare:
+                continue
             less = {**labels, "sizes": sizes[:i] + sizes[i + 1 :]}
             refused(part, less, f"{name}/{style}: without {one['text']}")
         if style == "plain":
@@ -102,7 +116,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="step-sheets-") as scratch:
         folder, drawn, said = pathlib.Path(scratch), 0, {}
         for name in PARTS:
-            n, said[name] = goes_through(folder, name)
+            n, said[name] = goes_through(folder, name, PARTS[name])
             drawn += n
         assert any(text.startswith("4X \u00d86 ") for text in said["bracket"]), said["bracket"]
         (wide,) = [text for text in said["bearing"] if "\u00d828" in text]

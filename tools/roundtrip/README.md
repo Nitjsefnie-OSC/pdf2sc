@@ -48,12 +48,12 @@ If the part is not the same, it is built once more from the sizes as they were s
 `sheet.py` lets SolidCraft draw, for simple parts. `step_sheets.py` draws by itself ([#415](https://github.com/mkinney/pdf2sc/issues/415)), from any STEP file of one body, also with slopes, fillets, counterbores and holes on a circle:
 
 ```sh
-python3 -m venv target/step-venv && target/step-venv/bin/pip install build123d==0.15.0
+python3 -m venv target/step-venv && target/step-venv/bin/pip install build123d==0.15.0 nanocct==8.0.2.2
 target/step-venv/bin/python tools/roundtrip/step_sheets.py part.step --out target/step-sheets --style plain --style first
 python3 tools/roundtrip/step_judge.py <package folder pdf2sc-open> target/step-sheets part.step
 ```
 
-build123d is Apache-2.0; the geometry kernel that comes with it, Open CASCADE, is LGPL-2.1 with an exception. Both are only tools of this test program: nothing of them is in this repository or in what people install.
+build123d is Apache-2.0; the geometry kernel that comes with it, Open CASCADE, is LGPL-2.1 with an exception. Both are only tools of this test program: nothing of them is in this repository or in what people install. Our programs import the kernel into their own process; whether the rule of [AGENTS.md](../../AGENTS.md) for LGPL tools allows that is [asked](https://github.com/mkinney/pdf2sc/issues/415#issuecomment-8254324255), and waits for the owner.
 
 The first program prints a line for each part: the views, how many sizes, the scale, or why the part gets no drawing. The second one opens each sheet with the importer, as SolidCraft does, and compares what comes with the STEP file.
 
@@ -75,14 +75,18 @@ The unit is the one in which most places of the part are round numbers, or `--un
 | views | `step_views.py` | seen and hidden lines by the kernel of build123d; each line once |
 | plan | `step_plan.py`, `step_slopes.py`, `step_space.py` | the outside, the notes, the places, the slopes; a size only when it says something new, until nothing is free |
 | draw | `step_sheet.py`, `step_draw.py`, `step_notes.py` | scale, paper, views, rows of sizes, notes at leaders, title block; no two numbers on each other |
-| check | `step_check.py` | the volume from the numbers on the finished sheet alone. If one face stays free, a count is wrong or the volume is more than 0.1 % off, there is no sheet |
+| check | `step_check.py` | the volume from the numbers on the finished sheet alone. If one face stays free, a count is wrong or the volume is more than 0.1 % off, there is no sheet; nor when THRU or ALL is not true of the part |
 | judge | `step_judge.py` | right, right with marks, asked, no part, wrong with marks, wrong without a mark |
 
 **No drawing** gets a part with free forms, with a hole or a rounding that runs aslant, with roundings of several sizes that no view shows as an arc, or with more than 60 sizes; so does a shaft with a chamfer at its end today. Sections, threads and tolerances of single sizes are never drawn.
 
+**THRU and ALL.** `THRU` stands only at a hole whose way is free, as wide as the hole is, from one side of the part to the other: no thin wall, no smaller hole in the next wall and no step is in it. A hole in the first of two ears has no `THRU` when the second ear is in its way; that wall has its thickness as a size. Beside `ALL FILLETS` or `ALL ROUNDS` each rounding of another size has its own number, also a round end whose radius follows from the width, and the note says `UNLESS NOTED`. The check asks both again in another way, and refuses a sheet on which one of them is false.
+
 **What the check does not see:** it knows which faces the part has, and asks only whether the numbers fix them. Whether a person understands each line of the views, it cannot say.
 
-`test_step_sheets.py` makes 28 sheets of four parts of our own, and takes away each size of each sheet, one at a time: every time the sheet is refused.
+`test_step_sheets.py` makes 28 sheets of four parts of our own, and takes away each size of each sheet, one at a time: every time the sheet is refused. `test_step_true.py` does the same with seven parts on which `THRU` or `ALL` is easily said and wrong, and writes the wrong note onto the sheet: it is refused too. `test_step_judge.py` hands a made-up plate to the judge, right, turned, mirrored and with one thing wrong; it needs no packages.
+
+**A mark** is a row of the report that asks or names a doubt. "This drawing mixes inch and mm: 1 size was taken in inch" is none: a wrong part with that row alone is wrong without a mark.
 
 ## The same way with the plugin
 

@@ -43,6 +43,11 @@ def in_pieces():
     return [f"lean-{wide}mm-{slant:g}pt-{file}-{way}" for wide in (4, 12) for slant in (0, 0.06, 0.1) for file in FILES for way in PIECES]
 
 
+def some_in_pieces():
+    """Those that each pull request runs."""
+    return [f"lean-4mm-{slant:g}pt-{file}-{way}" for slant in (0, 0.1) for file in ("exact", "digits1", "loose1") for way in PIECES]
+
+
 def shares(way):
     """How far along the side each joint is, and how far it goes aside there: shares of the whole."""
     count, how = re.fullmatch(r"(\d+)([a-z]*)", way).groups()

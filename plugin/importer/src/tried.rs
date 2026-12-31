@@ -228,6 +228,17 @@ pub fn tried(
 
 pub type Went = (Vec<[String; 2]>, Result<Tried, Why>);
 
+/// Where the small sides are that were built straight: `its`, what `more` of them the builder names, and the texts that were not used
+/// there. Each can be empty: when only a whole view is thin, the first one is.
+pub fn one_text(its: &str, more: &str, gone: &[String]) -> Option<String> {
+    let unused = format!("not used there: \"{}\"", gone.join("\", \""));
+    let more = more.split("; ").filter(|one| !its.contains(one));
+    let all = [its].into_iter().chain(more);
+    let all = all.chain((!gone.is_empty()).then_some(unused.as_str()));
+    let all: Vec<&str> = all.filter(|t| !t.is_empty()).collect();
+    (!all.is_empty()).then(|| all.join("; "))
+}
+
 /// A sheet with sides that are drawn smaller than what the builder takes as one place (#78). Looked at larger, they are in the part;
 /// when that gives none, they are built straight, and the part says so. None when there are no such sides.
 fn with_small_sides(read: &Read, go: &dyn Fn(Read) -> Went) -> Option<Went> {
@@ -243,15 +254,8 @@ fn with_small_sides(read: &Read, go: &dyn Fn(Read) -> Went) -> Option<Went> {
     let its = small.told(&read.file);
     let marked = |(rows, made): Went, gone: &[String]| {
         let made = made.map(|mut made| {
-            let unused = match gone {
-                [] => String::new(),
-                all => format!("; not used there: \"{}\"", all.join("\", \"")),
-            };
             let more = made.guesses.straight.take().unwrap_or_default();
-            let more = more.split("; ").filter(|one| !its.contains(one));
-            let all: Vec<&str> = [its.as_str()].into_iter().chain(more).collect();
-            let all = format!("{}{unused}", all.join("; "));
-            made.guesses.straight = Some(all).filter(|t| !t.is_empty());
+            made.guesses.straight = one_text(&its, &more, gone);
             made
         });
         (rows, made)

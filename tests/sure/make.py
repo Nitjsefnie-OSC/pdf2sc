@@ -23,6 +23,7 @@ SCALES = {"1:1": 1, "1:2": 1 / 2, "1:5": 1 / 5, "1:10": 1 / 10, "2:1": 2}
 
 class Luck(random.Random):
     unsaid = False  # the sheet says no scale
+    mixed = False  # and it has the arrows and the places of the numbers that the other kinds have
 
     def some(self, low, high, step):
         """A whole number of steps between two lengths."""
@@ -37,7 +38,8 @@ def new(luck, scales=("1:1", "1:2", "1:5")):
     said = luck.choice(scales)
     if luck.unsaid:
         # A sheet that says no scale need not have a usual one.
-        sheet = pen.Sheet(unit=pen.MM, scale=SCALES[said] * luck.choice((1, 0.93, 0.81)), size=luck.choice((7, 9, 10)), digits=luck.choice((2, 3)))
+        more = {"arrows": luck.choice(("fill", "open", "slash")), "words": luck.choice(("above", "gap"))} if luck.mixed else {}
+        sheet = pen.Sheet(unit=pen.MM, scale=SCALES[said] * luck.choice((1, 0.93, 0.81)), size=luck.choice((7, 9, 10)), digits=luck.choice((2, 3)), **more)
         sheet.frame([("TITLE", "CROWDED"), ("DIMENSIONS IN", "MILLIMETERS")], notes=("MADE UP. NO REAL PART.",))
         return sheet.view(LEFT, LOW)
     sheet = pen.Sheet(unit=pen.MM, scale=SCALES[said], size=luck.choice((7, 9, 10)), arrows=luck.choice(("fill", "fill", "open", "slash")),
@@ -210,7 +212,13 @@ def unsaid(luck):
     return luck.choice((rows, near))(luck)
 
 
-KINDS = {"chain": chain, "gaps": gaps, "rows": rows, "near": near, "rounds": rounds, "sides": sides, "detail": detail, "unsaid": unsaid}
+def mixed(luck):
+    """The same with filled and open arrows or slashes, and numbers above the line or in its gap."""
+    luck.mixed = True
+    return unsaid(luck)
+
+
+KINDS = {"chain": chain, "gaps": gaps, "rows": rows, "near": near, "rounds": rounds, "sides": sides, "detail": detail, "unsaid": unsaid, "mixed": mixed}
 
 
 def sheet_of(kind, seed):

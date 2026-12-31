@@ -36,12 +36,21 @@ The two were the bars with a cut corner of 0.085 points. **The price:** eight ba
 
 ## A side that is hardly aslant
 
-`run.py ... --slants` opens 280 bars whose right side leans, or whose corner is cut off, by 0 to 0.14 points of the paper ([slants.py](slants.py)): 1, 4, 12 and 40 mm wide, in files with three, two or one digit for each place, and in files whose lines do not meet by 0.01 or 0.05 points. Such a side is built straight. It is red when the part is wrong by more than 0.25 % and no row says so, and when a bar without a slant gets a row about one. In a thin bar whose lines do not meet, that a slant would not be seen is said in each case.
+`run.py ... --slants` opens 280 bars whose right side leans, or whose corner is cut off, by 0 to 0.14 points of the paper ([slants.py](slants.py)): 1, 4, 12 and 40 mm wide, in files with three, two or one digit for each place, and in files whose lines do not meet by 0.01 or 0.05 points. Such a side is built straight. It is red when the part is wrong by more than 0.25 % and no row says so, and when a bar without a slant gets a row about one, also in a loose file. Only a bar that is thin for how far its lines are off may have the row that a slant would not be seen.
 
 | | wrong by more than 0.25 %, without a word |
 |---|---|
 | before | **18** |
 | now | **0** |
+
+A file can draw that side in pieces: 2, 3, 5 or 20 of one length or of unequal length, with one between leaning ones that is exactly level, or as a hollow curve of 20. `slants.py` draws 330 such bars of 4 and 12 mm, and `run.py ... --slants` opens 66 of them after the 280:
+
+| | 330 bars with a side in pieces: wrong by more than 0.25 %, without a word |
+|---|---|
+| before | **61** |
+| now | **0** |
+
+One of the 110 straight ones gets a needless row about a slant: its ends are off by 0.05 points, and its side is in 20 pieces. It is not among the 66.
 
 These counts are from the code of the importer without SolidCraft around it. CI runs the same bars in SolidCraft, and none is wrong by more than 0.25 % without a word there either. The table that `run.py` prints has 18 others under "wrong": they are off by less than that, by 0.15 % at most in the count without SolidCraft, and nobody can tell their slant from the rounding of the file.
 

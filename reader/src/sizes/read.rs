@@ -303,7 +303,9 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         .count();
     let doubt = match scale.hardly(&sheet.views) {
         Some(said) => Some(Doubt::OtherScale(said.into())),
-        None => (scale.is_weak(fit, of, clear)).then_some(Doubt::WeakScale(fit, of)),
+        None => {
+            (scale.is_weak((fit, of), clear, &sheet.views)).then_some(Doubt::WeakScale(fit, of))
+        }
     };
     if let Some(doubt) = doubt {
         let fits = sizes.iter_mut().filter(has_fit);

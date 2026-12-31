@@ -47,7 +47,14 @@ A blind hole says nothing about the face behind it. The part is looked at piece 
 | A side that leans by five times that measure or more, and by at least 0.0125 points, or 1 % of a thin view | "Guess: a small slanted side was built straight", with the view, the place and the slant |
 | A thin view in a file so loose that the slant of a side could be 0.5 % of its width and nobody could tell | "Guess: the sides of a thin view are straight", with the view |
 
-The name begins with `CHECK: ` in both cases, and "Stop and tell me" asks in the first. Not named are the pieces of a curve, a line that ends in the open, and what lies in a picture. Of 280 bars with such a side, 18 were wrong by more than 0.25 % without a word, now none ([tests/bars](../../tests/bars/README.md#a-side-that-is-hardly-aslant)). On 911 ordinary made-up and free sheets no new row came up.
+The name begins with `CHECK: ` in both cases, and "Stop and tell me" asks in the first. Not named are the pieces of a curve that the part has, a line that ends in the open, and what lies in a picture. Of 280 bars with such a side, 18 were wrong by more than 0.25 % without a word, now none ([tests/bars](../../tests/bars/README.md#a-side-that-is-hardly-aslant)). On 911 ordinary made-up and free sheets no new row came up.
+
+**A side in pieces is one side** ([in_rows.rs](../../plugin/src/build/in_rows.rs)). A file can draw a leaning side in several pieces, each of which leans too little to be named. So lines that go on into each other are looked at as a row, also where another line ends on it:
+- Pieces whose joints lie on one straight line, as near as the places of the file are exact, are one side, and its whole lean counts. A file with one digit after the point draws such a side as a stair, and that is one side too.
+- Pieces are a curve only when four or more straight stretches turn the same way, further than the places can be off. A stretch four times as long as those beside it is a side between two rounds, and no piece of them.
+- A curve so flat that all of it falls into one place is lost as well, and it is named in the same row.
+
+Of 330 bars with a side in 2 to 20 pieces, 61 were wrong by more than 0.25 % without a word, now none.
 
 **What a line is, is settled on the paper.** How wide the gap between two dashes is, how flat a stroke of a round or how long the head of an arrow says something about the paper and nothing about the part. On a sheet that is looked at larger such a limit would be too small: a hidden floor in single strokes was no hidden line any more, and its hole came out through. So all of this is done at the size of the sheet, and only then the lines are made larger, each as what it is ([settled.rs](../../plugin/src/build/settled.rs)):
 
@@ -77,6 +84,7 @@ Tried with 704 made-up bars of 0.2 to 12 mm and .008 to .48 inch at four scales 
 **Known gaps.**
 - **A slant that cannot be told from the rounding of its file is still built straight without a word**, when its view is not thin. The largest difference found is 0.15 % of the volume. Where the view is thin, the row above says that a slant would not be seen.
 - **A file with fewer than three long level or upright lines says nothing about how exact it is**, so no side of it is named by this rule. Nor is one in a picture.
+- **A needless row** can come up in a very loose file: one of 110 straight bars whose side is drawn in pieces, with ends that are off by 0.05 points and a side in 20 pieces, is said to have a small slant.
 - **A cutting line whose arrow stands a little beside its end** may not be known as one on the larger sheet. This was found by reading; no sheet shows it yet.
 - **A hidden line of a turned part** whose end or whose place is up to 0.6 points beside another edge is taken to be at that edge: dashed lines end in gaps, and a file can round its places. So a hidden floor 0.3 points behind a shoulder gets the place of the shoulder, and a small hidden chamfer whose lines do not meet is left out in silence.
 - **Middles of holes that are 0.15 to 0.25 points apart** are taken as level. The middle follows from the places on the round, and is less exact than the end of a line.

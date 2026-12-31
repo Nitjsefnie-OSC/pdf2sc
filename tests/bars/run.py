@@ -4,7 +4,7 @@ python3 -I tests/bars/run.py <package folder> <empty folder> [solidcraft-cli]   
 python3 -I tests/bars/run.py <package folder> <empty folder> [solidcraft-cli] --small              some of them, as in a pull request
 python3 -I tests/bars/run.py <package folder> <empty folder> [solidcraft-cli] --only <name> ...    these, with all that the report says
 python3 -I tests/bars/run.py <package folder> <empty folder> [solidcraft-cli] --floors 100         blocks by chance with a hidden floor (floors.py), so many seeds
-python3 -I tests/bars/run.py <package folder> <empty folder> [solidcraft-cli] --slants             bars with one side a little aslant (slants.py)
+python3 -I tests/bars/run.py <package folder> <empty folder> [solidcraft-cli] --slants             bars with one side a little aslant, also in pieces (slants.py)
 --stop: with the choice "Stop and tell me", where nothing is guessed.
 --out <file>: each state as JSON, to compare two packages.
 
@@ -84,15 +84,19 @@ def plain(lines):
     return not any(line.startswith(("[guess]", "[check]", "[unit]")) for line in lines)
 
 
+def is_needless(name, lines, truth):
+    """Is something said of a side of a straight bar? Only that a slant would not be seen may stand at a thin one whose ends are off."""
+    off = slants.FILES[name.split("-")[3]][1]
+    may = off > slants.SILENT * truth["wide"]
+    return "-0pt-" in name and any("small slanted side" in line or "sides of a thin view" in line and not may for line in lines)
+
+
 def is_red(stop, name, now, lines, truth):
     # A blind hole that comes out through is wrong with a mark as well: its floor is drawn (#201).
     if name.split("-")[0] in floors.KINDS:
         return now not in ("right", "marked", "question")
     if name.split("-")[0] in slants.KINDS:
-        # A bar without a slant gets no word about one, but for a thin one in a file that is not exact.
-        of_a_side = any("small slanted side" in line or "sides of a thin view" in line for line in lines)
-        needless = "-0pt-" in name and "loose" not in name and of_a_side
-        return now == "error" or needless and not stop or now == "wrong" and not is_silent(lines, truth)
+        return now == "error" or is_needless(name, lines, truth) and not stop or now == "wrong" and not is_silent(lines, truth)
     if stop or not name.startswith("square"):
         return now in ("wrong", "error")
     free = name in ASKED or truth["wide"] < 1.2
@@ -123,7 +127,7 @@ def main():
     ask.add_argument("--stop", action="store_true")
     ask.add_argument("--out", type=pathlib.Path)
     said = ask.parse_args()
-    names = said.only or floors.names(said.floors) or (slants.names() if said.slants else small() if said.small else make.names())
+    names = said.only or floors.names(said.floors) or (slants.names() + slants.some_in_pieces() if said.slants else small() if said.small else make.names())
     found = run(said.package.resolve(), said.scratch.resolve(), said.cli, names, STOP if said.stop else {})
     red = [n for n, its in found.items() if is_red(said.stop, n, *its)]
     for name, (now, lines, _) in found.items():

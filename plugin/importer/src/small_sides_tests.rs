@@ -121,6 +121,9 @@ fn a_side_that_is_lost_is_named_whichever_way_the_part_was_built() {
         "lean-4mm-0.06pt-loose1",
         "cut-4mm-0.1pt-loose1",
         "lean-40mm-0.06pt-exact",
+        // The file draws the side in pieces, each of which leans by less than a side that is named.
+        "lean-4mm-0.1pt-exact-5",
+        "lean-4mm-0.1pt-loose1-3level",
     ] {
         let tried = part(name);
         let its = &tried.guesses;
@@ -163,9 +166,26 @@ fn a_bar_that_is_drawn_straight_gets_no_word_about_a_slant() {
     }
 }
 
+/// Twenty pieces that turn one way are a curve. The part has it, so nothing is said of a slant.
+#[test]
+fn a_side_that_is_a_little_hollow_is_in_the_part_and_no_slant() {
+    let name = "lean-12mm-2pt-exact-20round";
+    let tried = part(name);
+    // The face less twenty strips below a parabola of two points.
+    let deep = 2.0 * 25.4 / 72.0;
+    let face = 144.0 - 12.0 * deep * 2.0 / 3.0 * (1.0 - 1.0 / 400.0);
+    is_as_large(name, &tried, 70.0 * face);
+    let its = &tried.guesses;
+    assert!(its.straight.is_none() && its.loose.is_none(), "{its:?}");
+}
+
 #[test]
 fn with_stop_a_lost_side_is_a_question_also_in_a_file_that_is_not_exact() {
-    for name in ["lean-4mm-0.02pt-exact", "lean-4mm-0.06pt-loose1"] {
+    for name in [
+        "lean-4mm-0.02pt-exact",
+        "lean-4mm-0.06pt-loose1",
+        "lean-4mm-0.1pt-exact-5",
+    ] {
         let why = chosen(name, Doubt::Stop).err().expect("a question");
         assert!(why.rule.contains("too small to be built"), "{}", why.rule);
     }

@@ -5,7 +5,7 @@ use super::assign::Done;
 use super::geometry::to_segment;
 use super::join::{Drawn, Item};
 use super::pairs::Pair;
-use super::said::Said;
+use super::said::{Said, scale_of};
 use super::{Size, Unit};
 use crate::shapes::{Point, distance};
 
@@ -144,14 +144,19 @@ impl Scale {
         self.said.as_deref().filter(|_| is_lone)
     }
 
-    /// The same when no text says a scale: then nothing is against it, but nothing else confirms it either. `fit`: how many sizes are as
+    /// The same when no one scale of the sheet is said: then nothing is against it. What stands at one of the `views`, or is one of two in
+    /// the title block that do not agree, confirms it when it is the same; else nothing does. `fit`: how many sizes are as
     /// long as they say, `of` how many there are. The scale itself was found with more slack, so it can have more of them. `clear`: how
     /// many of them stand clear of each other line. Such a number is at its own line, and proves the scale alone.
-    pub fn is_weak(&self, fit: usize, of: usize, clear: usize) -> bool {
-        self.state == State::Lines && is_of_few(fit, of) && clear == 0
+    pub fn is_weak(&self, (fit, of): (usize, usize), clear: usize, views: &[Said]) -> bool {
+        let unsure: Vec<Said> = self.unsure.iter().filter_map(|t| scale_of(t)).collect();
+        self.state == State::Lines
+            && is_of_few(fit, of)
+            && clear == 0
+            && !views.iter().chain(&unsure).any(|v| self.is_of(v))
     }
 
-    /// Do the lines say this scale of a view?
+    /// Do the lines say this scale?
     fn is_of(&self, view: &Said) -> bool {
         let units = self.unit.map_or(vec![Unit::Mm, Unit::Inch], |u| vec![u]);
         let mut all = units.into_iter().map(|u| by_words(u, Some(view)));
@@ -201,5 +206,33 @@ pub fn weigh(
         fit: lines.map_or(0, |l| l.fit),
         of: lines.map_or(0, |l| l.of),
         not: lines.map_or_else(Vec::new, |l| l.not.clone()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two of four sizes in mm say that the part is twice as large as its paper: 1:2.
+    fn of_two_lines(unsure: &[&str]) -> Scale {
+        let lines = Lines {
+            per_point: 25.4 / 72.0 * 2.0,
+            fit: 2,
+            of: 4,
+            not: Vec::new(),
+        };
+        let unsure = unsure.iter().map(|t| (*t).into()).collect();
+        weigh(None, unsure, Some(Unit::Mm), Some(&lines))
+    }
+
+    #[test]
+    fn a_scale_of_few_lines_is_weak_when_no_text_of_the_sheet_says_it() {
+        let view = |text: &str| scale_of(text).into_iter().collect::<Vec<Said>>();
+        let is_weak = |scale: Scale, views: &[Said]| scale.is_weak((2, 4), 0, views);
+        assert!(is_weak(of_two_lines(&[]), &[]));
+        // It stands at one view, or is one of two in the title block that do not agree.
+        assert!(!is_weak(of_two_lines(&[]), &view("SCALE 1:2")));
+        assert!(!is_weak(of_two_lines(&["1:1", "1:2"]), &[]));
+        assert!(is_weak(of_two_lines(&["1:1", "1:5"]), &view("SCALE 2:1")));
     }
 }

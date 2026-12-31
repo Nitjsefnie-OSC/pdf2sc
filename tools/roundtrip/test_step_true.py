@@ -15,9 +15,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "tests/sheets")]
 from build123d import Axis, Box, Cylinder, Edge, Face, GeomType, Polyline, Pos, Rot, Solid, Vector, Wire, chamfer, export_step, fillet  # noqa: E402
 from nanocct.BRepFilletAPI import BRepFilletAPI_MakeFillet  # noqa: E402
+import step_plan  # noqa: E402
 from step_check import Check, NotEnough  # noqa: E402
 from step_part import LeftOut, load  # noqa: E402
 from step_sheets import make  # noqa: E402
+from step_views import goes_astray  # noqa: E402
 from test_step_sheets import goes_through, refused  # noqa: E402
 
 PI = math.pi
@@ -77,10 +79,10 @@ def lug():
     return fillet(edge(part, 10, 20), 2), 60 * 40 * 10 + PI * 20**2 * 10 / 2 + PI * 10**2 * 10 - ring(10, 2, -1)
 
 
-def saddle(pin=0, bar=25):
+def saddle(pin=0):
     """A round boss on a round bar: the fillet between them is a spline. `pin`: another fillet, a ring, at the foot of a pin on the boss. School
     arithmetic has no volume for it, so this one is by the kernel."""
-    part = Rot(0, 90, 0) * Cylinder(bar, 80) + Pos(0, 0, 20) * Cylinder(10, 40)
+    part = Rot(0, 90, 0) * Cylinder(25, 80) + Pos(0, 0, 20) * Cylinder(10, 40)
     part = fillet(part.edges().filter_by(GeomType.BSPLINE), 5)
     if pin:
         part += Pos(0, 0, 45) * Cylinder(5, 10)
@@ -119,6 +121,26 @@ def free_forms(folder, labels):
     for build in (swelling, sliding):
         not_drawn(folder / f"{build.__name__}.step", build(), "a rounding without one radius", "free forms")
         not_taken(load(folder / f"{build.__name__}.step")[0], labels, "a free form")
+
+
+def astray(folder):
+    """The kernel sends an outline of some splines far off the part, not on every machine; so here the lines of one view are put 3 m away by hand."""
+    solid = block(0, 0, 0, 60, 40, 20)
+    for name, wide, high in (("front", (0, 60), (0, 20)), ("back", (-60, 0), (0, 20)), ("below", (0, 60), (-40, 0))):
+        low, top = (wide[0], high[0]), (wide[1], high[1])
+        assert not goes_astray(solid.bounding_box(), name, low, top), name
+        assert goes_astray(solid.bounding_box(), name, (low[0] - 3000, low[1]), top) and goes_astray(solid.bounding_box(), name, low, (top[0], top[1] + 1)), name
+
+    class Wrong(step_plan.View):
+        def __init__(self, part, name):
+            super().__init__(part, name)
+            self.strays = goes_astray(part.bounding_box(), name, (self.low[0] - 3000, self.low[1]), self.high)
+
+    right, step_plan.View = step_plan.View, Wrong
+    try:
+        not_drawn(folder / "astray.step", solid, "a view that the kernel draws wrongly")
+    finally:
+        step_plan.View = right
 
 
 def not_drawn(path, solid, *reasons):
@@ -193,8 +215,7 @@ def main():
         for wrong in ("", "2X ", "3X ", "5X "):
             rewritten(part, labels, "4X ", lambda text: text.replace("4X ", wrong))
         free_forms(folder, labels)
-        # The kernel sends an outline of this fillet kilometres away from the part.
-        not_drawn(folder / "astray.step", saddle(bar=20)[0], "a view that the kernel draws wrongly")
+        astray(folder)
     print(f"{drawn} sheets of {len(parts)} parts say nothing false, and a false THRU or ALL is refused")
 
 

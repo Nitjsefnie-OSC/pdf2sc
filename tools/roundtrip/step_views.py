@@ -100,10 +100,7 @@ class View:
         every = [p for a, b, *_ in self.lines for p in (a, b)] + [p for points, *_ in self.curves for p in points] + [p for arc in self.arcs for p in on_arc(arc)]
         self.low = min(p[0] for p in every), min(p[1] for p in every)
         self.high = max(p[0] for p in every), max(p[1] for p in every)
-        box = solid.bounding_box()
-        sides = [sorted(way * tuple(end)[axis] for end in (box.min, box.max)) for axis, way in (axis_in(name, RIGHT), axis_in(name, UP))]
-        # The kernel can send the outline of a spline far away from the part: then the whole view is not to be trusted.
-        self.strays = any(low < a - OUTSIDE or high > b + OUTSIDE for (a, b), low, high in zip(sides, self.low, self.high))
+        self.strays = goes_astray(solid.bounding_box(), name, self.low, self.high)
 
     def takes(self, across, at):
         """Where a size can take hold of the coordinate `at`, along u (`across`) or v: (from, to, seen, what) on the other coordinate."""
@@ -121,6 +118,13 @@ class View:
             elif sweep > 0.5 and abs(abs(c[i] - at) - r) < NEAR and any(abs(p[i] - at) < NEAR for p in on_arc(arc)):
                 out.append((c[1 - i], c[1 - i], seen, "side"))
         return out
+
+
+def goes_astray(box, name, low, high):
+    """Does a view reach from `low` to `high` beyond the box of the part? The kernel can send the outline of a spline far away from it, on one machine
+    and not on another: then the whole view is not to be trusted."""
+    sides = [sorted(way * tuple(end)[axis] for end in (box.min, box.max)) for axis, way in (axis_in(name, RIGHT), axis_in(name, UP))]
+    return any(a < side[0] - OUTSIDE or b > side[1] + OUTSIDE for side, a, b in zip(sides, low, high))
 
 
 def on_arc(arc):

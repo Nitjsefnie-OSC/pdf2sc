@@ -2,7 +2,7 @@
 
 Made-up parts on which THRU or ALL FILLETS is easily said and wrong: two ears with holes of two widths on one axis, a thin wall in a long part, a wall
 that only the rim of the hole meets, a stepped bore, rings of two sizes, a round end whose radius nobody asks for, a fillet that is a spline, a disc
-with two flats, and four chamfers. The maker says it right, and the check refuses the sheet on which somebody wrote it wrong. It needs build123d (Apache-2.0). Original code."""
+with two flats, and four chamfers. Splines whose radius is right and whose place no number says get no sheet. The maker says it right, and the check refuses the sheet on which somebody wrote it wrong. It needs build123d (Apache-2.0). Original code."""
 
 import copy
 import math
@@ -15,6 +15,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "tests/sheets")]
 from build123d import Axis, Box, Cylinder, Edge, Face, GeomType, Polyline, Pos, Rot, Solid, Vector, Wire, chamfer, export_step, fillet  # noqa: E402
 from nanocct.BRepFilletAPI import BRepFilletAPI_MakeFillet  # noqa: E402
+import step_free  # noqa: E402
 import step_plan  # noqa: E402
 from step_check import Check, NotEnough  # noqa: E402
 from step_part import LeftOut, load  # noqa: E402
@@ -23,6 +24,7 @@ from step_views import goes_astray  # noqa: E402
 from test_step_sheets import goes_through, refused  # noqa: E402
 
 PI = math.pi
+HALF, QUARTER = [1, 1 / 3, 1 / 3, 1], [1, math.sqrt(0.5), 1]  # the weights with which a spline is exactly so much of a circle
 
 
 def block(x, y, z, a, b, c):
@@ -104,6 +106,56 @@ def sliding():
     return Solid.extrude(Face(Wire([*Polyline((60, 40), (0, 40), (0, 0), (60, 0)).edges(), end])), Vector(0, 0, 10))
 
 
+def turned(*corners, spline, weights):
+    """A body turned about z: straight from corner to corner (x, z), and from the last one back to the first along a spline."""
+    at = lambda p: (p[0], 0, p[1])
+    lines = Polyline(*map(at, corners)).edges()
+    return Solid.revolve(Face(Wire([*lines, Edge.make_bezier(*map(at, (corners[-1], *spline, corners[0])), weights=weights)])), 360, Axis.Z)
+
+
+def groove(deep=8):
+    """A ring groove between 40 and 52 in a disc, with a round floor of 3: `sliding`, turned round an axis. Nothing but a number says how deep it is."""
+    low = 20 - deep + 3
+    tool = turned((26, low), (26, 21), (20, 21), (20, low), spline=((20, low - 6), (26, low - 6)), weights=HALF)
+    return Pos(0, 0, 10) * Cylinder(40, 20) - tool, PI * 40**2 * 20 - 2 * PI * 23 * (6 * (deep - 3) + PI * 3**2 / 2)
+
+
+def bent(bend, d=20, to=60):
+    """A round bar with a bend, its two axes `to` long to where they cross. The bend is a spline in four pieces; it touches the rest at its ends only."""
+    r, straight = d / 2, to - bend
+    ways = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 0)]
+    at = lambda *ps: (straight, r * sum(p[0] for p in ps), r * sum(p[1] for p in ps))
+    round_ = Wire([Edge.make_bezier(at(a), at(a, b), at(b), weights=QUARTER) for a, b in zip(ways, ways[1:])])
+    part = Pos(straight / 2, 0, 0) * Rot(0, 90, 0) * Cylinder(r, straight) + Solid.revolve(Face(round_), 90, Axis((straight, bend, 0), (0, 0, 1)))
+    return part + Pos(to, bend + straight / 2, 0) * Rot(90, 0, 0) * Cylinder(r, straight), PI * r**2 * (2 * straight + PI / 2 * bend)
+
+
+def ball_bore(deep=30):
+    """A blind bore of 20 with a ball for its floor, and a slot beside its middle that goes 5 below the rim of the ball. The ball runs nowhere, and it touches
+    one round in two arcs: the normals there point all ways, but none of them down. The volume is without the slot."""
+    low = 40 - deep + 10
+    tool = turned((10, low), (10, 41), (0, 41), (0, low - 10), spline=((10, low - 10),), weights=QUARTER)
+    part = Pos(0, 0, 20) * Box(60, 50, 40) - tool
+    assert abs(part.volume - (60 * 50 * 40 - PI * 10**2 * (deep - 10) - 2 / 3 * PI * 10**3)) < 0.1
+    return part - block(1, -25, low - 5, 6, 50, 60), None
+
+
+def strip(wide):
+    """A block with a strip along one edge, a parabola across the corner: no one radius. `wide` is its way across."""
+    leg = wide / (1 + math.asinh(1) / math.sqrt(2))  # so long is a parabola between two legs of 1 at a right angle
+    across = Edge.make_bezier((60 - leg, 0, 20), (60, 0, 20), (60, 0, 20 - leg))
+    return Solid.extrude(Face(Wire([*Polyline((60, 0, 20 - leg), (60, 0, 0), (0, 0, 0), (0, 0, 20), (60 - leg, 0, 20)).edges(), across])), Vector(0, 40, 0))
+
+
+def sliver(wide, turn=0.045):
+    """A block whose top begins to slope half of the way along, with a piece of a cylinder between: `wide` across, and a turn of 2.6 degrees."""
+    r = wide / turn
+    at = lambda t: (30 + r * math.sin(t), 0, 20 - r * (1 - math.cos(t)))
+    x, _, z = at(turn)
+    top = Edge.make_three_point_arc((30, 0, 20), at(turn / 2), (x, 0, z))
+    return Solid.extrude(Face(Wire([*Polyline((x, 0, z), (60, 0, z - (60 - x) * math.tan(turn)), (60, 0, 0), (0, 0, 0), (0, 0, 20), (30, 0, 20)).edges(), top])), Vector(0, 40, 0))
+
+
 def flats():
     """A disc of 40 with two flats, 32 apart: two arcs that are more than half of a round. On it a boss with a rounded rim."""
     part = (Cylinder(20, 10) & Box(50, 32, 10)) + Pos(0, 0, 10) * Cylinder(8, 10)
@@ -118,9 +170,40 @@ def bevels():
 
 def free_forms(folder, labels):
     """A spline that no number tells: the maker draws nothing, and the check takes no sheet for it, whatever stands on the sheet."""
-    for build in (swelling, sliding):
-        not_drawn(folder / f"{build.__name__}.step", build(), "a rounding without one radius", "free forms")
-        not_taken(load(folder / f"{build.__name__}.step")[0], labels, "a free form")
+    not_drawn(folder / "swelling.step", swelling(), "a rounding without one radius", "free forms")
+    not_taken(load(folder / "swelling.step")[0], labels, "a free form")
+
+
+def sliding_forms(folder, labels):
+    """Splines with a true radius that their neighbours do not hold. The maker draws nothing. The check has to see it by itself, so here the maker
+    is made to believe that each one is held."""
+    held = "a rounding that its neighbours do not hold"
+    solids = {"sliding": (sliding(), None), "groove": groove(), "bent-30": bent(30), "bent-20": bent(20), "ball-bore": ball_bore()}
+    for name, (solid, volume) in solids.items():
+        path = folder / f"{name}.step"
+        not_drawn(path, solid, held)
+        assert volume is None or abs(load(path)[0].volume - volume) < 1e-6 * volume, (name, volume)
+        right, step_free.is_held = step_free.is_held, lambda *_: True
+        try:
+            part = load(path)[0]
+        finally:
+            step_free.is_held = right
+        assert not any(f.unread for f in part.faces), name
+        not_taken(part, labels, held)
+
+
+def at_the_limit(folder):
+    """A strip and a sliver of a cylinder that are narrower than 0.1 mm are flaws of the file, and wider ones are not."""
+    paths = {(build, wide): folder / f"{build.__name__}-{wide}.step" for build in (strip, sliver) for wide in (0.098, 0.102)}
+    for (build, wide), path in paths.items():
+        export_step(build(wide), str(path))
+    assert len(make(paths[strip, 0.098], "plain", "mm")[0].labels["sizes"]) == 3
+    not_drawn(paths[strip, 0.102], strip(0.102), "a rounding without one radius", "free forms")
+    kinds = lambda path: [(f.kind, f.unread) for f in load(path)[0].faces if f.kind != "plane"]
+    assert kinds(paths[sliver, 0.098]) == [("free", False)] and kinds(paths[sliver, 0.102]) == [("cylinder", False)]
+    part, labels = load(paths[sliver, 0.102])[0], make(paths[sliver, 0.102], "plain", "mm")[0].labels
+    assert texts(labels, "R2.267"), texts(labels)
+    refused(part, {**labels, "sizes": [one for one in labels["sizes"] if "R2.267" not in one["text"]]}, "a sliver of 0.102 mm without its radius")
 
 
 def astray(folder):
@@ -215,6 +298,8 @@ def main():
         for wrong in ("", "2X ", "3X ", "5X "):
             rewritten(part, labels, "4X ", lambda text: text.replace("4X ", wrong))
         free_forms(folder, labels)
+        sliding_forms(folder, labels)
+        at_the_limit(folder)
         astray(folder)
     print(f"{drawn} sheets of {len(parts)} parts say nothing false, and a false THRU or ALL is refused")
 

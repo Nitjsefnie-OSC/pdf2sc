@@ -30,6 +30,8 @@ class Plan(Slopes):
         self.ties += [row for a in self.mirrors for row in self._mirrored(a)]
         names = sorted({n for f in part.faces for n in f.own.values()}, key=str)
         if unread := [f for f in part.faces if f.unread]:
+            if all(f.slides for f in unread):
+                raise LeftOut("a rounding that its neighbours do not hold")
             raise LeftOut("a rounding without one radius" if all(f.index in part.smooth_only for f in unread) else "free forms")
         self.space = Space(names)
         # Where the part begins is free: its lower left front corner is the zero.

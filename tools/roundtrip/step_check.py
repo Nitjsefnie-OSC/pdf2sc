@@ -8,8 +8,7 @@ import re
 
 import numpy as np
 from build123d import Plane, Solid
-from step_free import SHARE as UNEVEN
-from step_free import inner
+from step_hold import ALIKE, rolls, stands
 from step_part import SAME, plus
 from step_views import RIGHT, UP, View, axis_in
 
@@ -19,16 +18,11 @@ OFF = 0.06  # mm: so far a face may lie from its place, by all rounding together
 ON_PAPER = 0.25  # points: how exactly a place on the paper is known
 FIRST = re.compile(r"(?:(\d+)X )?(?:ALL (?:FILLETS|ROUNDS) |EQ SP ON |CSK |[\u21a7\u2334] ?)*(?:\u00d8|R)?(\d*\.?\d+)")
 BESIDE = 0.02  # mm: so much slimmer than the hole is the rod that has to pass where a note says THRU
-ALIKE = 0.02  # mm: radii nearer than this are one size
 DRILL = 59.0  # degrees: half of the point of a usual drill, which no sheet says
 
 
 class NotEnough(Exception):
     """What the sheet does not say, or says wrongly."""
-
-
-def plain(v):
-    return np.array(tuple(v))
 
 
 def number_in(text):
@@ -37,19 +31,6 @@ def number_in(text):
     if not found:
         raise NotEnough(f"a text without a number")
     return int(found[1] or 1), float(found[2])
-
-
-def rolls(f, step=1e-3):
-    """Is the face what a ball of its radius leaves? From a few spots a small step each way: in one direction the middle of the ball stays."""
-    ball = lambda u, v: plain(f.face.position_at(u, v)) - f.out * f.r * plain(f.face.normal_at(u, v))
-    for u, v in inner(f.face)[::5]:
-        ways = [(ball(u + a, v + b) - ball(u - a, v - b), plain(f.face.position_at(u + a, v + b)) - plain(f.face.position_at(u - a, v - b))) for a, b in ((step, 0), (0, step))]
-        middles, places = (np.array([w[i] for w in ways]) for i in (0, 1))
-        # The least that the middle moves for a step of 1 on the face, whichever way the step goes.
-        least = np.linalg.svd(np.linalg.pinv(places) @ middles, compute_uv=False)[1]
-        if least > max(ALIKE / f.r, UNEVEN):
-            return False
-    return True
 
 
 class Check:
@@ -81,12 +62,14 @@ class Check:
     def _no_free_forms(self):
         """A spline is no flaw of the file and no rounding of one radius: no number on the sheet can say it. The radius that step_free.py read is
         asked in another way: a ball of this size that touches the face at one spot touches it all along an arc, so the middles of all balls
-        lie on a line and not on a surface."""
+        lie on a line and not on a surface. And at each place its neighbours have to hold this ball from both sides, or a size is missing."""
         for f in self.part.faces:
             if f.unread:
                 raise NotEnough("a free form that no size tells")
             if f.kind == "free" and f.own and not rolls(f):
                 raise NotEnough("a rounding of another radius than was read")
+            if f.kind == "free" and f.own and not stands(self.part, f):
+                raise NotEnough("a rounding that its neighbours do not hold")
 
     # --- from the paper to the part
 

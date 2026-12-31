@@ -1,6 +1,6 @@
 # The second maker of drawings (#415): sheets of parts of our own from STEP files. Each has the sizes that give its volume, is refused
 # without any one of them, and says nothing false. The only job that needs build123d (Apache-2.0); the geometry kernel below it, Open CASCADE, is LGPL-2.1 with an exception. Both are only tools of this test,
-# and nothing of them is in this repository or in what people install.
+# and nothing of them is in this repository or in what people install (docs/decisions/415-kernel-for-tests.md).
 # No required check: it starts only for a change of these files.
 name: Step sheets
 on:

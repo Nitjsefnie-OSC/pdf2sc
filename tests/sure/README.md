@@ -26,14 +26,14 @@ python3 -I tests/sure/score.py <program> --before <program of an older state>
 | A few numbers at wrong lines agree on a scale that the title block does not say | 36 | 0 | those that fit it ask, when they are five at most, no more than three quarters of the sizes, and no view has that scale |
 | A place beside it is as long, and with slashes for arrows its own was not found | 7 | 0 | asks, when it stands in the middle of that place |
 
-The kind `unsaid` came later. 45,000 sheets, 236,331 sizes: 15,000 from the number 0 and 10,000 each from 500000 and 1000000, with which the rule was made, and 10,000 from 2000000, drawn when it was finished (3 wrong before, none now):
+The kind `unsaid` came later. 55,000 sheets, 288,909 sizes: 15,000 from the number 0 and 10,000 each from 500000, 1000000 and 2000000, with which the rule was made, and 10,000 from 3000000, drawn when it was finished (8 wrong before, none now):
 
 | | right, offered | right, asked | wrong, asked | **wrong, offered** |
 |---|---|---|---|---|
-| before | 95,348 | 99,479 | 32,269 | **24** |
-| now | 94,927 | 99,900 | 32,293 | **0** |
+| before | 116,789 | 121,898 | 39,038 | **32** |
+| now | 116,263 | 122,424 | 39,070 | **0** |
 
-The cause: the sheet says no scale, and a few numbers, each at the line of its neighbour, agree on a wrong one. Now all that fit a scale ask when no text says it, five sizes at most and no more than three quarters of them fit it, and none of these stands clear of every other line. The price is 421 of 95,348 right sizes, 0.44 %, and none on the other seven kinds, whose sheets say their scale. On 576 ordinary made-up and free sheets none of 2738 offered sizes asks.
+The cause: the sheet says no scale, and a few numbers, each at the line of its neighbour, agree on a wrong one. Now all that fit a scale ask when no text says it, five sizes at most and no more than three quarters of them fit it, and no length without a doubt stands clear of every other line. The price is 526 of 116,789 right sizes, 0.45 %, and none on the other seven kinds, whose sheets say their scale. On 576 ordinary made-up and free sheets none of 2738 offered sizes asks.
 
 - **The price** of the four rules above: 1956 of 772,549 right sizes ask for a look now, 0.25 %. No right size is lost, and none is read as another one. 1613 of them are on the sheets `detail`, 343 on `rounds`.
 - **Whether these causes explain the 115 is not known.** They are what made-up sheets show; the private parts were not read again. None in 1.3 million is no proof that no other cause is left.

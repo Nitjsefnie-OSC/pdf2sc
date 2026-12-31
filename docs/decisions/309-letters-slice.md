@@ -22,6 +22,8 @@ The picture reader that runs today is another one, `reader/src/scan` ([163-pictu
 - **An answer of the picture reader is never changed,** and what a PDF draws or names does not come here.
 - **Each number from here has a doubt at one of its signs,** also where both witnesses are sure: only one reader saw it. A point that can be missing, or another sign that it can be, is what the doubt says.
 - **The drawing stays as it is without this crate.** What a row was read from is still followed as a line or a round, because a small hole beside a number looks like its 0 and an edge like a 1. So ink that is a letter stays in the drawing too, as it did before.
+- **Its numbers find their lines last,** when those of the picture reader have theirs: a larger number beside a dimension line had taken it from the right one.
+- **A watermark is taken out before,** so that it sees the same picture as the picture reader.
 - **Not taken:** a row without a digit, a row of which half is not known, one in which each sign can be another one, one sign alone that is not sure (the head of an arrow is a 7), bars (hatching), and a row that leans or touches one that was read.
 - **Not asked** on a picture that needs more than a third of the plugin's time without it.
 

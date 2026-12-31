@@ -79,10 +79,12 @@ impl Look<'_> {
         }
         // The tip stands at the middle of the line that it touches.
         let near = self.crossings.iter().copied();
-        let near = near.filter(|c| (c - zero).abs() < 0.36 * cap);
-        let stop = near.min_by(|a, b| (a - zero).abs().total_cmp(&(b - zero).abs()));
-        // One of 90 degrees is short. The corner where two lines meet looks like it, but it has no line that crosses at its tip.
+        // One of 90 degrees is short. The corner where two lines meet looks like it, but it has no line that crosses at its tip: one
+        // that crosses nearer to its back is none.
         let is_wide = r.slope.abs() >= WIDE;
+        let is_at_tip = |c: &f64| !is_wide || (c - zero).abs() < (c - back).abs();
+        let near = near.filter(|c| (c - zero).abs() < 0.36 * cap && is_at_tip(c));
+        let stop = near.min_by(|a, b| (a - zero).abs().total_cmp(&(b - zero).abs()));
         if is_wide && (stop.is_none() || r.fit < 0.9) {
             return;
         }

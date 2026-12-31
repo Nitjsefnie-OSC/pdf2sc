@@ -22,6 +22,7 @@ mod is_text;
 mod joined;
 mod leader;
 mod leftover;
+mod light;
 mod lines;
 #[cfg(test)]
 mod looks;
@@ -61,8 +62,9 @@ mod ways;
 mod words;
 mod worn;
 
+pub use light::Light;
 pub use open::{Format, format_of};
-pub use sheet::Doubtful;
+pub use sheet::{Doubtful, Quality};
 
 use crate::{Page, Refusal};
 use grey::{Grey, Ink, Pieces};
@@ -109,14 +111,16 @@ impl Shot {
             (ink, all, seen) = looked(pic, paper)?;
         }
         let pic = washed.as_ref().unwrap_or(&self.pic);
+        let edge_blur = pic.edge_blur(&ink, paper);
+        let no_grey = pic.has_no_grey();
         let most = (MOST_PIXELS / pic.g.len() as f64).sqrt();
         let k = (CAP / seen).min(3.0).min(most).max(1.0);
-        let told = |mut trace: sheet::Trace, k: f64| {
+        let told = |mut trace: sheet::Trace, k: f64, traced_on: Grey| {
             // The color of a watermark is still in the tint, and would be that of each line over it.
             if let Some(tint) = self.tint.as_ref().filter(|_| washed.is_none()) {
                 tint.tell(&mut trace, &self.pic, paper, k);
             }
-            trace.page()
+            trace.page(traced_on, paper, no_grey)
         };
         // Nobody builds from the colors of a picture without them, so only then the ink that nothing explains is asked for.
         let is_colored = self.tint.is_some() && washed.is_none();
@@ -125,9 +129,11 @@ impl Shot {
             let large = pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            told(traced(&large, ink, all, paper, (pic, k), is_colored)?, k)
+            let trace = traced(&large, ink, all, paper, (pic, k), is_colored, edge_blur)?;
+            told(trace, k, large)
         } else {
-            told(traced(pic, ink, all, paper, (pic, 1.0), is_colored)?, 1.0)
+            let trace = traced(pic, ink, all, paper, (pic, 1.0), is_colored, edge_blur)?;
+            told(trace, 1.0, pic.clone())
         };
         page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {
@@ -180,6 +186,7 @@ fn traced(
     paper: u8,
     first: (&Grey, f64),
     marks: bool,
+    edge_blur: f64,
 ) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
@@ -280,6 +287,7 @@ fn traced(
         found.bows.extend(p.bows);
     }
     leader::unweighed(&mut found.strokes, &arrows);
+    let (fit_px, skew) = sheet::measure_strokes(&found.strokes, [pic.w, pic.h], cap);
     let slack = tidy::Slack::of(cap);
     tidy::levelled(&mut found, &slack);
     tidy::cornered(&mut found.strokes, &slack);
@@ -297,6 +305,10 @@ fn traced(
     let mut trace = sheet::Trace {
         size: [pic.w, pic.h],
         cap,
+        enlarged: first.1,
+        edge_blur,
+        fit_px,
+        skew,
         line_colors: vec![None; lines.len()],
         lines,
         left: found.left,

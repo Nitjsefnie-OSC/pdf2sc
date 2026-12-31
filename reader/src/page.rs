@@ -68,6 +68,10 @@ pub struct Page {
     pub damaged: bool,
     /// The page is a picture that was read, and no page of a PDF. Which signs were not clear stands at its texts.
     pub scanned: bool,
+    /// How sure the lines traced from a picture are. `None`: it is a page of a PDF.
+    pub quality: Option<crate::scan::Quality>,
+    /// The grey of that picture. The page is copied for a second look (by_color.rs), the picture is not.
+    pub light: Option<std::sync::Arc<crate::scan::Light>>,
     /// A picture with too many pieces of lines: so many short ones were left out.
     pub lines_left: usize,
     /// Such a picture had a watermark, or wide faces in one pale grey, which were taken out before it was read (scan/wash.rs).
@@ -320,10 +324,7 @@ impl<'a> Device<'a> for Page {
                 em: wide * 1000.0,
                 by_shape,
             };
-            // Too small or too large to be read, or at no place at all.
-            if !(wide > 0.0 && letter.height > 0.5 && letter.height < 500.0)
-                || ![x, y, letter.width].iter().all(|n| n.is_finite())
-            {
+            if !letter.is_readable() {
                 self.unseen += 1;
                 continue;
             }

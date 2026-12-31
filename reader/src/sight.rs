@@ -9,11 +9,6 @@ use crate::shapes::{Point, distance};
 use hayro_interpret::Paint;
 use hayro_interpret::kurbo::{Point as KPoint, Rect};
 
-/// Nobody sees what is painted with a color that lets all through.
-pub fn is_clear(paint: &Paint<'_>) -> bool {
-    matches!(paint, Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
-}
-
 /// Less than this part of a letter in its clip path: nobody sees it. Less than the second one: not for sure.
 const NONE: f64 = 0.05;
 const ENOUGH: f64 = 0.6;
@@ -21,6 +16,11 @@ const ENOUGH: f64 = 0.6;
 const SMALL: f64 = 0.7;
 /// Digits of one number differ less than this.
 const NUMBER: f64 = 0.85;
+
+/// Nobody sees what is painted with a color that lets all through.
+pub fn is_clear(paint: &Paint<'_>) -> bool {
+    matches!(paint, Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Text {
@@ -104,6 +104,16 @@ pub enum Sight {
 }
 
 impl Letter {
+    /// Not too small or too large to be read, and at a place.
+    pub fn is_readable(&self) -> bool {
+        self.em > 0.0
+            && self.height > 0.5
+            && self.height < 500.0
+            && [self.at[0], self.at[1], self.width]
+                .iter()
+                .all(|n| n.is_finite())
+    }
+
     fn signs(&self) -> impl Iterator<Item = char> {
         self.text.chars().filter(|_| self.by_shape)
     }

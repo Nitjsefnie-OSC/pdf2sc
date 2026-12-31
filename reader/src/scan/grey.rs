@@ -50,7 +50,7 @@ const MOST_PIECES: usize = 60_000;
 /// In each tile ink is what is so far from the most of it.
 const FAR: usize = 30;
 /// What is hardly darker than the paper, such as a grid or the shadow of a line in a packed picture, is none.
-const FAINT: u8 = 30;
+pub const FAINT: u8 = 30;
 /// How dark ink is, in hundredths of the darkest place beside it.
 const SHARE: u16 = 45;
 
@@ -61,6 +61,11 @@ impl Grey {
             seen[usize::from(*v)] += 1;
         }
         seen
+    }
+
+    /// Is it in two tones only, as a scan in pure black and white?
+    pub fn has_no_grey(&self) -> bool {
+        self.histogram().iter().filter(|n| **n > 0).count() <= 2
     }
 
     /// Is it light on dark, as many screens of CAD programs are? A shadow or a dark table around a sheet stands in few tiles.

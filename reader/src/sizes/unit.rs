@@ -2,7 +2,7 @@
 //! Provenance: port of `web/page/read-unit.js`, of this repository. What does not agree is no answer.
 
 use super::Unit;
-use super::amounts::{is_bought, is_of_amount};
+use super::amounts::{is_bought, is_of_amount, is_of_sheet};
 use super::join::Item;
 use super::kinds::is_torn;
 use super::letters::{tidy, upper};
@@ -81,11 +81,6 @@ const LONG_INCH: [&str; 1] = ["INCHES"];
 
 /// Do these texts say one of these words as the unit: DIMENSIONS IN INCHES, ALL MM, (MM)?
 fn says(texts: &[String], words: &[&str]) -> bool {
-    says_by(texts, words, &["ALL ", "IN "])
-}
-
-/// `leads`: what is enough before the word.
-fn says_by(texts: &[String], words: &[&str], leads: &[&str]) -> bool {
     texts.iter().any(|text| {
         let inner = text.strip_prefix('(').unwrap_or(text);
         let inner = inner.strip_suffix(')').unwrap_or(inner);
@@ -98,7 +93,7 @@ fn says_by(texts: &[String], words: &[&str], leads: &[&str]) -> bool {
                         ends.into_iter()
                             .any(|end| before[end..].chars().count() <= 40)
                     };
-                    let all = leads.iter().any(|w| {
+                    let all = ["ALL ", "IN "].iter().any(|w| {
                         let rest = before.strip_suffix(w);
                         rest.is_some_and(|r| !r.ends_with(|c: char| c.is_ascii_alphanumeric()))
                     });
@@ -153,14 +148,26 @@ fn is_system(texts: &[String], word: &str) -> bool {
     found.any(|f| f.group(1).as_deref() == Some(word))
 }
 
-/// Does only IN stand before each word that names this unit? FILM THICKNESS IN MM can speak of the film alone (#46).
+/// Can each word that names this unit speak of one thing alone, as FILM THICKNESS IN MM and SCREW SIZES IN MM do (#46)?
 fn is_weak(texts: &[String], unit: Unit) -> bool {
-    let (short, is_said): (&[&str], bool) = match unit {
+    let (words, is_said): (&[&str], bool) = match unit {
         Unit::Mm => (&MM, is_system(texts, "METRIC")),
-        Unit::Inch => (&INCH, texts.iter().any(|t| IN.is(t))),
+        Unit::Inch => (&INCH, texts.iter().any(|t| is_in_of_sheet(t))),
     };
-    let is_own = |t: &str, at: (usize, usize)| !is_of_amount(t, at) && !t[..at.0].ends_with("IN ");
-    !is_said && !says_by(texts, short, &["ALL "]) && !has(texts, long_words(unit), is_own)
+    let is_alone = |t: &String| words.contains(&t.trim_matches(['(', ')']));
+    let is_named = |t: &str, at| is_of_sheet(t, at, false);
+    let is_long = |t: &str, at| is_of_sheet(t, at, true);
+    !(is_said
+        || texts.iter().any(is_alone)
+        || has(texts, words, is_named)
+        || has(texts, long_words(unit), is_long))
+}
+
+/// UNITS: IN, and not PIPE SIZES: IN.
+fn is_in_of_sheet(text: &str) -> bool {
+    let found = IN.find(text);
+    let at = found.and_then(|f| Some(f.before().len() + f.all().rfind("IN")?));
+    at.is_some_and(|at| is_of_sheet(text, (at, at + 2), false))
 }
 
 /// Does the only unit that the words name leave room for `other`, the one of the general tolerance? DIMENSIONS ARE IN INCHES

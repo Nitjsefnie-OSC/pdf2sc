@@ -2,6 +2,7 @@
 //! Provenance: `is_bought` is from the port of `web/page/read-unit.js`, of this repository; the rest is original code (#46).
 
 use super::pattern::patterns;
+use super::unit::NAMES_ELSEWHERE;
 
 patterns! {
     /// A number before the unit that is no amount: the one of a note, 1. INCHES, and the one or the year of a standard,
@@ -23,6 +24,87 @@ pub fn is_of_amount(text: &str, (from, to): (usize, usize)) -> bool {
     let is_amount = is_number && !NO_AMOUNT.is(before);
     let behind = text[to..].strip_prefix(' ').unwrap_or_default();
     is_amount || MEASURE.is(before) || behind.split(' ').next().is_some_and(is_bought)
+}
+
+/// What the unit of a whole sheet is said of. SIZES is not enough: PIPE can stand on the line above it.
+const OF_SHEET: [&str; 8] = [
+    "ALL",
+    "DIMENSIONS",
+    "DIMENSION",
+    "DIMS",
+    "DIM",
+    "UNITS",
+    "UNIT",
+    "DRAWING",
+];
+/// Behind these the unit needs one of `OF_SHEET` too: IN MM, TOLERANCES MM.
+const OF_MORE: [&str; 4] = ["IN", "TOLERANCES", "TOLERANCE", "SIZES"];
+/// What names no other thing.
+const NO_THING: [&str; 23] = [
+    "ARE",
+    "IS",
+    "AND",
+    "THE",
+    "THESE",
+    "THIS",
+    "NOTE",
+    "NOTES",
+    "GENERAL",
+    "LINEAR",
+    "VALUES",
+    "OTHER",
+    "PART",
+    "UNLESS",
+    "OTHERWISE",
+    "SPECIFIED",
+    "NOTED",
+    "STATED",
+    "SHOWN",
+    "INDICATED",
+    "GIVEN",
+    "EXPRESSED",
+    "MEASURED",
+];
+/// What can follow the unit of a whole sheet.
+const BEHIND: [&str; 9] = [
+    "UNLESS",
+    "EXCEPT",
+    "AND",
+    "UNITS",
+    "UNIT",
+    "TOLERANCES",
+    "TOLERANCE",
+    "SCALE",
+    "DO",
+];
+
+/// Is the unit in `text[from..to]` said of the whole sheet: ALL DIMENSIONS IN MM, UNITS: MM? Then no word before it in its
+/// sentence, nor the one behind it, is another thing: SCREW SIZES IN MM, 5 GRAM-MILLIMETERS and Ø5 MILLIMETERS speak of one.
+/// `is_long`: a long word needs no name, MILLIMETERS UNLESS NOTED.
+pub fn is_of_sheet(text: &str, (from, to): (usize, usize), is_long: bool) -> bool {
+    fn bare(word: &str) -> &str {
+        word.trim_matches(|c: char| !c.is_alphanumeric())
+    }
+    let (mut is_named, mut needs_name) = (false, !is_long);
+    for word in text[..from].split(' ').rev() {
+        let own = bare(word);
+        let is_number = !own.is_empty() && own.bytes().all(|c| c.is_ascii_digit());
+        if OF_SHEET.contains(&own) || NAMES_ELSEWHERE.contains(&own) {
+            is_named = true;
+        } else if word.ends_with(['.', ';', '|']) || (is_number && word.ends_with(')')) {
+            // Another sentence, the number of a note, or another field.
+            break;
+        } else if OF_MORE.contains(&own) {
+            needs_name = true;
+        } else if !own.is_empty() && !NO_THING.contains(&own) {
+            return false;
+        }
+    }
+    let mut behind = text[to..].split(' ');
+    let right = behind.next().unwrap_or_default();
+    let next = bare(behind.next().unwrap_or_default());
+    let ends = right.ends_with(['.', ',', ';']) || next.is_empty() || BEHIND.contains(&next);
+    (is_named || !needs_name) && bare(right).is_empty() && ends
 }
 
 /// A thread or a pipe has inches on a drawing in millimeters too.
@@ -50,7 +132,7 @@ pub fn is_bought(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_bought;
+    use super::{is_bought, is_of_sheet};
     use crate::sizes::Unit;
     use crate::sizes::letters::upper;
     use crate::sizes::unit::units_of;
@@ -101,6 +183,58 @@ mod tests {
         assert_eq!(named("DIMENSIONS ±0.1 MILLIMETERS"), [Unit::Mm]);
         // Said twice, once for an amount.
         assert_eq!(named("PIPE 2 INCHES, VALUES INCHES"), [Unit::Inch]);
+    }
+
+    /// #46: only what is said of the whole sheet is sure beside a word for the other unit.
+    #[test]
+    fn the_unit_of_one_thing_is_not_said_of_the_sheet() {
+        let is = |text: &str| {
+            let words = ["MILLIMETERS", "INCHES", "MM", "INCH", "IN"];
+            let ends = words.iter().filter_map(|w| Some((text.rfind(w)?, w)));
+            let (at, word) = ends.max_by_key(|(at, w)| (*at, w.len())).unwrap();
+            is_of_sheet(text, (at, at + word.len()), word.len() > 4)
+        };
+        for text in [
+            "ALL DIMENSIONS IN MM",
+            "ALL MM",
+            "ALL SIZES IN MM",
+            "DIMENSIONS ARE IN MM",
+            "DIMENSIONS AND TOLERANCES ARE IN MM",
+            "2. ALL DIMENSIONS IN MM.",
+            "2) DIMENSIONS IN MM",
+            "PIPE TO BS 10. DIMENSIONS IN MM",
+            "UNLESS OTHERWISE SPECIFIED: DIMENSIONS ARE IN MILLIMETERS",
+            "ALL DIMS IN MM UNLESS OTHERWISE STATED",
+            "UNITS: MM",
+            "UNITS: MM | 2026",
+            "DIM. (IN)",
+            "SHEET 7 | 单位 MM | 2026",
+            "MILLIMETERS UNLESS NOTED",
+            "1. INCHES, BREAK EDGES",
+            "INCHES",
+        ] {
+            assert!(is(text), "{text}");
+        }
+        for text in [
+            "SCREW SIZES IN MM",
+            "SIZES IN MM",
+            "PIPE SIZES: IN",
+            "ALL PIPE SIZES ARE IN INCHES",
+            "THREAD DIMENSIONS IN MM",
+            "DIMENSIONS OF SCREWS IN MM",
+            "DIMENSIONS IN MM FOR SCREWS",
+            "DIMENSIONS AS SHOWN, FILM THICKNESS IN MM",
+            "TOLERANCES IN MILLIMETERS",
+            "FILM THICKNESS UNLESS NOTED IN MM",
+            "BALANCE TO 5 GRAM-MILLIMETERS",
+            "DRILL Ø5 MILLIMETERS",
+            "Ø5 MILLIMETERS",
+            "PLATING 0.005 MILLIMETERS",
+            "INCHES PIPE",
+            "MM DRILL",
+        ] {
+            assert!(!is(text), "{text}");
+        }
     }
 
     #[test]

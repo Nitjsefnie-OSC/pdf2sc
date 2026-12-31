@@ -172,15 +172,6 @@ impl Turn {
 }
 
 impl Given {
-    /// Whether the sheet says that this hole goes through.
-    pub(super) fn is_through(&self) -> bool {
-        self.through || self.noted
-    }
-
-    pub(super) fn name(&self) -> String {
-        format!("{{{}}}", self.size)
-    }
-
     pub(super) fn what(&self) -> &'static str {
         if self.kind == Kind::Radius {
             "radius"

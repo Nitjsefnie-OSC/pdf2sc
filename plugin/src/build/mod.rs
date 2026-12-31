@@ -280,6 +280,15 @@ impl Given {
         let own = || Num::size(self.size, self.value);
         self.shared.clone().unwrap_or_else(own)
     }
+
+    /// Whether the sheet says that this hole goes through.
+    fn is_through(&self) -> bool {
+        self.through || self.noted
+    }
+
+    fn name(&self) -> String {
+        format!("{{{}}}", self.size)
+    }
 }
 
 /// What a builder makes of the views.

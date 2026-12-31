@@ -8,6 +8,7 @@ use crate::tried::Doubt;
 use crate::{Want, open};
 use common::drawn::length;
 use common::text;
+use pdf2sc_plugin::file::Dimension;
 use pdf2sc_reader::Drawing;
 use pdf2sc_reader::sizes::Unit;
 use serde_json::Value;
@@ -181,5 +182,42 @@ fn a_fraction_gets_its_unit_and_a_mark_in_the_file() {
         let (at, half) = found.expect("the half inch");
         assert!((half.value.expect("a value") - 12.7).abs() < 1e-9);
         assert!(!read.doubts[&at].is_empty());
+    }
+}
+
+/// The one word on the sheet and its numbers do not agree, so its unit is a guess. A size that names its own unit has that one all the same,
+/// whichever of the two is taken. The lines are not to scale, so that they say no unit.
+#[test]
+fn a_size_with_its_own_unit_keeps_it_when_the_unit_of_the_sheet_is_a_guess() {
+    let decimals = [".875", "1.125", "2.375", "3.625"];
+    let fractions = ["7/8", "1 1/8", "2 3/8", "3 5/8"];
+    let whole = ["22", "31", "47", "90"];
+    for (word, numbers, own, mm) in [
+        ("METRIC", decimals, "1.375\"", 34.925),
+        ("METRIC", fractions, "20 mm", 20.0),
+        ("INCH", whole, "1.375\"", 34.925),
+    ] {
+        let what = format!("{own} under {word} beside {}", numbers[0]);
+        let mut sizes: Vec<_> = numbers.into_iter().zip([30.0, 70.0, 50.0, 95.0]).collect();
+        sizes.push((own, 41.0));
+        let page = Drawing::open(sheet(&sizes, word)).expect("a PDF");
+        let page = page.read(0).expect("a page");
+        let source = Source {
+            name: "x.pdf",
+            sha256: &"a".repeat(64),
+            pages: 1,
+            kind: "pdf",
+        };
+        let sizes = page.sizes().map_err(|e| e.to_string()).expect("sizes");
+        assert_eq!(sizes.unit, None, "{what}");
+        let read = read(&page, &sizes, &source, None, Doubt::Build);
+        let read = read.unwrap_or_else(|w| panic!("{what}: {}: {}", w.rule, w.about));
+        let its = |d: &&Dimension| d.text.as_deref().is_some_and(|t| t.starts_with(own));
+        let its: Vec<_> = read.file.dimensions.iter().filter(its).collect();
+        let [size] = its[..] else {
+            panic!("{what}: {} sizes", its.len());
+        };
+        let is = size.value.expect("a value") * size.unit.expect("a unit").factor();
+        assert!((is - mm).abs() < 1e-6, "{what}: {is} mm");
     }
 }

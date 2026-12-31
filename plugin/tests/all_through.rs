@@ -363,3 +363,18 @@ fn without_the_other_texts_of_the_sheet_it_is_asked() {
     let plan = plan(&read).ok().unwrap();
     assert_eq!((asked(&plan), named(&plan, NOTE)), (2, 1), "{:?}", plan.not);
 }
+
+/// How many places a row from a zero names (#370) says nothing about a hole: it is no text that the builder does not know.
+#[test]
+fn places_from_a_zero_do_not_speak_against_the_note() {
+    let mut file = plate().file();
+    for (words, open) in [
+        ("2 places from the zero", 0),
+        ("for reference, 2 places from the zero", 0),
+        ("2 places from the zero, SEE SHEET 2", 2),
+    ] {
+        file["dimensions"][2]["words"] = json!(words);
+        let made = made(&file, &[NOTE]);
+        assert_eq!(asked(&made.unwrap()), open, "{words}");
+    }
+}

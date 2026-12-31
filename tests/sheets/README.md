@@ -117,6 +117,23 @@ python3 -I tests/sheets/plates.py side-slope-odd --seed 2  # side-slope-odd-2.pd
 
 An even seed is in mm, an odd one in inch, and two of four seeds have no hidden lines. No sheet forbids to scale it. The forms that end with `-tall` are as high as they are deep, so that the view from the front is as large as the one from above. The importer tries a flat plate only when the views make no part, so each block is there four times: with all its sizes, without one (`-unsaid`), with one that contradicts the others (`-odd`), and with a letter for one (`-letter`). The truth has the volume of the wrong part too, as `flat_plate_mm3`. [test_plates.py](../../plugin/importer/ci/test_plates.py) opens four of each with SolidCraft, those with a trouble once more with a typed thickness. It is red when a block comes as a flat plate, also as one with a mark, and when a real plate does not come.
 
+## Sheets with a tapped hole from the side
+
+[tapped.py](tapped.py) makes a turned part and a block, in mm and in inches, with one tapped hole that a view shows from the side ([#371](https://github.com/mkinney/pdf2sc/issues/371)). `python3 -I tests/sheets/tapped.py --list` names the 64 forms. Each has the same three files.
+
+| Form | What it shows | What has to come out |
+|---|---|---|
+| `through-even`, `through-short`, `through-run-out` | the thread as long as the drill, shorter, or shorter with a run-out | the part |
+| `blind-even`, `blind-short`, `blind-run-out` | the same in a blind hole with a flat end; the note says how deep the thread goes | the part, marked |
+| the same with `-point` | the drill ends in a point | the part, marked |
+| `sized`, `sized-point` | a size says how deep the drill goes | the part; the point marked |
+| `said`, `said-through` | the note says it | the part |
+| `behind` | the thread stands behind a real wider bore | the part |
+| `stepped` | a real stepped hole without a thread | the part |
+| `alike` | a real bore that is as wide as the thread behind it | the part with a mark, or a question |
+
+[test_tapped.py](../../plugin/importer/ci/test_tapped.py) builds two of each with SolidCraft and names the forms that give a question today.
+
 ## Sheets whose note is easily misread
 
 [notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
@@ -197,6 +214,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [tapped.py](tapped.py), [test_tapped.py](test_tapped.py) | the sheets with a tapped hole from the side, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

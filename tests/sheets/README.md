@@ -106,6 +106,19 @@ python3 -I tests/sheets/causes.py detail --seed 3          # detail-3.pdf and it
 
 [test_causes.py](../../plugin/importer/ci/test_causes.py) opens four of each with SolidCraft.
 
+## Parts whose places have different heights
+
+[levels.py](levels.py) makes sheets of steps, pads, rims and pockets ([#362](https://github.com/mkinney/pdf2sc/issues/362)), with the same three files:
+
+```sh
+python3 -I tests/sheets/levels.py --list                   # the parts, and what has to come out
+python3 -I tests/sheets/levels.py rim --seed 3             # rim-3.pdf and its two files, in target/sheets
+python3 -I tests/sheets/levels.py rim --lost 2             # the same without its third size
+python3 -I tests/sheets/levels.py --luck 7 --voxels --two  # a part by chance, which can be hollow, in two views
+```
+
+The parts are in [heights.py](heights.py). Of the parts that two solids can be there are three, and for them no part may come without a mark. Four have a shape that the builder leaves out: a slanted floor, an undercut, a hole from the side that ends inside, and a rib with round roots. There a question has to come. [areas.py](areas.py) draws the views; it shares only the rays with `solid.py`, and `test_levels.py` compares the two. [test_levels.py](../../plugin/importer/ci/test_levels.py) of the importer opens them with SolidCraft.
+
 ## Sheets whose note is easily misread
 
 [notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
@@ -186,6 +199,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [heights.py](heights.py), [areas.py](areas.py), [levels.py](levels.py), [test_levels.py](test_levels.py) | parts whose places have different heights, how they look from a side, their sheets, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

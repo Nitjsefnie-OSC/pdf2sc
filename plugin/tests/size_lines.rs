@@ -26,7 +26,7 @@ fn drawn(of_sizes: &[(usize, bool)]) -> Option<(usize, usize, Counted)> {
         ..SizeLines::default()
     };
     let all = Sketches::new(&file, false)?;
-    let features = all.features(1);
+    let (features, _) = all.features(1);
     let curves = features[0]["sketch"]["curves"].as_array().unwrap();
     let helps = |c: &&Value| c["construction"] == true;
     let helping = curves.iter().filter(helps).count();
@@ -64,7 +64,7 @@ fn an_edge_under_a_longer_line_of_a_size_stays() {
     let mut file = read(file.to_string().as_bytes()).ok().unwrap();
     file.size_lines.lines = vec![(long, true)];
     let all = Sketches::new(&file, false).expect("a view");
-    let features = all.features(1);
+    let (features, _) = all.features(1);
     let curves = features[0]["sketch"]["curves"].as_array().unwrap();
     assert_eq!((curves.len(), all.of_sizes), (4, counted(1, 0)));
 }

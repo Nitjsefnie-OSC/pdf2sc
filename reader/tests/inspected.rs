@@ -5,7 +5,7 @@ mod common;
 
 use common::drawn::{leader, length, round, sizes_of, strokes, two};
 use common::{text, with};
-use pdf2sc_reader::sizes::{LeaveOut, Sizes};
+use pdf2sc_reader::sizes::{Doubt, Sizes};
 
 fn mark(number: &str, x: f64, y: f64) -> String {
     let half = 2.78 * number.len() as f64;
@@ -123,11 +123,13 @@ fn framed(more: &str) -> String {
     length("100", 60.0, 340.0, 200.0) + &high + &inside + &notes + plate + more
 }
 
-fn arcs(content: &str, which: LeaveOut) -> usize {
+/// How many arcs the page has with the circles and without them.
+fn arcs(content: &str) -> [usize; 2] {
     let mut page = with(content).read().unwrap();
     let sizes = page.sizes().unwrap();
-    page.without_numbers(&sizes, which);
-    page.arcs.len()
+    let all = page.arcs.len();
+    page.without_numbers(&sizes.numbered);
+    [all, page.arcs.len()]
 }
 
 /// The frame is around everything and is no outline. A circle in the plate can be a hole, wherever it stands there.
@@ -138,14 +140,42 @@ fn only_a_circle_that_no_outline_can_be_around_is_outside() {
         let all = read(&framed(&mark("7", x, y)));
         assert_eq!(all.numbered.len(), 1, "{x} {y}");
         assert!(all.numbered[0].outside, "{x} {y}");
-        assert_eq!(arcs(&framed(&mark("7", x, y)), LeaveOut::Outside), 0);
+        assert_eq!(arcs(&framed(&mark("7", x, y))), [1, 0]);
     }
     // On each side of the 40.
     for [x, y] in [[106.0, 246.5], [136.0, 246.5], [120.0, 259.0]] {
         let all = read(&framed(&mark("7", x, y)));
         assert_eq!(all.numbered.len(), 1, "{x} {y}");
         assert!(!all.numbered[0].outside, "{x} {y}");
-        assert_eq!(arcs(&framed(&mark("7", x, y)), LeaveOut::Outside), 1);
-        assert_eq!(arcs(&framed(&mark("7", x, y)), LeaveOut::All), 0);
+        assert_eq!(arcs(&framed(&mark("7", x, y))), [1, 0]);
     }
+}
+
+/// All sizes are on one side of three of these edges, as they are of a frame. But a frame is near the edge of the page.
+#[test]
+fn an_edge_far_from_the_edge_of_the_page_is_no_frame() {
+    let mark = mark("7", 323.0, 266.0);
+    let all = read(&framed(&format!("{mark}40 100 340 258 re S\n")));
+    assert_eq!(all.numbered.len(), 1);
+    assert!(!all.numbered[0].outside);
+}
+
+/// A letter in a circle, such as M, changes what a size means: only the sizes beside such a sign are in doubt.
+#[test]
+fn a_size_with_an_unread_sign_beside_it_is_in_doubt() {
+    let signs = signed("3", AT_40) + &upright(&signed("4", AT_30)) + &signed("2", AT_20);
+    let all = read(&(plate() + &signs));
+    for size in &all.sizes {
+        let is_beside = ["40", "30", "20"].iter().any(|t| size.text.contains(t));
+        let is_marked = size.doubts.contains(&Doubt::UnreadSign);
+        assert_eq!(is_marked, is_beside, "{size:#?}");
+    }
+    // A number that was read is no such sign.
+    let all = read(&(plate() + &mark("7", AT_40[0], AT_40[1])));
+    assert_eq!(all.numbered.len(), 1);
+    assert!(
+        all.sizes
+            .iter()
+            .all(|s| !s.doubts.contains(&Doubt::UnreadSign))
+    );
 }

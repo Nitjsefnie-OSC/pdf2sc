@@ -159,7 +159,7 @@ pub use facts::{
 pub use frames::InFrame;
 pub use general::{General, Open, Question};
 pub use hole_table::{Holes, Off};
-pub use inspected::{LeaveOut, Numbered};
+pub use inspected::Numbered;
 pub use kinds::{Kinds, Other, Proof, SheetKind, Witness};
 pub use main_unit::Sign as MainSign;
 pub use meaning::{Meaning, meaning};

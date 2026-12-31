@@ -1,7 +1,9 @@
 //! What becomes of the numbers in circles that inspection.rs found (#366): each keeps the size beside it, the person reads how many
-//! there are, and their circles are no lines of a view. A circle that an outline can be around can be a hole: `outside` says so.
+//! there are, and their circles are no lines of a view. A circle that an outline can be around can be a hole: `outside` says so. A sign
+//! that nobody has read is a doubt at each size beside it: a letter in a circle changes what a size means.
 //! Provenance: original code.
 
+use super::doubt::Doubt;
 use super::ground::{Ground, Shape};
 use super::inspection::{ALIKE, BESIDE, Ring, gap};
 use super::{Note, Size};
@@ -11,6 +13,9 @@ use std::collections::HashSet;
 
 /// Points: how far the sizes are from a line that is around them all, as the frame of the sheet.
 const APART: f64 = 3.0;
+/// By the page: so near to its edge the frame of the sheet is, and at least so long is one side of it.
+const FRAME: f64 = 0.1;
+const LONG: f64 = 0.3;
 
 /// A number in a circle, and the size that stands beside it.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,57 +26,57 @@ pub struct Numbered {
     pub radius: f64,
     /// The text of the size or the note that stands beside it.
     pub beside: Option<String>,
-    /// No outline of a view can be around it, so it is no hole. False: nobody knows by the lines alone.
+    /// Nothing between it and the edge of the page can be an outline, on one side at least. The reader does not know where the views
+    /// are, so this alone does not say that it is no hole: `plugin/src/sketches.rs` does.
     pub outside: bool,
 }
 
-/// Which circles are left out.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LeaveOut {
-    /// Those that can be no hole. The others stay, and whoever builds the part asks about them.
-    Outside,
-    /// All: who takes this says for each circle in a view that it is gone.
-    All,
-}
-
-/// Which size or note stands beside each of them: the nearest one.
-pub(super) fn pair(numbered: &mut [Numbered], sizes: &[Size], notes: &[Note]) {
-    let texts = sizes.iter().map(|s| (&s.text, &s.corners));
-    let texts: Vec<_> = texts
-        .chain(notes.iter().map(|n| (&n.text, &n.corners)))
-        .collect();
+/// Which size or note stands beside each of them: the nearest one. That one, and each that is as near as a sign of its own would be, is
+/// in doubt when nobody has read the sign.
+pub(super) fn pair(numbered: &mut [Numbered], sizes: &mut [Size], notes: &mut [Note]) {
+    let texts = sizes
+        .iter_mut()
+        .map(|s| (&s.text, &s.corners, &mut s.doubts));
+    let notes = notes
+        .iter_mut()
+        .map(|n| (&n.text, &n.corners, &mut n.doubts));
+    let mut texts: Vec<_> = texts.chain(notes).collect();
     for n in numbered {
         let ring = Ring {
             centre: n.centre,
             radius: n.radius,
             own: HashSet::new(),
         };
-        let all = texts.iter().map(|(text, c)| (gap(&ring, c), text));
-        let nearest = all.min_by(|a, b| a.0.total_cmp(&b.0));
-        n.beside = nearest
-            .filter(|(gap, _)| *gap < 2.0 * BESIDE * n.radius)
-            .map(|(_, text)| (*text).clone());
+        let gaps: Vec<f64> = texts.iter().map(|t| gap(&ring, t.1)).collect();
+        let nearest = (0..gaps.len()).min_by(|a, b| gaps[*a].total_cmp(&gaps[*b]));
+        let nearest = nearest.filter(|i| gaps[*i] < 2.0 * BESIDE * n.radius);
+        n.beside = nearest.map(|i| texts[i].0.clone());
+        if !n.number.is_empty() {
+            continue;
+        }
+        for (i, (_, _, doubts)) in texts.iter_mut().enumerate() {
+            let is_beside = nearest == Some(i) || gaps[i] < BESIDE * n.radius;
+            if is_beside && !doubts.contains(&Doubt::UnreadSign) {
+                doubts.push(Doubt::UnreadSign);
+            }
+        }
     }
 }
 
-/// Are all these places on the side of the line where `c` is, and none near it? The outline of a view has a size at each of its ends,
-/// or a view in line with it has: an edge that no size reaches makes no part without a question. So this is the frame of the sheet, a
-/// rule of its title block or the like.
-fn is_around_all([a, b]: [Point; 2], c: Point, spots: &[Point]) -> bool {
+/// Is this line the frame of the sheet: long and near the edge of the page on this side, with all these places on the side of the line where `c`
+/// is, and none near it? The places alone do not say it: a view from above can have its depth at the view from the side only.
+fn is_frame([a, b]: [Point; 2], c: Point, spots: &[Point], is_at_edge: bool) -> bool {
     let long = distance(a, b);
     let off = |p: Point| ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / long;
     let side = off(c).signum();
-    spots.iter().all(|p| off(*p) * side > APART)
+    is_at_edge && spots.iter().all(|p| off(*p) * side > APART)
 }
 
 /// Can one go from here to the edge of the page, straight along `axis`, and meet no line that can be an outline?
 fn is_open(n: &Numbered, axis: usize, way: f64, spots: &[Point], ground: &Ground) -> bool {
     let (c, across) = (n.centre, 1 - axis);
-    let end = if way < 0.0 {
-        0.0
-    } else {
-        [ground.width, ground.height][axis]
-    };
+    let page = [ground.width, ground.height][axis];
+    let end = if way < 0.0 { 0.0 } else { page };
     let mut strip = [c[0] - 0.5, c[1] - 0.5, c[0] + 0.5, c[1] + 0.5];
     strip[axis] = c[axis].min(end);
     strip[axis + 2] = c[axis].max(end);
@@ -89,7 +94,9 @@ fn is_open(n: &Numbered, axis: usize, way: f64, spots: &[Point], ground: &Ground
             } else {
                 way * (a[axis] + part * (b[axis] - a[axis]))
             };
-            at < way * c[axis] || is_around_all([a, b], c, spots)
+            let is_at_edge = [a, b].iter().all(|p| (p[axis] - end).abs() < FRAME * page)
+                && high - low > LONG * [ground.width, ground.height][across];
+            at < way * c[axis] || is_frame([a, b], c, spots, is_at_edge)
         }
         Shape::Arc(i) => {
             let a = &ground.arcs[i];
@@ -155,11 +162,10 @@ pub(super) fn told(plan: Option<usize>, numbered: &[Numbered]) -> Option<[String
 }
 
 impl Page {
-    /// Leaves out the circles with the numbers of an inspection: they are no edge, no hole and no line of a view. This is the one place
-    /// that takes them out, for the importer and for the lines that the web page hands out.
-    pub fn without_numbers(&mut self, sizes: &super::Sizes, which: LeaveOut) {
-        let out = |n: &&Numbered| which == LeaveOut::All || n.outside;
-        let gone: Vec<&Numbered> = sizes.numbered.iter().filter(out).collect();
+    /// Leaves out these circles with the numbers of an inspection: they are no edge, no hole and no line of a view. This is the one place
+    /// that takes them out, for the importer and for the lines that the web page hands out. Who takes one out that can be a hole says so.
+    pub fn without_numbers<'a>(&mut self, gone: impl IntoIterator<Item = &'a Numbered>) {
+        let gone: Vec<&Numbered> = gone.into_iter().collect();
         let in_one = |points: &[Point]| {
             let holds = |n: &&Numbered| {
                 let on = |p: &Point| distance(*p, n.centre) < n.radius * (1.0 + ALIKE);

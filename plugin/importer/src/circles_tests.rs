@@ -14,13 +14,13 @@ use serde_json::Value;
 const BLACK: &str = "0 0 0 RG 0 0 0 rg ";
 
 /// `more` is drawn in black, as the edges are.
-fn sheet(more: &str) -> Vec<u8> {
+pub fn plate_sheet(more: &str) -> Vec<u8> {
     alone_with("0.6 0 0", 270.0, &format!("{BLACK}{more}"))
 }
 
 /// The design and the report, with SolidCraft making the plate with its one hole of 20.
 fn opened(more: &str, doubt: Doubt) -> (Value, Value) {
-    let plain = built(sheet("")).expect("a part");
+    let plain = built(plate_sheet("")).expect("a part");
     let volume = plain.solid.volume();
     assert!((volume / VOLUME - 1.0).abs() < 1e-3, "{volume}");
     let mut host = StandIn::new(&plain.solid);
@@ -29,7 +29,8 @@ fn opened(more: &str, doubt: Doubt) -> (Value, Value) {
         ..MODEL.answers
     };
     let want = Want { answers, ..MODEL };
-    let Opened { design, report } = open(sheet(more), "x.pdf", want, &mut host).expect("opened");
+    let Opened { design, report } =
+        open(plate_sheet(more), "x.pdf", want, &mut host).expect("opened");
     (serde_json::from_str(&design).expect("a design"), report)
 }
 
@@ -143,6 +144,37 @@ fn a_circle_in_an_outline_that_does_not_close_is_named() {
     }
 }
 
+/// A part of a view, with its lower left corner here: two edges, and a thin break line at each end. The circle with 7 is in its middle,
+/// and circles with 8 and 9 are beside the 100 and the upper 50 of the plate.
+pub fn broken_off(x: f64, y: f64) -> String {
+    let edges = [y, y + 40.0].map(|y| format!("{x} {y} m {} {y} l S\n", x + 110.0));
+    let ends = [x, x + 110.0].map(|x| {
+        let [a, b, c, d] = [0.0, 16.0, 24.0, 40.0].map(|n| y + n);
+        let (right, left) = (x + 4.0, x - 4.0);
+        format!("{x} {a} m {x} {b} l {right} {b} l {left} {c} l {x} {c} l {x} {d} l S\n")
+    });
+    let circle = numbered("7", x + 55.0, y + 20.0, 5.8)
+        + &numbered("8", 200.0, 104.0, 5.8)
+        + &numbered("9", 150.0, 305.0, 5.8);
+    format!("{}0.1 w {}0.36 w {circle}", edges.concat(), ends.concat())
+}
+
+/// Its edges go one way only, so they enclose nothing and are no shape. All sizes are on one side of its upper edge, as of a frame.
+#[test]
+fn a_circle_in_a_view_that_is_broken_off_is_named() {
+    for (x, y) in [(443.0, 300.0), (150.0, 325.0)] {
+        let (design, report) = opened(&broken_off(x, y), Doubt::Build);
+        assert!(is_part(&report), "{x} {y}: {report:#}");
+        assert_eq!(design["name"], "CHECK: x", "{x} {y}: {report:#}");
+        let row = "The circle with 7 in no known view: is it a hole?";
+        assert!(rows(&report).contains(&row), "{x} {y}: {report:#}");
+        // Where it is on the sheet of 600 by 400.
+        let [left, below] = [(x + 55.0) / 6.0, (y + 20.0) / 4.0].map(f64::round);
+        let place = format!("from the left and from below: 7 at {left} % and {below} %.");
+        assert!(report.to_string().contains(&place), "{place}: {report:#}");
+    }
+}
+
 /// Beside the sizes around the view nothing can be a hole: the part is as sure as without them.
 #[test]
 fn a_circle_outside_of_the_views_is_no_question() {
@@ -162,6 +194,10 @@ fn signs_that_nobody_has_read_are_named() {
     let (design, report) = opened(&at.map(one).concat(), Doubt::Build);
     assert!(is_part(&report), "{report:#}");
     assert_eq!(design["name"], "CHECK: x", "{report:#}");
-    let row = "Assumed: 3 unread signs in circles are inspection numbers";
+    let row = "Unread signs at 50, 25, 100: inspection numbers?";
     assert!(rows(&report).contains(&row), "{report:#}");
+    // Each of these sizes says so itself, and the 10, which has no sign, does not.
+    let params = design["params"].as_array().expect("parameters").iter();
+    let asks = params.filter(|p| p["comment"].to_string().contains("A sign in a circle"));
+    assert_eq!(asks.count(), 3, "{design:#}");
 }

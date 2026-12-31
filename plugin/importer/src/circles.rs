@@ -1,25 +1,29 @@
-//! A circle with a number or a sign in it was taken as one of an inspection and left out (#366). When it stands inside of a view it can be
-//! a hole of the part: then the name says "CHECK: ", and a row says which circle it was and where. With "Stop and tell me" it is a
-//! question. Signs that are drawn as lines have a row too, because nobody has read them.
+//! A circle with a number or a sign in it was taken as one of an inspection and left out (#366). When it stands inside of a view, or when
+//! nobody knows that it does not, it can be a hole of the part: then the name says "CHECK: ", and a row says which circle it was and
+//! where. With "Stop and tell me" it is a question. Signs that are drawn as lines have a row too, because nobody has read them.
 //! Provenance: original code; where the views are, `plugin/src/sketches.rs` says.
 
 use crate::part::Why;
 use pdf2sc_plugin::file::File;
-use pdf2sc_plugin::sketches::Sketches;
-use pdf2sc_reader::sizes::Numbered;
+use pdf2sc_plugin::short;
+use pdf2sc_plugin::sketches::{Hole, Sketches, can_be_hole};
+use pdf2sc_reader::sizes::{Doubt, Numbered, Sizes};
 use std::collections::BTreeSet;
 
 /// The reason of the importer itself (reasons.txt).
 pub const CAN_BE_A_HOLE: &str = "a circle with a number in it that can be a hole";
 /// So many are told one by one behind the row.
 const MOST: usize = 12;
+/// Letters: so long are the names of the sizes in the row about the signs. The row is cut off after 68 (points.rs).
+const NAMED: usize = 18;
 
-/// One of them. The view is not known when none was found on the sheet.
+/// One of them.
 struct InView<'a> {
     number: &'a str,
+    /// None: it is in no view that was found.
     view: Option<usize>,
-    /// From the left side of its view to the right one and from the lower one to the upper one, as shares.
-    at: Option<[f64; 2]>,
+    /// From the left side of its view, or of the sheet, to the right one and from the lower one to the upper one, as shares.
+    at: [f64; 2],
 }
 
 impl InView<'_> {
@@ -31,21 +35,43 @@ impl InView<'_> {
         }
     }
 
-    fn told(&self) -> String {
-        let view = self.view.map_or("a view".into(), |n| format!("view {n}"));
-        let place = self.at.map_or(String::new(), |[x, y]| {
-            let [x, y] = [x, y].map(|n| (100.0 * n).round());
-            format!(", {x} % of its width from the left and {y} % of its height from below")
-        });
-        format!("The circle with {} is in {view}{place}.", self.what())
+    fn shares(&self) -> String {
+        let [x, y] = self.at.map(|n| (100.0 * n).round());
+        format!("{x} % of its width from the left and {y} % of its height from below")
     }
+}
+
+/// Where each of them is: those in a view one by one, and the others in one sentence.
+fn told(all: &[InView]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut others = Vec::new();
+    for c in all {
+        if let Some(n) = c.view {
+            out.push(format!(
+                "The circle with {} is in view {n}, {}.",
+                c.what(),
+                c.shares()
+            ));
+        } else {
+            let [x, y] = c.at.map(|n| (100.0 * n).round());
+            others.push(format!("{} at {x} % and {y} %", c.what()));
+        }
+    }
+    if !others.is_empty() {
+        out.push(format!(
+            "In no view that was found, but between other lines, on the sheet from the left and from below: {}.",
+            others.join(", ")
+        ));
+    }
+    out
 }
 
 fn where_all(all: &[InView]) -> String {
     let views: BTreeSet<Option<usize>> = all.iter().map(|c| c.view).collect();
     match views.iter().copied().collect::<Vec<_>>()[..] {
         [Some(view)] => format!("view {view}"),
-        [None] => "a view".into(),
+        [None] => "no known view".into(),
+        _ if views.contains(&None) => "several places".into(),
         _ => format!("{} views", views.len()),
     }
 }
@@ -57,13 +83,13 @@ pub fn in_views(file: &File, numbered: &[Numbered]) -> Option<[String; 2]> {
         return None;
     }
     let views = Sketches::new(file, false);
-    let one = |n: &'_ Numbered| match &views {
-        Some(views) => views.place_of(n.centre).map(|(v, at)| (Some(v), Some(at))),
-        // Another look at the sheet can still find some.
-        None => (!n.outside).then_some((None, None)),
-    };
+    let page = &file.drawing.page;
     let all = numbered.iter().filter_map(|n| {
-        let (view, at) = one(n)?;
+        let [x, y] = n.centre;
+        let (view, at) = match can_be_hole(views.as_ref(), n.centre, n.outside)? {
+            Hole::In(view, at) => (Some(view), at),
+            Hole::Unknown => (None, [x / page.width, 1.0 - y / page.height]),
+        };
         let number = n.number.as_str();
         Some(InView { number, view, at })
     });
@@ -85,7 +111,7 @@ pub fn in_views(file: &File, numbered: &[Numbered]) -> Option<[String; 2]> {
             )
         }
     };
-    let mut more: Vec<String> = all.iter().take(MOST).map(InView::told).collect();
+    let mut more = told(&all[..all.len().min(MOST)]);
     if all.len() > MOST {
         more.push(format!("There are {} more.", all.len() - MOST));
     }
@@ -105,10 +131,52 @@ pub fn asked([row, more]: &[String; 2]) -> Why {
     }
 }
 
-/// The row about signs in circles whose digits are drawn as lines.
-pub fn unread(numbered: &[Numbered]) -> Option<[String; 2]> {
-    let n = numbered.iter().filter(|n| n.number.is_empty()).count();
-    let row = format!("Assumed: {n} unread signs in circles are inspection numbers");
-    let more = "They are drawn as lines, and nobody has read them. A letter in a circle, such as M or L, changes what the size beside it means. Compare these sizes with the drawing.";
-    (n > 0).then(|| [row, more.into()])
+/// The row about signs in circles whose digits are drawn as lines, with the sizes that they stand beside. Each of these sizes has a doubt of
+/// its own.
+pub fn unread(sizes: &Sizes) -> Option<[String; 2]> {
+    let n = sizes
+        .numbered
+        .iter()
+        .filter(|n| n.number.is_empty())
+        .count();
+    if n == 0 {
+        return None;
+    }
+    let of_sizes = sizes.sizes.iter().map(|s| (&s.text, &s.doubts));
+    let all = of_sizes.chain(sizes.notes.iter().map(|n| (&n.text, &n.doubts)));
+    let beside = all.filter(|(_, doubts)| doubts.contains(&Doubt::UnreadSign));
+    let beside: Vec<String> = beside.map(|(text, _)| short(text, 24)).collect();
+    // As many as the row has room for.
+    let mut named = String::new();
+    let mut left = beside.len();
+    for text in &beside {
+        let next = if named.is_empty() {
+            text.clone()
+        } else {
+            format!("{named}, {text}")
+        };
+        if next.chars().count() > NAMED {
+            break;
+        }
+        (named, left) = (next, left - 1);
+    }
+    let which = match (named.is_empty(), left) {
+        (true, 0) => " in circles".into(),
+        (true, n) => format!(" in circles at {n} sizes"),
+        (false, 0) => format!(" at {named}"),
+        (false, n) => format!(" at {named} and {n} more"),
+    };
+    let row = format!("Unread signs{which}: inspection numbers?");
+    let sizes = if beside.is_empty() {
+        "They stand beside no size that was read.".to_string()
+    } else {
+        format!(
+            "Compare these sizes with the drawing: {}.",
+            beside.join(", ")
+        )
+    };
+    let more = format!(
+        "{n} signs in circles are drawn as lines, and nobody has read them. They were taken as the numbers of an inspection. A letter in a circle, such as M or L, changes what the size beside it means. {sizes}"
+    );
+    Some([row, more])
 }

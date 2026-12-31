@@ -54,6 +54,25 @@ pub struct Sketches {
     page: [f64; 4],
 }
 
+/// Where a circle with a number in it stands that can be a hole.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hole {
+    /// In the view of this number, or in a shape that was taken for no view: from its left side to the right one and from the lower one
+    /// to the upper one, as shares.
+    In(usize, P),
+    /// In no view that was found, but something around it can be an outline.
+    Unknown,
+}
+
+/// Can a circle that was taken as a number of an inspection be a hole of the part (#366)? This is the one judgement about that, for the
+/// importer and for the lines that the web page saves. `views`: found without these circles. `outside`: the reader saw that nothing can
+/// be an outline around it. That counts only in no view, because the reader does not know the views.
+pub fn can_be_hole(views: Option<&Sketches>, circle: P, outside: bool) -> Option<Hole> {
+    let found = views.and_then(|v| v.place_of(circle));
+    let found = found.map(|(number, at)| Hole::In(number, at));
+    found.or_else(|| (!outside).then_some(Hole::Unknown))
+}
+
 /// The name of a design without a part. `name`: that of the drawing's file.
 pub fn title(name: Option<&str>) -> String {
     let what = format!("{NO_PART}, only sketches and sizes");
@@ -206,7 +225,7 @@ impl Sketches {
 
     /// The same, and where it is in that view: from its left side to the right one and from the lower one to the upper one, as shares.
     /// In no view, it is looked for in the shapes that were taken for none.
-    pub fn place_of(&self, p: P) -> Option<(usize, P)> {
+    fn place_of(&self, p: P) -> Option<(usize, P)> {
         let views = self.views.iter().map(|v| (v.number, v.shape.bounds));
         let (number, b) =
             smallest(views, p).or_else(|| smallest(self.shapes.iter().copied(), p))?;

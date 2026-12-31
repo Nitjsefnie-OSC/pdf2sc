@@ -5,6 +5,7 @@
 
 pub mod answer;
 mod assumed;
+mod circles;
 mod picture;
 mod sheet;
 mod size;

@@ -271,7 +271,7 @@ pub fn read_in(
     let mut about = holes::about(sizes)?;
     let scale = &sizes.scale;
     about.extend(assumed(page, sizes, choice));
-    about.extend(circles::unread(&sizes.numbered));
+    about.extend(circles::unread(sizes));
     let mut guesses = Guesses {
         // A picture of which pieces were left out can lack a size, whatever its sizes say.
         of_the_sheet: !about.is_empty()

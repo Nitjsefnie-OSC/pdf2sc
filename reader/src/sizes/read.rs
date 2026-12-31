@@ -260,7 +260,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     from_picture(&mut sizes, &mut notes, page, lines.as_ref());
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
-    inspected::pair(&mut numbered, &sizes, &notes);
+    inspected::pair(&mut numbered, &mut sizes, &mut notes);
     inspected::set_outside(&mut numbered, &sizes, &ground);
     let general = general_of(&runs, &ground, &sheet.others, &units, &sizes, &notes);
     let title = title_of(&runs, &sheet, &ground);

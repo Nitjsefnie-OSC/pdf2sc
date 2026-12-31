@@ -1,8 +1,8 @@
 //! The answer about one page of a PDF, as the page takes it.
 //! Provenance: the form is that of `readPage` in `web/page/read.js`, of this repository.
 
-use crate::{assumed, picture, sheet, size};
-use pdf2sc_reader::sizes::{Both, By, LeaveOut, Sizes};
+use crate::{assumed, circles, picture, sheet, size};
+use pdf2sc_reader::sizes::{Both, By, Sizes};
 use pdf2sc_reader::{Drawing, Page, Refusal};
 use serde_json::{Value, json};
 
@@ -64,7 +64,7 @@ fn read(page: &Page, sizes: &Sizes) -> Value {
 /// The lines that the page saves for the builder: without the circles of an inspection that can be no hole. One that can be a hole stays,
 /// and the builder asks for its size.
 fn lines(page: &mut Page, sizes: &Sizes) -> Value {
-    page.without_numbers(sizes, LeaveOut::Outside);
+    circles::leave_out(page, sizes);
     let all = page.linework(sizes.holes.as_ref());
     json!(all.filter(|l| !l.is_empty()).map(|l| sheet::lines(&l)))
 }

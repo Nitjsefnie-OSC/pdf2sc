@@ -114,6 +114,8 @@ mod same_part_tests;
 mod sane;
 pub mod saved;
 #[cfg(test)]
+mod saved_circles_tests;
+#[cfg(test)]
 mod saved_tests;
 mod several;
 #[cfg(test)]
@@ -166,7 +168,6 @@ use opened::{Seen, by_one_pen, seen};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::Refusal;
-use pdf2sc_reader::sizes::LeaveOut;
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
@@ -259,7 +260,7 @@ fn one_way(
         .sizes_in(want.unit)
         .map_err(|why| Why::new(why.to_string()));
     if let Ok(sizes) = &sizes {
-        page.without_numbers(sizes, LeaveOut::All);
+        page.without_numbers(&sizes.numbered);
         page.thin_by_color(sizes);
         page.without_pictures(sizes);
     }

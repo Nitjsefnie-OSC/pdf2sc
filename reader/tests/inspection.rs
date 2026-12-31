@@ -5,7 +5,7 @@ mod common;
 
 use common::drawn::{leader, length, round, sizes_of, strokes, two};
 use common::{text, with};
-use pdf2sc_reader::sizes::{Kind, LeaveOut, Sizes, Why};
+use pdf2sc_reader::sizes::{Doubt, Kind, Sizes, Why};
 use std::f64::consts::TAU;
 
 /// How the circle is drawn.
@@ -284,7 +284,12 @@ fn circles_with_drawn_digits_change_no_size() {
         plate() + color + &places.map(one).concat()
     };
     for color in [BLACK, RED] {
-        let all = read(&three(color));
+        let mut all = read(&three(color));
+        // Nobody has read them, so each size beside one says that, and nothing else changes.
+        let asks: Vec<usize> = (all.sizes.iter_mut().map(|s| &mut s.doubts))
+            .map(|d| d.extract_if(.., |d| *d == Doubt::UnreadSign).count())
+            .collect();
+        assert_eq!(asks.iter().sum::<usize>(), 3, "{color}: {asks:?}");
         assert_eq!(said(&all), said(&plain), "{color}");
         assert_eq!(all.numbered.len(), 3, "{color}");
     }
@@ -383,7 +388,7 @@ fn the_circles_are_no_lines_of_a_view() {
         let count = |content: &str| {
             let mut page = with(content).read().unwrap();
             let sizes = page.sizes().unwrap();
-            page.without_numbers(&sizes, LeaveOut::Outside);
+            page.without_numbers(&sizes.numbered);
             (page.lines.len(), page.arcs.len())
         };
         let marks = mark("7", 113.0, 226.5, how) + &mark("8", 380.0, 212.0, how);

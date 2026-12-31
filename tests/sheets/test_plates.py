@@ -38,6 +38,8 @@ class Plates(unittest.TestCase):
         for form, seed, s, truth in self.each():
             b = Block("inch" if seed % 2 else "mm", self.luck(form, seed))
             shape = next(n for n in (form, form.removesuffix(UNSAID).removesuffix(ODD).removesuffix(LETTER)) if n in SHAPES)
+            if shape.endswith("-tall"):
+                shape, b.high = shape.removesuffix("-tall"), b.deep
             mm = 25.4 if seed % 2 else 1.0
             hole = 0 if shape in ("slope", "side-slope") else math.pi / 4 * b.d**2 * b.high
             flat = b.long * b.deep * b.high - hole

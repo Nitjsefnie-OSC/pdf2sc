@@ -24,7 +24,7 @@ from test_styles import WORKERS, one, ready  # noqa: E402
 
 NAMED = "It is no flat plate: view "
 # A line of such a slope stands in no view from above, so nothing but the view from its side says that it is there.
-CLEAN = "slope", "side-slope"
+CLEAN = "slope", "side-slope", "slope-tall", "side-slope-tall"
 
 
 def opened(host, path, **options):

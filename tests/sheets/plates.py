@@ -183,6 +183,15 @@ def below(form):
     return turned_over
 
 
+def tall(form):
+    """The same block as high as it is deep: its view from the front is as large as the one from above, and is not its other face."""
+    def as_high(b):
+        b.high = b.deep
+        b.hole = Rod(2, b.hole.at, b.d, 0, b.high)
+        return form(b)
+    return as_high
+
+
 def plain(b):
     return b.part("PLATE", b.box(), ())
 
@@ -217,6 +226,9 @@ SHAPES = {
     "side-short-slope-below": ("a short slope along the bottom", below(side_short_slope), False),
     "side-channel-below": ("a channel along the bottom", below(side_channel), False),
     "side-step-below": ("the back is cut from below", below(side_step), False),
+    "slope-tall": ("as high as deep, and the top falls from end to end", tall(slope), False),
+    "side-slope-tall": ("as high as deep, and the top falls to the back", tall(side_slope), False),
+    "side-step-below-tall": ("as high as deep, and the back is cut from below", tall(below(side_step)), False),
     "plain": ("a plate with a hole", plain, True),
     "counterbore": ("a plate with a counterbored hole", counterbored, True),
     "chamfer": ("a plate with two chamfers", chamfered, True),

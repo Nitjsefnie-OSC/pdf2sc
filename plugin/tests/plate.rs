@@ -120,9 +120,10 @@ fn beside_a_slot_or_a_hole_from_the_side_nothing_is_asked() {
         [452.0, Y + 45.0, 470.0, Y + 45.0],
     ]);
     assert!(asked(&pieces).1.is_some());
-    // The other face of the same plate shows its holes too.
+    // The other face of the same plate shows its hole and its window too, mirrored.
     let mut back = front();
     back.solid.extend(box_of(440.0, Y, 680.0, Y + 120.0));
+    back.solid.extend(box_of(500.0, Y + 45.0, 560.0, Y + 75.0));
     back.arcs.push([620.0, Y + 60.0, 9.0, 0.0, WHOLE]);
     assert!(asked(&back).1.is_some());
 }

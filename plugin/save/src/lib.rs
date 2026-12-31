@@ -7,6 +7,9 @@ mod png;
 mod zip;
 
 // The importer's own modules, unchanged. They stand in its folder until both share a crate (docs/decisions/189-page-saves-sc.md).
+#[allow(dead_code)] // `middle` is for two ways through a drawing, which only the importer has
+#[path = "../../importer/src/curves.rs"]
+mod curves;
 #[path = "../../importer/src/cutters.rs"]
 mod cutters;
 #[path = "../../importer/src/edges.rs"]
@@ -72,7 +75,7 @@ mod ask {
 mod again {
     use crate::model::Feature;
     use crate::solid::Solid;
-    use pdf2sc_plugin::build::look::Looked;
+    use pdf2sc_plugin::build::looked::Looked;
     use pdf2sc_plugin::build::plan::Plan;
     use pdf2sc_plugin::file::File;
     use pdf2sc_plugin::row::Row;

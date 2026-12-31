@@ -13,7 +13,7 @@ use pdf2sc_check::check::check;
 use pdf2sc_check::compare::Fine;
 use pdf2sc_check::given::{Given, Kind, Place, Size};
 use pdf2sc_check::verdict::Verdict;
-use pdf2sc_plugin::build::look::Looked;
+use pdf2sc_plugin::build::looked::Looked;
 use pdf2sc_plugin::build::plan::Plan;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::row::Row;
@@ -115,9 +115,11 @@ pub fn again(
         views,
         strokes,
     };
+    let last = |s: &Size| given.views.get(s.view).map(|v| s.step * v.scale);
+    let rounded = given.sizes.iter().filter_map(last).fold(0.0, f64::max);
     let fine = Fine {
         round: BULGE,
-        ..Fine::default()
+        near: slip(file.drawing.larger, rounded),
     };
     let mut given = given;
     for (size, i) in given.sizes.iter_mut().zip(&taken) {
@@ -134,6 +136,13 @@ pub fn again(
     })
 }
 
+/// How far a line may lie from its place. On a sheet that is looked at larger (small_sides.rs) a size that is rounded is off by more
+/// than on its own page: one of its last digit, `rounded` on that sheet, is let through there, and never more than the slip of the page.
+fn slip(larger: Option<f64>, rounded: f64) -> f64 {
+    let near = Fine::default().near;
+    rounded.max(near).min(near * larger.unwrap_or(1.0))
+}
+
 /// A size that stands in no view.
 fn nowhere(value: f64) -> Size {
     Size {
@@ -145,5 +154,19 @@ fn nowhere(value: f64) -> Size {
         place: Place::NoWord,
         not_to_scale: false,
         words: String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::slip;
+
+    #[test]
+    fn only_a_sheet_that_is_looked_at_larger_has_more_slip() {
+        assert_eq!(slip(None, 8.0), 0.7);
+        // One of the last digit, but no more than 0.7 of the page as it came, and no less than on any sheet.
+        assert_eq!(slip(Some(20.0), 8.0), 8.0);
+        assert_eq!(slip(Some(20.0), 80.0), 14.0);
+        assert_eq!(slip(Some(20.0), 0.1), 0.7);
     }
 }

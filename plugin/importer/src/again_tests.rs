@@ -179,7 +179,7 @@ fn a_right_sheet_gets_no_mark_and_no_question() {
 /// thread M3 can be, it stays one.
 #[test]
 fn a_thread_drawn_at_its_outside_is_no_difference() {
-    let drawn = |radius: f64| {
+    let drawn = |radius: f64, dashed: bool| {
         let mut d = tapped_plate(10.0, "M3 THRU");
         let wall = |x: &mut f64, middle: f64| {
             if ((*x - middle).abs() - 3.75).abs() < 1e-9 {
@@ -187,6 +187,11 @@ fn a_thread_drawn_at_its_outside_is_no_difference() {
             }
         };
         d.arcs[0][2] = radius;
+        if dashed {
+            // The outside of the thread, dashed around the hole that is seen.
+            d.dashed_arcs
+                .push([190.0, 210.0, 4.5, 0.0, std::f64::consts::TAU]);
+        }
         for [x, y, u, v] in &mut d.dashed {
             wall(x, 190.0);
             wall(u, 190.0);
@@ -195,13 +200,13 @@ fn a_thread_drawn_at_its_outside_is_no_difference() {
         }
         tried_from(d.file(), None, Doubt::Build)
     };
-    for radius in [3.75, 4.5] {
-        let made = drawn(radius).expect("a part");
+    for (radius, dashed) in [(3.75, false), (3.75, true), (4.5, false)] {
+        let made = drawn(radius, dashed).expect("a part");
         let again = made.built.again.as_ref().expect("the check takes it");
         let found = &again.verdict.findings;
         assert!(made.guesses.differs.is_empty(), "{radius}: {found:?}");
     }
-    let wide = drawn(9.0);
+    let wide = drawn(9.0, false);
     assert!(wide.is_err() || wide.is_ok_and(|made| !made.guesses.differs.is_empty()));
 }
 

@@ -1,7 +1,8 @@
 //! The one line of a view that no other line supports (#201): which one it is, and which sizes lead there. With a clear yes of the person the part is built all the same, and these sizes say "?? check this:".
 //! Decision: docs/decisions/201-asked.md. Provenance: original code; plane geometry.
 
-use super::look::{Looked, built, looked};
+use super::look::{built, looked};
+use super::looked::Looked;
 use super::page::{Line, dist, near};
 use super::sheet::{Marked, Sheet};
 use crate::measure::tidy;

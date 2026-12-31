@@ -8,6 +8,7 @@ use crate::again_marks::{differs, unproved};
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
 use crate::circles::asked;
 use crate::compare::are_alike;
+use crate::either_way::either_way;
 use crate::guesses::{Guesses, misfit};
 use crate::hollow::lacks_its_bore;
 use crate::levels::levels;
@@ -189,12 +190,7 @@ pub fn tried(read: Read, typed: Answers, asides: &[Aside]) -> Went {
 /// By all shapes of the sheet, by places of different height, by some of the shapes.
 fn by_each_way(read: Read, typed: Answers, asides: &[Aside]) -> Went {
     let (rows, first, views) = by_all_shapes(read.clone(), typed, asides);
-    let some = || {
-        some_views(&read, &|read| {
-            let (rows, read) = answered(read, typed.thickness, Way::Views, asides);
-            (rows, read.and_then(|read| made(read, asides)))
-        })
-    };
+    let some = || some_views(&read, &|read| by_one_way(read, typed, Way::Views, asides));
     let heights = |why: &Why| {
         let way = match typed.doubt {
             Doubt::Build => Way::Views,
@@ -205,7 +201,8 @@ fn by_each_way(read: Read, typed: Answers, asides: &[Aside]) -> Went {
             (rows, read.and_then(|read| made(read, asides)))
         })
     };
-    // Places of different height, when nothing else explains the lines of all views.
+    // Places of different height, when nothing else explains the lines of all views. They are not made in both projections: more than
+    // one part is tried, so that one of them fits in one projection says nothing against the other.
     let found = first.as_ref().err();
     let found = found.and_then(|why| heights(views.as_ref().unwrap_or(why)));
     let first = match found {
@@ -301,16 +298,21 @@ fn has_all_circles(made: Tried) -> Result<Tried, Why> {
     }
 }
 
+/// From the sizes to a part, in the projection of the sheet or in the one that fits.
+fn by_one_way(read: Read, typed: Answers, way: Way, asides: &[Aside]) -> Went {
+    either_way(read, way, &|read| {
+        let (rows, read) = answered(read, typed.thickness, way, asides);
+        (rows, read.and_then(|read| made(read, asides)))
+    })
+}
+
 /// The same from all shapes on the sheet. Last: why the views alone make no part, when it is a plate all the same.
 fn by_all_shapes(
     read: Read,
     typed: Answers,
     asides: &[Aside],
 ) -> (Vec<[String; 2]>, Result<Tried, Why>, Option<Why>) {
-    let go = |read: Read, way: Way| {
-        let (rows, read) = answered(read, typed.thickness, way, asides);
-        (rows, read.and_then(|read| made(read, asides)))
-    };
+    let go = |read: Read, way: Way| by_one_way(read, typed, way, asides);
     if typed.doubt == Doubt::Stop {
         // A side that would be lost is a question here, and no guess.
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));

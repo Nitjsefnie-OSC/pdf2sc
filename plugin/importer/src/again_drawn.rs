@@ -1,15 +1,17 @@
-//! Two ways to draw a hole that the check of slice 11 has no word for, taken as the look of the builder takes them. A sheet draws a
+//! Ways to draw a hole that the check of slice 11 has no word for, taken as the look of the builder takes them. A sheet draws a
 //! thread at its core, its drill or its outside, and the part has the drilled hole: the lines of a thread are put to where that hole
 //! is, and only those. And a drill may be drawn on through its wider mouth, where the part has nothing: that piece of a dashed line is
-//! left out. A round of another size than the thread can have stays, and so does each line that the part has where it is drawn.
-//! Provenance: original code; plane geometry. What belongs to a thread or a mouth is said by `look_thread.rs` and `look_mouth.rs` in
+//! left out. So is the outside of a thread that is dashed around its hole, and a curve at which a hole ends in a slanted face, a
+//! groove or another hole. A round of another size than the thread can have stays, and so does each line that the part has where it is drawn.
+//! Provenance: original code; plane geometry. What belongs to a thread or a mouth is said by `look_thread.rs`, `look_mouth.rs` and `look_curve.rs` in
 //! `plugin/src/build` of this repository.
 
 use pdf2sc_check::flat::Path;
 use pdf2sc_check::given::{Look, Stroke};
-use pdf2sc_plugin::build::look::{Built, Looked, NEAR};
+use pdf2sc_plugin::build::look::{Built, NEAR};
 use pdf2sc_plugin::build::look_thread::as_built;
-use pdf2sc_plugin::build::page::{Arc, Line, P};
+use pdf2sc_plugin::build::looked::Looked;
+use pdf2sc_plugin::build::page::{Arc, Line, P, dist};
 use pdf2sc_plugin::build::sheet::{Lines, Sheet};
 
 /// Places along a line at which it is asked whether the part has it.
@@ -41,6 +43,12 @@ fn lines(stroke: &Stroke) -> Lines {
     on
 }
 
+fn long(lines: &Lines) -> f64 {
+    let straight = lines.lines.iter().map(|l| dist(l.0, l.1));
+    let round = lines.arcs.iter().map(|c| c.radius * c.sweep.abs());
+    straight.chain(round).sum()
+}
+
 /// What is left of a line without its pieces that lie on one of the others.
 fn without(line: Line, others: &[Line]) -> Vec<Line> {
     let mut left = vec![line];
@@ -65,6 +73,15 @@ fn without(line: Line, others: &[Line]) -> Vec<Line> {
     left
 }
 
+/// Whether a line lies on what a sheet may have beside the part (looked.rs) and is none of the part's own. A piece of such a curve can
+/// lie on a line of the part: that line has a longer stroke of its own then. `here`: the strokes of the view, and which are full lines.
+fn only_beside(on: &Lines, full: bool, [own, more]: [&Lines; 2], here: &[(bool, Lines)]) -> bool {
+    let longer = |(its, other): &(bool, Lines)| {
+        *its == full && long(other) > long(on) + NEAR && on.all_on(&[other])
+    };
+    on.all_on(&[more]) && (!on.all_on(&[own]) || here.iter().any(longer))
+}
+
 /// The strokes, those of a hole as the part has it. `looked`: what the look of the builder has worked out, which is not done again
 /// here. `unit`: mm of one unit of the sheet.
 pub fn as_the_part(
@@ -74,9 +91,11 @@ pub fn as_the_part(
     unit: f64,
 ) -> Vec<Stroke> {
     let mut strokes = strokes;
-    let parts = looked.parts.iter().zip(&looked.mouths);
-    for (i, (look, (part, mouths))) in looks.iter().zip(parts).enumerate() {
-        let mouths = &mouths.lines;
+    let parts = looked.parts.iter().zip(&looked.beside);
+    for (i, (look, (part, beside))) in looks.iter().zip(parts).enumerate() {
+        let mouths = &beside.mouths.lines;
+        let here = strokes.iter().filter(|s| look_has(look, s));
+        let here: Vec<_> = here.map(|s| (s.dash.is_empty(), lines(s))).collect();
         let mut out = Vec::new();
         for mut stroke in strokes {
             if !look_has(look, &stroke) {
@@ -93,6 +112,14 @@ pub fn as_the_part(
                 if let (Path::Arc { r, .. }, Some(its)) = (&mut stroke.path, on.arcs.first()) {
                     *r = its.radius;
                 }
+            }
+            let (own, more) = match stroke.dash.is_empty() {
+                true => (&part.seen, &beside.seen),
+                false => (&part.hidden, &beside.hidden),
+            };
+            let on = lines(&stroke);
+            if only_beside(&on, stroke.dash.is_empty(), [own, more], &here) {
+                continue;
             }
             match stroke.path {
                 Path::Line { a, b } if !stroke.dash.is_empty() && !mouths.is_empty() => {
@@ -128,5 +155,22 @@ mod tests {
         let others = [([14.0, 0.0], [14.0, 12.0]), ([10.0, -9.0], [10.0, 0.0])];
         assert_eq!(without(wall, &others), [wall]);
         assert!(without(wall, &[([10.0, -1.0], [10.0, 31.0])]).is_empty());
+    }
+
+    #[test]
+    fn a_curve_beside_the_part_goes_and_a_line_of_the_part_stays() {
+        let line = |to: f64| Lines {
+            lines: vec![([0.0, 0.0], [to, 0.0])],
+            ..Lines::default()
+        };
+        let (none, short, whole) = (Lines::default(), line(20.0), line(60.0));
+        assert!(only_beside(&short, true, [&none, &short], &[]));
+        // On nothing that the look knows: it stays, and the check says what it is.
+        assert!(!only_beside(&short, true, [&none, &none], &[]));
+        // The part has it as well: it goes only where a longer line of the same kind is drawn there.
+        let drawn = |full: bool| [(full, whole.clone()), (true, short.clone())];
+        assert!(!only_beside(&short, true, [&whole, &short], &drawn(false)));
+        assert!(only_beside(&short, true, [&whole, &short], &drawn(true)));
+        assert!(!only_beside(&whole, true, [&whole, &short], &drawn(true)));
     }
 }

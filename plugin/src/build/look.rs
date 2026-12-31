@@ -5,10 +5,12 @@
 //! Provenance: original code; plane geometry. The rules of tools/roundtrip/looks.py, and more for a slight bend.
 
 use super::look_bend::slight;
-use super::look_hidden::{bare, none, shown_elsewhere};
+use super::look_curve::{Bend, curves};
+use super::look_hidden::{bare, has_hidden, shown_elsewhere};
 use super::look_middle::{on_middle, pitch, ring};
 use super::look_mouth::through_the_mouth;
 use super::look_thread::{as_built, in_place, reach, walls};
+use super::looked::{Beside, Looked};
 use super::page::{Arc, Line, P, View, dist, near};
 use super::places::AGREE;
 use super::rounded::nearest;
@@ -58,7 +60,7 @@ impl Lines {
     }
 
     /// Whether all places on these lines, but none near an end, are on one of the others.
-    pub(super) fn all_on(&self, others: &[&Lines]) -> bool {
+    pub fn all_on(&self, others: &[&Lines]) -> bool {
         let on = |p: P| others.iter().any(|o| o.has(p));
         let straight = |(a, b): &Line| {
             let at = |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -83,13 +85,15 @@ pub struct Built {
     /// Where a round runs into a side without a bend, or with a slight one (look_bend.rs). A sheet may leave such a line out.
     smooth: Lines,
     smooth_hidden: Lines,
+    /// Where a round ends in a slanted face or in another round (look_curve.rs).
+    pub bends: Vec<Bend>,
     /// mm along the paper's x and y: where a line ends, or a round has its middle or its side.
     pub(super) places: [Vec<f64>; 2],
     /// (middle in mm, radius in mm)
     pub rounds: Vec<(P, f64)>,
 }
 
-fn pair(v: &Value) -> Option<P> {
+pub(super) fn pair(v: &Value) -> Option<P> {
     Some([v.get(0)?.as_f64()?, v.get(1)?.as_f64()?])
 }
 
@@ -111,6 +115,7 @@ impl Built {
             hidden: Lines::default(),
             smooth: Lines::default(),
             smooth_hidden: Lines::default(),
+            bends: Vec::new(),
             places: Default::default(),
             rounds: Vec::new(),
         };
@@ -121,6 +126,11 @@ impl Built {
                 .and_then(Value::as_bool);
             for piece in line.get("pieces")?.as_array()? {
                 let seen = piece.get("visibility")?.as_str()? == "visible";
+                if source.is_some_and(|s| s.get("curve") == Some(&Value::Bool(true))) {
+                    let bend = Bend::new(seen, piece.get("path")?, |p| out.place(p))?;
+                    out.bends.push(bend);
+                    continue;
+                }
                 for step in piece.get("path")?.as_array()? {
                     out.add(step, seen, tangent == Some(true))?;
                 }
@@ -259,14 +269,6 @@ fn side_holes(sheet: &Sheet, view: usize, scale: f64) -> Vec<(usize, f64, f64)> 
     out
 }
 
-/// What the look has worked out about a part that passed it, one for each view. A check that comes after it takes it from here: on a
-/// part with many holes, to work it out is most of the time of the look (#319).
-pub struct Looked {
-    pub parts: Vec<Built>,
-    /// What a sheet may have beside the hidden lines of the part (look_mouth.rs).
-    pub mouths: Vec<Lines>,
-}
-
 /// What is not as on the drawing, in words with `{3}` for size 3. `shots`: the answers to `questions`.
 pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
     looked(sheet, shots).map(|_| ())
@@ -317,7 +319,7 @@ pub fn looked(sheet: &Sheet, shots: &[Value]) -> Result<Option<Looked>, String> 
     }
     // The sheet may have no hidden lines at all. On a turned part each diameter has its size in the side view.
     let bare = bare(sheet);
-    let mut all_mouths = Vec::new();
+    let mut beside = Vec::new();
     for (i, (part, on)) in built.iter().zip(&sheet.views).enumerate() {
         let (side, where_) = (sheet.side == Some(i), part.view.called());
         let wrong = |what: &str| Err(format!("{where_} {what}"));
@@ -333,27 +335,29 @@ pub fn looked(sheet: &Sheet, shots: &[Value]) -> Result<Option<Looked>, String> 
         };
         let seen = moved(&on.seen, [&part.seen, &part.smooth]);
         let hidden = moved(&on.hidden, [&part.hidden, &part.smooth_hidden]);
-        if !seen.all_on(&[&part.seen, &part.smooth]) {
+        let bent = curves(part, &seen, true);
+        if !seen.all_on(&[&part.seen, &part.smooth, &bent]) {
             return wrong("has a line that the part lacks");
         }
         if !part.seen.all_on(&[&seen]) {
             return wrong("lacks a line of the part");
         }
         // The wall of a thread that is seen may have its outside dashed.
-        let walls = walls(sheet, i, scale, &part.seen);
+        let mut more = walls(sheet, i, scale, &part.seen);
         // The walls of a hole may be drawn on through its counterbore.
         let mouths = through_the_mouth(&part.hidden);
-        if !hidden.all_on(&[&part.hidden, &part.smooth_hidden, &walls, &mouths]) {
+        let also = curves(part, &hidden, false);
+        more.lines.extend(also.lines);
+        more.arcs.extend(also.arcs);
+        if !hidden.all_on(&[&part.hidden, &part.smooth_hidden, &more, &mouths]) {
             return wrong("has a hidden line that the part lacks");
         }
         let cut = sheet.section.is_some_and(|s| s.view == i);
-        // A floor that is only asked about would be among the hidden lines of a sheet that has some.
-        let floors: &[_] = if bare { &sheet.asked } else { &[] };
-        let left_out =
-            bare && sheet.side.is_some() || none(&on.hidden) && shown_elsewhere(i, &built, floors);
+        let without = !has_hidden(sheet, i);
+        let left_out = bare && sheet.side.is_some() || without && shown_elsewhere(i, &built, sheet);
         // A hidden line behind one that is seen is not drawn.
         if !left_out && !cut && !part.hidden.all_on(&[&hidden, &seen]) {
-            return wrong(if none(&on.hidden) {
+            return wrong(if without {
                 "shows no hidden lines, and the part has some there: without them the builder cannot check what it makes"
             } else {
                 "lacks a hidden line of the part"
@@ -376,10 +380,14 @@ pub fn looked(sheet: &Sheet, shots: &[Value]) -> Result<Option<Looked>, String> 
         {
             return wrong("has a middle line where the part has no round");
         }
-        all_mouths.push(mouths);
+        beside.push(Beside {
+            mouths,
+            seen: bent,
+            hidden: more,
+        });
     }
     Ok(Some(Looked {
         parts: built,
-        mouths: all_mouths,
+        beside,
     }))
 }

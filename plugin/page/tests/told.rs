@@ -6,6 +6,7 @@
 mod common;
 
 use common::sheet::{Drawing, across, box_of, down};
+use common::views::plate;
 use pdf2sc_page::make::look;
 use serde_json::{Value, json};
 
@@ -48,12 +49,18 @@ fn steps(whole: f64) -> Drawing {
     }
 }
 
-/// The rows that the page shows.
-fn told(sheet: &Drawing) -> Vec<String> {
+/// What the page says of the views and sizes that it can save instead of a part.
+fn instead(sheet: &Drawing) -> Value {
     let asked = json!({"file": sheet.file(), "not_a_plate": true}).to_string();
     let said = look(asked.as_bytes());
     assert_eq!(said["state"], "cannot", "{said}");
-    let rows = said["instead"]["told"].as_array().into_iter().flatten();
+    said["instead"].clone()
+}
+
+/// The rows that the page shows.
+fn told(sheet: &Drawing) -> Vec<String> {
+    let said = instead(sheet);
+    let rows = said["told"].as_array().into_iter().flatten();
     let both = |row: &Value| {
         let text = |i: usize| row[i].as_str().map(String::from);
         text(1).filter(|more| !more.is_empty()).and(text(0))
@@ -99,4 +106,24 @@ fn a_wrong_size_that_is_alone_in_its_view_is_named_before_the_save() {
         "25 mm is only in Parameters: it has no place in a sketch",
     ];
     assert_eq!(told(&sheet), rows);
+}
+
+/// The words above the rows come from the same count as those of the importer, and never from the page itself.
+#[test]
+fn the_page_promises_only_what_a_size_moves() {
+    let moves = "In the sketches, a size that you change moves the outline, but not everywhere:";
+    let nothing = "In the sketches, a change of a size moves nothing:";
+    assert_eq!(instead(&steps(84.0))["above"], moves);
+    // Too many places, and both sizes are right.
+    let many = instead(&plate(40));
+    assert_eq!(many["above"], nothing, "{many}");
+    // The only size has no place.
+    let lost = instead(&Drawing {
+        solid: box_of(100.0, 100.0, 420.0, 260.0).to_vec(),
+        sizes: vec![across(33.0, 151.0, 283.0, 80.0)],
+        ..Drawing::new()
+    });
+    assert_eq!(lost["above"], nothing, "{lost}");
+    let page = include_str!("../../../web/page/index.html");
+    assert!(!page.contains("moves the outline"));
 }

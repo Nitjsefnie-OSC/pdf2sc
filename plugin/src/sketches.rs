@@ -3,6 +3,7 @@
 //! With its sizes a sketch has the dimensions of the drawing, and follows when one is changed (#359).
 //! Provenance: original code; the fields of a sketch are those of SolidCraft's design format (crates/doc, v0.75.0).
 
+mod agree;
 mod held;
 mod said;
 mod sized;
@@ -10,7 +11,7 @@ mod solve;
 mod ties;
 mod written;
 
-pub use said::{as_written, go_on, rows};
+pub use said::{above, as_written, go_on, rows};
 pub use sized::{Off, Told};
 pub use written::Called;
 

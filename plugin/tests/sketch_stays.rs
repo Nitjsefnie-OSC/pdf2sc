@@ -3,90 +3,10 @@
 
 mod common;
 
-use common::sheet::{Drawing, L, P, across, box_of, down};
-use pdf2sc_plugin::file::read;
-use pdf2sc_plugin::sketches::{Called, Sketches, go_on, rows};
-use serde_json::Value;
+use common::sheet::{Drawing, across, box_of, down};
+use common::views::{Seen, comb, plate, seen, web};
 use std::f64::consts::TAU;
 use std::time::{Duration, Instant};
-
-struct Seen {
-    rows: Vec<[String; 2]>,
-    sketches: Vec<Value>,
-}
-
-/// All sizes are in Parameters.
-fn seen(sheet: &Drawing) -> Seen {
-    let mut file = sheet.file();
-    // A large sheet when the views need one.
-    let far = |k: usize| {
-        sheet
-            .solid
-            .iter()
-            .map(|l| l[k].max(l[k + 2]))
-            .fold(0.0, f64::max)
-    };
-    for (k, side) in ["width", "height"].into_iter().enumerate() {
-        let is = file["drawing"]["page"][side].as_f64().unwrap();
-        file["drawing"]["page"][side] = is.max(far(k) + 100.0).into();
-    }
-    let file = read(file.to_string().as_bytes()).ok().unwrap();
-    let names = (0..sheet.sizes.len()).map(|i| Some(format!("size_{i}")));
-    let called = Called {
-        names: names.collect(),
-        ..Called::default()
-    };
-    let all = Sketches::new(&file, false).unwrap();
-    let all = all.with_sizes(&file, called);
-    let size = |i: usize| format!("{} mm", sheet.sizes[i].value);
-    let told = all.told();
-    Seen {
-        rows: [
-            rows(&told, &size, false),
-            go_on(&told).into_iter().collect(),
-        ]
-        .concat(),
-        sketches: all.features(5).0,
-    }
-}
-
-impl Seen {
-    fn says(&self, what: &str) -> bool {
-        self.rows.iter().any(|row| row.concat().contains(what))
-    }
-
-    /// How many dimensions of this sketch move it when their number changes.
-    fn drives(&self, view: usize) -> usize {
-        let all = self.sketches[view]["sketch"]["constraints"].as_array();
-        let own = |c: &&Value| c["param"].is_string();
-        all.unwrap().iter().filter(own).count()
-    }
-}
-
-/// A plate of 100 x 60 mm with its upper left corner here, 4 points for a mm, and so many notches of 1 x 2 mm in its upper edge.
-fn comb([x, y]: P, notches: usize) -> Vec<L> {
-    let mut at = vec![[x, y]];
-    for i in 0..notches {
-        let left = x + 8.0 + 8.0 * i as f64;
-        let right = left + 4.0;
-        at.extend([[left, y], [left, y + 8.0], [right, y + 8.0], [right, y]]);
-    }
-    at.extend([[x + 400.0, y], [x + 400.0, y + 240.0], [x, y + 240.0]]);
-    let next = at.iter().cycle().skip(1);
-    let line = |(a, b): (&P, &P)| [a[0], a[1], b[0], b[1]];
-    at.iter().zip(next).map(line).collect()
-}
-
-fn plate(notches: usize) -> Drawing {
-    Drawing {
-        solid: comb([100.0, 160.0], notches),
-        sizes: vec![
-            across(100.0, 100.0, 500.0, 440.0),
-            down(60.0, 160.0, 400.0, 60.0),
-        ],
-        ..Drawing::new()
-    }
-}
 
 #[test]
 fn a_view_with_too_many_places_says_that_no_size_moves_it() {
@@ -137,29 +57,15 @@ fn a_view_without_a_dimension_is_named_beside_one_that_moves() {
     assert!(both.says("of view 2 "), "{:?}", both.rows);
 }
 
-/// 98 places in a grid that is a little askew, with so many lines between them.
-fn web(lines: usize) -> Drawing {
-    let place = |i: usize| {
-        let slip = (i * i % 7) as f64;
-        let (column, row) = ((i % 14) as f64, (i / 14) as f64);
-        [120.0 + 27.0 * column + slip, 170.0 + 33.0 * row + slip]
-    };
-    let all = (1..50).flat_map(|by| (0..98).map(move |i| (i, (i + by) % 98)));
-    let line = |(a, b): (usize, usize)| {
-        let (a, b) = (place(a), place(b));
-        [a[0], a[1], b[0], b[1]]
-    };
-    let end =
-        |k: usize, far: fn(f64, f64) -> f64| (1..98).fold(place(0)[k], |m, i| far(m, place(i)[k]));
-    let [left, top] = [0, 1].map(|k| end(k, f64::min));
-    let [right, low] = [0, 1].map(|k| end(k, f64::max));
-    Drawing {
-        solid: all.take(lines).map(line).collect(),
-        sizes: vec![
-            across((right - left) / 4.0, left, right, 440.0),
-            down((low - top) / 4.0, top, low, 60.0),
-        ],
-        ..Drawing::new()
+/// Beside a view that no size moves, nothing is said of another one that does move.
+#[test]
+fn a_view_without_a_dimension_beside_one_that_stays_promises_nothing() {
+    let mut sheet = plate(40);
+    sheet.solid.extend(box_of(600.0, 700.0, 680.0, 860.0));
+    let seen = seen(&sheet);
+    assert!(seen.says("View 2 has no dimension"), "{:?}", seen.rows);
+    for wrong in ["moves another view", "outline moves", "outline follows"] {
+        assert!(!seen.says(wrong), "{wrong}: {:?}", seen.rows);
     }
 }
 
@@ -178,7 +84,8 @@ fn is_soon(name: &str, sheet: &Drawing, views: usize) -> Seen {
 fn a_dense_view_ends_soon_and_says_that_it_stays() {
     let web = is_soon("web", &web(3900), 1);
     assert!(web.says("View 1 stays as it is drawn"), "{:?}", web.rows);
-    let mut rounds = plate(20);
+    // 20 corners and 32 middles are not too many places. Only the work is too much.
+    let mut rounds = plate(4);
     for i in 0..3000 {
         let at = [
             150.0 + 40.0 * (i % 8) as f64,
@@ -187,10 +94,12 @@ fn a_dense_view_ends_soon_and_says_that_it_stays() {
         let r = 2.0 + 0.004 * i as f64;
         rounds.arcs.push([at[0], at[1], r, 0.0, TAU]);
     }
-    is_soon("rounds", &rounds, 1);
+    let rounds = is_soon("rounds", &rounds, 1);
+    let stays = rounds.says("View 1 stays as it is drawn");
+    assert!(stays, "{:?}", rounds.rows);
 }
 
-/// Each of them alone is allowed. The simple view beside them still follows its sizes.
+/// All of them together take more work than one sheet may. The simple view beside them still follows its sizes.
 #[test]
 fn many_full_views_end_soon_too() {
     let mut sheet = two_views(false);
@@ -206,4 +115,71 @@ fn many_full_views_end_soon_too() {
     }
     let seen = is_soon("combs", &sheet, 26);
     assert!(seen.says("the outline follows"), "{:?}", seen.rows);
+}
+
+/// A plain outline is no dense view, up to the 100 places that a view may have.
+#[test]
+fn a_plain_outline_of_up_to_100_places_follows_its_sizes() {
+    for notches in 21..=24 {
+        let seen = is_soon(&format!("{notches} notches"), &plate(notches), 1);
+        assert_eq!(seen.drives(0), 2, "{notches}: {:?}", seen.rows);
+    }
+}
+
+/// The same with a half round of 1 mm for each notch, which has three places.
+#[test]
+fn an_outline_with_many_rounds_follows_its_sizes_too() {
+    for rounds in [16, 32] {
+        let mut sheet = plate(0);
+        let edge = sheet.solid.remove(0);
+        let mut from = edge[0];
+        for i in 0..rounds {
+            let left = 108.0 + 8.0 * f64::from(i);
+            sheet.solid.push([from, edge[1], left, edge[1]]);
+            let half = std::f64::consts::PI;
+            sheet.arcs.push([left + 2.0, edge[1], 2.0, 0.0, half]);
+            from = left + 4.0;
+        }
+        sheet.solid.push([from, edge[1], edge[2], edge[3]]);
+        let seen = is_soon(&format!("{rounds} rounds"), &sheet, 1);
+        assert_eq!(seen.drives(0), 2, "{rounds}: {:?}", seen.rows);
+    }
+}
+
+/// `others`: how many plates without any size stand beside it, and how many notches each of them has.
+fn among_others(notches: usize, others: usize, each: usize) -> Drawing {
+    let mut out = plate(notches);
+    for i in 0..others {
+        let [column, row] = [i % 4, i / 4].map(|k| k as f64);
+        let at = [100.0 + 500.0 * column, 600.0 + 400.0 * row];
+        out.solid.extend(comb(at, each));
+    }
+    out
+}
+
+#[test]
+fn views_without_a_size_take_no_work_from_one_that_has_sizes() {
+    for [notches, others, each] in [[16, 8, 15], [14, 16, 13], [24, 40, 20]] {
+        let name = format!("{notches} notches beside {others} of {each}");
+        let seen = is_soon(&name, &among_others(notches, others, each), others + 1);
+        assert_eq!(seen.drives(0), 2, "{name}: {:?}", seen.rows);
+    }
+}
+
+/// Nor do those whose only size does not fit them.
+#[test]
+fn views_whose_size_does_not_fit_take_no_work_either() {
+    let mut sheet = among_others(24, 16, 23);
+    for i in 0..16 {
+        let [x, y] = [100.0 + 500.0 * f64::from(i % 4), 580.0];
+        let y = y + 400.0 * f64::from(i / 4);
+        sheet.sizes.push(across(77.0, x, x + 400.0, y));
+    }
+    // Enough right ones for the scale of the sheet.
+    for i in 0..20 {
+        let left = 108.0 + 8.0 * f64::from(i);
+        sheet.sizes.push(across(1.0, left, left + 4.0, 130.0));
+    }
+    let seen = is_soon("sizes that do not fit", &sheet, 17);
+    assert!(seen.drives(0) > 2, "{:?}", seen.rows);
 }

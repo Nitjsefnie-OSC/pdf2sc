@@ -308,19 +308,25 @@ impl System {
     /// Moves the places until all rules hold, each as little as it can. False when they do not come together; then the system is
     /// of no more use.
     pub fn settle(&mut self) -> bool {
-        for _ in 0..ROUNDS {
-            let rules = std::mem::take(&mut self.rules);
-            self.rows.clear();
-            let mut off = Vec::new();
-            for (rule, wanted) in rules {
-                let Some(is) = self.shape.measure(rule) else {
-                    return false;
-                };
-                off.push(miss(rule, is, wanted));
-                // Two rules that came to say the same.
-                if !self.add(rule, wanted) {
-                    return false;
+        for round in 0..ROUNDS {
+            // The rows are those of the places as they are now. Only when these were moved they are made again.
+            if round > 0 {
+                self.rows.clear();
+                for (rule, wanted) in std::mem::take(&mut self.rules) {
+                    // Two rules that came to say the same.
+                    if !self.add(rule, wanted) {
+                        return false;
+                    }
                 }
+            }
+            let is = |(rule, wanted): &(Rule, f64)| {
+                Some(miss(*rule, self.shape.measure(*rule)?, *wanted))
+            };
+            let Some(off) = self.rules.iter().map(is).collect::<Option<Vec<f64>>>() else {
+                return false;
+            };
+            if self.work.is_over() {
+                return false;
             }
             if off.iter().all(|o| o.abs() < HOLDS) {
                 return true;

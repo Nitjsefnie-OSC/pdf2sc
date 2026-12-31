@@ -215,6 +215,7 @@ function showUnused() {
 
 // What does not move or does not agree in the sketches that can be saved (#359), each with what stands behind it.
 function showTold() {
+  $("make-told-above").textContent = now.instead?.above ?? ""; // it knows whether a size moves anything at all
   showSome("make-told", (now.instead?.told ?? []).map(([row, more]) => {
     const [details, summary] = ["details", "summary"].map((name) => document.createElement(name));
     summary.textContent = row;

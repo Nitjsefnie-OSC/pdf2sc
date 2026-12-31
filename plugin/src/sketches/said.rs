@@ -27,9 +27,13 @@ fn views(all: &[usize]) -> String {
 fn unsized_places(told: &Told) -> Option<[String; 2]> {
     let fixed = "When you change a size, the rest of the outline moves, and what no size holds does not. In the sketch such a point is fixed: give it a dimension, and take the fixing away.";
     let by_hand = |all: &str| {
-        format!(
-            "No size of the drawing is a dimension in {all}. When a change of a size moves another view, the two no longer agree: change this one by hand too."
-        )
+        let more = match told.drives {
+            0 => "",
+            _ => {
+                " When a change of a size moves another view, the two no longer agree: change this one by hand too."
+            }
+        };
+        format!("No size of the drawing is a dimension in {all}.{more}")
     };
     let (row, more) = match (told.loose.as_slice(), told.bare.as_slice()) {
         ([], []) => return None,
@@ -79,32 +83,47 @@ pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[Str
     let mut out = Vec::new();
     let listed = |all: &[usize]| all.iter().map(|i| size(*i)).collect::<Vec<_>>().join(", ");
     let more = "The number does not agree with the lines of the drawing or with the other sizes. The sketch keeps its shape, and there this dimension only measures: correct the size that is wrong.";
+    let by_others = "The other sizes of this view give another number, and the sketch stays as it is drawn: correct the size that is wrong.";
     for off in told.off.iter().take(EACH) {
         let now = match (off.is_angle, inch) {
             (true, _) => format!("{} deg", tidy(off.now, 2)),
             (false, true) => format!("{} in", tidy(off.now / 25.4, 3)),
             (false, false) => format!("{} mm", tidy(off.now, 2)),
         };
-        let row = format!("Check {}: the sketch has {now} there", size(off.size));
-        out.push([row, more.into()]);
+        let size = size(off.size);
+        out.push(if off.by_others {
+            let row = format!("Check {size}: the other sizes say {now}");
+            [row, by_others.into()]
+        } else {
+            let row = format!("Check {size}: the sketch has {now} there");
+            [row, more.into()]
+        });
     }
     if let Some(rest) = told.off.get(EACH..).filter(|rest| !rest.is_empty()) {
         let rest: Vec<usize> = rest.iter().map(|o| o.size).collect();
-        let row = format!(
-            "Check {} more sizes: the sketch has others there",
-            rest.len()
-        );
+        let row = format!("Check {} more sizes: they do not agree", rest.len());
         out.push([row, format!("They are {}. {more}", listed(&rest))]);
+    }
+    if !told.unknown.is_empty() {
+        let row = match told.unknown.as_slice() {
+            [one] => format!("Check {}: it was not compared with the others", size(*one)),
+            all => format!("Check {} sizes: they were not compared", all.len()),
+        };
+        let more = format!(
+            "It would take too much work to see whether the sizes of such a full drawing agree with each other. They only measure: {}.",
+            listed(&told.unknown)
+        );
+        out.push([row, more]);
     }
     match told.follow.as_slice() {
         [] => {}
         [one] => out.push([
             format!("A change of {} moves nothing: the others say it", size(*one)),
-            "It follows from the other sizes, so in the sketch it only measures. Change one of those.".into(),
+            "It follows from the other sizes and the lines of its view, so in the sketch it only measures.".into(),
         ]),
         all => out.push([
             format!("A change of {} sizes moves nothing: the others say them", all.len()),
-            format!("They follow from the other sizes, so in the sketch they only measure: {}.", listed(all)),
+            format!("They follow from the other sizes and the lines of their view, so in the sketch they only measure: {}.", listed(all)),
         ]),
     }
     if !told.still.is_empty() {
@@ -148,9 +167,17 @@ pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[Str
     out
 }
 
+/// What the page says above the rows. That a size moves the outline is said only when one does.
+pub fn above(told: &Told) -> &'static str {
+    match told.drives {
+        0 => "In the sketches, a change of a size moves nothing:",
+        _ => "In the sketches, a size that you change moves the outline, but not everywhere:",
+    }
+}
+
 /// How to go on in SolidCraft, when a sketch has a dimension. That the outline follows is said only when a size moves one.
 pub fn go_on(told: &Told) -> Option<[String; 2]> {
-    let all_move = told.still.is_empty() && told.loose.is_empty() && told.bare.is_empty();
+    let all_move = rows(told, &|_| String::new(), false).is_empty();
     let more = match (told.drives, all_move) {
         (0, _) => {
             "To make a part, choose Extrude and the outline. Its dimensions only measure: a change of a size in Parameters does not move it."
@@ -159,7 +186,7 @@ pub fn go_on(told: &Told) -> Option<[String; 2]> {
             "Its dimensions are the sizes in Parameters. Change a size there, and the outline follows. To make a part, choose Extrude and the outline."
         }
         (_, false) => {
-            "Its dimensions are the sizes in Parameters. Change a size there, and the outline follows, but for what the rows here say of places and views that stay. To make a part, choose Extrude and the outline."
+            "Its dimensions are the sizes in Parameters. Change a size there, and the outline follows, but for what the rows here say. To make a part, choose Extrude and the outline."
         }
     };
     let row = "Or extrude the sketch: it has the dimensions of the drawing";
@@ -181,6 +208,7 @@ mod tests {
             size: i,
             is_angle: i == 3,
             now: 1234.5678,
+            by_others: i == 1,
         };
         let told = Told {
             there: 20,
@@ -188,6 +216,7 @@ mod tests {
             off: (0..9).map(off).collect(),
             follow: vec![1],
             still: vec![12],
+            unknown: vec![1],
             idle: vec![1, 2],
             bare: vec![14],
             without: vec![1],
@@ -195,13 +224,15 @@ mod tests {
         };
         let all = rows(&told, &size, true);
         // However many views stay, they take one row: a report is short.
-        assert_eq!(all.len(), 6 + 1 + 1 + 1 + 1 + 1);
+        assert_eq!(all.len(), 6 + 1 + 1 + 1 + 1 + 1 + 1);
         let stay = all.iter().find(|r| r[0].starts_with("3 views have places"));
         let list = "1 place of view 12, 99 places of view 13, all of view 14.";
         assert!(stay.is_some_and(|r| r[1].contains(list)), "{all:?}");
         assert!(all[0][0].contains("the sketch has 48.605 in there"));
         assert!(all[3][0].contains("1234.57 deg"), "{}", all[3][0]);
+        assert!(all[1][0].ends_with(": the other sizes say 48.605 in"));
         let more = Told {
+            unknown: (0..99).collect(),
             follow: (0..99).collect(),
             still: (0..99).collect(),
             bare: (0..99).collect(),
@@ -213,5 +244,38 @@ mod tests {
         }
         assert!(rows(&Told::default(), &size, false).is_empty());
         assert!(go_on(&Told::default()).is_none());
+    }
+
+    /// With every row that there is.
+    #[test]
+    fn where_no_size_drives_no_text_says_that_one_moves_something() {
+        let told = Told {
+            there: 9,
+            off: vec![Off {
+                size: 0,
+                is_angle: false,
+                now: 1.0,
+                by_others: true,
+            }],
+            unknown: vec![1],
+            still: vec![1],
+            idle: vec![2, 3],
+            bare: vec![2, 3],
+            without: vec![4],
+            ..Told::default()
+        };
+        let all = rows(&told, &|i| format!("{i} mm"), false);
+        let all = all.into_iter().chain(go_on(&told)).flatten();
+        let all: Vec<String> = all.chain([above(&told).to_string()]).collect();
+        let wrong = [
+            "outline follows",
+            "moves the",
+            "outline moves",
+            "moves another",
+            "Change one",
+        ];
+        for wrong in wrong {
+            assert!(!all.iter().any(|t| t.contains(wrong)), "{wrong}: {all:?}");
+        }
     }
 }

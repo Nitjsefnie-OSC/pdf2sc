@@ -225,6 +225,7 @@ await test("a size that does not fit makes no part", WIDE, async (h) => {
   const told = await h.run(`[...document.querySelectorAll("#make-told-list summary")].map((s) => s.textContent)`);
   for (const row of ["View 2 has no dimension: it stays when a size is changed", "25 mm is only in Parameters: it has no place in a sketch"]) assert.ok(told.includes(row), `${row}: ${told}`);
   assert.ok(await visible(h, "make-told"));
+  assert.equal(await h.text("make-told-above"), "In the sketches, a size that you change moves the outline, but not everywhere:");
   await fits(h, "does-not-fit");
   await h.click("make-save");
   const saved = await h.downloaded("NOT A FINISHED PART bar.sc");

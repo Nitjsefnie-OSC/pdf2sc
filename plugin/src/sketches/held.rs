@@ -9,11 +9,11 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 /// More places than this stay as they are drawn, and the sizes only measure them: to work them out would take too long.
-const MOST: usize = 100;
+pub const MOST: usize = 100;
 /// The sine between two curves that touch.
 const TOUCH: f64 = 0.03;
 /// Radians: so far can an angle be from the lines.
-const TURNED: f64 = 0.0175;
+pub const TURNED: f64 = 0.0175;
 /// A share of the view: when the sizes move a place farther than that, they do not say what the lines show.
 const MOVED: f64 = 0.03;
 
@@ -22,8 +22,14 @@ pub enum How {
     Drives,
     /// The others say it already, or no size moves the view.
     Follows,
-    /// It says something else than the lines or than the others. What the sketch has: mm or radians.
-    Off(f64),
+    /// It says something else than the lines or than the others. What the sketch has, and what the others say when that is known to be
+    /// something else than the size: mm or radians.
+    Off {
+        now: f64,
+        others: Option<f64>,
+    },
+    /// It only measures, and to compare it with the others would take too much work.
+    Unknown,
 }
 
 #[derive(Clone, Debug)]
@@ -55,10 +61,14 @@ pub struct Held {
     pub untied: Vec<usize>,
     /// Most sizes say something else than the lines, so that the view has another scale: then it has none of them.
     pub other_scale: bool,
+    /// The sizes of such a view: they are no dimensions.
+    pub gone: Vec<Dim>,
+    /// No size moves it, so its sizes were not compared with each other yet (agree.rs).
+    pub stays: bool,
 }
 
 /// What a drawing in lines says by itself: level, upright, and curves that meet and touch.
-fn rules(shape: &Shape, exact: Exact) -> Vec<Rule> {
+pub fn rules(shape: &Shape, exact: Exact) -> Vec<Rule> {
     let s = &shape.spots;
     let mut out = Vec::new();
     for curve in &shape.curves {
@@ -103,7 +113,7 @@ fn rules(shape: &Shape, exact: Exact) -> Vec<Rule> {
     out
 }
 
-fn places(curve: &Curve) -> Vec<usize> {
+pub fn places(curve: &Curve) -> Vec<usize> {
     match *curve {
         Curve::Line(a, b) => vec![a, b],
         Curve::Circle(m) => vec![m],
@@ -130,6 +140,20 @@ fn round_off(shape: &mut Shape) {
     }
 }
 
+/// Whether a size is what the lines have. `turned`: so far can an angle be from them.
+pub fn same(
+    rule: Rule,
+    is: f64,
+    wanted: f64,
+    turned: f64,
+    fits: &dyn Fn(f64, f64) -> bool,
+) -> bool {
+    match rule {
+        Rule::Turn(..) => miss(rule, is, wanted).abs() < turned,
+        _ => fits(is, wanted),
+    }
+}
+
 fn is_straight(rule: Rule) -> bool {
     matches!(
         rule,
@@ -138,11 +162,15 @@ fn is_straight(rule: Rule) -> bool {
 }
 
 /// Takes the rule when it says something new and the places can follow it.
-fn take(system: &mut System, rule: Rule, wanted: f64) -> bool {
+pub fn take(system: &mut System, rule: Rule, wanted: f64) -> bool {
     if is_straight(rule) {
         return system.add(rule, wanted);
     }
-    // Only where all rules hold it is seen whether a bent one says something new.
+    tried(system, rule, wanted)
+}
+
+/// Only where all rules hold it is seen whether a bent one says something new.
+pub fn tried(system: &mut System, rule: Rule, wanted: f64) -> bool {
     let Some(mut with) = system.copy() else {
         return false;
     };
@@ -172,6 +200,8 @@ impl Held {
             dims,
             untied,
             other_scale: false,
+            gone: Vec::new(),
+            stays: true,
         }
     }
 
@@ -220,11 +250,14 @@ impl Held {
             .into_iter()
             .map(|(s, tie)| {
                 let drawn = is(&before, &tie);
-                let same = match tie.rule {
-                    Rule::Turn(..) => miss(tie.rule, drawn, s.value).abs() < TURNED,
-                    _ => fits(drawn, s.value),
+                let how = if same(tie.rule, drawn, s.value, TURNED, fits) {
+                    How::Drives
+                } else {
+                    How::Off {
+                        now: drawn,
+                        others: None,
+                    }
                 };
-                let how = if same { How::Drives } else { How::Off(drawn) };
                 Dim {
                     size: s.size,
                     value: s.value,
@@ -238,6 +271,9 @@ impl Held {
             untied.extend(dims.iter().map(|d| d.size));
             let mut out = Held::still(before, Vec::new(), untied);
             out.other_scale = true;
+            // Their lines say nothing here. The sizes can contradict each other all the same.
+            dims.iter_mut().for_each(|d| d.how = How::Follows);
+            out.gone = dims;
             return out;
         }
         if !few {
@@ -262,17 +298,19 @@ impl Held {
         if !system.settle() || moved(&system.shape.spots) {
             return Held::still(before, dims, untied);
         }
+        // When the view stays after all, its sizes are compared with the lines as they are drawn.
+        let as_drawn = dims.clone();
         for dim in &mut dims {
             let now = is(&system.shape, &dim.tie);
             let turn = matches!(dim.tie.rule, Rule::Turn(..));
             let far = miss(dim.tie.rule, now, dim.value).abs();
             if dim.how == How::Follows && far > 2.0 * exact.slack[usize::from(turn)] + 1e-6 {
-                dim.how = How::Off(now);
+                dim.how = How::Off { now, others: None };
             }
         }
         let loose = hold_the_rest(&mut system, &before.spots, exact.level);
         let Some(loose) = loose.filter(|_| !work.is_over()) else {
-            return Held::still(before, dims, untied);
+            return Held::still(before, as_drawn, untied);
         };
         Held {
             system,
@@ -280,6 +318,8 @@ impl Held {
             loose,
             untied,
             other_scale: false,
+            gone: Vec::new(),
+            stays: false,
         }
     }
 }
@@ -287,17 +327,22 @@ impl Held {
 /// What no size gives: a place that is drawn level with one that is held follows it, as in a finished part, and what is left
 /// stays where it is. How many places that are, with the rounds whose width nothing says. None when the places do not come together.
 fn hold_the_rest(system: &mut System, drawn: &[P], level: f64) -> Option<usize> {
-    let mut held = 0;
+    let all = || -> Vec<(usize, usize)> {
+        let all = (0..drawn.len()).flat_map(|p| [(0, p), (1, p)]);
+        all.collect()
+    };
+    // What is held stays so: only at the end all of them are looked at again.
+    let (mut left, mut is_all, mut held) = (all(), true, 0);
     loop {
-        let open = |system: &System| -> Vec<(usize, usize)> {
-            let all = (0..drawn.len()).flat_map(|p| [(0, p), (1, p)]);
-            all.filter(|(k, p)| system.is_new(Rule::Hold(*k, *p)))
-                .collect()
-        };
-        let left = open(system);
+        left.retain(|(k, p)| system.is_new(Rule::Hold(*k, *p)));
         let Some(&(_, first)) = left.first() else {
-            break;
+            if is_all {
+                break;
+            }
+            (left, is_all) = (all(), true);
+            continue;
         };
+        is_all = false;
         let mut followed = false;
         for &(k, p) in &left {
             let next = |q: &usize| {

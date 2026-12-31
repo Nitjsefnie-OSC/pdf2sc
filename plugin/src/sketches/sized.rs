@@ -1,8 +1,9 @@
 //! The sizes of the drawing on the sketches of its views (#359): to which view each belongs, and what a person has to know of them.
 //! Provenance: original code.
 
-use super::held::{Exact, Held, How};
-use super::solve::{Rule, Shape, System, Work, miss};
+use super::agree::compare;
+use super::held::{Dim, Exact, Held, How, MOST, TURNED, same};
+use super::solve::{Rule, Shape, System, Work};
 use super::ties::{Finder, Size};
 use super::written::{Called, Pen};
 use super::{NEAR, SLIP, Sketches};
@@ -21,13 +22,16 @@ const LEVEL: f64 = 0.05;
 /// 300 and 410 millions, and the first of them opens in 2 seconds.
 const VIEW: u64 = 400_000_000;
 const SHEET: u64 = 700_000_000;
+/// The same for comparing the sizes of all views that stay.
+const COMPARE: u64 = 200_000_000;
 
 /// A size that the sketch does not have as the drawing says it.
 pub struct Off {
     pub size: usize,
     pub is_angle: bool,
-    /// What the sketch has, in mm or degrees.
+    /// What the sketch has, in mm or degrees, or what the other sizes say.
     pub now: f64,
+    pub by_others: bool,
 }
 
 /// What a person has to know of the dimensions.
@@ -38,6 +42,8 @@ pub struct Told {
     /// How many of them move something.
     pub drives: usize,
     pub off: Vec<Off>,
+    /// These only measure, and nothing says whether they agree with the others.
+    pub unknown: Vec<usize>,
     /// A change of these changes nothing, because the others say them.
     pub follow: Vec<usize>,
     /// The numbers of the views that have dimensions, none of which moves anything, and the sizes that fit there all the same.
@@ -49,6 +55,16 @@ pub struct Told {
     pub without: Vec<usize>,
     /// The number of a view that a size moves, and how many of its places no size holds.
     pub loose: Vec<(usize, usize)>,
+}
+
+fn off(dim: &Dim, now: f64, by_others: bool) -> Off {
+    let is_angle = matches!(dim.tie.rule, Rule::Turn(..));
+    Off {
+        size: dim.size,
+        is_angle,
+        now: if is_angle { now.to_degrees() } else { now },
+        by_others,
+    }
 }
 
 impl Sketches {
@@ -102,8 +118,8 @@ impl Sketches {
     }
 
     /// The view of a size: the nearest one that has its two places. When it does not fit the lines there, it can be of another
-    /// view, so only the nearest one of all counts.
-    fn view_of(&self, s: &Size, shapes: &[(Shape, usize)], exact: Exact) -> Option<usize> {
+    /// view, so only the nearest one of all counts. And whether it can drive the view: then it is as long as its line.
+    fn view_of(&self, s: &Size, shapes: &[(Shape, usize)], exact: Exact) -> Option<(usize, bool)> {
         let mine = bounds(&s.marks);
         let far = |shape: &Shape| {
             let b = bounds(&shape.spots);
@@ -120,12 +136,10 @@ impl Sketches {
             }
             .tie(s)?;
             let is = system.shape.measure(tie.rule)?.abs();
-            let fits = match tie.rule {
-                Rule::Turn(..) => miss(tie.rule, is, s.value).abs() < 0.1,
-                _ => self.fits(is, s.value),
-            };
+            let is_so = |turned| same(tie.rule, is, s.value, turned, &|a, b| self.fits(a, b));
+            let fits = is_so(0.1);
             let away = far(shape);
-            (fits || away <= least).then_some((!fits, away, i))
+            (fits || away <= least).then(|| (!fits, away, (i, is_so(TURNED))))
         };
         let all = shapes.iter().enumerate().filter_map(one);
         all.min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
@@ -154,20 +168,32 @@ impl Sketches {
         let mut each: Vec<Vec<Size>> = vec![Vec::new(); shapes.len()];
         let sizes = self.sizes(file);
         self.without = self.unmarked(file, &sizes);
+        let mut fit = vec![0; shapes.len()];
         for s in sizes {
             match self.view_of(&s, &shapes, exact) {
-                Some(i) => each[i].push(s),
+                Some((i, fits)) => {
+                    each[i].push(s);
+                    fit[i] += usize::from(fits);
+                }
                 None => self.without.push(s.size),
             }
         }
         let fits = |is: f64, wanted: f64| self.fits(is, wanted);
-        // The simple views first: a full one never takes the work that they need.
+        // First those that a size can move, and the simple ones of them before the full ones: no view takes the work that they need.
         let mut all: Vec<_> = shapes.into_iter().zip(&each).enumerate().collect();
-        all.sort_by_key(|(_, ((shape, _), _))| shape.curves.len());
-        let (mut held, mut left) = (Vec::new(), SHEET);
+        all.sort_by_key(|(i, ((shape, _), sizes))| {
+            let moves = fit[*i] > 0 && 2 * fit[*i] >= sizes.len() && shape.spots.len() <= MOST;
+            (!moves, shape.curves.len())
+        });
+        let (mut held, mut left, compared) = (Vec::new(), SHEET, Work::new(COMPARE));
         for (i, ((shape, outline), sizes)) in all {
             let work = Work::new(VIEW.min(left));
-            let its = Held::new(shape, outline, sizes, exact, &fits, &work);
+            let mut its = Held::new(shape, outline, sizes, exact, &fits, &work);
+            if its.stays {
+                let shape = &its.system.shape;
+                compare(shape, &mut its.dims, exact, &compared);
+                compare(shape, &mut its.gone, exact, &compared);
+            }
             held.push((i, its));
             left = left.saturating_sub(work.done());
         }
@@ -175,7 +201,8 @@ impl Sketches {
         for (v, (_, held)) in self.views.iter_mut().zip(held) {
             let long = |r: Rule| !matches!(r, Rule::Turn(..));
             let long = held.dims.iter().filter(|d| long(d.tie.rule)).count();
-            let same = held.dims.iter().all(|d| !matches!(d.how, How::Off(_)));
+            let odd = |d: &Dim| matches!(d.how, How::Off { .. } | How::Unknown);
+            let same = !held.dims.iter().any(odd);
             // Two sizes that agree with their lines say how large the view is, and so does one with the others of the sheet.
             let scale = long > 1 && self.can_be_known || long > 0 && self.is_known;
             v.sure |= scale && same && !held.other_scale && !v.against;
@@ -192,7 +219,21 @@ impl Sketches {
         for v in &self.views {
             let Some(held) = &v.held else { continue };
             out.there += held.dims.len();
-            out.without.extend(&held.untied);
+            // Of a view in another scale only this is said: that its sizes contradict each other.
+            let mut named = Vec::new();
+            for dim in &held.gone {
+                match dim.how {
+                    How::Off {
+                        others: Some(others),
+                        ..
+                    } => out.off.push(off(dim, others, true)),
+                    How::Unknown => out.unknown.push(dim.size),
+                    _ => continue,
+                }
+                named.push(dim.size);
+            }
+            let untied = held.untied.iter().filter(|i| !named.contains(i));
+            out.without.extend(untied);
             if held.dims.is_empty() {
                 out.bare.push(v.number);
                 continue;
@@ -209,16 +250,12 @@ impl Sketches {
                     How::Drives => {}
                     How::Follows if drives == 0 => out.idle.push(dim.size),
                     How::Follows => out.follow.push(dim.size),
-                    How::Off(now) => {
-                        let is_angle = matches!(dim.tie.rule, Rule::Turn(..));
-                        let now = if is_angle { now.to_degrees() } else { now };
-                        let size = dim.size;
-                        out.off.push(Off {
-                            size,
-                            is_angle,
-                            now,
-                        });
-                    }
+                    How::Unknown => out.unknown.push(dim.size),
+                    // The lines can have the odd number too. Then the sketch does not show it, and only the others say it.
+                    How::Off { now, others } => out.off.push(match others {
+                        Some(o) if (now - o).abs() >= (now - dim.value).abs() => off(dim, o, true),
+                        _ => off(dim, now, false),
+                    }),
                 }
             }
         }

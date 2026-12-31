@@ -28,6 +28,8 @@ pub struct Tie {
     pub rule: Rule,
     /// What the size says beside its number.
     pub with: Vec<Rule>,
+    /// Where the places lie that a round got for it.
+    pub own: Vec<Rule>,
     /// Where its text stands, as SolidCraft keeps it: from the middle of what it measures, along it and across; at a round and
     /// at an angle from the middle or the corner.
     pub text: P,
@@ -121,7 +123,7 @@ impl Finder<'_> {
     }
 
     /// The outermost place of a round gets a point of its own, which stays there when the round changes.
-    fn spot(&mut self, k: usize, end: End) -> Option<usize> {
+    fn spot(&mut self, k: usize, end: End, own: &mut Vec<Rule>) -> Option<usize> {
         let (round, side) = match end {
             End::Spot(i) => return Some(i),
             End::Side(round, side) => (round, side),
@@ -130,8 +132,10 @@ impl Finder<'_> {
         let mut at = self.system.shape.spots[middle];
         at[k] += side * r;
         let new = self.system.spot(at);
-        self.system.add(Rule::Level(1 - k, middle, new), 0.0);
-        self.system.add(Rule::On(new, round), 0.0);
+        for rule in [Rule::Level(1 - k, middle, new), Rule::On(new, round)] {
+            self.system.add(rule, 0.0);
+            own.push(rule);
+        }
         Some(new)
     }
 
@@ -141,8 +145,9 @@ impl Finder<'_> {
         if ends[0] == ends[1] {
             return None;
         }
-        let a = self.spot(k, ends[0])?;
-        let b = self.spot(k, ends[1])?;
+        let mut own = Vec::new();
+        let a = self.spot(k, ends[0], &mut own)?;
+        let b = self.spot(k, ends[1], &mut own)?;
         let s = &self.system.shape.spots;
         if s[b][k] - s[a][k] <= self.off {
             return None;
@@ -152,6 +157,7 @@ impl Finder<'_> {
         Some(Tie {
             rule: Rule::Along(k, a, b),
             with: Vec::new(),
+            own,
             text: from_middle(middle, s[a], s[b], way),
         })
     }
@@ -180,6 +186,7 @@ impl Finder<'_> {
             return Some(Tie {
                 rule: Rule::Far(a.0, b.0),
                 with: Vec::new(),
+                own: Vec::new(),
                 text: from_middle(middle, a.1, b.1, its),
             });
         }
@@ -211,6 +218,7 @@ impl Finder<'_> {
                     .map(|l| Rule::Parallel(line, l))
                     .into_iter()
                     .collect(),
+                own: Vec::new(),
                 text: from_middle(middle, foot, s, normal),
             })
         };
@@ -251,6 +259,7 @@ impl Finder<'_> {
         Some(Tie {
             rule: Rule::Wide(c, double),
             with: others.map(|o| Rule::Equal(c, *o)).collect(),
+            own: Vec::new(),
             text: [out[0] * by, out[1] * by],
         })
     }
@@ -306,6 +315,7 @@ impl Finder<'_> {
         (l != m).then(|| Tie {
             rule: Rule::Turn(l, m, back),
             with: Vec::new(),
+            own: Vec::new(),
             text: [far * half.cos(), far * half.sin()],
         })
     }

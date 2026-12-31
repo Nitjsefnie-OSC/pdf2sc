@@ -141,14 +141,14 @@ fn dimension(dim: &Dim, n: usize, called: &Called) -> Option<(Value, Option<Valu
     let asked = called.asked.get(&dim.size);
     match dim.how {
         How::Drives => {}
-        How::Follows => {
+        How::Follows | How::Unknown => {
             out["driven"] = json!(true);
             if asked.is_some() {
                 out["driven_param"] = json!(format!("{LOOK}d{n}"));
             }
             return Some((out, None));
         }
-        How::Off(now) => {
+        How::Off { now, .. } => {
             out["driven"] = json!(true);
             out["value"] = json!(now);
             out["driven_param"] = json!(format!("{LOOK}d{n}"));

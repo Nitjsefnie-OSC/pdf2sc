@@ -52,6 +52,8 @@ mod holes_tests;
 mod hollow;
 #[cfg(test)]
 mod in_line_tests;
+#[cfg(test)]
+mod inspected_tests;
 mod kept;
 #[cfg(test)]
 mod let_pass_tests;
@@ -252,6 +254,7 @@ fn one_way(
         .sizes_in(want.unit)
         .map_err(|why| Why::new(why.to_string()));
     if let Ok(sizes) = &sizes {
+        page.without_numbers(sizes);
         page.thin_by_color(sizes);
         page.without_pictures(sizes);
     }

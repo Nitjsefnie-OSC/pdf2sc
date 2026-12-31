@@ -130,7 +130,7 @@ pub fn alone(color: &str) -> Vec<u8> {
 }
 
 /// `more` is drawn in black.
-fn with(color: &str, more: &str) -> Vec<u8> {
+pub fn with(color: &str, more: &str) -> Vec<u8> {
     // Pale lines that the notes were written on.
     let pale = "0.88 G 450 320 m 520 340 l 515 350 l 445 330 l h S 0 G\n";
     let hole = round(200.0, 200.0, 20.0);

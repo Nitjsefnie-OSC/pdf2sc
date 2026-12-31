@@ -7,6 +7,7 @@ use super::brackets::{Bracket, ring, set_aside};
 use super::filled;
 use super::geometry::{Area, box_of};
 use super::ground::Ground;
+use super::inspection::is_ringed;
 use super::level::{cut, zeros};
 use super::sign::{Sign, sign_in};
 use super::sign_beside::{Span, degree, first, has_round, minutes};
@@ -267,6 +268,8 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
             // One text that was cut (`cells`, `apart`).
             || last.from.last() == r.from.first()
             || are_two(ground, last, &r)
+            || is_ringed(ground, last)
+            || is_ringed(ground, &r)
             || !posts(ground, last, last.x1, r.x0).is_empty();
         if apart {
             out.push(r);

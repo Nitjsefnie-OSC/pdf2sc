@@ -13,6 +13,7 @@ use crate::file::{Drawing, File, Kind};
 use crate::unit::is_known;
 use crate::{CHECK, short};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// The first words of a design without a part.
 pub const NO_PART: &str = "NOT A FINISHED PART";
@@ -225,6 +226,7 @@ impl Sketches {
         let mut pen = Pen {
             all: self,
             spots: Vec::new(),
+            cells: BTreeMap::new(),
             curves: Vec::new(),
         };
         pen.draw(&v.shape.lines, &v.shape.arcs, false);
@@ -248,14 +250,21 @@ impl Sketches {
 struct Pen<'a> {
     all: &'a Sketches,
     spots: Vec<P>,
+    /// Which of them are in a square of the page as wide as `CORNER`.
+    cells: BTreeMap<[i64; 2], Vec<usize>>,
     curves: Vec<Value>,
 }
 
 impl Pen<'_> {
     /// The number of this place in the sketch. The first one is the origin.
     fn spot(&mut self, p: P) -> usize {
-        let there = self.spots.iter().position(|q| dist(*q, p) < CORNER);
-        there.unwrap_or_else(|| {
+        let [x, y] = p.map(|v| (v / CORNER).floor() as i64);
+        let near = |v: i64| [v.saturating_sub(1), v, v.saturating_add(1)];
+        let cells = near(x).into_iter().flat_map(|x| near(y).map(|y| [x, y]));
+        let here = cells.filter_map(|c| self.cells.get(&c)).flatten();
+        let there = here.filter(|i| dist(self.spots[**i], p) < CORNER).min();
+        there.copied().unwrap_or_else(|| {
+            self.cells.entry([x, y]).or_default().push(self.spots.len());
             self.spots.push(p);
             self.spots.len() - 1
         }) + 1

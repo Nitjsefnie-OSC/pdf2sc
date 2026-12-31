@@ -5,13 +5,14 @@
 
 use super::alike::{by_typ, can_be_for, in_two_widths, typical};
 use super::bolt_circle::Bolt;
-use super::given::{Note, Sizes};
+use super::given::Sizes;
 use super::look_thread::{EITHER, shown_as, with_size};
 use super::no_drill::{measured_drill, without_drill};
 use super::page::{Arc, P, View, circle, dist, near};
 use super::tap_words::is_said_again;
 use super::thread_depth::{deep_told, fits_in};
 use super::thread_groups::{in_pieces, no_count};
+use super::thread_note::Note;
 use super::threads::{Tap, Thread, drill_told};
 use super::{Given, Res, stop};
 use crate::file::Kind;

@@ -3,13 +3,14 @@
 //! lines, and then it is marked, as the angle of its point is.
 //! Provenance: original code; plane geometry. The rule is docs/decisions/62-tap-drill.md.
 
-use super::given::{Note, Sizes, Turn};
+use super::given::{Sizes, Turn};
 use super::lack::{Lack, Lines, Open, with_lack};
 use super::page::{Group, View, near};
 use super::sides::roles;
 use super::tap_lines::{Shown, holes_of, is_plain_through};
 use super::tap_marks::without_marks;
 use super::tap_words::{FLOOR_DRAWN, all_say_through, drawn_through, says_through};
+use super::thread_note::{Note, UNCLEAR, at_rounds};
 use super::threads::{Tap, Thread};
 use super::turned::turned_roles;
 use super::{Depth, Given, Res, Stop, stop};
@@ -106,6 +107,12 @@ fn complete(note: &mut Note, tap: &Tap, one: &Shown, sizes: &[Given]) -> Res<()>
     let is_said = of_drill || one.is_even() && note.depth.is_some();
     if !is_said && note.drill.is_none() {
         note.drill = sized(one, sizes);
+        if let (Some(drill), Some(thread)) = (&note.drill, &note.depth)
+            && drill.value < thread.value - 1e-6
+        {
+            let about = format!("{{{}}}, and its drill {{{}}}", thread.size, drill.size);
+            return Err(stop(UNCLEAR, &about));
+        }
     }
     if !is_said && note.drill.is_none() {
         return Err(open(
@@ -149,6 +156,7 @@ pub fn tapped_holes(
     (side, first, by): (Option<usize>, bool, Option<f64>),
 ) -> Res<Option<Clean>> {
     let Some(by) = by else { return Ok(None) };
+    at_rounds(all, views, groups, by);
     let (mut clean, mut lines, mut told) = (views.to_vec(), None, Vec::new());
     match side {
         Some(i) => turned_roles(&mut clean, i, first),

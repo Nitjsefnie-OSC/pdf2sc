@@ -22,8 +22,8 @@ def by_hand(name):
     unit, kind = name.split("-", 1)
     is_inch = unit == "inch" or kind.startswith(("bare", "glued", "no-class", "outside"))
     drill, threaded, drilled = QUARTER[unit] if is_inch else M10
-    deep = drilled if kind == "said-open" else threaded if "deep" in kind else HIGH[unit]
-    holes = 2 if kind.endswith("twice") or kind == "loose-words" else 1
+    deep = drilled if kind in ("said-open", "bottom") else threaded if "deep" in kind else HIGH[unit]
+    holes = 2 if kind.endswith(("twice", "behind")) or kind == "loose-words" else 1
     return BLOCK[unit] - holes * math.pi / 4 * drill**2 * deep
 
 
@@ -43,6 +43,8 @@ class Worded(unittest.TestCase):
             "inch-limit-thru": "1/4-20 UNC-2B (H3 TAP) THRU",
             "mm-said-thru": "M10X1.5 Tapped Hole THRU",
             "mm-said-open": "M10X1.5 Tapped Hole",
+            "inch-bottom": "1/4-20 BOTTOM TAP",
+            "mm-times-behind": "M10X1.5 tap thru (x2)",
         }.items():
             self.assertEqual(words(FORMS[name]), note)
 

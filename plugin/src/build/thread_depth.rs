@@ -4,14 +4,14 @@
 //! Provenance: original code. The rule is docs/decisions/62-tap-drill.md.
 
 use super::deep::deep;
-use super::given::Note;
+use super::thread_note::Note;
+pub use super::thread_note::UNCLEAR;
 use super::threads::{Thread, thread};
 use super::{Depth, Given, Res, stop};
 use crate::assume::is_measured;
 use crate::fields::nothing;
 use crate::file::{About, Dimension, File, Kind, New, Unit};
 
-pub const UNCLEAR: &str = "a thread with a depth that is not clear";
 /// How a text of `assumed` about such a hole ends.
 pub const CAN_BE_DEEPER: &str =
     "its note gives one depth, and the drill can go deeper than the thread";

@@ -5,7 +5,8 @@
 use super::Given;
 use super::counts::{hyphens, is_places, without_count};
 use super::num::plain;
-use super::thread_depth::{Deep, UNCLEAR, told};
+use super::thread_depth::{Deep, told};
+use super::thread_note::UNCLEAR;
 use super::thread_table::{DEEPEST, INCH, METRIC, between, core, outside};
 use super::thread_words::{is_inch_class, usual};
 use crate::file::Unit;

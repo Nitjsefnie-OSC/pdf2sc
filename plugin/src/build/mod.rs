@@ -128,6 +128,7 @@ mod tap_marks;
 pub mod tap_words;
 pub mod thread_depth;
 pub mod thread_groups;
+mod thread_note;
 pub mod thread_table;
 mod thread_words;
 pub mod threads;

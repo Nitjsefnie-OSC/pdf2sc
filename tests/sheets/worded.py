@@ -79,6 +79,9 @@ def forms():
             "no-pitch": Form(unit, f"{'M10X1.4' if metric else '1/4-22'} {{depth}}", "a pitch that is in no table", not metric, comes="mark"),
             "no-class": Form(unit, "1/4-20 UNC9B {depth}", "a class that does not exist", comes="question"),
             "outside": Form(unit, "1/4-20 UNC2A {depth}", "the class of a screw at a hole", comes="question"),
+            "places-behind": Form(unit, f"TAP THRU {name} (2 places)", "TAP and THRU before the thread, and how many behind it", not metric, twice=True),
+            "times-behind": Form(unit, f"{name} tap thru (x2)", "how many behind the note, with an x before the number", not metric, twice=True),
+            "bottom": Form(unit, f"{name} BOTTOM TAP", "a blind hole, and no word says how deep", not metric, False, "short", comes="question"),
             "other-word": Form(unit, f"{full} (H3 PIN) {{depth}}", "another word in brackets", not metric, comes="question"),
         }
         out |= {f"{unit}-{n}": form for n, form in more.items()}

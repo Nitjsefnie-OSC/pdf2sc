@@ -2,17 +2,16 @@
 //! scale is needed. Lines that show a floor all the same are drawn on to the far face, and the hole is marked.
 //! Provenance: original code; plane geometry. The rule is docs/decisions/62-tap-drill.md.
 
-use super::given::Note;
-use super::page::{Group, Line, View, circle, dist, near};
+use super::page::{Group, Line, View, dist, near};
 use super::tap_lines::{APART, SAME, Shown, is_face};
 use super::tap_marks::is_floor;
+use super::thread_note::Note;
+use super::thread_note::SAME_ROUND;
 use super::threads::{Tap, Thread};
 
 /// How a text of `assumed` ends about a hole whose note and lines do not say the same.
 pub const FLOOR_DRAWN: &str = "its note says so, and the lines show a floor in it";
 
-/// Points: how far apart the middles of the marks of two notes at one round can be.
-const SAME_ROUND: f64 = 1.0;
 /// Points: the last dash of a line can end so far before the line does. That is no floor.
 const DASH: f64 = 3.0;
 
@@ -23,13 +22,14 @@ fn tap_of(note: &Note) -> Option<&Tap> {
     }
 }
 
-/// The note that says that this hole goes through: this one, or another row about it, as `1/2-13 UNC THRU ALL` over `1/2-13`. Two notes
-/// with a place of their own have to stand at one round.
+/// The note that says that this hole goes through: this one, or another row about it, as `1/2-13 UNC THRU ALL` over `1/2-13`. Both are
+/// at one round, or neither is at any. When only one is, or one can be at several, nobody knows that they are about one hole.
 pub fn says_through<'a>(note: &'a Note, all: &'a [Note]) -> Option<&'a Note> {
     let tap = tap_of(note)?;
-    let one_round = |o: &Note| match (circle(&note.points), circle(&o.points)) {
-        (Some((a, _)), Some((b, _))) => dist(a, b) < SAME_ROUND,
-        _ => true,
+    let one_round = |o: &Note| match (note.rounds.as_slice(), o.rounds.as_slice()) {
+        ([], []) => true,
+        ([a], [b]) => dist(*a, *b) < SAME_ROUND,
+        _ => false,
     };
     let says = |o: &Note| tap_of(o).is_some_and(|t| t.through && t.name == tap.name);
     if tap.through {
@@ -127,6 +127,7 @@ mod tests {
             confirmed: true,
             thread: thread(text, Unit::Mm),
             points: Vec::new(),
+            rounds: Vec::new(),
             depth: None,
             drill: None,
             point: None,
@@ -162,17 +163,31 @@ mod tests {
 
     #[test]
     fn a_row_that_nobody_confirmed_or_at_another_round_settles_nothing() {
-        let round = |x: f64| vec![[x, 5.0], [x + 5.0, 0.0], [x, -5.0]];
         let mut all = [note("M10X1.5"), note("M10X1.5 THRU ALL")];
         assert!(is_said_again(&all[0], &all));
         assert!(!is_said_again(&all[1], &all));
         all[1].confirmed = false;
         assert!(says_through(&all[0], &all).is_none());
         all[1].confirmed = true;
-        (all[0].points, all[1].points) = (round(0.0), round(40.0));
-        assert!(says_through(&all[0], &all).is_none());
-        all[1].points = round(0.0);
-        assert!(says_through(&all[0], &all).is_some());
+        let (one, two) = ([0.0, 0.0], [40.0, 0.0]);
+        for (plain, says, same) in [
+            (vec![one], vec![one], true),
+            (vec![], vec![], true),
+            (vec![one], vec![two], false),
+            // Only one of them has a place, or one can be at both.
+            (vec![one], vec![], false),
+            (vec![], vec![one], false),
+            (vec![one, two], vec![one], false),
+            (vec![one], vec![one, two], false),
+        ] {
+            (all[0].rounds, all[1].rounds) = (plain, says);
+            for order in [[0, 1], [1, 0]] {
+                let rows = order.map(|i| all[i].clone());
+                let its = &rows[order[0]];
+                assert_eq!(says_through(its, &rows).is_some(), same);
+                assert_eq!(is_said_again(its, &rows), same);
+            }
+        }
     }
 
     #[test]

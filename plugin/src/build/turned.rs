@@ -341,7 +341,7 @@ pub fn turned(
     let at_end = unseen.and_then(|s| Some((s.size, drawn_there(all_views, at, s)?, true)));
     draft.drawn.extend(at_end);
     draft.ends = seen_from(&outer, &bore, ends_open);
-    pointed(&mut bore, sizes, &mut draft);
+    pointed(&mut bore, ends, sizes, &mut draft);
     let mut script = Script::new(sizes);
     let closed = |mut places: Vec<[Num; 2]>| {
         if let (Some(first), Some(last)) = (places.first().cloned(), places.last().cloned()) {

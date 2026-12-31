@@ -3,7 +3,7 @@
 //! Provenance: original code; the geometry of a cone.
 
 use super::num::Num;
-use super::page::Role;
+use super::page::{Role, near};
 use super::places::Solver;
 use super::prism::Hole;
 use super::steps::{Cut, How, Script};
@@ -29,19 +29,17 @@ pub fn floors(solver: &mut Solver, sizes: &[Given]) {
     }
 }
 
-/// Lets the bores of a turned part end in the points of their drills.
-pub fn pointed(bores: &mut [Vec<[Num; 2]>], sizes: &[Given], draft: &mut Draft) {
+/// Lets the bores of a turned part end in the points of their drills, each at its own floor: two equal holes can begin at both ends.
+/// `ends`: where the part begins and ends.
+pub fn pointed(bores: &mut [Vec<[Num; 2]>], ends: [f64; 2], sizes: &[Given], draft: &mut Draft) {
     for s in sizes {
-        let Some((d, point)) = s
-            .drilled
-            .as_ref()
-            .and_then(|d| Some((d, d.point.as_ref()?)))
-        else {
+        let Some(point) = s.drilled.as_ref().and_then(|d| d.point.as_ref()) else {
             continue;
         };
         let (half, long) = (s.num().times(0.5), long(s, point));
-        let from_right = d.floor < d.mouth;
         for bore in bores.iter_mut() {
+            let at_left = |p: &[Num; 2]| near(p[0].value, ends[0], 1e-6);
+            let from_right = !bore.first().is_some_and(at_left);
             let end = if from_right {
                 bore.first()
             } else {

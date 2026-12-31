@@ -182,7 +182,7 @@ An even seed is in mm, an odd one in inch, and two of four seeds have no hidden 
 
 ## Sheets with a thread in other words
 
-[worded.py](worded.py) makes a block with one or two tapped holes whose note says the usual thing in other words ([#372](https://github.com/mkinney/pdf2sc/issues/372)), in mm and in inches. `python3 -I tests/sheets/worded.py --list` names the 62 forms.
+[worded.py](worded.py) makes a block with one or two tapped holes whose note says the usual thing in other words ([#372](https://github.com/mkinney/pdf2sc/issues/372)), in mm and in inches. `python3 -I tests/sheets/worded.py --list` names the 68 forms.
 
 | Form | The note | What has to come out |
 |---|---|---|
@@ -190,9 +190,11 @@ An even seed is in mm, an odd one in inch, and two of four seeds have no hidden 
 | `bare`, `glued`, `limit`, `said` | `1/4-20`, `UNC2B`, `(H3 TAP)`, `Tapped Hole` | the same part |
 | `loose`, `loose-words` | all texts of the sheet in a font that is set loosely | the same part |
 | the same with `-deep`, `-twice` | a depth in place of THRU; `2X` and two holes, with two sizes side by side | the part; a depth marked |
-| `said-open`, `said-open-thru` | no word says how deep | the part, marked |
+| `said-open` | no word says how deep, and the lines show a floor | the part, marked |
+| `said-open-thru` | no word says how deep, and the lines go from face to face | the part |
+| `places-behind`, `times-behind` | `TAP THRU M10X1.5 (2 places)`, `M10X1.5 tap thru (x2)` | the same part as from `2X M10X1.5 THRU` |
 | `no-pitch` | a pitch that no table has | the part with the hole as it is drawn, marked |
-| `no-class`, `outside`, `other-word` | `UNC9B`, `UNC2A` at a hole, `(H3 PIN)` | a question |
+| `no-class`, `outside`, `other-word`, `bottom` | `UNC9B`, `UNC2A` at a hole, `(H3 PIN)`, `BOTTOM TAP` without a depth | a question |
 
 [test_worded.py](../../plugin/importer/ci/test_worded.py) builds two of each with SolidCraft.
 

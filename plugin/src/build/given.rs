@@ -3,7 +3,6 @@
 
 use super::all_through::{Note as AllThrough, is_meant, note as all_through};
 use super::angles::Angles;
-use super::counts::counts;
 use super::deep::depth_of;
 use super::flat::{is_thickness, slack};
 use super::not_to_scale::without_it;
@@ -11,12 +10,11 @@ use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{P, dist};
 use super::speaks::says_not_through;
-use super::tap_drill::Drilled;
 use super::thread_depth::{measured_of, with_depth};
-use super::threads::{COUNTS, Thread, thread};
+use super::thread_note::{Note, note};
 use super::{Depth, Given, Res, stop};
 use crate::assume::{AS_DRAWN, is_measured};
-use crate::file::{About, Dimension, Drawing, File, Kind, Unit};
+use crate::file::{About, Dimension, Drawing, File, Kind};
 use crate::general::Role;
 use crate::holds::{Whole, its_fit, role, whole};
 use crate::measure::tidy;
@@ -169,54 +167,6 @@ impl Turn {
             p[0] * self.cos + p[1] * self.sin,
             p[1] * self.cos - p[0] * self.sin,
         ]
-    }
-}
-
-/// A note about a thread, before it is known whether it is one of a hole that the builder needs.
-#[derive(Clone)]
-pub struct Note {
-    pub size: usize,
-    pub count: u32,
-    /// The text of the note says how many, and the file only one.
-    pub counted: bool,
-    pub confirmed: bool,
-    pub thread: Thread,
-    pub points: Vec<P>,
-    /// The one that the text of the note gives the hole.
-    pub depth: Option<Depth>,
-    /// How deep its drill goes and the angle of its point, when the note does not say them, and how a view shows it (tap_drill.rs).
-    pub drill: Option<Depth>,
-    pub point: Option<Depth>,
-    pub drilled: Option<Drilled>,
-}
-
-/// `4X` in the text counts where the file has the note once, as when the text was typed. Other numbers are a question.
-fn note(size: usize, d: &Dimension, text: &str, unit: Unit, turn: &Turn) -> Note {
-    let field = d.count as u32;
-    let said = counts(text);
-    let count = match said.as_slice() {
-        [] => Some(field),
-        &[n] if n > 0 && (field == 1 || field == n) => Some(n),
-        _ => None,
-    };
-    let thread = if count.is_some() {
-        thread(text, unit)
-    } else {
-        let said: Vec<String> = said.iter().map(u32::to_string).collect();
-        let about = format!("{} in its text, {field} beside it", said.join(" and "));
-        Thread::Open(COUNTS, about)
-    };
-    Note {
-        size,
-        count: count.unwrap_or(field),
-        counted: count.is_some_and(|n| n != field),
-        confirmed: d.confirmed,
-        thread,
-        points: d.points.iter().map(|p| turn.at(*p)).collect(),
-        depth: None,
-        drill: None,
-        point: None,
-        drilled: None,
     }
 }
 

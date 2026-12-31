@@ -55,6 +55,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [201-axis-holes.md](201-axis-holes.md) | A hole beside the axis of a turned part |
 | [201-dashes.md](201-dashes.md) | Hidden lines that the file has as single short strokes |
 | [201-drawn-holes.md](201-drawn-holes.md) | Holes in another line, corners like holes, and the axes of a sheet |
+| [362-levels.md](362-levels.md) | Proposed: parts whose places have different heights, and when two of them fit |
 
 ## SolidCraft: the plugin, the files, the release
 

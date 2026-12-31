@@ -37,6 +37,8 @@ pub struct Guesses {
     pub chamfers: usize,
     /// Sides that are drawn too small to be built were built straight: where they are.
     pub straight: Option<String>,
+    /// The views fit a part with other heights too: which areas could be otherwise (levels.rs).
+    pub heights: Option<String>,
     /// How many of the five steps were needed: the middle, the lines, another way to read a turned part, the plate, one odd line.
     pub steps: usize,
     /// All views beside that of the plate show only its edge.
@@ -80,6 +82,11 @@ impl Guesses {
         if let Some(thick) = &self.plate {
             out.push(format!("Built as one flat plate, {thick} thick."));
             out.extend(self.misfit.clone());
+        }
+        if let Some(others) = &self.heights {
+            out.push(format!(
+                "Built, but its views fit another part too: {others}"
+            ));
         }
         if let Some(odd) = odd {
             // Which line, and in which view. Where it is there stands in the rows.
@@ -171,6 +178,14 @@ impl Guesses {
             );
             let row = format!("Guess: it is one flat plate, {thick} thick");
             out.add(LOOK, "guess", &row, &more);
+        }
+        if let Some(others) = &self.heights {
+            let more = format!(
+                "{} The simplest part was built. Compare these areas with the drawing.",
+                large(others)
+            );
+            let row = "Guess: which height some areas have";
+            out.add(LOOK, "guess", row, &more);
         }
         if let Some(its) = &self.straight {
             let more = format!(

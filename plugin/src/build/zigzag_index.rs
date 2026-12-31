@@ -3,10 +3,10 @@
 //! so `sides` looks only near the break lines.
 //! Provenance: original code; plane geometry, reusing `NearLines` from `in_pieces.rs`.
 
-use super::super::frame::from_line;
-use super::super::in_pieces::NearLines;
-use super::super::page::{Line, P, TOUCH, near};
-use super::{Break, Flat, SAME, Side, along, ends, is_one, touches};
+use super::frame::from_line;
+use super::in_pieces::NearLines;
+use super::page::{Line, P, TOUCH, near};
+use super::zigzag::{Break, Flat, SAME, Side, along, ends, is_one, touches};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 

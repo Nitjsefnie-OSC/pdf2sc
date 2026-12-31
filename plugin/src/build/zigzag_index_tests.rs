@@ -199,3 +199,31 @@ fn many_sides_and_grid_boundary_match_old() {
     assert_eq!(new.len(), 2);
     assert!(new[0].0.first.len() > 32 && new[0].1.len() >= 45);
 }
+
+#[test]
+fn half_non_finite_level_lines_match_old() {
+    // Level lines with one finite end hitting the break and the other end infinite or NaN.
+    let mut lines = Vec::new();
+    for x in [100.0, 115.0] {
+        let pts = [
+            [x, 0.0],
+            [x, 20.0],
+            [x - 4.0, 25.0],
+            [x + 4.0, 35.0],
+            [x, 40.0],
+            [x, 60.0],
+        ];
+        lines.extend(pts.windows(2).map(|w| [w[0][0], w[0][1], w[1][0], w[1][1]]));
+    }
+    lines.extend([
+        [f64::NEG_INFINITY, 10.0, 100.0, 10.0],
+        [115.0, 10.0, f64::INFINITY, 10.0],
+        [f64::NAN, 50.0, 100.0, 50.0],
+        [115.0, 50.0, f64::NAN, 50.0],
+        [100.0, 50.0, f64::NAN, 50.0],
+        [f64::INFINITY, 50.0, 115.0, 50.0],
+    ]);
+    let old = super::tests::old_breaks(&lines);
+    let new = breaks(&lines);
+    assert_eq!(super::tests::snap(&new), super::tests::snap(&old));
+}

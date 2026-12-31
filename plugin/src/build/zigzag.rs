@@ -2,20 +2,19 @@
 //! than it is drawn. The sheet is pulled apart there, as far as that size says, and the edges are joined. So the two pieces are one view.
 //! Provenance: original code; plane geometry, the usual zigzag line of a break, and `NearLines` from `in_pieces.rs` (#328).
 
-mod index;
-
 use super::page::{P, TOUCH, circle, dist, near};
+use super::zigzag_index::Index;
 use crate::file::{Dash, Dimension, File, Kind, LineKind};
 use crate::measure::tidy;
 
-type Flat = [f64; 4];
+pub(super) type Flat = [f64; 4];
 
 /// Points: how far the two break lines stand from each other, at most.
 const APART: f64 = 80.0;
 /// Points: a line of a break is no longer than this, in each of its pieces that lie aslant.
 const LONG: f64 = 80.0;
 /// Points: two places are one.
-const SAME: f64 = 0.15;
+pub(super) const SAME: f64 = 0.15;
 /// Squared bounds around `SAME` with a 1e-9 margin; inside the band `close` falls back to `dist`.
 const SAME_LO: f64 = (SAME - 1e-9) * (SAME - 1e-9);
 const SAME_HI: f64 = (SAME + 1e-9) * (SAME + 1e-9);
@@ -26,7 +25,7 @@ const PAGES: f64 = 20.0;
 /// More aslant lines than this are a pattern, and no break.
 const ASLANT: usize = 400;
 
-fn ends(l: &Flat) -> [P; 2] {
+pub(super) fn ends(l: &Flat) -> [P; 2] {
     [[l[0], l[1]], [l[2], l[3]]]
 }
 
@@ -47,18 +46,18 @@ fn close(p: P, q: P) -> bool {
     }
 }
 
-fn is_one(a: &Flat, b: &Flat) -> bool {
+pub(super) fn is_one(a: &Flat, b: &Flat) -> bool {
     let ([p, q], [u, v]) = (ends(a), ends(b));
     (close(p, u) && close(q, v)) || (close(p, v) && close(q, u))
 }
 
-fn touches(a: &Flat, b: &Flat) -> bool {
+pub(super) fn touches(a: &Flat, b: &Flat) -> bool {
     let ([p, q], [u, v]) = (ends(a), ends(b));
     close(p, u) || close(p, v) || close(q, u) || close(q, v)
 }
 
 /// A line further along the paper's k.
-fn along(l: &Flat, k: usize, by: f64) -> Flat {
+pub(super) fn along(l: &Flat, k: usize, by: f64) -> Flat {
     let mut out = *l;
     out[k] += by;
     out[k + 2] += by;
@@ -66,16 +65,16 @@ fn along(l: &Flat, k: usize, by: f64) -> Flat {
 }
 
 /// Two break lines that are equal, one `apart` points behind the other along k.
-struct Break {
-    k: usize,
-    first: Vec<Flat>,
-    second: Vec<Flat>,
+pub(super) struct Break {
+    pub(super) k: usize,
+    pub(super) first: Vec<Flat>,
+    pub(super) second: Vec<Flat>,
 }
 
 /// An edge that ends at the first break line and goes on behind the second one: where it is beside the way, and both of its pieces.
-struct Side {
-    before: Flat,
-    behind: Flat,
+pub(super) struct Side {
+    pub(super) before: Flat,
+    pub(super) behind: Flat,
 }
 
 impl Break {
@@ -111,7 +110,7 @@ fn breaks(all: &[Flat]) -> Vec<(Break, Vec<Side>)> {
     if some.len() > ASLANT {
         return out;
     }
-    let mut index: Option<index::Index<'_>> = None;
+    let mut index: Option<Index<'_>> = None;
     for a in &some {
         for (k, b) in (0..2).flat_map(|k| some.iter().map(move |b| (k, b))) {
             let by = b[k].min(b[k + 2]) - a[k].min(a[k + 2]);
@@ -121,7 +120,7 @@ fn breaks(all: &[Flat]) -> Vec<(Break, Vec<Side>)> {
             if out.iter().any(|(known, _)| known.holds(a)) {
                 continue;
             }
-            let idx = index.get_or_insert_with(|| index::Index::new(all));
+            let idx = index.get_or_insert_with(|| Index::new(all));
             let one = idx.build_break(a, k, by);
             let sides = idx.sides(&one);
             let mut at: Vec<f64> = sides.iter().map(|s| s.before[1 - k]).collect();
@@ -257,6 +256,7 @@ pub fn whole(file: &File) -> Option<(File, String)> {
 }
 
 #[cfg(test)]
+#[path = "zigzag_index_tests.rs"]
 mod border;
 #[cfg(test)]
 #[path = "zigzag_tests.rs"]

@@ -1,0 +1,128 @@
+"""Sheets that do not name their projection (#375): often only one of the two fits all full and dashed lines.
+
+python3 -I tests/sheets/eitherway.py <shape>-<unit>-<how> [--seed 0] [--out folder]    three files, as make.py writes them
+python3 -I tests/sheets/eitherway.py --list                                            the sheets, and what has to come out
+
+Even seeds are drawn in third angle, odd ones in first. The parts are made up, simple shapes with sizes of our own. Original code, no packages.
+"""
+
+import pathlib
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import laid  # noqa: E402
+from drawn import View  # noqa: E402
+from parts import Bar, Long, Part, Rod, Round  # noqa: E402
+from styles import Luck, looks  # noqa: E402
+
+
+def block(wide, deep, high, *more):
+    return (Long("front", (0, 0, 0), (wide, 0, 0), "below", 1), Long("front", (0, 0, 0), (0, 0, high), "left", 1),
+            Long("side", (0, 0, 0), (0, deep, 0), "below"), *more)
+
+
+def groove(unit):
+    """A block with a groove along its right side, and a blind hole in its front."""
+    wide, deep, high, low, up, into, x, z, d, far = {"mm": (60, 40, 36, 12, 23, 8, 20, 24, 10, 15), "inch": (2.5, 1.5, 1.375, 0.5, 0.875, 0.375, 0.75, 0.875, 0.375, 0.625)}[unit]
+    corners = (0, 0), (wide, 0), (wide, low), (wide - into, low), (wide - into, up), (wide, up), (wide, high), (0, high)
+    hole = Rod(1, (x, z), d, 0, far)
+    return Part("GROOVED BLOCK", unit, "STEEL", ("front", "side", "above"), (Bar(corners, deep),), (hole,), block(wide, deep, high,
+        Long("front", (wide, 0, 0), (wide - into, 0, low), "right"), Long("front", (wide - into, 0, low), (wide - into, 0, up), "right", 1),
+        Long("front", (wide - into, 0, up), (wide, 0, up), "above"),
+        Long("front", (0, 0, 0), (x, 0, z), "below"), Long("front", (0, 0, 0), (x, 0, z), "left"), Round("front", hole, "left", deep=True)),
+                "a block with a groove on one side")
+
+
+def slanted(unit):
+    """A block whose right end leans back, and a blind hole from above."""
+    wide, deep, high, flat, low, x, y, d, far = {"mm": (64, 42, 30, 46, 12, 18, 14, 9, 13), "inch": (2.75, 1.75, 1.25, 2, 0.5, 0.75, 0.625, 0.375, 0.5)}[unit]
+    hole = Rod(2, (x, y), d, high - far, high)
+    return Part("SLANTED BLOCK", unit, "STEEL", ("front", "side", "above"), (Bar(((0, 0), (wide, 0), (wide, low), (flat, high), (0, high)), deep),), (hole,), block(
+        wide, deep, high, Long("front", (0, 0, high), (flat, 0, high), "above"), Long("front", (wide, 0, 0), (wide, 0, low), "right"),
+        Long("above", (0, 0, 0), (x, y, 0), "below"), Long("above", (0, 0, 0), (x, y, 0), "left"), Round("above", hole, "right", deep=True)),
+                "a block with a slanted end")
+
+
+def even(unit):
+    """A block with a hole in its middle: the same from both sides, and from above and below."""
+    wide, deep, high, d = {"mm": (56, 38, 24, 12), "inch": (2.25, 1.5, 1, 0.5)}[unit]
+    hole = Rod(2, (wide / 2, deep / 2), d, 0, high)
+    return Part("EVEN BLOCK", unit, "STEEL", ("front", "side", "above"), (Bar(((0, 0), (wide, 0), (wide, high), (0, high)), deep),), (hole,), block(
+        wide, deep, high, Long("above", (0, 0, 0), (wide / 2, deep / 2, 0), "below"), Long("above", (0, 0, 0), (wide / 2, deep / 2, 0), "left"),
+        Round("above", hole, "right", through=True)), "a block that is the same from both sides")
+
+
+def mirrored(unit):
+    """A block with a hole nearer to its front: from the other side it is the mirror image, and no line says which one it is."""
+    wide, deep, high, x, y, d = {"mm": (56, 38, 24, 18, 12, 10), "inch": (2.25, 1.5, 1, 0.75, 0.5, 0.375)}[unit]
+    hole = Rod(2, (x, y), d, 0, high)
+    return Part("DRILLED BLOCK", unit, "STEEL", ("front", "side", "above"), (Bar(((0, 0), (wide, 0), (wide, high), (0, high)), deep),), (hole,), block(
+        wide, deep, high, Long("above", (0, 0, 0), (x, y, 0), "below"), Long("above", (0, 0, 0), (x, y, 0), "left"),
+        Round("above", hole, "right", through=True)), "a block that both projections make, each in another hand")
+
+
+SHAPES = {"groove": groove, "slanted": slanted, "even": even, "mirrored": mirrored}
+# What the sheet does, and what has to come out.
+HOWS = {
+    "fits": ("as it is drawn", "part"),
+    "neither": ("one line of the view from the side is wrong, so that neither projection fits", "question"),
+    "unsized": ("the hole has no size, so that there is no part in either projection", "question"),
+}
+SHEETS = {f"{shape}-{unit}-{how}": (shape, unit, how) for shape in SHAPES for unit in ("mm", "inch") for how in HOWS if how == "fits" or shape in ("groove", "slanted")}
+
+
+def comes(name):
+    shape, _, how = SHEETS[name]
+    return "question" if shape == "mirrored" else HOWS[how][1]
+
+
+def about(name):
+    shape, unit, how = SHEETS[name]
+    return f"{SHAPES[shape](unit).about}: {HOWS[how][0]}: a {comes(name)}"
+
+
+def asks(name):
+    """Whether the question is the one about the projection. Of any other sheet the report has to name something else."""
+    return SHEETS[name][0] == "mirrored"
+
+
+class Spoiled(View):
+    """A view from the side in which one level edge is another one than the part has: a seen one is hidden, or it is not there."""
+
+    def __init__(self, s, part, name, asked, k, wrong):
+        super().__init__(s, part, name, asked, k)
+        if not wrong:
+            return
+        wide = max(p[0] for p, _, _ in self.lines) - min(p[0] for p, _, _ in self.lines)
+        ends = {min(p[1] for p, _, _ in self.lines), max(q[1] for _, q, _ in self.lines)}
+        level = [one for one in self.lines if abs(one[0][1] - one[1][1]) < 1e-6 and abs(one[1][0] - one[0][0]) > 0.99 * wide and one[0][1] not in ends]
+        assert level, "no edge from side to side"
+        self.lines.remove(level[0])
+        if len(level) > 1:  # else the other look alone would be right in the other projection
+            self.lines.append((*level[0][:2], not level[0][2]))
+
+
+def sheet(name, seed=0):
+    """(the sheet, the truth of its part)"""
+    shape, unit, how = SHEETS[name]
+    luck, part = Luck(f"eitherway/{name}/{seed}"), SHAPES[shape](unit)
+    look = looks("tidy", luck)
+    look |= {"angle": ("third", "first")[seed % 2], "names_angle": False, "angle_symbol": False}
+    if how == "unsized":
+        part = Part(**{**vars(part), "sizes": tuple(one for one in part.sizes if isinstance(one, Long))})
+    s = laid.sheet(part, look, luck, {"eitherway": name, "seed": seed, "comes": comes(name)},
+                   lambda on, n, asked, k: Spoiled(on, part, n, asked, k, how == "neither" and n in ("left", "right")))
+    s.labels["projection"] = None
+    truth = part.truth()
+    if comes(name) == "question":
+        truth["must_ask"] = HOWS[how][0] if how != "fits" else "the projection"
+    return s, truth
+
+
+def write(out, name, seed=0):
+    return laid.save(out, f"eitherway-{name}-{seed}", *sheet(name, seed))
+
+
+if __name__ == "__main__":
+    laid.main("Makes one made-up test sheet that does not name its projection.", {n: about(n) for n in SHEETS}, write)

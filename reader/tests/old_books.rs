@@ -11,6 +11,9 @@ use std::path::PathBuf;
 
 /// Pixels at 300 dpi, 18 points: so far a number may stand from its place in the list.
 const NEAR: f64 = 75.0;
+/// The one wrong number without a mark of its own that the first count found, on 2026-12-31: the drawing, and how it is read.
+/// No other is allowed. The repair takes this line out.
+const KNOWN: [(&str, &str); 1] = [("leeds09-pulley", r#"angle "6°" for "diameter" "6\"""#)];
 /// Pictures that are read side by side.
 const SIDE_BY_SIDE: usize = 3;
 
@@ -193,6 +196,12 @@ fn judged(truth: &[Value], got: &[Got]) -> (Sums, String) {
     (sums, said)
 }
 
+/// The wrong numbers without a mark, out of what the count says of one drawing.
+fn silent<'a>(name: &'a str, said: &'a str) -> impl Iterator<Item = (&'a str, &'a str)> {
+    let lines = said.lines().map(str::trim_start);
+    lines.filter_map(move |l| Some((name, l.strip_prefix("NO MARK: ")?)))
+}
+
 fn read(name: &str, file: &str) -> Result<Vec<Got>, Refusal> {
     let shot = Shot::open(&std::fs::read(folder().join(file)).unwrap())?;
     let ([w, h], _) = shot.picture();
@@ -260,11 +269,18 @@ fn old_books_are_counted() {
         all = all.and(sums);
     }
     println!("{}", all.row("**all**"));
-    // The first count, on 2026-12-31: 6" of the pulley was read as 6 degrees, with no mark but that of every picture.
-    assert!(all.silent <= 1, "a wrong number without a mark of its own");
+    let found = lists.iter().zip(&rows);
+    let found: Vec<_> = found
+        .flat_map(|((name, _), (row, _))| silent(name, row))
+        .collect();
+    assert_eq!(all.silent, found.len());
+    assert_eq!(
+        found, KNOWN,
+        "wrong numbers without a mark of their own, and the known one. When that one is repaired, take it out of KNOWN"
+    );
 }
 
-/// The count itself, on a list that is read well, read wrong, and not read.
+/// The count itself, on a list that is read well, read wrong, and not read. The drawing contradicts one of its numbers.
 #[test]
 fn the_count_finds_what_is_wrong() {
     let list = &lists()["fox-calendar-back"]["sizes"];
@@ -282,10 +298,9 @@ fn the_count_finds_what_is_wrong() {
         judged(list, &list.iter().map(one).collect::<Vec<_>>()).0
     };
     let n = list.len();
-    assert_eq!(
-        (as_read(false, 0.0).right, as_read(true, 0.0).doubt),
-        (n, n)
-    );
+    let well = as_read(false, 0.0);
+    assert_eq!((well.right, well.silent), (n - 1, 1));
+    assert_eq!(as_read(true, 0.0).doubt, n);
     assert_eq!(
         (as_read(false, 0.1).silent, as_read(true, 0.1).wrong),
         (n, n)

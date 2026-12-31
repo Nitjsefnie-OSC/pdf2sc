@@ -90,7 +90,7 @@ To see the page, serve it: `python3 -m http.server -d target/web-page`.
 |---|---|
 | `format/` | the format of the saved work: schema, checker, examples |
 | `web/page/` | the page: plain HTML, CSS and JavaScript modules |
-| `reader/page/`, `web/reader.sh`, `web/page/read-pdf.js` | the reader of PDFs for the page: the library in `reader/` as WebAssembly, and how it is built. pdf.js only paints the drawing |
+| `reader/page/`, `web/reader.sh`, `web/page/read-pdf.js` | the reader of PDFs for the page: the library in `reader/` as WebAssembly, and how it is built. It asks the view finder of `plugin/` which circle with a number can be a hole. pdf.js only paints the drawing |
 | `web/tests/old-reader/` | the part of the page's old reader that only PDFs needed. CI compares the new one with it ([same.mjs](../web/tests/same.mjs)) |
 | `plugin/page/`, `web/rules.sh` | the plugin's rules for the page, and how they are built. CI compares what the page says with what the plugin says ([test_said.py](../tools/roundtrip/test_said.py)) |
 | `web/page/make.js`, `web/page/make-ask.js`, `plugin/save/` | "Save for SolidCraft": the questions, and the file. CI opens each saved file in SolidCraft ([test_saved.py](../tools/roundtrip/test_saved.py)) |

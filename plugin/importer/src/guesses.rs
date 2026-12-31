@@ -37,6 +37,8 @@ pub struct Guesses {
     pub chamfers: usize,
     /// Sides that are drawn too small to be built were built straight: where they are.
     pub straight: Option<String>,
+    /// The views fit a part with other heights too: which areas could be otherwise (levels.rs).
+    pub heights: Option<String>,
     /// How many of the five steps were needed: the middle, the lines, another way to read a turned part, the plate, one odd line.
     pub steps: usize,
     /// All views beside that of the plate show only its edge.
@@ -52,6 +54,8 @@ pub struct Guesses {
     pub not_read: Vec<[String; 2]>,
     /// It is made from tube, and the part is solid: the row, and what stands behind it (hollow.rs).
     pub tube: Option<[String; 2]>,
+    /// Circles in its views were left out as numbers of an inspection: the row, and what stands behind it (circles.rs).
+    pub circles: Option<[String; 2]>,
 }
 
 /// Why the views alone make no part, behind "Built as one flat plate".
@@ -80,6 +84,11 @@ impl Guesses {
         if let Some(thick) = &self.plate {
             out.push(format!("Built as one flat plate, {thick} thick."));
             out.extend(self.misfit.clone());
+        }
+        if let Some(others) = &self.heights {
+            out.push(format!(
+                "Built, but its views fit another part too: {others}"
+            ));
         }
         if let Some(odd) = odd {
             // Which line, and in which view. Where it is there stands in the rows.
@@ -148,6 +157,9 @@ impl Guesses {
         if let Some([row, more]) = &self.tube {
             out.add(LOOK, "guess", row, more);
         }
+        if let Some([row, more]) = &self.circles {
+            out.add(LEFT, "guess", row, more);
+        }
         if let Some(odd) = odd {
             let more = format!(
                 "{odd}. All others fit, so the part is built without it. The sizes that lead to it say \"check this\" in Parameters. Look at this line first."
@@ -171,6 +183,14 @@ impl Guesses {
             );
             let row = format!("Guess: it is one flat plate, {thick} thick");
             out.add(LOOK, "guess", &row, &more);
+        }
+        if let Some(others) = &self.heights {
+            let more = format!(
+                "{} The simplest part was built. Compare these areas with the drawing.",
+                large(others)
+            );
+            let row = "Guess: which height some areas have";
+            out.add(LOOK, "guess", row, &more);
         }
         if let Some(its) = &self.straight {
             let more = format!(
@@ -224,7 +244,7 @@ impl Guesses {
     }
 
     /// Whether everything of the part is said by the drawing and sure: no text asks for a shape that the part lacks, it is not solid
-    /// where it is made from tube, no line inside of a view can be an edge, and each page was read.
+    /// where it is made from tube, no line inside of a view can be an edge, no circle there was left out, and each page was read.
     pub fn is_sure(&self, built: &Built) -> bool {
         let is_assumed = |t: &String| assumed(t, &built.params).is_some();
         self.all(built.odd.as_deref()).is_empty()
@@ -232,6 +252,7 @@ impl Guesses {
             && !self.lacks
             && self.not_read.is_empty()
             && self.tube.is_none()
+            && self.circles.is_none()
             && !built.can_be_edge
             && built.params.asked.is_empty()
             && !built.assumed.iter().any(is_assumed)

@@ -87,7 +87,7 @@ pub struct Built {
     /// Where a round ends in a slanted face or in another round (look_curve.rs).
     pub bends: Vec<Bend>,
     /// mm along the paper's x and y: where a line ends, or a round has its middle or its side.
-    places: [Vec<f64>; 2],
+    pub(super) places: [Vec<f64>; 2],
     /// (middle in mm, radius in mm)
     pub rounds: Vec<(P, f64)>,
 }
@@ -252,6 +252,7 @@ pub fn built(sheet: &Sheet, shots: &[Value]) -> Result<(f64, Vec<Built>), String
             }
         }
     }
+    super::look_middle::from_the_side(&mut built);
     Ok((scale, built))
 }
 

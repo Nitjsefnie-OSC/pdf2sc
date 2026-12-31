@@ -165,7 +165,7 @@ fn circles(runs: &[Run], sheet: &Sheet, ground: &Ground, pairs: &[Pair]) -> Opti
 }
 
 /// How many parts a list names: under or above the head of its numbers, with another head beside it that only such a list has.
-fn listed(runs: &[Run]) -> usize {
+pub fn listed(runs: &[Run]) -> usize {
     let texts: Vec<String> = runs.iter().map(|r| tidy(&r.text)).collect();
     let level = |a: &Run, b: &Run| a.same_way(b) && (a.y - b.y).abs() < 0.5 * b.size;
     let row_of = |i: usize| (0..runs.len()).filter(move |k| *k != i && level(&runs[*k], &runs[i]));

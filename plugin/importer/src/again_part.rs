@@ -318,6 +318,20 @@ fn alike(part: &Part, values: &[f64], unit: f64, solid: &Solid) -> bool {
     })
 }
 
+/// A round bar is built as a block that a view keeps the round of. Then nothing of the block is left, and its sides are no numbers of
+/// the part that a size could fix: the round alone is the same.
+fn round_alone(bodies: &[Body]) -> Option<Vec<Body>> {
+    let [first, round, rest @ ..] = bodies else {
+        return None;
+    };
+    let is_round = matches!(round.shape, Shape::Round { .. }) && round.does == Does::Keep;
+    let alone = Body {
+        shape: round.shape.clone(),
+        does: Does::Add,
+    };
+    (is_round && first.does == Does::Add).then(|| [&[alone], rest].concat())
+}
+
 /// The part, as long as the check can take it.
 pub fn part(features: &[Feature], sizes: &Sizes, solid: &Solid) -> Option<Part> {
     let mut read = Reader {
@@ -335,6 +349,12 @@ pub fn part(features: &[Feature], sizes: &Sizes, solid: &Solid) -> Option<Part> 
             read.room = Some(read.reach(&more)?);
         }
         bodies.extend(more);
+    }
+    if let Some(bodies) = round_alone(&bodies) {
+        let part = Part { bodies };
+        if alike(&part, &read.values, sizes.unit, solid) {
+            return Some(part);
+        }
     }
     let part = Part { bodies };
     alike(&part, &read.values, sizes.unit, solid).then_some(part)

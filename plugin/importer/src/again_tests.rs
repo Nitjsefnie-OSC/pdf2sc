@@ -4,7 +4,7 @@
 
 use crate::again::Again;
 use crate::again_marks::{differs, marks, unproved};
-use crate::answers_tests::common::sheet::{angle, one_view, ring};
+use crate::answers_tests::common::sheet::{angle, one_view, ring, tapped_plate};
 use crate::ask::Question;
 use crate::sizes::Read;
 use crate::tried::{Answers, DIFFERS, Doubt, Tried, tried};
@@ -163,6 +163,36 @@ fn a_right_sheet_gets_no_mark_and_no_question() {
     assert_eq!(again.verdict.state(), State::Fits, "{found:?}");
     assert!(made.guesses.differs.is_empty() && made.guesses.unproved.is_empty());
     assert!(made.built.params.asked.is_empty());
+}
+
+/// The sheet draws the hole for M3 as wide as the thread, and the part has its drill: the same hole, and no difference. As wide as no
+/// thread M3 can be, it stays one.
+#[test]
+fn a_thread_drawn_at_its_outside_is_no_difference() {
+    let drawn = |radius: f64| {
+        let mut d = tapped_plate(10.0, "M3 THRU");
+        let wall = |x: &mut f64, middle: f64| {
+            if ((*x - middle).abs() - 3.75).abs() < 1e-9 {
+                *x = middle + radius * (*x - middle).signum();
+            }
+        };
+        d.arcs[0][2] = radius;
+        for [x, y, u, v] in &mut d.dashed {
+            wall(x, 190.0);
+            wall(u, 190.0);
+            wall(y, 210.0);
+            wall(v, 210.0);
+        }
+        tried_from(d.file(), None, Doubt::Build)
+    };
+    for radius in [3.75, 4.5] {
+        let made = drawn(radius).expect("a part");
+        let again = made.built.again.as_ref().expect("the check takes it");
+        let found = &again.verdict.findings;
+        assert!(made.guesses.differs.is_empty(), "{radius}: {found:?}");
+    }
+    let wide = drawn(9.0);
+    assert!(wide.is_err() || wide.is_ok_and(|made| !made.guesses.differs.is_empty()));
 }
 
 /// A line that no size explains: named in the report and the name with "Build it", and no part with "Stop and tell me".

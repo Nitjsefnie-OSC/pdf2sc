@@ -82,8 +82,7 @@ pub enum Way {
     Plate,
 }
 
-/// The reasons of the importer itself (reasons.txt).
-/// Also a question: a yes builds the part all the same.
+/// The reasons of the importer itself (reasons.txt). The first one is a question: a yes builds the part all the same.
 pub const DIFFERS: &str = "a place where the part and the drawing differ";
 pub const TWO: &str = "two different parts that fit equally well";
 pub const NO_THICKNESS: &str = "views that make no part, and a flat plate without a thickness";

@@ -291,7 +291,7 @@ def overfull():
 
 def with_another_thickness():
     """The plate is drawn 8 mm thick at 1:1, and the number is a little off: (the number, whether there is a part, whether to check it, PDF)."""
-    for number, is_built, is_marked in (("8.2", True, False), ("7.7", True, True), ("8.4", True, True), ("7.5", False, False), ("8.5", False, False)):
+    for number, is_built, is_marked in (("8.2", True, True), ("7.7", True, True), ("8.4", True, True), ("7.5", False, False), ("8.5", False, False)):
         s = example.draw()
         in_the_block("8", number)(s)
         yield number, is_built, is_marked, s.pdf()

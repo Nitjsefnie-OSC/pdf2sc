@@ -2,6 +2,7 @@
 //! what the check takes, and it says what it finds.
 //! Provenance: original code; the check is `slices/11-check` of this repository. Decision: docs/decisions/319-check-slice.md.
 
+use crate::again_drawn::{as_the_part, look_has};
 use crate::again_num::Sizes;
 use crate::again_part::part;
 use crate::again_sheet::{looks, sizes};
@@ -10,11 +11,12 @@ use crate::model::Feature;
 use crate::solid::Solid;
 use pdf2sc_check::check::check;
 use pdf2sc_check::compare::Fine;
-use pdf2sc_check::given::{Given, Kind, Look, Place, Size, Stroke};
+use pdf2sc_check::given::{Given, Kind, Place, Size};
 use pdf2sc_check::verdict::Verdict;
 use pdf2sc_plugin::build::plan::Plan;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::row::Row;
+use serde_json::Value;
 use std::collections::BTreeSet;
 
 /// A PDF draws a circle with four curves that are none, and in between they bulge by this share of the radius at most: so much too
@@ -31,12 +33,12 @@ pub struct Again {
     pub without: BTreeSet<usize>,
 }
 
-/// `needed`: the sizes that the part goes by; `mm`: how large each size of the file is,
+/// `shots`: the part as the look has it; `needed`: the sizes that the part goes by; `mm`: how large each size of the file is,
 /// and `rows`: how the report calls it. None when the check cannot take the part.
 pub fn again(
     file: &File,
     plan: &Plan,
-    (features, solid): (&[Feature], &Solid),
+    (features, solid, shots): (&[Feature], &Solid, &[Value]),
     needed: &BTreeSet<usize>,
     (mm, rows): (&[f64], &[Row]),
 ) -> Option<Again> {
@@ -60,9 +62,10 @@ pub fn again(
     let mut without = BTreeSet::new();
     let strokes = strokes(file, &plan.sheet, plan.stands);
     // From lengths and angles alone the builder draws a view of its own, which is not on the page: that is no witness.
-    if !views.iter().all(|v| strokes.iter().any(|s| is_in(v, s))) {
+    if !views.iter().all(|v| strokes.iter().any(|s| look_has(v, s))) {
         return None;
     }
+    let strokes = as_the_part(strokes, (&plan.sheet, shots), &views, unit);
     let placed = sizes(file, plan, (&views, &strokes), &its);
     let given = Given {
         sizes: placed
@@ -97,11 +100,6 @@ pub fn again(
         taken,
         without,
     })
-}
-
-fn is_in(view: &Look, stroke: &Stroke) -> bool {
-    let ([x, y], a) = (stroke.path.at(0.5), view.area);
-    a.left - 1.0 < x && x < a.right + 1.0 && a.top - 1.0 < y && y < a.bottom + 1.0
 }
 
 /// A size that stands in no view.

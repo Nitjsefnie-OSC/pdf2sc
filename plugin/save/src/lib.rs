@@ -82,7 +82,7 @@ mod again {
     pub fn again(
         _: &File,
         _: &Plan,
-        _: (&[Feature], &Solid),
+        _: (&[Feature], &Solid, &[serde_json::Value]),
         _: &BTreeSet<usize>,
         _: (&[f64], &[Row]),
     ) -> Option<Again> {

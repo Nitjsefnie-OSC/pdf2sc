@@ -41,10 +41,10 @@ There is no part in both when no solid can be made, or when nothing says which o
 
 - **What it closes.** Only the question whether a number is right (it does not fit its line, the sheet has no scale, a narrow reading, a sign), only where other sizes say the number, and only when nobody doubts those. The report then says which sizes answered it. A hole without a depth keeps its "check this" ([decided](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8157722411)).
 - **Which size is left out.** The builder has chosen that before the check runs. The check names the sizes that differ, first; it does not build the part again without one.
-- **Not all is compared.** A part or a sheet that the check has no input for gets no verdict, and nothing is closed there. A thread has no word in it (`Place::NoWord`).
+- **Not all is compared.** A part or a sheet that the check has no input for gets no verdict, and nothing is closed there. The size of a thread has no word in it (`Place::NoWord`). The lines of a thread, and a drill that is drawn on through its counterbore, are taken as `look.rs` takes them (`again_drawn.rs`): else a right part would be called different.
 - **The web page** compiles the same `part.rs`, and does not run the check yet.
 
-**Open: "too coarse for a last digit".** The text above makes it a mark. The importer does not put it at the size as a new question: it is so on most right sheets with rounded sizes, and each of them would be marked. It still keeps a doubt from being closed. **Open: closing.** On all sheets that were counted no doubted size is said by other sizes, so this rule takes no mark away. Whether another reason may close one is not decided.
+**Open: "too coarse for a last digit".** The text above makes it a mark. The importer does not put it at the size as a new question: it is so on most right sheets with rounded sizes, and each of them would be marked. It still keeps a doubt from being closed. **Open: closing.** On the made-up and public sheets that were counted this rule answered 3 questions, and at each of these sizes another question stays. So no size has lost its mark yet. Whether another reason may close one is not decided.
 
 ## Dropped
 

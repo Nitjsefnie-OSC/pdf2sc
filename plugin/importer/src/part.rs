@@ -242,7 +242,7 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
     let odd = odd.map_err(|why| and_probably(unlike(why), &probably, &rows))?;
     // That sheet is no witness: not_to_scale.rs has looked at it in another way.
     let known = (first.values.as_slice(), rows.as_slice());
-    let again = (!seen).then(|| again(&file, plan, (&features, &solid), &needed, known));
+    let again = (!seen).then(|| again(&file, plan, (&features, &solid, &shots), &needed, known));
     let again = again.flatten();
     let mut asks: Vec<(usize, Question)> = Vec::new();
     if let Some(odd) = &odd {

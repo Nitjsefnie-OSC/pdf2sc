@@ -24,6 +24,18 @@ use std::collections::BTreeSet;
 /// What the page writes beside a size that the drawing has only for reference.
 const REFERENCE: &str = "for reference";
 
+/// Behind how many places a size in a row from a zero is for, as the reader writes it (`as_places` in reader/src/sizes/zero_edge.rs).
+const FROM_ZERO: &str = " places from the zero";
+
+/// The words beside a length without how many places are that far from its zero: that says nothing about its line or about a hole.
+fn without_places(words: &str) -> String {
+    let Some((before, behind)) = words.split_once(FROM_ZERO) else {
+        return words.into();
+    };
+    let before = before.trim_end_matches(|c: char| c.is_ascii_digit());
+    format!("{before} {behind}")
+}
+
 /// Whether the words beside a size say that it is only for reference.
 pub fn is_reference(words: &str) -> bool {
     let short = |w: &str| w.trim_matches(['(', ')', '.']).eq_ignore_ascii_case("ref");
@@ -74,7 +86,7 @@ fn beside(words: &str, kind: Kind) -> Beside {
     let (mut out, mut other) = (Beside::default(), Vec::new());
     let mut before = String::new();
     // Whether a size is for reference only is asked in its own place.
-    let words = words.replace(REFERENCE, " ");
+    let words = without_places(&words.replace(REFERENCE, " "));
     // How long its line is says nothing about the size (not_to_scale.rs).
     let words = without_it(&words).unwrap_or(words);
     let its = its_fit(kind, &words);

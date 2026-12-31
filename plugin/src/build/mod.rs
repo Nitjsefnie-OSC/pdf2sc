@@ -60,6 +60,7 @@ pub mod heaps;
 mod hole_ends;
 pub mod in_line;
 mod in_pieces;
+mod in_rows;
 mod inside;
 pub mod known;
 pub mod lack;

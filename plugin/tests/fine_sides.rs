@@ -94,3 +94,151 @@ fn the_pieces_of_a_curve_are_no_small_sides() {
     let text = told(&bar(0.0, &common::lines_of(&oval)).file());
     assert!(!text.contains(SAYS), "{text}");
 }
+
+/// The bar whose right side goes from one place to another through these joints.
+fn through(mut d: Drawing, low: P, high: P, joints: &[P]) -> Drawing {
+    let whole = [low[0], low[1], high[0], high[1]];
+    let at = d.solid.iter().position(|l| *l == whole);
+    d.solid.remove(at.expect("the side in one line"));
+    let all = [&[low][..], joints, &[high][..]].concat();
+    let pieces = all.windows(2);
+    d.solid
+        .extend(pieces.map(|p| [p[0][0], p[0][1], p[1][0], p[1][1]]));
+    d
+}
+
+/// Where the joints of the leaning side are: how far along it, and how far aside, both as shares of the whole.
+fn joints(lean: f64, at: &[P]) -> Vec<P> {
+    let place = |[along, aside]: &P| [X + 420.0 - lean + lean * aside, Y + 60.0 * along];
+    at.iter().map(place).collect()
+}
+
+fn in_pieces(lean: f64, at: &[P]) -> Drawing {
+    let (low, high) = ([X + 420.0 - lean, Y], [X + 420.0, Y + 60.0]);
+    through(bar(lean, &[]), low, high, &joints(lean, at))
+}
+
+/// Joints on the straight line. `by`: 1 for pieces of one length, else they grow.
+fn on_line(count: u32, by: f64) -> Vec<P> {
+    let share = |i: u32| (f64::from(i) / f64::from(count)).powf(by);
+    (1..count).map(|i| [share(i), share(i)]).collect()
+}
+
+fn is_named(d: &Drawing, named: bool, about: &str) {
+    let text = told(&d.file());
+    assert!(text.starts_with("Will be built: "), "{about}: {text}");
+    assert_eq!(text.contains(SAYS), named, "{about}: {text}");
+}
+
+/// Each piece leans less than what counts as a slant, and four or more of them looked like a curve (#78).
+#[test]
+fn a_side_in_five_pieces_is_one_side() {
+    let d = in_pieces(0.1, &on_line(5, 1.0));
+    is_named(&d, true, "five pieces");
+}
+
+#[test]
+fn a_side_in_pieces_is_judged_by_its_whole_lean() {
+    for count in [2, 3, 5, 20] {
+        for by in [1.0, 1.7] {
+            let at = on_line(count, by);
+            for lean in [0.0, 0.02, 0.1] {
+                let about = format!("{count} pieces, {by}, {lean}");
+                is_named(&in_pieces(lean, &at), lean > 0.0, &about);
+            }
+            for lean in [0.0, 0.1] {
+                let about = format!("{count} pieces, {by}, {lean}, loose");
+                is_named(&shaken(in_pieces(lean, &at), 0.01), lean > 0.0, &about);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_piece_that_is_exactly_level_between_leaning_ones_changes_nothing() {
+    let three = vec![[0.33, 0.5], [0.67, 0.5]];
+    let five = vec![[0.2, 0.25], [0.4, 0.5], [0.6, 0.5], [0.8, 0.75]];
+    for at in [three, five] {
+        is_named(&in_pieces(0.02, &at), true, "0.02");
+        is_named(&in_pieces(0.1, &at), true, "0.1");
+        is_named(&shaken(in_pieces(0.1, &at), 0.01), true, "0.1, loose");
+    }
+}
+
+/// A stair of five steps, 100 x 20 x 20 mm, whose side leans. In the end view the edge of each step ends on that side and cuts it.
+fn stair(lean: f64) -> Drawing {
+    let (side, bottom) = (X + 360.0, Y + 60.0);
+    let right = |i: u32| X + 120.0 + 45.0 * f64::from(i);
+    let level = |i: u32| Y + 12.0 * f64::from(i);
+    let steps = (0..5).flat_map(|i| [[right(i), level(i)], [right(i), level(i + 1)]]);
+    let front: Vec<P> = [[X, Y]]
+        .into_iter()
+        .chain(steps)
+        .chain([[X, bottom]])
+        .collect();
+    let mut d = bar(lean, &[]);
+    d.solid.drain(..4);
+    d.solid.extend(common::lines_of(&front));
+    d.solid
+        .extend((0..4).map(|i| [right(i), Y - 120.0, right(i), Y - 60.0]));
+    let ends = joints(lean, &on_line(5, 1.0));
+    d.solid.extend(ends.iter().map(|[x, y]| [side, *y, *x, *y]));
+    for i in 0..4 {
+        let (off, long) = (30.0 + 15.0 * f64::from(i), 40.0 + 15.0 * f64::from(i));
+        d.sizes.push(across(long, X, right(i), Y - 130.0 - off));
+        d.sizes.push(down(
+            4.0 * f64::from(i + 1),
+            Y,
+            level(i + 1),
+            X - 30.0 - off,
+        ));
+    }
+    through(d, [side + 60.0 - lean, Y], [side + 60.0, bottom], &ends)
+}
+
+/// Other lines that end on the side cut it for a program, and not for a person.
+#[test]
+fn a_side_that_is_cut_by_the_ends_of_other_lines_is_one_side() {
+    is_named(&stair(0.0), false, "straight");
+    is_named(&stair(0.02), true, "0.02");
+    is_named(&stair(0.1), true, "0.1");
+    is_named(&shaken(stair(0.0), 0.01), false, "straight, loose");
+    is_named(&shaken(stair(0.1), 0.01), true, "0.1, loose");
+}
+
+/// Hollow by so much, in twenty pieces: a curve that the part has is no slant, and one that is lost is named.
+#[test]
+fn a_rounded_side_is_named_only_when_the_part_does_not_have_it() {
+    let hollow = |deep: f64| {
+        let share = |i: u32| f64::from(i) / 20.0;
+        let place = |t: f64| [X + 420.0 - deep * 4.0 * t * (1.0 - t), Y + 60.0 * t];
+        let all: Vec<P> = (1..20).map(|i| place(share(i))).collect();
+        let (low, high) = ([X + 420.0, Y], [X + 420.0, Y + 60.0]);
+        through(bar(0.0, &[]), low, high, &all)
+    };
+    is_named(&hollow(0.1), true, "0.1");
+    is_named(&hollow(0.2), true, "0.2");
+    is_named(&shaken(hollow(0.1), 0.01), true, "0.1, loose");
+    for deep in [3.0, 6.0, 12.0] {
+        for sheet in [hollow(deep), shaken(hollow(deep), 0.01)] {
+            let text = told(&sheet.file());
+            assert!(!text.contains(SAYS), "{deep}: {text}");
+        }
+    }
+}
+
+/// A file with one or two digits after the point draws a slanted side in pieces as a stair.
+#[test]
+fn a_stair_of_rounded_places_is_one_leaning_side() {
+    for step in [0.1, 0.01] {
+        for count in [2, 3, 5, 20] {
+            for lean in [0.0, 0.1] {
+                let mut d = in_pieces(lean, &on_line(count, 1.0));
+                for at in d.solid.iter_mut().flatten() {
+                    *at = (*at / step).round() * step;
+                }
+                is_named(&d, lean > 0.0, &format!("{step}, {count} pieces, {lean}"));
+            }
+        }
+    }
+}

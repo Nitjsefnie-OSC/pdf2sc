@@ -5,7 +5,9 @@ python3 -I tests/bars/slants.py <folder> [name ...]        all of them, or these
 
 A name says all: lean-4mm-0.06pt-loose5 is a bar of 4 mm at 1:1 whose right side leans by 0.06 points of the paper, in a file whose
 ends are off by up to 0.05 points. "cut" has one corner cut off by so much. With 0pt nothing is aslant: about these bars nothing may be
-said of a side. All parts are made up; none is a real part. Original code; draws with tests/drawings/pen.py.
+said of a side. A fifth part says that the file draws the side in pieces: lean-4mm-0.1pt-exact-5 in five of one length, "3uneven" in
+three of unequal length, "3level" with one between leaning ones that is exactly level, and "20round" as a hollow curve of twenty, so
+deep. All parts are made up; none is a real part. Original code; draws with tests/drawings/pen.py.
 """
 
 import json
@@ -27,11 +29,30 @@ SLANTS = (0, 0.006, 0.02, 0.03, 0.06, 0.1, 0.14)  # points of the paper
 FILES = {"exact": (3, 0), "digits2": (2, 0), "digits1": (1, 0), "loose1": (3, 0.01), "loose5": (3, 0.05)}
 # So much may go without a word: a side that nobody can tell from the rounding of its file.
 SILENT = 0.0025
+# The ways to draw the side in pieces, each on some of the bars.
+PIECES = ("2", "3", "5", "20", "2uneven", "3uneven", "5uneven", "20uneven", "3level", "5level", "20round")
 PLACE = re.compile(r"-?\d+\.\d{3}")
 
 
 def names():
     return [f"{kind}-{wide}mm-{slant:g}pt-{file}" for kind in KINDS for wide in WIDE for slant in SLANTS for file in FILES]
+
+
+def in_pieces():
+    """Bars whose leaning side is drawn in pieces."""
+    return [f"lean-{wide}mm-{slant:g}pt-{file}-{way}" for wide in (4, 12) for slant in (0, 0.06, 0.1) for file in FILES for way in PIECES]
+
+
+def shares(way):
+    """How far along the side each joint is, and how far it goes aside there: shares of the whole."""
+    count, how = re.fullmatch(r"(\d+)([a-z]*)", way).groups()
+    count = int(count)
+    along = [(i / count) ** (1.7 if how == "uneven" else 1) for i in range(1, count)]
+    if how == "round":  # hollow, deepest in its middle
+        return [(t, 4 * t * (1 - t)) for t in along]
+    if how == "level":  # the piece in the middle does not lean, so the others lean more
+        return [(t, (i if i <= count // 2 else i - 1) / (count - 1)) for i, t in enumerate(along, 1)]
+    return [(t, t) for t in along]
 
 
 def shaken(sheet, off, chance):
@@ -45,10 +66,13 @@ def shaken(sheet, off, chance):
 
 def bar(name):
     """(the sheet, its truth)"""
-    kind, wide, slant, file = name.split("-")
+    kind, wide, slant, file, *way = name.split("-")
     w, by = float(wide[:-2]), float(slant[:-2]) / pen.MM
+    square = [(0, 0), (w, 0), (w, w), (0, w)]
     points = {"lean": [(0, 0), (w, 0), (w - by, w), (0, w)], "cut": [(0, 0), (w, 0), (w, w), (by, w), (0, w - by)]}[kind]
-    sheet, truth = make.drawn(points if by else [(0, 0), (w, 0), (w, w), (0, w)], w, "mm", "1to1", "lean", f"{kind} by {slant} at {wide}, {file}")
+    points = points if by and not way[:1] == ["20round"] else square
+    side = [*points[:2], *((w - by * aside, w * t) for t, aside in shares(way[0])), *points[2:]] if way else None
+    sheet, truth = make.drawn(points, w, "mm", "1to1", "lean", " ".join([f"{kind} by {slant} at {wide}, {file}", *way]), side)
     sheet.digits, off = FILES[file]
     if off:
         shaken(sheet, off, random.Random(name))
@@ -65,6 +89,6 @@ def written(folder, name):
 
 
 if __name__ == "__main__":
-    for each in sys.argv[2:] or names():
+    for each in sys.argv[2:] or names() + in_pieces():
         written(pathlib.Path(sys.argv[1]), each)
-    print(f"{len(sys.argv[2:] or names())} bars")
+    print(f"{len(sys.argv[2:] or names() + in_pieces())} bars")

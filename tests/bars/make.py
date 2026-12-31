@@ -81,8 +81,9 @@ def bar(name):
     return drawn(points, w, unit, scale, sizes, f"{shape} {wide} at {SCALES[scale][0]}, {sizes}")
 
 
-def drawn(points, w, unit, scale, sizes, about):
-    """The sheet of a bar with this end view and its truth. Without points it is round."""
+def drawn(points, w, unit, scale, sizes, about, pieces=None):
+    """The sheet of a bar with this end view and its truth. Without points it is round. `pieces`: the same end with more places in its
+    sides, which are no corners."""
     said, times = SCALES[scale]
     s = pen.Sheet(unit=pen.INCH if unit == "in" else pen.MM, scale=times, size=9)
     k, step = s.unit, 0.5 if unit == "in" else 5
@@ -101,7 +102,7 @@ def drawn(points, w, unit, scale, sizes, about):
             s.edge([(0, at), (long, at)], dash="4 2" if covered(points, way, at, nearest, sign) else "")
     s.view(right, y)
     if points:
-        s.edge(points, close=True)
+        s.edge(pieces or points, close=True)
     else:
         s.arc(right + high / 2, y + high / 2, high / 2)
     told = lambda v: number(v, unit)
@@ -120,7 +121,7 @@ def drawn(points, w, unit, scale, sizes, about):
         s.view(right, y)
         s.leader(w / 2, w / 2, w / 2, 45, 14, "\u00d8" + told(w), w)
     to_mm = INCH if unit == "in" else 1.0
-    face = area(points) if points else math.pi * w * w / 4
+    face = area(pieces or points) if points else math.pi * w * w / 4
     # Points of the paper, for the tables: the least part of a slanted side, and how wide the bar is.
     sides = zip(points, points[1:] + points[:1]) if points else ()
     slants = [min(abs(a[0] - b[0]), abs(a[1] - b[1])) * k for a, b in sides]

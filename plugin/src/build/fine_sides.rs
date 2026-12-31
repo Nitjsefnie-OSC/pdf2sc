@@ -6,7 +6,7 @@
 use super::frame::place;
 use super::given::{Turn, marks};
 use super::heaps::Heap;
-use super::in_pieces::whole_sides;
+use super::in_rows::{Exact, Row, rows, step};
 use super::lost::SEEN;
 use super::page::{Line, P, TOUCH, dist};
 use super::pictures::pictures;
@@ -38,10 +38,8 @@ const AT_MOST: f64 = 3.4;
 const STANDS_OUT: f64 = 5.0;
 /// Times: two ends that should be one are off in both ways of the paper.
 const APART: f64 = 5.0;
-/// Degrees: two lines that go on so straight are pieces of one curve.
-const SMOOTH: f64 = 10.0;
-/// So many pieces in a row make a curve. Fewer can be a flat roof.
-const PIECES: usize = 4;
+/// Points: no file is rounded to larger steps than one digit after the point says, also when its page is a little larger.
+const STEP: f64 = 0.11;
 
 /// How far a line is from level or upright.
 fn off(l: &Line) -> f64 {
@@ -51,86 +49,84 @@ fn off(l: &Line) -> f64 {
 
 /// How far the middle one of the lines is off that are nearly level or upright. Up to half of them may lean by intent, as both sides of a
 /// shaft do. None with too few to say it.
-fn noise(shapes: &[&Heap], by: f64) -> Option<f64> {
-    let long = |l: &&Line| dist(l.0, l.1) >= 2.0 * TOUCH * by;
-    let lines = shapes.iter().flat_map(|s| &s.lines).filter(long);
-    let mut all: Vec<f64> = lines.map(off).filter(|off| *off < SEEN * by).collect();
+fn middle(lines: impl Iterator<Item = Line>, by: f64) -> Option<f64> {
+    let long = |l: &Line| dist(l.0, l.1) >= 2.0 * TOUCH * by;
+    let near = |off: &f64| *off < SEEN * by;
+    let mut all: Vec<f64> = lines.filter(long).map(|l| off(&l)).filter(near).collect();
     all.sort_by(f64::total_cmp);
     (all.len() >= 3).then(|| all[(all.len() - 1) / 2])
 }
 
-/// Whether another line has this place, or goes through it.
-fn meets(p: P, own: usize, all: &[Line], near: f64) -> bool {
+/// The same of the views. Where the ends of a file meet exactly, a side in pieces counts once: many pieces that lean are one side.
+fn noise(shapes: &[&Heap], by: f64) -> Option<f64> {
+    let exact = Exact {
+        near: EXACT * by,
+        off: FINE * by,
+        step: 0.0,
+    };
+    let sides = shapes.iter().flat_map(|s| rows(&s.lines, exact));
+    let sides = sides.flat_map(|row| row.stretches).map(|s| s.line);
+    let lines = shapes.iter().flat_map(|s| &s.lines).copied();
+    middle(sides, by).or_else(|| middle(lines, by))
+}
+
+/// Whether a line that is none of the `own` has this place, or goes through it.
+fn meets(p: P, own: &[usize], all: &[Line], near: f64) -> bool {
     all.iter().enumerate().any(|(i, (a, b))| {
         let way = [b[0] - a[0], b[1] - a[1]];
         let square = (way[0] * way[0] + way[1] * way[1]).max(1e-12);
         let t = ((p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1]) / square;
         let t = t.clamp(0.0, 1.0);
-        i != own && dist(p, [a[0] + way[0] * t, a[1] + way[1] * t]) <= near
+        dist(p, [a[0] + way[0] * t, a[1] + way[1] * t]) <= near && !own.contains(&i)
     })
 }
 
-/// The number of the line that goes on from `end` nearly as straight as this one, and its other end.
-fn goes_on(from: P, end: P, own: usize, all: &[Line], near: f64) -> Option<(usize, P)> {
-    let turn = |to: P| {
-        let (a, b) = (
-            (end[1] - from[1]).atan2(end[0] - from[0]),
-            (to[1] - end[1]).atan2(to[0] - end[0]),
-        );
-        let by = (a - b).abs().to_degrees();
-        by.min(360.0 - by)
+/// A row that goes aside by so little from end to end that all of it is lost, also when it is a curve: from the place on the one side to
+/// that on the other.
+fn whole(row: &Row, from: f64) -> Option<Line> {
+    let of = |k: usize| {
+        let least = |a: &&P, b: &&P| a[k].total_cmp(&b[k]);
+        let ends = row.joints.iter().min_by(least);
+        ends.zip(row.joints.iter().max_by(least))
+            .map(|(a, b)| (*a, *b))
     };
-    all.iter().enumerate().find_map(|(i, (a, b))| {
-        let to = if dist(*a, end) <= near {
-            *b
-        } else if dist(*b, end) <= near {
-            *a
-        } else {
-            return None;
-        };
-        (i != own && turn(to) < SMOOTH).then_some((i, to))
-    })
+    let far = |k: usize| of(k).map_or(0.0, |(a, b)| b[k] - a[k]);
+    let k = (0..2).find(|k| (from..LOST).contains(&far(*k)) && far(1 - k) >= LOST)?;
+    of(k)
 }
 
-/// Whether this line is a piece of a curve that the file draws in straight pieces: nearly level where the curve is.
-fn of_a_curve(at: usize, all: &[Line], near: f64) -> bool {
-    let mut count = 1;
-    for (mut from, mut end) in [all[at], (all[at].1, all[at].0)] {
-        let mut own = at;
-        while count < PIECES {
-            let Some((next, to)) = goes_on(from, end, own, all, near) else {
-                break;
-            };
-            (own, from, end) = (next, end, to);
-            count += 1;
-        }
-    }
-    count >= PIECES
-}
-
-/// The small sides of one view that are lost. `from`: less is rounding. `near`: ends that are no further apart are one.
-fn sides_of(shape: &Heap, from: f64, near: f64) -> Vec<Line> {
-    let b = shape.bounds;
+/// The small sides of one view that are lost. `from`: less is rounding.
+fn sides_of(shape: &Heap, from: f64, exact: Exact) -> Vec<Line> {
+    let (b, all) = (shape.bounds, &shape.lines);
     let wide = [b[2] - b[0], b[3] - b[1]];
-    // On a thin view the corners of a hexagon look like pieces of one side.
-    let all = if wide[0].min(wide[1]) * 0.45 < TOUCH {
-        shape.lines.clone()
-    } else {
-        whole_sides(&shape.lines)
-    };
     // The end of a view that is as thin itself is no small side.
     let is_end = |l: &Line| {
         let by = reach(l);
-        (0..2).any(|k| by[1 - k] <= near && wide[k] - by[k] <= near)
+        (0..2).any(|k| by[1 - k] <= exact.near && wide[k] - by[k] <= exact.near)
     };
     let is_lost = |l: &Line| reach(l).into_iter().any(|by| (from..LOST).contains(&by));
-    let found = all.iter().enumerate().filter(|(i, l)| {
-        is_lost(l)
-            && !is_end(l)
-            && [l.0, l.1].iter().all(|p| meets(*p, *i, &all, near))
-            && !of_a_curve(*i, &all, near)
-    });
-    found.map(|(_, l)| *l).collect()
+    let is_held =
+        |ends: [P; 2], own: &[usize]| ends.iter().all(|p| meets(*p, own, all, exact.near));
+    let mut out = Vec::new();
+    for row in rows(all, exact) {
+        let its = row.stretches.iter().filter(|s| {
+            is_lost(&s.line)
+                && !s.is_curve
+                && !is_end(&s.line)
+                && is_held([s.line.0, s.line.1], &s.own)
+        });
+        let before = out.len();
+        out.extend(its.map(|s| s.line));
+        if out.len() == before
+            && let Some(line) = whole(&row, from)
+            && let [first, .., last] = row.joints[..]
+            && !is_end(&line)
+            && is_held([first, last], &row.own())
+        {
+            out.push(line);
+        }
+    }
+    out
 }
 
 /// What the part does not have of its small sides, for `assumed`. A picture has no places that are so exact.
@@ -158,7 +154,12 @@ pub fn told(file: &File, chosen: &Chosen) -> Vec<String> {
         let thin = (b[2] - b[0]).min(b[3] - b[1]);
         let least = (SHARE * thin).clamp(EXACT * by, FINE * by);
         let from = least.max(STANDS_OUT * noise);
-        let mut its = sides_of(shape, from, near);
+        let exact = Exact {
+            near,
+            off: least.max(up_to),
+            step: step(&shape.lines, STEP * by),
+        };
+        let mut its = sides_of(shape, from, exact);
         // A dashed line ends in gaps, so nothing has to meet it.
         let (dashed, _) = hidden(shape, &chosen.groups);
         let is_side = |l: &Line| dist(l.0, l.1) > 4.0 * TOUCH && (from..LOST).contains(&off(l));

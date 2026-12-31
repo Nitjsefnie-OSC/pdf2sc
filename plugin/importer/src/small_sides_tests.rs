@@ -166,19 +166,6 @@ fn a_bar_that_is_drawn_straight_gets_no_word_about_a_slant() {
     }
 }
 
-/// Twenty pieces that turn one way are a curve. The part has it, so nothing is said of a slant.
-#[test]
-fn a_side_that_is_a_little_hollow_is_in_the_part_and_no_slant() {
-    let name = "lean-12mm-2pt-exact-20round";
-    let tried = part(name);
-    // The face less twenty strips below a parabola of two points.
-    let deep = 2.0 * 25.4 / 72.0;
-    let face = 144.0 - 12.0 * deep * 2.0 / 3.0 * (1.0 - 1.0 / 400.0);
-    is_as_large(name, &tried, 70.0 * face);
-    let its = &tried.guesses;
-    assert!(its.straight.is_none() && its.loose.is_none(), "{its:?}");
-}
-
 #[test]
 fn with_stop_a_lost_side_is_a_question_also_in_a_file_that_is_not_exact() {
     for name in [

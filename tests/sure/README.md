@@ -35,7 +35,12 @@ The kind `unsaid` came later. 55,000 sheets, 288,909 sizes: 15,000 from the numb
 
 The cause: the sheet says no scale, and a few numbers, each at the line of its neighbour, agree on a wrong one. Now all that fit a scale ask when no text says it, five sizes at most and no more than three quarters of them fit it, and no length without a doubt stands clear of every other line. The price is 526 of 116,789 right sizes, 0.45 %, and none on the other seven kinds, whose sheets say their scale. On 576 ordinary made-up and free sheets none of 2738 offered sizes asks.
 
-`mixed` is there because the sheets of `unsaid` have one style. 10,000 sheets from the numbers 0 and 5000, drawn when the rule was finished, SIZES sizes: BEFORE wrong and offered before, none now.
+`mixed` is there because the sheets of `unsaid` have one style. 15,000 sheets, 78,715 sizes, from the numbers 0, 5000 and 1000000, drawn when the rule was finished:
+
+| | right, offered | right, asked | wrong, asked | **wrong, offered** |
+|---|---|---|---|---|
+| before | 53,800 | 17,656 | 5343 | **5** |
+| now | 53,719 | 17,737 | 5348 | **0** |
 
 - **The price** of the four rules above: 1956 of 772,549 right sizes ask for a look now, 0.25 %. No right size is lost, and none is read as another one. 1613 of them are on the sheets `detail`, 343 on `rounds`.
 - **Whether these causes explain the 115 is not known.** They are what made-up sheets show; the private parts were not read again. None in 1.3 million is no proof that no other cause is left.

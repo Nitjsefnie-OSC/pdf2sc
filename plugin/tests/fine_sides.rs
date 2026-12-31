@@ -206,24 +206,44 @@ fn a_side_that_is_cut_by_the_ends_of_other_lines_is_one_side() {
     is_named(&shaken(stair(0.1), 0.01), true, "0.1, loose");
 }
 
-/// Hollow by so much, in twenty pieces: a curve that the part has is no slant, and one that is lost is named.
+/// The bar whose right side is hollow by so much in its middle: a round in twenty pieces, with its radius when it can be seen.
+fn hollow(deep: f64) -> Drawing {
+    let r = (900.0 + deep * deep) / (2.0 * deep);
+    let (low, high) = ([X + 420.0, Y], [X + 420.0, Y + 60.0]);
+    let centre = [X + 420.0 - deep + r, Y + 30.0];
+    // From the upper end to the lower one, on the left side of the round.
+    let half = (30.0 / r).asin();
+    let on = |i: u32| std::f64::consts::PI + half * (1.0 - f64::from(i) / 10.0);
+    let place = |i: u32| [centre[0] + r * on(i).cos(), centre[1] + r * on(i).sin()];
+    let all: Vec<P> = (1..20).map(place).collect();
+    let mut d = through(bar(0.0, &[]), low, high, &all);
+    if deep > 1.0 {
+        let its = round("radius", r / 3.0, centre, r, [on(5), on(10), on(15)]);
+        let wide = across(
+            (centre[0] - X - 360.0) / 3.0,
+            X + 360.0,
+            centre[0],
+            Y - 40.0,
+        );
+        let high = down(10.0, Y, Y + 30.0, X + 340.0);
+        d.sizes.extend([its, wide, high]);
+    }
+    d
+}
+
+/// A curve that the part has is no slant, also where its pieces are nearly level, and one that is lost is named.
 #[test]
 fn a_rounded_side_is_named_only_when_the_part_does_not_have_it() {
-    let hollow = |deep: f64| {
-        let share = |i: u32| f64::from(i) / 20.0;
-        let place = |t: f64| [X + 420.0 - deep * 4.0 * t * (1.0 - t), Y + 60.0 * t];
-        let all: Vec<P> = (1..20).map(|i| place(share(i))).collect();
-        let (low, high) = ([X + 420.0, Y], [X + 420.0, Y + 60.0]);
-        through(bar(0.0, &[]), low, high, &all)
-    };
     is_named(&hollow(0.1), true, "0.1");
     is_named(&hollow(0.2), true, "0.2");
     is_named(&shaken(hollow(0.1), 0.01), true, "0.1, loose");
     for deep in [3.0, 6.0, 12.0] {
-        for sheet in [hollow(deep), shaken(hollow(deep), 0.01)] {
-            let text = told(&sheet.file());
-            assert!(!text.contains(SAYS), "{deep}: {text}");
-        }
+        is_named(&hollow(deep), false, &format!("{deep}"));
+        is_named(
+            &shaken(hollow(deep), 0.01),
+            false,
+            &format!("{deep}, loose"),
+        );
     }
 }
 

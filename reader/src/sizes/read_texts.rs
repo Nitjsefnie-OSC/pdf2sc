@@ -15,12 +15,12 @@ use super::kinds;
 use super::letters::strange;
 use super::named::named;
 use super::pairs::pairs_of;
-use super::pictured::is_of_second;
 use super::places::in_views;
 use super::run::{Run, runs_of};
 use super::seams::{Seen, Statements, Taken, Texts};
 use super::second::second_units;
 use super::two_lines::apart;
+use super::unclear::has_second;
 use super::words::read_drawn;
 use super::words_of::conversions;
 use super::works::set_aside;
@@ -158,7 +158,7 @@ pub(super) fn statements_as(texts: Texts<'_>, chosen: Option<Unit>, tried: Try) 
         }
     }
     let mut late = crowded;
-    let is_late = |i: &usize| is_of_second(seen.page, &seen.runs[*i].corners(0.0));
+    let is_late = |i: &usize| has_second(&seen.runs[*i], &seen.ground);
     late.extend((0..seen.runs.len()).filter(is_late));
     Statements {
         seen,

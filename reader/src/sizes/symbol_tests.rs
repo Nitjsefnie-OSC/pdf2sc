@@ -47,6 +47,7 @@ fn words(page: &mut Page, text: &str, at: Point) {
         unsure: false,
         parts: Vec::new(),
         by_shape: Vec::new(),
+        unclear: Vec::new(),
     });
 }
 

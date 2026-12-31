@@ -110,7 +110,7 @@ fn a_number_of_another_height_is_read_and_has_a_doubt() {
         at[0] > x && at[0] < x + new[0].width && at[1] < y && at[1] > y - new[0].height
     };
     assert!(
-        page.scanned.iter().flatten().any(|d| inside(d.at)),
+        new[0].unclear.iter().any(|d| d.second && inside(d.at)),
         "no doubt"
     );
     // The others are the same, in the same order.

@@ -14,8 +14,8 @@
 2 slices/02-letters/src: alike.rs alone.rs arcs.rs blobs.rs claim.rs decimal.rs doubt.rs draft.rs form.rs frame.rs heads.rs ink.rs joined.rs judge.rs kept.rs lib.rs line.rs lines.rs look.rs mend.rs net.rs oneway.rs pack.rs paint.rs paper.rs pieces.rs read.rs rings.rs row.rs rows.rs settle.rs sheet.rs signs.rs stubs.rs through.rs turn.rs
 2 slices/02-letters/tests: pairs.rs
 
-3 reader/src/sizes: alone.rs apart.rs areas.rs assembly.rs balloons.rs blocks.rs boxes.rs callouts.rs circled.rs frame.rs further.rs grids.rs idle.rs level.rs marks.rs notes.rs own.rs parts.rs phrases.rs rows.rs run.rs slanted.rs stack.rs title.rs zones.rs
-3 reader/tests: balloons.rs callouts.rs dates.rs fractions.rs frame_inside.rs texts.rs zones.rs
+3 reader/src/sizes: alone.rs apart.rs areas.rs assembly.rs balloons.rs blocks.rs boxes.rs callouts.rs circled.rs frame.rs further.rs grids.rs idle.rs level.rs marks.rs notes.rs own.rs parts.rs phrases.rs rows.rs run.rs slanted.rs stack.rs title.rs unclear.rs zones.rs
+3 reader/tests: balloons.rs callouts.rs dates.rs fractions.rs frame_inside.rs texts.rs unclear_signs.rs zones.rs
 
 4 reader/src/sizes: agree.rs asides.rs bores.rs budget.rs captions.rs dates.rs depth.rs facts.rs frames.rs gather.rs general.rs hole_cells.rs hole_table.rs left_out.rs limited.rs limits.rs lost.rs meaning.rs measure.rs no_sizes.rs notation.rs note.rs odd.rs one_side.rs order.rs pitches.rs reading.rs second.rs size_table.rs sound.rs speaks.rs statement.rs steps.rs sums.rs synonyms.rs threads.rs times.rs tried.rs tubes.rs turned.rs twice.rs two_lines.rs understood.rs unit_lean.rs unit_signs.rs unit_word.rs unsaid.rs value.rs whole.rs word_behind.rs words.rs works.rs
 4 reader/tests: asides.rs counts.rs limited.rs limited_orders.rs limits.rs no_sizes.rs size_table.rs through.rs two_units.rs unit_signs.rs

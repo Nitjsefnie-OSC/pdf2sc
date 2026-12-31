@@ -5,11 +5,13 @@ use super::areas::Why;
 use super::callouts::callouts;
 use super::dual::Dual;
 use super::ground::Ground;
+use super::join::Item;
 use super::letters::{tidy, upper};
 use super::main_unit::Sign;
 use super::read_texts::take;
 use super::run::Run;
 use super::second::second_units;
+use super::unclear::is_of_second;
 use super::unit_word::{UnitWord, alone};
 use super::{Both, Unit, unit};
 use std::collections::HashSet;
@@ -35,10 +37,12 @@ pub fn named(
     ground: &Ground,
     is_deaf: bool,
 ) -> Named {
+    let second = (0..runs.len()).filter(|i| is_of_second(&runs[*i], ground));
+    let second: HashSet<usize> = second.collect();
     let texts: Vec<(usize, String)> = runs
         .iter()
         .enumerate()
-        .filter(|(i, r)| !r.text.starts_with('[') && !tables.contains(i))
+        .filter(|(i, r)| !r.text.starts_with('[') && !tables.contains(i) && !second.contains(i))
         .map(|(i, r)| (i, upper(&tidy(&r.text))))
         .collect();
     let sayings: Vec<String> = texts.iter().map(|t| t.1.clone()).collect();
@@ -63,8 +67,10 @@ pub fn named(
     let both = second_units(&mut asked, before, ground, &Dual::default()).into_iter();
     let both = both.filter_map(|s| s.both);
     let both = both.max_by(|a, b| a.apart.total_cmp(&b.apart));
-    let marks = unit::marks_of(&asked);
-    let dual = Dual::of(runs, others, views, tables);
+    let heard = asked.iter().filter(|i| !is_of_second(&i.run, ground));
+    let heard: Vec<Item> = heard.cloned().collect();
+    let marks = unit::marks_of(&heard);
+    let dual = Dual::of(runs, others, views, tables, &second);
     if let Some(main) = &dual.main {
         let by = match main.by {
             Sign::Note | Sign::Title => unit::By::Words,

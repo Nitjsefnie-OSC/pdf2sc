@@ -27,6 +27,13 @@ pub struct Doubtful {
     pub second: bool,
 }
 
+impl Doubtful {
+    /// Can it change a number? A letter that can only be another letter cannot.
+    pub fn is_of_number(&self) -> bool {
+        !self.sign.is_alphabetic() || self.other.is_some_and(|o| !o.is_alphabetic())
+    }
+}
+
 /// All that was found on a picture, in its own pixels.
 pub struct Trace {
     pub size: [usize; 2],
@@ -120,18 +127,16 @@ impl Trace {
             height: s.cap * q / CAPITAL,
             unsure: false,
             parts: Vec::new(),
-        };
-        page.texts.extend(self.said.iter().map(text));
-        page.outside = self.outside.iter().map(text).collect();
-        let doubtful = self.said.iter().flat_map(|s| &s.unsure);
-        page.scanned = Some(
-            doubtful
+            unclear: (s.unsure.iter())
                 .map(|d| Doubtful {
                     at: to(d.at),
                     ..d.clone()
                 })
                 .collect(),
-        );
+        };
+        page.texts.extend(self.said.iter().map(text));
+        page.outside = self.outside.iter().map(text).collect();
+        page.scanned = true;
         page.opaque.add(self.shaded.iter().map(|b| {
             let [x0, y0, x1, y1] = b.map(|v| v as f64);
             let (a, b) = (to([x0 - 0.5, y0 - 0.5]), to([x1 + 0.5, y1 + 0.5]));

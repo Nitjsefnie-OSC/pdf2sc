@@ -13,6 +13,7 @@ use super::run::Run;
 use super::said::scale_of;
 use super::speaks::{shows_a_blank, speaks_of_shape};
 use super::statement::statement;
+use super::unclear::has_clear_numbers;
 use crate::shapes::Point;
 
 const NO: &str = r"(?:(?:NO|NR|NUMBER|NUMMER)\b\.?|#)";
@@ -303,19 +304,23 @@ pub fn title_of(runs: &[Run], sheet: &Sheet, ground: &Ground) -> Title {
         upright: long(1),
     };
     let changes = Changes::of(runs);
+    // A value of a picture with a number that was not clear is offered, and not taken.
+    let is_clear = |i: usize| has_clear_numbers(&runs[i], runs, ground);
     let (mut values, mut taken) = (Values::default(), Vec::new());
     for (i, one) in block.iter().enumerate() {
         let Some(label) = label_of(&one.text).filter(|_| !changes.has(runs, one.id)) else {
             continue;
         };
         if let Some((text, is_sure)) = behind(&label) {
-            values.add(label.field, &text, is_sure && label.is_sure);
+            let is_sure = is_sure && label.is_sure && is_clear(one.id);
+            values.add(label.field, &text, is_sure);
             values.of.push((one.id, label.field, text));
             continue;
         }
         for (o, is_sure) in around(i, &block, &grid) {
             if !changes.has(runs, block[o].id) {
-                values.add(label.field, &block[o].text, is_sure && label.is_sure);
+                let is_sure = is_sure && label.is_sure && is_clear(block[o].id);
+                values.add(label.field, &block[o].text, is_sure);
                 let text = block[o].text.clone();
                 values.of.push((block[o].id, label.field, text));
                 taken.push(o);
@@ -332,7 +337,7 @@ pub fn title_of(runs: &[Run], sheet: &Sheet, ground: &Ground) -> Title {
             Some((l.field, value))
         });
         if let Some((field, value)) = value.filter(|_| !changes.has(runs, i)) {
-            values.add(field, &value, !MORE.is(&value));
+            values.add(field, &value, !MORE.is(&value) && is_clear(i));
         }
     }
     // The note that SEE NOTE 1 names is offered: it can say more than this one thing.

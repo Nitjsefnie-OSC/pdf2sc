@@ -70,6 +70,7 @@ pub fn text_wide(page: &mut Page, s: &str, at: Point, width: f64, height: f64) {
         unsure: false,
         parts: Vec::new(),
         by_shape: Vec::new(),
+        unclear: Vec::new(),
     });
 }
 

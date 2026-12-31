@@ -216,12 +216,13 @@ fn both(pairs: &[(Pair, [String; 2])], main: &Main) -> Option<Both> {
 
 impl Dual {
     /// `others`: why a run is no size. `views`: the runs that look like a table and stand among the lines of a view. `tables`: those
-    /// of a table of conversions.
+    /// of a table of conversions. `second`: those whose words say nothing of the unit (pictured.rs).
     pub fn of(
         runs: &[Run],
         others: &[Option<Why>],
         views: &[usize],
         tables: &HashSet<usize>,
+        second: &HashSet<usize>,
     ) -> Self {
         let is_free =
             |i: &usize| (others[*i].is_none() || views.contains(i)) && !tables.contains(i);
@@ -260,7 +261,7 @@ impl Dual {
             return out;
         }
         let own: HashSet<usize> = above.iter().flat_map(|a| a.ids).collect();
-        let is_word = |i: &usize| !tables.contains(i) && !own.contains(i);
+        let is_word = |i: &usize| ![tables, second, &own].iter().any(|s| s.contains(i));
         let words = words_of::words_of(runs, others, (0..runs.len()).filter(is_word));
         let said = Said {
             pairs: pairs.iter().map(|p| p.0).collect(),

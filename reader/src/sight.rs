@@ -3,6 +3,7 @@
 //! nothing has to be matched. A text on a layer that is off never gets here: hayro leaves it out.
 //! Provenance: original code.
 
+use crate::scan::Doubtful;
 use crate::shapes::{Point, distance};
 use hayro_interpret::kurbo::{Point as KPoint, Rect};
 
@@ -28,6 +29,8 @@ pub struct Text {
     pub parts: Vec<Part>,
     /// Its signs that only their shape in the font tells (own_letters.rs).
     pub by_shape: Vec<char>,
+    /// On a picture: its signs that were not clear. They stay with it wherever it goes.
+    pub unclear: Vec<Doubtful>,
 }
 
 impl Text {
@@ -241,6 +244,7 @@ impl Rows {
                 width: letter.width,
                 height: letter.height,
                 unsure: sight == Sight::Unsure,
+                unclear: Vec::new(),
             },
         });
     }

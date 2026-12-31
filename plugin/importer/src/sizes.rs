@@ -9,7 +9,7 @@ use crate::choice::Choice;
 use crate::guesses::Guesses;
 use crate::holes;
 use crate::nothing;
-use crate::one_size::{is_doubtful, kind_of, words};
+use crate::one_size::{count, is_doubtful, kind_of, words};
 pub use crate::opened::Source;
 use crate::pages::not_read;
 use crate::part::Why;
@@ -196,12 +196,12 @@ impl List {
         let unit = if kind == "angle" { "degree" } else { self.unit };
         let mut more = json!({
             "text": short(&read, 500), "words": words(size), "value": value, "unit": unit, "tolerance": tolerance,
-            "count": size.count, "points": points, "other_readings": others,
+            "count": count(size), "points": points, "other_readings": others,
         });
         if size.reference || size.basic {
             more["role"] = json!(if size.reference { "reference" } else { "basic" });
         }
-        if size.counted {
+        if size.counted && !size.from_zero {
             self.counted.insert(self.all.len());
         }
         let is_it = |d: &Doubt| match d {

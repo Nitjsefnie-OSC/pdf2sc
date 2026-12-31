@@ -4,7 +4,7 @@
 
 A flange has equal holes on a circle about its axis. The drawing gives the diameter of that circle, as `6X Ø.18 EQ SP ON Ø1.10 B.C.` or at the dash-dot circle through the middles. The builder looked for a round edge of that size, found none, and there was no part. [201-axis-holes.md](201-axis-holes.md) left this case out.
 
-**The rule** ([bolt_circle.rs](../../plugin/src/build/bolt_circle.rs)). A diameter is that of a bolt circle when `B.C.` or `BOLT CIRCLE` stands beside it, or when it is marked at a dash-dot circle about the axis where no edge is. The one in the words beside the holes becomes a size of its own, so that the person can correct it. The holes are cut only when
+**The rule** ([bolt_circle.rs](../../plugin/src/build/bolt_circle.rs)). A diameter is that of a bolt circle when `B.C.` or `BOLT CIRCLE` stands beside it, or when it is marked at a dash-dot circle about the axis where no edge is. The one in the words beside the holes becomes a size of its own, so that the person can correct it. That number needs `Ø`, `DIA`, `ON` or `ON A` beside it, and a number before `HOLES` needs a `Ø` of its own: in `HOLES 6 EQ SP B.C.` and `DIA 6 HOLES EQ SP B.C.` the 6 is how many there are, and the size stays a question. The holes are cut only when
 
 - the view shows as many equal holes on that circle as their size counts;
 - they are drawn evenly around the axis, and one of them, or the middle between two, lies on a middle line of the view, within 0.3 points of the paper;

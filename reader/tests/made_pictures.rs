@@ -1,5 +1,5 @@
 //! Made-up pictures with the troubles that keep the lines of real pictures from being found (#163): arrow heads that are slim and
-//! soft on a heavy line, dots in place of arrow heads, and a sheet with far more strokes than a drawing has. The sheets are tests/made-pictures and
+//! soft on a heavy line, dots in place of arrow heads, heads as wide as a right angle, and a sheet with far more strokes than a drawing has. The sheets are tests/made-pictures and
 //! tests/pictures. Original code.
 
 use pdf2sc_reader::scan::Shot;
@@ -71,6 +71,20 @@ fn dots_at_the_ends_of_dimension_lines_are_found() {
     // Each length has its two ends.
     let lengths = sizes.iter().filter(|s| s.kind == Kind::Length);
     assert!(lengths.filter(|s| s.points.len() == 2).count() >= 9);
+}
+
+/// `python3 -I tests/sheets/make.py bracket wide-heads --seed 5`: short, filled arrow heads of nearly 90 degrees. They were taken for
+/// the corners where two lines meet, and no length found its line (2 of the 12 were right, both by their sign Ø). What the thinning
+/// makes of such a head before the number 8 looks like an Ø: that is no line.
+#[test]
+fn heads_of_ninety_degrees_are_found() {
+    let page = read(&file("made-pictures/bracket-wide-heads-5.png"));
+    let sizes = page.sizes_in(Some(Unit::Mm)).unwrap().sizes;
+    let lengths = [60.0, 45.0, 8.0, 8.0, 14.0, 40.0, 30.0, 44.0, 12.0, 16.0];
+    let mut truth: Vec<(Kind, f64)> = lengths.map(|v| (Kind::Length, v)).to_vec();
+    truth.extend([(Kind::Diameter, 11.0), (Kind::Diameter, 7.0)]);
+    let (right, wrong) = judged(&sizes, &truth);
+    assert!(right == 12 && wrong == 0, "{right} right, {wrong} wrong");
 }
 
 /// A picture in grey of these pixels.

@@ -13,6 +13,7 @@ mod dots;
 mod fit;
 mod floors;
 mod grey;
+mod head;
 mod heavy;
 mod is_text;
 mod joined;
@@ -234,6 +235,9 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     meet::joined(&mut found, &slack);
     tidy::to_circles(&mut found.strokes, &found.bows, &slack);
     tidy::tipped(&mut arrows, &found.strokes, &slack);
+    // The ink of a wide head is thinned to its line and one more to each corner of its back, which look like a sign before the number.
+    let of_head = |s: &lines::Stroke| arrows.iter().any(|a| a.has_barb([s.a, s.b]));
+    found.strokes.retain(|s| !of_head(s));
     let pens = pens::Pens::of(&found);
     let mut lines = pens::drawn(&found.strokes, &pens, cap);
     axes::centered(&mut lines, &found.bows, cap);

@@ -133,6 +133,8 @@ PICTURES = {
                    "dpi": [110, 130], **PAINTED, "thin_share": (0.75, 0.95), "arrows": "fill", "arrow": (6.5, 8.5), "spread": (0.16, 0.22), "soft": (2.0, 3.0)},
     "dots": {"about": "a clean picture of the screen whose dimension lines end in small filled rounds, not in arrow heads", "picture": "screen",
              "dpi": [130, 150, 200], **PAINTED, "arrows": "dot"},
+    "wide-heads": {"about": "a clean picture of the screen whose arrow heads are filled, short and as wide as 80 to 90 degrees", "picture": "screen",
+                   "dpi": [150, 200], **PAINTED, "arrows": "fill", "arrow": (3.6, 4.6), "spread": (0.72, 0.78)},
 }
 ALL = {**STYLES, **PICTURES}
 

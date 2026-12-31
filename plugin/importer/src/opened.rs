@@ -31,6 +31,14 @@ fn is_named_as_picture(name: &str) -> bool {
     PICTURES.iter().any(|end| name.ends_with(end))
 }
 
+fn kind_of(format: Format) -> &'static str {
+    match format {
+        Format::Png => "png",
+        Format::Jpeg => "jpeg",
+        Format::Webp => "webp",
+    }
+}
+
 /// What a file is stands in its first bytes. Only when they say nothing its name tells which sentence helps. A PDF comes with its
 /// drawing, which can be read once more.
 pub fn seen(bytes: Vec<u8>, name: &str) -> Result<(Seen, Option<Drawing>), Refusal> {
@@ -42,11 +50,7 @@ pub fn seen(bytes: Vec<u8>, name: &str) -> Result<(Seen, Option<Drawing>), Refus
             painted: shot.paint(),
             page,
             pages: 1,
-            kind: match format {
-                Format::Png => "png",
-                Format::Jpeg => "jpeg",
-                Format::Webp => "webp",
-            },
+            kind: kind_of(format),
         };
         return Ok((seen, None));
     }
@@ -76,10 +80,14 @@ pub enum End {
     NotByColor,
 }
 
-/// A picture once more, without its colors (by_color.rs in the reader). None when it has none.
-pub fn without_colors(bytes: &[u8], name: &str) -> Option<Seen> {
-    let (mut seen, _) = seen(bytes.to_vec(), name).ok()?;
-    seen.page.drop_colors().then_some(seen)
+/// A picture once more, with its page as it was read, but without the colors (by_color.rs in the reader).
+pub fn once_more(bytes: &[u8], page: Page) -> Option<Seen> {
+    Some(Seen {
+        painted: Shot::open(bytes).ok()?.paint(),
+        page,
+        pages: 1,
+        kind: kind_of(format_of(bytes)?),
+    })
 }
 
 /// The same page once more, with the lines of its sizes told from the edges by their arrows, and how many they are (one_pen.rs).

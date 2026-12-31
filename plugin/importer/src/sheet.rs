@@ -75,7 +75,7 @@ pub fn unexplained(page: &Page, sizes: &Sizes) -> Vec<[f64; 4]> {
         return Vec::new();
     }
     let mut out = page.unexplained.clone();
-    if page.scanned.is_some() {
+    if page.scanned {
         let few = sizes
             .left
             .iter()

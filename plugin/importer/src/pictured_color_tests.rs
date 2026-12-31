@@ -46,7 +46,7 @@ fn pages(more: &str, strokes: &str) -> [Page; 2] {
 fn pictured(bytes: Vec<u8>) -> Page {
     let drawing = Drawing::open(bytes).expect("a PDF");
     let mut page = drawing.read(0).expect("a page");
-    page.scanned = Some(Vec::new());
+    page.scanned = true;
     page
 }
 

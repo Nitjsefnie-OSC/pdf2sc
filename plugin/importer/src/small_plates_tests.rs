@@ -160,7 +160,7 @@ pub fn said(bytes: Vec<u8>, how: Way, solid: &Solid) -> Said {
         Way::Taken => {
             let drawing = Drawing::open(bytes).expect("a PDF");
             let mut page = drawing.read(0).expect("a page");
-            page.scanned = Some(Vec::new());
+            page.scanned = true;
             let seen = Seen {
                 page,
                 painted: None,

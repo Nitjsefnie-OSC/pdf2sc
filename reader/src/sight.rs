@@ -4,6 +4,7 @@
 //! Provenance: original code.
 
 use crate::loose::{Blank, Gap, Loose, no_blanks};
+use crate::scan::Doubtful;
 use crate::shapes::{Point, distance};
 use hayro_interpret::Paint;
 use hayro_interpret::kurbo::{Point as KPoint, Rect};
@@ -35,9 +36,16 @@ pub struct Text {
     pub parts: Vec<Part>,
     /// Its signs that only their shape in the font tells (own_letters.rs).
     pub by_shape: Vec<char>,
+    /// On a picture: its signs that were not clear. They stay with it wherever it goes.
+    pub unclear: Vec<Doubtful>,
 }
 
 impl Text {
+    /// Did only the second reader of a picture see it (scan/second.rs)? Each number of it has a doubt.
+    pub(crate) fn is_second(&self) -> bool {
+        self.unclear.iter().any(|d| d.second)
+    }
+
     /// Can it be two texts that only look like one? Letters of two sizes touch in it (4 with a small 5 can mean 4.5), or some are
     /// much smaller than others.
     pub fn is_mixed(&self) -> bool {
@@ -74,6 +82,7 @@ impl Part {
 }
 
 /// One letter with its place, as the page draws it.
+#[derive(Clone)]
 pub struct Letter {
     pub text: String,
     pub at: Point,
@@ -123,6 +132,7 @@ impl Letter {
 }
 
 /// Letters that follow each other in one row, with those that nobody sees.
+#[derive(Clone)]
 struct Row {
     seen: Text,
     start: Point,
@@ -149,7 +159,7 @@ impl Row {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Rows {
     rows: Vec<Row>,
     letters: usize,
@@ -274,6 +284,7 @@ impl Rows {
                 width: letter.width,
                 height: letter.height,
                 unsure: sight == Sight::Unsure,
+                unclear: Vec::new(),
             },
         });
     }

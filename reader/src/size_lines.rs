@@ -235,8 +235,10 @@ impl Lines {
     }
 
     /// The lines and arcs with a loose end at a text: a leader, or a dimension line with a gap for its number. An edge ends at
-    /// other edges, also where a text stands beside it.
+    /// other edges, also where a text stands beside it. A text that only the second reader of a picture saw can be two edges that look
+    /// like an 11: it takes no line out of the drawing (#309).
     pub fn at_texts(&mut self, texts: &[Text]) {
+        let texts: Vec<&Text> = texts.iter().filter(|t| !t.is_second()).collect();
         for i in 0..self.all.len() {
             let [a, b] = self.all[i];
             if self.is[i] != Is::Edge || distance(a, b) < SHORT {

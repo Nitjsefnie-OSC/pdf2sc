@@ -88,7 +88,7 @@ impl Page {
     /// The width of all whole lines, when they have one. On a picture the strokes of letters that nobody could read are not asked. A
     /// small whole round is: it can be a hole.
     fn one_width(&self) -> Option<f64> {
-        let asked = |long: f64| self.scanned.is_none() || long >= LETTER;
+        let asked = |long: f64| !self.scanned || long >= LETTER;
         let lines = self.lines.iter();
         let lines = lines.filter(|([a, b], _)| asked(distance(*a, *b)));
         let arcs = self.arcs.iter();
@@ -167,14 +167,20 @@ impl Page {
         others >= EDGES && many(true) * OTHERS <= others
     }
 
-    /// For the second look at a picture whose colors gave no part: a hue that was seen wrong can take a whole edge away. False: there are
-    /// no colors.
-    pub fn drop_colors(&mut self) -> bool {
-        let lines = self.lines.iter_mut().filter_map(|(_, pen)| pen.as_mut());
-        let pens = lines.chain(self.arcs.iter_mut().map(|(_, pen)| pen));
-        let colors: Vec<Color> = pens.filter_map(|pen| pen.color.take()).collect();
-        self.without_colors = !colors.is_empty();
-        self.without_colors
+    /// For the second look at a picture whose colors gave no part: a hue that was seen wrong can take a whole edge away. None: there are
+    /// no colors. Reading it once more would take as long again.
+    pub fn colorless(&self) -> Option<Self> {
+        let has = |pen: &Pen| pen.color.is_some();
+        let mut lines = self.lines.iter().filter_map(|(_, pen)| pen.as_ref());
+        if !self.scanned || !lines.any(has) && !self.arcs.iter().any(|(_, pen)| has(pen)) {
+            return None;
+        }
+        let mut page = self.clone();
+        let lines = page.lines.iter_mut().filter_map(|(_, pen)| pen.as_mut());
+        let pens = lines.chain(page.arcs.iter_mut().map(|(_, pen)| pen));
+        pens.for_each(|pen| pen.color = None);
+        page.without_colors = true;
+        Some(page)
     }
 
     /// Makes the lines of the sizes thinner than the edges when only the color tells them apart, and the dashed lines too. A stroke that

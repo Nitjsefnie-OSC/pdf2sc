@@ -98,6 +98,7 @@ fn one_side(seen: [Option<(Said, f32)>; 2]) -> Option<Said> {
                 at: [own.at[0] + a * u + b * v, own.at[1] + b * u - a * v],
                 sign,
                 other: Some(other),
+                second: false,
             }
         });
         let mut more: Vec<Doubtful> = more.collect();
@@ -110,6 +111,7 @@ fn one_side(seen: [Option<(Said, f32)>; 2]) -> Option<Said> {
                 at: [own.at[0] + a * u + b * v, own.at[1] + b * u - a * v],
                 sign,
                 other: None,
+                second: false,
             });
         }
         own.unsure.extend(more);
@@ -207,7 +209,8 @@ fn is_sure(text: &str, unsure: &[Doubtful]) -> bool {
 }
 
 /// The rows aslant between the arrows. What was read of the same letters as they stand is taken out of `said`, but for what is
-/// sure and says something else: a level number can stand between two arrows aslant.
+/// sure and says something else: a level number can stand between two arrows aslant. A row that took no ink (second.rs) gives way: it
+/// is there only for what this reader does not read itself.
 pub fn aslant(
     reader: &Reader,
     (pic, paper, cap): (&Grey, u8, f64),
@@ -225,7 +228,7 @@ pub fn aslant(
             let same = |s: &Said| own.holds(middle_of(s), 0.3);
             let stays = |s: &Said| {
                 let better = is_sure(&s.text, &s.unsure) || !is_sure(&own.text, &own.unsure);
-                s.text != own.text && better
+                s.text != own.text && better && !s.ids.is_empty()
             };
             if said.iter().any(|s| same(s) && stays(s)) {
                 continue;

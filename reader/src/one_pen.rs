@@ -96,8 +96,7 @@ impl Page {
             let its = self.lines.iter();
             let its = its.filter(|(_, p)| whole(p).is_some_and(|w| is_one(w, *width)));
             let its: Vec<Line> = its.map(|(line, _)| *line).collect();
-            let is_letters =
-                self.scanned.is_some() && its.iter().all(|[a, b]| distance(*a, *b) < LETTER);
+            let is_letters = self.scanned && its.iter().all(|[a, b]| distance(*a, *b) < LETTER);
             !(its.len() <= FRAME && its.iter().all(|l| self.is_long(l))) && !is_letters
         })
     }
@@ -181,7 +180,7 @@ impl Page {
         }
         let of_lines = which.iter().map(|i| pen_of(*i).and_then(|p| p.color));
         let of_arcs = which_arcs.iter().map(|i| self.arcs[*i].1.color);
-        let is_picture = self.scanned.is_some();
+        let is_picture = self.scanned;
         let (sure, closed) = lines.known(if is_picture { LETTER } else { 0.0 });
         let colors = (of_lines.collect(), of_arcs.collect());
         let colors = Told::new(colors, &sure, &closed, is_picture);

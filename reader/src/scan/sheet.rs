@@ -23,6 +23,15 @@ pub struct Doubtful {
     pub at: Point,
     pub sign: char,
     pub other: Option<char>,
+    /// Only the second reader saw the number that it is in (second.rs).
+    pub second: bool,
+}
+
+impl Doubtful {
+    /// Can it change a number? A letter that can only be another letter cannot.
+    pub fn is_of_number(&self) -> bool {
+        !self.sign.is_alphabetic() || self.other.is_some_and(|o| !o.is_alphabetic())
+    }
 }
 
 /// A row that stands aslant.
@@ -80,9 +89,10 @@ pub struct Trace {
     pub left: usize,
 }
 
-/// The part of a line that lies in a row of letters is a stroke of one: an underline does not go through them.
+/// The part of a line that lies in a row of letters is a stroke of one: an underline does not go through them. A row that took no ink
+/// (second.rs) has no strokes: what lies in it stays a line.
 fn in_word(l: &Drawn, said: &[Said]) -> bool {
-    said.iter().any(|w| {
+    said.iter().filter(|w| !w.ids.is_empty()).any(|w| {
         let [a, b] = w.way.map(|n| n as f64);
         let inside = |p: &Point| {
             let [x, y] = minus(*p, w.at);
@@ -152,6 +162,13 @@ impl Trace {
             };
             (0..12).map(corner).collect()
         }));
+        let unclear = |signs: &[Doubtful]| {
+            let on_page = signs.iter().map(|d| Doubtful {
+                at: to(d.at),
+                ..d.clone()
+            });
+            on_page.collect()
+        };
         let text = |s: &Said| Text {
             text: s.text.clone(),
             at: to(s.at),
@@ -161,6 +178,7 @@ impl Trace {
             height: s.cap * q / CAPITAL,
             unsure: false,
             parts: Vec::new(),
+            unclear: unclear(&s.unsure),
         };
         page.texts.extend(self.said.iter().map(text));
         page.texts.extend(self.slanted.iter().map(|s| Text {
@@ -172,18 +190,10 @@ impl Trace {
             height: s.cap * q / CAPITAL,
             unsure: false,
             parts: Vec::new(),
+            unclear: unclear(&s.unsure),
         }));
         page.outside = self.outside.iter().map(text).collect();
-        let doubtful = self.said.iter().flat_map(|s| &s.unsure);
-        let doubtful = doubtful.chain(self.slanted.iter().flat_map(|s| &s.unsure));
-        page.scanned = Some(
-            doubtful
-                .map(|d| Doubtful {
-                    at: to(d.at),
-                    ..d.clone()
-                })
-                .collect(),
-        );
+        page.scanned = true;
         page.opaque.add(self.shaded.iter().map(|b| {
             let [x0, y0, x1, y1] = b.map(|v| v as f64);
             let (a, b) = (to([x0 - 0.5, y0 - 0.5]), to([x1 + 0.5, y1 + 0.5]));

@@ -30,7 +30,7 @@ use super::over::{hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
-use super::reference::{by_reference, only_for_reference};
+use super::reference::{by_reference, hint, only_for_reference};
 use super::rounded::by_its_print;
 use super::rounding::with_rounding;
 use super::scale::{drawn_otherwise, on_part, scale};
@@ -39,6 +39,7 @@ use super::side_drill::all_threads;
 use super::side_holes;
 use super::sides::toward;
 use super::steps::Step;
+use super::tap_drill::tapped_holes;
 use super::threads::Tap;
 use super::turned::{hatching, turned_roles, without_marks};
 use super::turned_reading::{NOT_SO, another_way, reading};
@@ -206,23 +207,17 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         assumed.extend(super::bolt_circle::ready(&views, groups, &mut all.used));
     }
     let mut sizes = all.used.clone();
-    // What is for reference only is not used, but it may be what the person looks for.
-    let hint = |why: Stop| {
-        // A length is no help at a round.
-        let round = !why.rule.contains("place");
-        let is = |s: &&(Given, bool)| matches!(s.0.kind, Kind::Diameter | Kind::Radius) == round;
-        match all.aside.iter().find(is) {
-            Some((s, _)) if why.rule.contains("without a size") => Stop {
-                about: format!("{}; {} is only for reference", why.about, s.name()),
-                ..why
-            },
-            _ => why,
-        }
-    };
+    let by = by.or_else(|| all.scale());
+    let (known, on_page) = ((file, turn), (views.as_slice(), groups));
+    let clean = tapped_holes(known, on_page, &mut all, (side, first, by))?;
+    if let Some(clean) = &clean {
+        (views, groups) = (clean.views.clone(), &clean.groups);
+        assumed.extend(clean.told.iter().cloned());
+    }
+    let hint = |why: Stop| hint(why, &all.aside);
     // A plate that is cut right through has slanted edges, and no section.
     let is_section = |i: &usize| file.plate.is_none() && hatching(groups, &views[*i]) >= HATCH;
     let hatched = (0..views.len()).find(is_section);
-    let by = by.or_else(|| all.scale());
     left.strange = strange(groups, &all.threads, by);
     let drawn = views.clone();
     let edges = chamfers(file, &chosen.skip, &mut views, side, by)
@@ -365,11 +360,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         tolerated: draft.tolerated,
         left_off: Vec::new(),
         steps: draft.steps,
-        sizes: sizes
-            .iter()
-            .flat_map(|s| [Some(s.size), s.depth.as_ref().map(|d| d.size)])
-            .flatten()
-            .collect(),
+        sizes: sizes.iter().flat_map(Given::own_sizes).flatten().collect(),
     })
 }
 

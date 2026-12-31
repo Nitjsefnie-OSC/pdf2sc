@@ -6,7 +6,7 @@ use super::num::sizes_in;
 use super::page::{P, circle, dist, near};
 use super::plan::Plan;
 use super::unplaced::is_round;
-use super::{Given, Res, stop};
+use super::{Given, Res, Stop, stop};
 use crate::file::Kind;
 use std::collections::BTreeSet;
 
@@ -38,6 +38,20 @@ pub fn only_for_reference(sizes: &mut Sizes, turned: bool) -> Res<Vec<String>> {
         sizes.used.push(s);
     }
     Ok(told)
+}
+
+/// Why there is no part, and which size is for reference only: it is not used, but it may be what the person looks for.
+pub fn hint(why: Stop, aside: &[(Given, bool)]) -> Stop {
+    // A length is no help at a round.
+    let round = !why.rule.contains("place");
+    let is = |s: &&(Given, bool)| matches!(s.0.kind, Kind::Diameter | Kind::Radius) == round;
+    match aside.iter().find(is) {
+        Some((s, _)) if why.rule.contains("without a size") => Stop {
+            about: format!("{}; {} is only for reference", why.about, s.name()),
+            ..why
+        },
+        _ => why,
+    }
 }
 
 /// The part with the lengths for reference that no other size stands for.

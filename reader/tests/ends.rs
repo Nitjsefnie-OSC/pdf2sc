@@ -94,6 +94,26 @@ fn a_length_is_read_with_each_kind_of_end() {
     }
 }
 
+/// In a narrow place the number leaves only a short piece of line at each dot, here 4.2 points at dots of 2.4. A shorter one, all but
+/// hidden by its dot, is no dimension line.
+#[test]
+fn a_dot_with_a_short_piece_of_line_is_an_end() {
+    let narrow = |piece: f64| {
+        let ends = [60.0, 78.0].map(|x| dot(x, 200.0, 0.0).0).concat();
+        let cuts = [60.0, 78.0]
+            .map(|x| format!("{x} 170 m {x} 204 l S\n"))
+            .concat();
+        let (a, b) = (60.0 + piece, 78.0 - piece);
+        let line = format!("60 200 m {a} 200 l S\n{b} 200 m 78 200 l S\n");
+        read(&(line + &ends + &cuts + &text("9", 66.5, 196.8)))
+    };
+    let all = narrow(4.2);
+    let size = one(&all, "9");
+    assert_eq!((size.kind, size.value), (Kind::Length, Some(9.0)));
+    assert_eq!(size.points.len(), 2, "{:?}", size.doubts);
+    assert!(!is_at_a_line(&narrow(2.0), "9"));
+}
+
 /// Two sizes in a row share the dot or the head that stands between them.
 #[test]
 fn a_chain_with_other_ends_keeps_its_sizes_apart() {

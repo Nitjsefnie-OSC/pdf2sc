@@ -21,6 +21,10 @@ const MOST: usize = 4000;
 const HEADS: usize = 2;
 /// A frame has so many lines at most, each along more than half of the page.
 const FRAME: usize = 8;
+/// Points, an inch: the arrows of a drawing stand no farther from its edges. A frame, a title block and the sign in it can have a wider
+/// pen, far from all arrows. So many pens are asked at most.
+const REACH: f64 = 72.0;
+const PENS: usize = 4;
 /// How a thin line is to an edge (as by_color.rs).
 const THIN: f64 = 0.5;
 /// Two widths are one pen when they differ by no more than this share: a file rounds them, and no eye tells them apart.
@@ -74,30 +78,57 @@ pub(crate) struct OnePen {
 }
 
 impl Page {
-    /// The width of the widest whole lines, but for a frame: a few lines, each along more than half of the page. And but for the
-    /// strokes of letters on a picture.
-    fn widest(&self) -> Option<f64> {
+    /// Is this line along more than half of the page, as those of a frame are?
+    fn is_long(&self, [a, b]: &Line) -> bool {
+        (a[0] - b[0]).abs() > 0.5 * self.width || (a[1] - b[1]).abs() > 0.5 * self.height
+    }
+
+    /// The widths of the whole lines, the widest first, but for a frame: a few long lines. And but for the strokes of letters on a
+    /// picture.
+    fn widths(&self) -> impl Iterator<Item = f64> {
         let whole = |pen: &Option<Pen>| pen.as_ref().filter(|p| p.dash == "none").map(|p| p.width);
         let mut widths: Vec<f64> = self.lines.iter().filter_map(|(_, p)| whole(p)).collect();
         widths.sort_by(f64::total_cmp);
         widths.dedup();
-        widths.into_iter().rev().find(|width| {
+        widths.into_iter().rev().filter(move |width| {
             let its = self.lines.iter();
             let its = its.filter(|(_, p)| whole(p).is_some_and(|w| is_one(w, *width)));
             let its: Vec<Line> = its.map(|(line, _)| *line).collect();
-            let long = |[a, b]: &Line| {
-                (a[0] - b[0]).abs() > 0.5 * self.width || (a[1] - b[1]).abs() > 0.5 * self.height
-            };
             let is_letters =
                 self.scanned.is_some() && its.iter().all(|[a, b]| distance(*a, *b) < LETTER);
-            !(its.len() <= FRAME && its.iter().all(long)) && !is_letters
+            !(its.len() <= FRAME && its.iter().all(|l| self.is_long(l))) && !is_letters
         })
     }
 
-    /// Which lines of the widest pen belong to a size, by their form (size_lines.rs). `least`: so many arrow heads have to be there.
-    /// None: there is no such pen, too many lines have it, or too few heads are on the page.
+    /// The width of the edges: the widest pen near whose lines most arrow heads of the page are.
+    fn width_of_edges(&self) -> Option<f64> {
+        let lines = self.lines.iter();
+        let whole = lines.filter(|(_, p)| p.as_ref().is_some_and(|p| p.dash == "none"));
+        let all: Vec<Line> = whole.clone().map(|(line, _)| *line).collect();
+        if all.len() > MOST || self.arcs.len() > MOST {
+            return self.widths().next();
+        }
+        let arcs: Vec<&Arc> = self.arcs.iter().map(|(arc, _)| arc).collect();
+        let heads = heads(&all, &[], &arcs, &self.fills);
+        let is_at_heads = |width: &f64| {
+            let its = |pen: &Pen| pen.dash == "none" && is_one(pen.width, *width);
+            let lines = whole.clone().filter(|(l, _)| !self.is_long(l));
+            let lines: Vec<_> = lines.filter(|(_, p)| p.as_ref().is_some_and(its)).collect();
+            let rounds: Vec<_> = self.arcs.iter().filter(|(_, p)| its(p)).collect();
+            let near = |h: &&Head| {
+                let at_line = |(l, _): &&(Line, _)| off(h.tip, *l) < REACH;
+                let at_round = |c: &Arc| distance(c.centre, h.tip) < c.radius + REACH;
+                lines.iter().any(at_line) || rounds.iter().any(|(c, _)| at_round(c))
+            };
+            2 * heads.iter().filter(near).count() >= heads.len()
+        };
+        self.widths().take(PENS).find(is_at_heads)
+    }
+
+    /// Which lines of the pen of the edges belong to a size, by their form (size_lines.rs). `least`: so many arrow heads have to be
+    /// there. None: there is no such pen, too many lines have it, or too few heads are on the page.
     pub(crate) fn one_pen_lines(&self, least: usize) -> Option<OnePen> {
-        let width = self.widest()?;
+        let width = self.width_of_edges()?;
         let whole = |pen: &Pen| pen.dash == "none";
         let its = |pen: &Pen| whole(pen) && is_one(pen.width, width);
         let pen_of = |i: usize| self.lines[i].1.as_ref();
@@ -142,9 +173,10 @@ impl Page {
         }
         let of_lines = which.iter().map(|i| pen_of(*i).and_then(|p| p.color));
         let of_arcs = which_arcs.iter().map(|i| self.arcs[*i].1.color);
-        let (sure, closed) = lines.known();
+        let is_picture = self.scanned.is_some();
+        let (sure, closed) = lines.known(if is_picture { LETTER } else { 0.0 });
         let colors = (of_lines.collect(), of_arcs.collect());
-        let colors = Told::new(colors, &sure, &closed, self.scanned.is_some());
+        let colors = Told::new(colors, &sure, &closed, is_picture);
         lines.loose_ends(pointed, colors.as_ref());
         if let Some(colors) = &colors {
             lines.by_color(colors);

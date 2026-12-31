@@ -182,16 +182,17 @@ impl Lines {
         }
     }
 
-    /// Which lines are sure to be of a size by now, and which meet other edges at both ends.
-    pub fn known(&self) -> (Vec<bool>, Vec<bool>) {
+    /// Which lines are sure to be of a size by now, and which meet other edges at both ends. Lines shorter than `least` are not
+    /// asked: on a picture they are strokes of letters, and a stamp has many of them.
+    pub fn known(&self, least: f64) -> (Vec<bool>, Vec<bool>) {
+        let long = |i: usize| distance(self.all[i][0], self.all[i][1]) >= least;
         let closes = |i: usize| {
             let ends = self.all[i];
             self.is[i] == Is::Edge && ends.iter().all(|e| !self.is_loose(i, *e))
         };
-        (
-            self.is.iter().map(|is| *is == Is::OfASize).collect(),
-            (0..self.all.len()).map(closes).collect(),
-        )
+        let all = 0..self.all.len();
+        let sure = all.clone().map(|i| long(i) && self.is[i] == Is::OfASize);
+        (sure.collect(), all.map(|i| long(i) && closes(i)).collect())
     }
 
     /// The line between two heads that point at each other from outside: it starts at the tip of each and runs to the other one.
@@ -317,10 +318,13 @@ impl Lines {
         }
     }
 
-    /// The color as one more witness: what has the plain color of the sizes goes, but surely only with a loose end.
+    /// The color as one more witness: what has the plain color of the sizes goes, but surely only with a loose end. What the form
+    /// calls a line of a size, in the plain color of the edges, is in doubt: a stamp that touches an edge can look like a head.
     pub fn by_color(&mut self, colors: &Told) {
         for i in 0..self.all.len() {
-            if self.is[i] == Is::Edge && colors.is_of_a_size(i) {
+            if self.is[i] == Is::OfASize && colors.is_edge(i) {
+                self.is[i] = Is::Doubtful;
+            } else if self.is[i] == Is::Edge && colors.is_of_a_size(i) {
                 let loose = self.all[i].iter().any(|end| self.is_loose(i, *end));
                 self.take(i, if loose { Is::OfASize } else { Is::Doubtful });
             } else if self.is[i] == Is::Edge && colors.is_foreign(i) {

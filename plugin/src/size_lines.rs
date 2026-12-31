@@ -8,6 +8,8 @@ use crate::build::given::Turn;
 use crate::build::heaps::Heap;
 use crate::build::page::{Arc, Line, dist, near};
 
+/// So many real lines and arcs make a view of what only doubtful lines close.
+const LEAST: usize = 3;
 /// Points: places are rounded on their way here.
 const SAME: f64 = 0.1;
 
@@ -97,4 +99,15 @@ impl Placed {
         });
         doubtful
     }
+}
+
+/// Whether what is left goes around something, by itself or with its doubtful lines: a stamp over an edge does not hide the view.
+pub fn still_goes_around(shape: &Heap, (lines, arcs): &(Vec<Line>, Vec<Arc>)) -> bool {
+    let with = || {
+        let mut all = shape.clone();
+        all.lines.extend(lines);
+        all.arcs.extend(arcs.iter().cloned());
+        all.goes_around()
+    };
+    shape.goes_around() || shape.lines.len() + shape.arcs.len() >= LEAST && with()
 }

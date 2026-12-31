@@ -10,7 +10,7 @@ use crate::build::pictures::{pictures, specks};
 use crate::build::views::{at_places, marks, owners};
 use crate::build::{Given, frame::without_frame, scale::scale};
 use crate::file::{Drawing, File, Kind};
-use crate::size_lines::Counted;
+use crate::size_lines::{Counted, still_goes_around};
 use crate::unit::is_known;
 use crate::{CHECK, short};
 use serde_json::{Value, json};
@@ -174,7 +174,8 @@ impl Sketches {
         let mut counted = vec![Counted::default(); shapes.len()];
         let all = shapes.iter_mut().zip(&mut counted);
         let doubtful: Vec<_> = all.map(|(s, n)| size_lines.taken_out(s, n)).collect();
-        let is_view: Vec<bool> = shapes.iter().map(Heap::goes_around).collect();
+        let all = shapes.iter().zip(&doubtful);
+        let is_view: Vec<bool> = all.map(|(s, d)| still_goes_around(s, d)).collect();
         let mut gone = pictures(&shapes, &sizes);
         gone.extend(specks(&shapes, &sizes));
         // Without the pictures the person would have nothing.

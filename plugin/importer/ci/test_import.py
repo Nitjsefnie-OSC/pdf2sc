@@ -100,8 +100,9 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
     reply, (measured, holes, listed) = host.open(path, MEASURE, HOLES, LIST)
     report = reply["loss_report"]
     assert not reply.get("errors"), (name, reply)
-    # What was guessed is the first line, and nothing else is called a guess.
-    begins = "Built, but " if any(i["code"] == "guess" for i in report["items"]) else "The part is built, but nobody has checked it yet."
+    # What was guessed is the first line, and nothing else is called a guess. A name with CHECK has its reason there (#358).
+    unsure = "check it: " if reply["name"].startswith("CHECK") else "nobody has checked it yet."
+    begins = "Built, but " if any(i["code"] == "guess" for i in report["items"]) else f"The part is built, but {unsure}"
     assert report["summary"].startswith(begins), (name, report)
     got, its = volume_and_box(name, measured)
     assert near(got, volume), (name, got, volume)
@@ -217,7 +218,7 @@ def names_what_it_cannot_read(host, scratch):
         reply, (measured,) = host.open(path, MEASURE)
         rows = [i["title"] for i in reply["loss_report"]["items"]]
         assert not measured["bodies"] and rows[0] == "No part: one size was not found on the drawing.", (words, rows)
-        assert f'The size "{words}": it cannot be read for sure' in rows, (words, rows)
+        assert f'The size "{words}": it cannot be read for sure. Compare it' in rows, (words, rows)
         print(f'the plate with "{words}": no part, and the size is named', flush=True)
 
 

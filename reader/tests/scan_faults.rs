@@ -257,3 +257,40 @@ fn one_mark_of_a_foot_is_not_the_unit_of_a_scan() {
         assert_eq!(page.sizes_in(None).unwrap().foreign, foreign);
     }
 }
+
+/// Four hidden threads as old books draw them, rows of dashes with a tick from one row to the next, as bricks in a wall. From the side
+/// some of that reads as letters.
+fn hidden_threads() -> String {
+    let mut out = String::from("0.5 w\n");
+    for (i, [wide, step]) in [[5.4, 4.1], [6.1, 4.4], [4.9, 3.8], [5.7, 4.0]]
+        .into_iter()
+        .enumerate()
+    {
+        let left = 290.0 + 75.0 * i as f64;
+        for row in 0..7 {
+            let y = 190.0 + step * row as f64;
+            for k in 0..4 {
+                let x = left + (wide + 1.6) * (k as f64 + 0.5 * (row % 2) as f64);
+                out += &format!("{x} {y} m {} {y} l S\n", x + wide);
+                let [tick, up] = [x + 0.5 * wide, y + 0.7 * step];
+                out += &format!("{tick} {y} m {tick} {up} l S\n");
+            }
+        }
+    }
+    out
+}
+
+/// A sheet that stands upright and has hardly a word: what looks like letters in its hidden threads does not turn it.
+#[test]
+fn hidden_threads_do_not_say_that_a_sheet_lies_on_its_side() {
+    let sheet = made("plain");
+    let mut with_threads = sheet.sheet();
+    with_threads.content += &hidden_threads();
+    for (dpi, look) in [(200.0, "gray"), (300.0, "gray"), (300.0, "noise")] {
+        let clean = painted(with_threads.bytes(), dpi);
+        let page = Shot::open(&worn(&clean, look, dpi, 7).png()).and_then(|s| s.read());
+        let got = page.and_then(|p| p.sizes_in(Some(Unit::Mm)));
+        let got = got.unwrap_or_else(|why| panic!("{dpi} {look}: {why}"));
+        assert!(right(sheet, &got) >= 8, "{dpi} {look}: {got:?}");
+    }
+}

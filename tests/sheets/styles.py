@@ -75,6 +75,8 @@ BASE = {
     "worn": False,
     # Are the lengths counted from one zero edge, at lines without arrows (zero_edge.py), and is the 0 at the low or at the high end of a row?
     "zero_edge": None,
+    # Are the edges drawn that something hides? Many sheets leave them out (plates.py).
+    "hidden": True,
 }
 
 # What a sheet needs that becomes a picture: raster.py paints lines and shapes, no text and no dashes of the PDF.

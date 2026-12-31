@@ -1,7 +1,9 @@
 //! What the report says once about a sheet that mixes inch and mm: which sizes were taken in the other unit.
 //! Provenance: original code; the rules are in docs/decisions/301-unit-kinds.md (#301).
 
-use pdf2sc_reader::sizes::{Kinds, Other, Proof, SheetKind, Unit};
+use crate::unit::Taken;
+use pdf2sc_reader::Page;
+use pdf2sc_reader::sizes::{Kinds, Other, Proof, SheetKind, Sizes, Unit};
 
 /// So many sizes are named.
 const NAMED: usize = 12;
@@ -62,4 +64,19 @@ pub fn with(told: Option<[String; 2]>, kinds: &Kinds, unit: Unit) -> Option<[Str
         (Some([first, whole]), Some([_, more])) => Some([first, format!("{whole} {more}")]),
         (told, mixed) => told.or(mixed),
     }
+}
+
+/// The sizes of a sheet that names no unit for sure, read again in the one that was taken: until then `20 mm` had no unit to be
+/// converted into, and among inches it would be built as 20 inches. None: no size names the other unit.
+pub fn again(page: &Page, sizes: &Sizes, taken: &mut Taken) -> Option<Sizes> {
+    if sizes.unit.is_some() {
+        return None;
+    }
+    let again = page.sizes_guessed(taken.unit).ok()?;
+    let is_own = |o: &Other| o.by == Proof::OwnSign;
+    if !again.kinds.others.iter().any(is_own) {
+        return None;
+    }
+    taken.told = with(taken.told.take(), &again.kinds, taken.unit);
+    Some(again)
 }

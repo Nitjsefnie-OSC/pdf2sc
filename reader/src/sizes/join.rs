@@ -75,6 +75,10 @@ pub struct Place {
 }
 
 impl Drawn {
+    pub fn is_from_zero(&self, place: &Place) -> bool {
+        place.pair.is_some_and(|p| self.pairs[p].row)
+    }
+
     /// How long a size of this sort is at a place, in points.
     pub fn length_of(&self, sort: Sort, place: &Place) -> f64 {
         match (place.circle, place.pair) {

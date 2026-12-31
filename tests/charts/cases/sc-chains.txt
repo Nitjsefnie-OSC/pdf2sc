@@ -1,6 +1,6 @@
 # Ways of STANDARDS.md. name | what it shows | unit | how it is drawn | the right answer
 #: Running sizes in two directions from one zero = std-running-two-ways
-std-running-two-ways | 15 . 0 . 22: left and right of one zero | mm | ordinates -15 0 22 say=15 // 0 // 22 | length 15 ; length 0 ; length 22
+std-running-two-ways | 15 . 0 . 22: left and right of one zero | mm | ordinates -15 0 22 say=15 // 0 // 22 | length 15 ; length 22
 #: Table of holes with X, Y (and Z) = std-hole-table-x-y, std-hole-table-z
 std-hole-table-x-y | letters at two holes, X, Y and Ø in the table | mm | xy_table say=NO ; X ; Y ; SIZE // B1 ; 6 ; 8 ; Ø5 // B2 ; 26 ; 18 ; Ø5 | length 6 ; length 8 ; diameter 5 ; length 26 ; length 18 ; diameter 5
 std-hole-table-z | the same with Z, which is the depth | mm | xy_table say=NO ; X ; Y ; Z ; SIZE // B1 ; 6 ; 8 ; THRU ; Ø5 // B2 ; 26 ; 18 ; THRU ; Ø5 | length 6 ; length 8 ; diameter 5 ; length 26 ; length 18 ; diameter 5

@@ -6,6 +6,7 @@ mod common;
 use common::drawn::sizes_of;
 use common::holes::{HEADS, ROWS, sheet};
 use common::page::{arc, blank, dim, head, line, one, scaled, text};
+use common::zero::{LEFT, LOW, plate, row, sheet_in};
 use pdf2sc_reader::scan::Doubtful;
 use pdf2sc_reader::sizes::{Doubt, Open, Sizes, Unit};
 use pdf2sc_reader::{Drawing, Page};
@@ -160,4 +161,24 @@ fn a_count_from_the_size_in_the_other_unit_has_its_doubt() {
     assert!(hole.doubts.contains(&doubt), "{all:#?}");
     let is_sign = |d: &Doubt| matches!(d, Doubt::Sign(..));
     assert!(!one(&all, "120.0").doubts.iter().any(is_sign), "{all:#?}");
+}
+
+/// A row of numbers from a zero edge gives each of them another place (zero_edge.rs), also one behind a minus, which was set aside before.
+#[test]
+fn a_number_from_a_zero_edge_keeps_its_doubt() {
+    let numbers = [("-40", 0.0), ("0", 80.0), ("22", 124.0), ("60", 200.0)];
+    let more = plate(LEFT, LOW, 200.0, 100.0) + &row(&numbers);
+    let mut page = sheet_in(Unit::Mm, &more).read().expect("a page");
+    page.scanned = true;
+    unclear(&mut page, "-40", '4', '1', true);
+    unclear(&mut page, "22", '2', '7', true);
+    let all = read(&page);
+    for (text, doubt) in [("40", ('4', '1')), ("22", ('2', '7'))] {
+        let size = one(&all, text);
+        assert!(size.from_zero, "{size:?}");
+        let doubt = Doubt::Sign(doubt.0, Some(doubt.1));
+        assert!(size.doubts.contains(&doubt), "{size:?}");
+    }
+    let is_sign = |d: &Doubt| matches!(d, Doubt::Sign(..));
+    assert!(!one(&all, "60").doubts.iter().any(is_sign));
 }

@@ -78,7 +78,7 @@ The unit is the one in which most places of the part are round numbers, or `--un
 | check | `step_check.py` | the volume from the numbers on the finished sheet alone. If one face stays free, a count is wrong or the volume is more than 0.1 % off, there is no sheet |
 | judge | `step_judge.py` | right, right with marks, asked, no part, wrong with marks, wrong without a mark |
 
-**No drawing** gets a part with free forms, with a hole or a rounding that runs aslant, with roundings of several sizes that no view shows as an arc, or with more than 60 sizes. Sections, threads and tolerances of single sizes are never drawn.
+**No drawing** gets a part with free forms, with a hole or a rounding that runs aslant, with roundings of several sizes that no view shows as an arc, or with more than 60 sizes; so does a shaft with a chamfer at its end today. Sections, threads and tolerances of single sizes are never drawn.
 
 **What the check does not see:** it knows which faces the part has, and asks only whether the numbers fix them. Whether a person understands each line of the views, it cannot say.
 

@@ -196,7 +196,7 @@ def _bom(three=False):
         for words, px, py in (("1", 51, 3), ("2", 28, 10), ("3", 73, 8)):
             u, v = s.at(px + 6, 0)
             balloon(s, u, v + 82, words, s.at(px, py))
-        rows = (("1", "1", "SHAFT", "STEEL"), ("2", "1", "COLLAR", "BRONZE"), ("3", "2", "RING", "BRONZE"))
+        rows = (("1", "1", "SHAFT", "STEEL"), ("2", "1", "COLLAR", "BRONZE"), ("3", "1", "RING", "BRONZE"))
         parts_list(s, rows)
     return s
 
@@ -231,9 +231,9 @@ def _aligned_unsettled(with_step=False):
         s.across((0, 0), (0, 40), 30, "40", 40)
     s.view(370, 195)
     if with_step:
-        s.edge([(0, 0), (26, 0), (26, 22), (14, 22), (14, 40), (0, 40)], close=True)
+        s.edge([(0, 0), (26, 0), (26, 40), (12, 40), (12, 22), (0, 22)], close=True)
         s.across((0, 0), (26, 0), -28, "26", 26)
-        s.across((0, 40), (14, 40), 24, "14", 14)
+        s.across((12, 40), (26, 40), 24, "14", 14)
     else:
         rect(s, 26, 40)
         s.across((0, 0), (26, 0), -28, "26", 26)

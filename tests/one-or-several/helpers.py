@@ -155,7 +155,8 @@ def iso_cylinder(s, ox, oy, scale=1.5):
     ellipse(0, 9, 0, 360)
     tangent(0, 34, 9)
     ellipse(34, 9, 0, 180, 12)
-    ellipse(34, 16, 0, 360)
+    behind = math.degrees(math.acos(9 / 16))  # the small end hides this piece of the step's circle
+    ellipse(34, 16, -behind, 180 + behind)
     tangent(34, 52, 16)
     ellipse(52, 16, 0, 180, 12)
 

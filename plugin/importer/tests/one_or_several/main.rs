@@ -103,7 +103,7 @@ fn tally(results: &[(&Row, Seen, Outcome)], only_png: Option<bool>) -> [usize; 3
 fn check_known(folder: &Path, results: &[(&Row, Seen, Outcome)]) {
     let text = std::fs::read_to_string(folder.join("known.json")).expect("known.json");
     let map: BTreeMap<String, Value> = serde_json::from_str(&text).expect("known.json JSON");
-    let mut known: BTreeMap<String, Outcome> = map
+    let mut known: BTreeMap<String, (Outcome, String)> = map
         .iter()
         .map(|(k, v)| {
             let name = v["outcome"].as_str().expect("outcome");
@@ -112,7 +112,8 @@ fn check_known(folder: &Path, results: &[(&Row, Seen, Outcome)]) {
                 v["why"].as_str().is_some_and(|w| !w.is_empty()),
                 "{k}: missing why"
             );
-            (k.clone(), o)
+            let today = v["today"].as_str().expect("today");
+            (k.clone(), (o, today.to_string()))
         })
         .collect();
     let (mut new_faults, mut changed) = (Vec::new(), Vec::new());
@@ -126,18 +127,21 @@ fn check_known(folder: &Path, results: &[(&Row, Seen, Outcome)]) {
                 fault.name(),
                 seen.describe()
             )),
-            (Some(was), Outcome::Right) => changed.push(format!(
+            (Some((was, _)), Outcome::Right) => changed.push(format!(
                 "  {} is RIGHT now (was {}): remove it from known.json",
                 r.file,
                 was.name()
             )),
-            (Some(was), now) if was != now => changed.push(format!(
-                "  {} changed from {} to {} ({}): update known.json",
-                r.file,
-                was.name(),
-                now.name(),
-                seen.describe()
-            )),
+            // Also when it stays wrong: from no part to one merged part is worse for the person.
+            (Some((was, today)), now) if was != now || today != seen.describe() => {
+                changed.push(format!(
+                    "  {} changed from {} ({today}) to {} ({}): update known.json",
+                    r.file,
+                    was.name(),
+                    now.name(),
+                    seen.describe()
+                ))
+            }
             (Some(_), _) => {}
         }
     }

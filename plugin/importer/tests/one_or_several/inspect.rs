@@ -9,6 +9,9 @@ use std::path::Path;
 
 const PICTURE_MARK: &str = "Check this: it was read from a picture.";
 
+/// What a guess says when it is about which shapes belong together.
+const ABOUT_VIEWS: [&str; 2] = ["it could be a flat plate", "do not line up"];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Truth {
     OnePart,
@@ -219,7 +222,15 @@ pub fn judge(truth: Truth, seen: &Seen) -> Outcome {
         (Truth::SeveralParts(_), Seen::Several(_)) => Outcome::Right,
         (Truth::SeveralParts(_), Seen::BuiltSilent) => Outcome::WrongAndSilent,
         (Truth::SeveralParts(_), _) => Outcome::Wrong,
-        (Truth::NotSure, Seen::NotSure(_) | Seen::BuiltMarked { .. }) => Outcome::Right,
+        (Truth::NotSure, Seen::NotSure(_)) => Outcome::Right,
+        // A mark counts only when it is about this question, not about a number somewhere.
+        (
+            Truth::NotSure,
+            Seen::BuiltMarked {
+                asks_several,
+                detail,
+            },
+        ) if *asks_several || ABOUT_VIEWS.iter().any(|w| detail.contains(w)) => Outcome::Right,
         (Truth::NotSure, Seen::BuiltSilent) => Outcome::WrongAndSilent,
         (Truth::NotSure, _) => Outcome::Wrong,
     }

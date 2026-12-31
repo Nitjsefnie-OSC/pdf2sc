@@ -171,19 +171,26 @@ def _split_or_pads(pads=False):
 def _boss_or_lug(separate=False):
     s = sheet("BOSSED PLATE" if not separate else "PLATE AND LUG")
     s.view(110, 175)
-    rect(s, 70, 36)
-    s.across((0, 0), (70, 0), -28, "70", 70)
-    s.across((0, 0), (0, 36), 30, "36", 36)
     if not separate:
-        # Loose boss with a 2 mm gap above the plate top edge; overall height 46 spans both.
-        s.edge([(25, 38), (45, 38), (45, 46), (25, 46)], close=True)
-        s.across((0, 0), (0, 46), 60, "46", 46)
-        s.across((25, 46), (45, 46), 22, "20", 20)
+        # A boss on the face of the plate: in the front view its outline touches no other line.
+        rect(s, 70, 46)
+        s.edge([(25, 34), (45, 34), (45, 44), (25, 44)], close=True)
+        s.across((0, 0), (25, 0), -26, "25", 25)
+        s.across((0, 0), (70, 0), -52, "70", 70)
+        s.across((0, 0), (0, 34), 28, "34", 34)
+        s.across((0, 0), (0, 46), 56, "46", 46)
+        s.across((25, 44), (45, 44), 28, "20", 20)
+        s.across((45, 34), (45, 44), -97, "10", 10)
+        # From the right: the boss stands 10 mm out of the front of the 12 mm plate.
         s.view(380, 175)
-        s.edge([(0, 0), (12, 0), (12, 46), (0, 46)], close=True)
-        s.edge([(0, 36), (12, 36)])
-        s.across((0, 0), (12, 0), -28, "12", 12)
+        s.edge([(10, 0), (22, 0), (22, 46), (10, 46)], close=True)
+        s.edge([(10, 34), (0, 34), (0, 44), (10, 44)])
+        s.across((10, 0), (22, 0), -28, "12", 12)
+        s.across((0, 44), (10, 44), 28, "10", 10, narrow=True)
     else:
+        rect(s, 70, 36)
+        s.across((0, 0), (70, 0), -28, "70", 70)
+        s.across((0, 0), (0, 36), 30, "36", 36)
         s.view(110 + 25 * s.unit, 335)
         rect(s, 20, 10)
         s.across((0, 10), (20, 10), 22, "20", 20)

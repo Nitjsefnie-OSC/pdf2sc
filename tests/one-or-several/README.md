@@ -10,12 +10,25 @@ Small made-up test sheets for one question of [#360](https://github.com/mkinney/
   - `not sure` (3 sheets): two aligned shapes without sizes that settle it, an aligned hole-plate and plain square without hidden lines or thickness, and a view moved far out of line without a label.
 - **Each sheet is stored as PDF**, and **14 of them (one third)** also as 150 dpi grayscale PNG rendered from the PDF.
 - **`truth.json`** was written by hand before running the program. Each row gives `verdict` (`one part`, `several parts`, `not sure`), `parts`, `views`, `part_views` (views numbered left-to-right, top-to-bottom), and a one-sentence machinist `reason`.
-- **`known.json`** lists the sheets (PDF and PNG) that fail today, split between `wrong` and `wrong and silent` (one part built without a mark when the truth is `several parts` or `not sure`). A sheet that turns right or changes fault turns the test red until the list is updated.
+- **`known.json`** lists the sheets (PDF and PNG) that fail today, split between `wrong` and `wrong and silent` (one part built without a mark when the truth is `several parts` or `not sure`). A sheet that turns right, or of which the program says something else than `today`, turns the test red until the list is updated.
+
+## What "right" says, and what it does not
+
+- "Right" is only about the question of one part or several. The test stops where the design is handed to SolidCraft: it compares no volume and no size. The sheets that give no part are also opened in SolidCraft by `plugin/importer/ci/test_import.py`.
+- For `not sure`, a built part is right only when its mark is about which shapes belong together.
+
+## Can the parts exist?
+
+[check.py](check.py) projects each true part, written by hand as boxes and rounds in [parts.py](parts.py), into its views and compares them with the lines of the stored PDF: full lines, hidden lines, first or third angle, views in line, and the number of pieces in a parts list. It does not check the slanted pictures of `12a` and `13a`, the written sizes, or the PNGs, which are rendered from the PDFs. A contradiction that is meant stands in `truth.json` under `meant` with its reason; any other turns the check red, and so does one that is no longer there.
 
 ## Run
 
 ```bash
 cargo test -p pdf2sc-importer --test one_or_several -- --nocapture
+```
+
+```bash
+python3 -I tests/one-or-several/check.py
 ```
 
 To regenerate the PDFs and PNGs from the scripts:

@@ -40,6 +40,15 @@ A blind hole says nothing about the face behind it. The part is looked at piece 
 
 **A small side in an exact file.** In a PDF from a CAD program the ends of two lines that meet are the same to 0.004 points, so a side of 0.025 points or more is no accident of rounding. When a view has such a side, or is hardly wider than its lines, the importer looks at the sheet larger: all its places and its scale times the same number, at most 32, so that every limit of the builder is smaller on the part. The numbers stay as they are. When that gives no part and the side is slanted, it is built straight at its outer place, the sizes of that side alone are not used, and a row says: "Guess: a small slanted side was built straight", with the view, the place and those numbers. The name begins with `CHECK: `. A small step is never made straight. Files whose lines do not meet exactly, pictures, turned pages and plates of one view go the way of before, and so do files that were saved from the web page.
 
+**A side that is lost is named, whichever way the part was built** ([fine_sides.rs](../../plugin/src/build/fine_sides.rs)). Before, a slant of less than 0.025 points, or of less than 0.15 points in a file whose lines do not meet, went without a word, and so did each one on a part that was built as a flat plate or from some of the shapes. How exact a file is, its own lines say: those that are level or upright by intent are off by rounding alone. The middle one of them is the measure, since up to half of the lines may lean by intent, as both sides of a shaft do.
+
+| What the file shows | What a row says |
+|---|---|
+| A side that leans by five times that measure or more, and by at least 0.0125 points, or 1 % of a thin view | "Guess: a small slanted side was built straight", with the view, the place and the slant |
+| A thin view in a file so loose that the slant of a side could be 0.5 % of its width and nobody could tell | "Guess: the sides of a thin view are straight", with the view |
+
+The name begins with `CHECK: ` in both cases, and "Stop and tell me" asks in the first. Not named are the pieces of a curve, a line that ends in the open, and what lies in a picture. Of 280 bars with such a side, 18 were wrong by more than 0.25 % without a word, now none ([tests/bars](../../tests/bars/README.md#a-side-that-is-hardly-aslant)). On 911 ordinary made-up and free sheets no new row came up.
+
 **What a line is, is settled on the paper.** How wide the gap between two dashes is, how flat a stroke of a round or how long the head of an arrow says something about the paper and nothing about the part. On a sheet that is looked at larger such a limit would be too small: a hidden floor in single strokes was no hidden line any more, and its hole came out through. So all of this is done at the size of the sheet, and only then the lines are made larger, each as what it is ([settled.rs](../../plugin/src/build/settled.rs)):
 
 | What is settled | Fixed distances in |
@@ -64,8 +73,8 @@ Tried with 704 made-up bars of 0.2 to 12 mm and .008 to .48 inch at four scales 
 **What it costs.** A plain plate in two views is refused now, although most people would take it for a plate. That is the price: the same two views fit a wedge. The numbers are in [results.md](../results.md#what-the-questions-cost).
 
 **Known gaps.**
-- **A slant of less than 0.025 points on the paper is still built straight without a word**, and one of less than 0.15 points in a file whose lines do not meet exactly or that was saved from the web page. For the second kind: on a shaft drawn at 1:1 that is 0.05 mm. The largest difference found is 0.8 % of the volume, on a shaft drawn at 0.6 points for a mm. Nobody can see such a slant on the sheet.
-- **Two ways to a part do not look for small sides:** some of the shapes as views, and one view as a flat plate. Such a part has a mark of its own, but no row names the side.
+- **A slant that cannot be told from the rounding of its file is still built straight without a word**, when its view is not thin. The largest difference found is 0.15 % of the volume. Where the view is thin, the row above says that a slant would not be seen.
+- **A file with fewer than three long level or upright lines says nothing about how exact it is**, so no side of it is named by this rule. Nor is one in a picture.
 - **A cutting line whose arrow stands a little beside its end** may not be known as one on the larger sheet. This was found by reading; no sheet shows it yet.
 - **A hidden line of a turned part** whose end or whose place is up to 0.6 points beside another edge is taken to be at that edge: dashed lines end in gaps, and a file can round its places. So a hidden floor 0.3 points behind a shoulder gets the place of the shoulder, and a small hidden chamfer whose lines do not meet is left out in silence.
 - **Middles of holes that are 0.15 to 0.25 points apart** are taken as level. The middle follows from the places on the round, and is less exact than the end of a line.

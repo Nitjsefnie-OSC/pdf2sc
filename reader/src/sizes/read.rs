@@ -35,7 +35,7 @@ use super::synonyms::says_no_more;
 use super::times::Counts;
 use super::title::title_of;
 use super::unsaid::text_of;
-use super::{By, Left, Sizes, Unit};
+use super::{By, Left, Size, Sizes, Unit};
 use crate::{Page, Refusal};
 use std::collections::HashSet;
 
@@ -255,7 +255,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         kinds::depths_behind(&sizes, &mut notes);
     }
     said.close(unit, taken.is_both);
-    (loose.iter()).for_each(|l: &(usize, super::Size)| sheet.others[l.0] = Some(Why::Note));
+    (loose.iter()).for_each(|l: &(usize, Size)| sheet.others[l.0] = Some(Why::Note));
     round_or_flat(&mut sizes, &pairs, (&ground, &drawn, &runs, &notes));
     from_picture(&mut sizes, &mut notes, page, lines.as_ref());
     count_circles(&mut sizes, &at, &drawn.circles);
@@ -287,11 +287,22 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     let views = sheet.views.iter().map(|v| v.text.clone()).collect();
     let mut scale = weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref());
     scale.views = views;
-    if let Some(said) = scale.hardly(&sheet.views) {
-        // An angle has no scale.
-        let fits = sizes.iter_mut();
-        let fits = fits.filter(|s| s.fits == Some(true) && s.kind != super::Kind::Angle);
-        fits.for_each(|s| s.doubts.push(Doubt::OtherScale(said.into())));
+    // An angle has no scale.
+    let has_fit = |s: &&mut Size| s.fits == Some(true) && s.kind != super::Kind::Angle;
+    let fit = sizes.iter_mut().filter(has_fit);
+    let fit = fit.filter(|s| !s.reference).count();
+    // A number that found no line speaks against the scale as well: at the right one it would have found its own.
+    let alone = |s: &&Size| {
+        s.kind != super::Kind::Angle && !s.reference && s.doubts.contains(&Doubt::NotJoined)
+    };
+    let of = scale.of + sizes.iter().filter(alone).count();
+    let doubt = match scale.hardly(&sheet.views) {
+        Some(said) => Some(Doubt::OtherScale(said.into())),
+        None => (scale.is_weak(fit, of)).then_some(Doubt::WeakScale(fit, of)),
+    };
+    if let Some(doubt) = doubt {
+        let fits = sizes.iter_mut().filter(has_fit);
+        fits.for_each(|s| s.doubts.push(doubt.clone()));
     }
     Ok(Sizes {
         unit: by.map(|n| n.0),

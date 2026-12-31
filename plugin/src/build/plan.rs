@@ -41,7 +41,7 @@ use super::unseen::no_word_against;
 use super::unused::{Left, each_depth_used, left_out};
 use super::views::Chosen;
 use super::which_end::Ends;
-use super::{Given, Res, Stop, known, stop, work};
+use super::{Given, Res, Stop, fine_sides, known, stop, work};
 use crate::file::{File, Kind, Unit};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -383,7 +383,12 @@ pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
 fn new_plan(file: &File, which: Which) -> Res<Plan> {
     work::planned();
     let chosen = Turn::new(file.drawing.turn).and_then(|turn| Chosen::new(file, &turn));
-    let out = chosen.and_then(|c| another_way(file, c, which));
+    let out = chosen.and_then(|c| {
+        let straight = fine_sides::told(file, &c);
+        let mut plan = another_way(file, c, which)?;
+        plan.assumed.extend(straight);
+        Ok(plan)
+    });
     let out = out.map(|plan| crate::whole_sheet::told(file, by_sizes_alone(file, plan)));
     out.map_err(|why| Stop {
         about: on_part(&why.about, &file.drawing),

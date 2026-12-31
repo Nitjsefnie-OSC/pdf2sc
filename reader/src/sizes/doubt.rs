@@ -122,6 +122,8 @@ pub enum Doubt {
     Glued(String, String),
     /// The scale that the title block says. The lines say another one, and too few of the sizes fit that.
     OtherScale(String),
+    /// No text says a scale, and only so many of so many sizes agree on one.
+    WeakScale(usize, usize),
     NoSign,
     /// No sign stands before a number across a view, and the part can be round there (#301).
     LengthOrDiameter,
@@ -298,6 +300,10 @@ impl fmt::Display for Doubt {
             Self::OtherScale(t) => write!(
                 f,
                 "The sheet says the scale {t}, but this line fits only another one, and so do too few of the other sizes. Look whether the number belongs to this line."
+            ),
+            Self::WeakScale(fit, of) => write!(
+                f,
+                "The sheet says no scale, and only {fit} of {of} sizes agree on one. Look whether the number belongs to this line."
             ),
             Self::NearBoth(t) => write!(
                 f,

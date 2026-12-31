@@ -21,6 +21,7 @@ use crate::texts::asks_for_more;
 use crate::thoughts::large;
 use crate::words::plain;
 use pdf2sc_plugin::answers::ONE_VIEW;
+use pdf2sc_plugin::build::fine_sides::{LOOSE, STRAIGHT};
 use pdf2sc_plugin::build::lost::TOO_SMALL;
 use pdf2sc_plugin::build::small_sides::small as small_of;
 use pdf2sc_plugin::build::views::NO_LINE_UP;
@@ -98,16 +99,25 @@ pub struct Tried {
     pub measures: String,
 }
 
+/// What the builder says about small sides is a guess, whichever way the part was built. `begins`: how its text does.
+fn taken_out(built: &mut Built, begins: &str) -> Option<String> {
+    let at = built.assumed.iter().position(|t| t.starts_with(begins))?;
+    let text = built.assumed.remove(at);
+    text.strip_prefix(begins).map(Into::into)
+}
+
 fn made(read: Read, asides: &[Aside]) -> Result<Tried, Why> {
     let (said, unit) = (Said::new(&read), read.unit_named());
     let mut guesses = read.guesses.clone();
     let its = read.file.drawing.unit.unwrap_or(Unit::Mm);
     let material = read.file.drawing.title_block.material.clone();
     let texts = read.file.texts.clone();
-    let built = part(read)?;
+    let mut built = part(read)?;
     guesses.steps += usize::from(built.odd.is_some());
     guesses.lacks = asks_for_more(asides, &built.texts, built.noted.as_deref());
     let texts = [texts, built.texts.clone()].concat();
+    guesses.straight = taken_out(&mut built, STRAIGHT);
+    guesses.loose = taken_out(&mut built, LOOSE);
     let first = built.features.first();
     let is_turned = first.is_some_and(|f| matches!(f.extent, Extent::Around { .. }));
     guesses.tube = lacks_its_bore(material.as_ref(), &texts, &built.solid, is_turned);
@@ -240,7 +250,11 @@ fn with_small_sides(read: &Read, go: &dyn Fn(Read) -> Went) -> Option<Went> {
                 [] => String::new(),
                 all => format!("; not used there: \"{}\"", all.join("\", \"")),
             };
-            made.guesses.straight = Some(format!("{its}{unused}")).filter(|t| !t.is_empty());
+            let more = made.guesses.straight.take().unwrap_or_default();
+            let more = more.split("; ").filter(|one| !its.contains(one));
+            let all: Vec<&str> = [its.as_str()].into_iter().chain(more).collect();
+            let all = format!("{}{unused}", all.join("; "));
+            made.guesses.straight = Some(all).filter(|t| !t.is_empty());
             made
         });
         (rows, made)
@@ -281,7 +295,10 @@ fn by_all_shapes(
         // A side that would be lost is a question here, and no guess.
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
-        let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
+        let made = made.and_then(|made| {
+            let lost = lost.or_else(|| made.guesses.straight.clone());
+            lost.map_or(Ok(made), |its| Err(small_side(&its)))
+        });
         let made = made.and_then(|made| match &made.guesses.circles {
             Some(circles) => Err(asked(circles)),
             None => Ok(made),

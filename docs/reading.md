@@ -118,10 +118,11 @@ A file can write a limit in pieces, and in any order: the digits before the sign
 
 **Two equal places on one line** (`web/page/read-twin.js`). Behind the arrows of a narrow place, a number can stand over the place beside it. When both are equally long, the number fits both, and its length does not say which one it belongs to. When the other place has no number of its own, the page asks for a look. A number in the gap of its line stays without a question, and so does a chain in which each place has its number.
 
-**Five more ways to fit a wrong line** (`reader/src/sizes/swapped.rs`, `finish.rs` and `scale.rs`, [#78](https://github.com/mkinney/pdf2sc/issues/78)). A number fits its line when both differ by less than 0.6 % or 0.6 points. So the fit alone does not prove the line, and these ask for a look:
+**Six more ways to fit a wrong line** (`reader/src/sizes/swapped.rs`, `finish.rs` and `scale.rs`, [#78](https://github.com/mkinney/pdf2sc/issues/78)). A number fits its line when both differ by less than 0.6 % or 0.6 points. So the fit alone does not prove the line, and these ask for a look:
 - Two different numbers at two rounds close to each other, when each fits the round of the other as well, or when both stand at one round.
 - A number with decimals to which another text of digits is joined without a gap: `30.5` and `17`.
 - Each size that fits a scale which the title block does not say, when at most five sizes and no more than three quarters of them fit it, and no view has that scale written at it. A sheet that was printed smaller has them all, and a large detail has many.
+- The same when no text says a scale: then two or three numbers at wrong lines can prove a scale to each other, and nothing on the sheet is against it. A number that found no line counts here as one that does not fit.
 - With slashes for arrows, a number in the middle of a place that is as long, beside the line it was joined to.
 - A size whose line is shorter than 0.8 points: each small number fits such a line.
 

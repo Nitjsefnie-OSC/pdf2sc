@@ -34,6 +34,17 @@ With "Stop and tell me", all 704:
 
 The two were the bars with a cut corner of 0.085 points. **The price:** eight bars whose slanted side is 0.57 points wide came out right, and are a question now. That choice asks about each small slanted side, also about one that can be built.
 
+## A side that is hardly aslant
+
+`run.py ... --slants` opens 280 bars whose right side leans, or whose corner is cut off, by 0 to 0.14 points of the paper ([slants.py](slants.py)): 1, 4, 12 and 40 mm wide, in files with three, two or one digit for each place, and in files whose lines do not meet by 0.01 or 0.05 points. Such a side is built straight. It is red when the part is wrong by more than 0.25 % and no row says so, and when a bar without a slant gets a row about one. In a thin bar whose lines do not meet, that a slant would not be seen is said in each case.
+
+| | wrong by more than 0.25 %, without a word |
+|---|---|
+| before | **18** |
+| now | **0** |
+
+The most that is still wrong without a word is 0.15 % of the volume. These counts are from the code of the importer without SolidCraft around it; CI runs the same bars in SolidCraft.
+
 ## A small side beside a hidden floor
 
 `run.py ... --floors 100` draws 200 blocks by chance ([floors.py](floors.py)): a corner that is cut off by 0.05 to 0.5 points, a hole without a depth, and hidden lines that are single strokes in the file. In `blind-<seed>` the hole has a floor, in `through-<seed>` it goes through; each third block has a round in strokes as well. It is red when a part is wrong, with a mark or without: the floor is drawn.

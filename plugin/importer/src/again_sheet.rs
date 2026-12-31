@@ -81,15 +81,16 @@ pub fn looks(file: &File, sheet: &Sheet, unit: f64) -> Option<Vec<Look>> {
 }
 
 /// One of the last digit, in the unit of the sheet, also where the size names the other unit.
-fn step(d: &Dimension, sheet: Unit) -> f64 {
+fn step(d: &Dimension, value: f64, sheet: Unit) -> f64 {
     let text = d.text.as_deref().unwrap_or_default();
-    let own = last_digit(text);
     let has = |all: &[&str]| all.iter().any(|sign| text.contains(sign));
-    match sheet {
-        Unit::Inch if has(&["mm"]) => own / Unit::Inch.factor(),
-        Unit::Mm if has(&["in", "\""]) => own * Unit::Inch.factor(),
-        _ => own,
-    }
+    // How many of the unit of the sheet one of the text is.
+    let one = match sheet {
+        Unit::Inch if has(&["mm"]) => 1.0 / Unit::Inch.factor(),
+        Unit::Mm if has(&["in", "\""]) => Unit::Inch.factor(),
+        _ => 1.0,
+    };
+    one * last_digit(text, value / one)
 }
 
 /// The view that a size stands at: of those that reach from the one end to the other, the nearest.
@@ -227,6 +228,7 @@ pub fn sizes(
     let one = |i: &usize| {
         let d = file.dimensions.get(*i)?;
         let (view, place) = place(file, &plan.sheet, on, (*i, sizes.mm[*i]), plan.stands)?;
+        let value = sizes.mm[*i] / sizes.unit;
         Some(Size {
             kind: match d.kind {
                 file::Kind::Note => Kind::Depth,
@@ -234,8 +236,8 @@ pub fn sizes(
                 file::Kind::Radius => Kind::Radius,
                 _ => Kind::Length,
             },
-            value: Some(sizes.mm[*i] / sizes.unit),
-            step: step(d, unit),
+            value: Some(value),
+            step: step(d, value, unit),
             count: d.count as u32,
             view,
             place,

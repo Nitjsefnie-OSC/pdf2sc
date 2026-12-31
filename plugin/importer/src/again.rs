@@ -22,6 +22,9 @@ use std::collections::BTreeSet;
 /// A PDF draws a circle with four curves that are none, and in between they bulge by this share of the radius at most: so much too
 /// wide the circle through them can be read. Worked out from the formula of such a curve with its ends and its middle on the circle.
 const BULGE: f64 = 0.000_273;
+/// So many bodies of a part, a hole being one, are drawn again. The work grows with their third power: 400 holes take 3 seconds on a
+/// computer, and SolidCraft stops a plugin after 30.
+const MOST: usize = 200;
 
 /// What the check says about a part.
 pub struct Again {
@@ -52,7 +55,7 @@ pub fn again(
         taken: &taken,
         unit,
     };
-    let part = part(features, &its, solid)?;
+    let part = part(features, &its, solid).filter(|part| part.bodies.len() <= MOST)?;
     let views = looks(file, &plan.sheet, unit)?;
     let threads: BTreeSet<usize> = plan.taps.iter().map(|t| t.0).collect();
     let threads = threads

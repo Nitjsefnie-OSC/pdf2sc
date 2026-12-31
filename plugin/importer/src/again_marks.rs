@@ -106,7 +106,7 @@ fn answered(its: &Again, n: usize, doubts: &mut Doubts) -> Vec<String> {
         let all = doubts.get(&its.taken[*w]).into_iter().flatten();
         all.into_iter().any(|q| !q.of_all && !q.mild)
     };
-    let with = its.verdict.others_say(n).unwrap_or_default();
+    let with = its.verdict.others_say_the_same(n).unwrap_or_default();
     if with.is_empty() || with.iter().any(is_doubted) {
         return Vec::new();
     }

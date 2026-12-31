@@ -7,7 +7,7 @@ use pdf2sc_check::compare::Fine;
 use pdf2sc_check::draw::{Frame, draw};
 use pdf2sc_check::flat::Path;
 use pdf2sc_check::geo::P2;
-use pdf2sc_check::given::{Cut, Given, Kind, Look, Place, Size, Stroke};
+use pdf2sc_check::given::{Cut, Given, Kind, Look, Place, Size, Stroke, last_digit};
 use pdf2sc_check::part::{Body, Corner, Does, Num, Part, Shape};
 use pdf2sc_check::seam::proved;
 use pdf2sc_check::verdict::{Finding, Verdict};
@@ -179,6 +179,12 @@ fn a_size_is_no_witness_for_itself() {
 
 /// A step of whole mm at 1:5: 14 and 26 are 40 together. `beside`: how far the end of each size lies from its line.
 fn step(beside: f64) -> Given {
+    step_of(["14", "26", "40"], beside)
+}
+
+/// The same with these three numbers.
+fn step_of([first, second, both]: [&str; 3], beside: f64) -> Given {
+    let place = |words: &str| words.parse::<f64>().unwrap();
     let k = 72.0 / 25.4 / 5.0;
     let zero = Num::fixed(0.0);
     let corner = |x: &Num, z: &Num| Corner {
@@ -223,9 +229,9 @@ fn step(beside: f64) -> Given {
         size(Kind::Length, words, view, place)
     };
     let sizes = vec![
-        along("14", 0, front, 0.0, 14.0),
-        along("26", 0, front, 14.0, 40.0),
-        along("40", 0, front, 0.0, 40.0),
+        along(first, 0, front, 0.0, place(first)),
+        along(second, 0, front, place(first), place(both)),
+        along(both, 0, front, 0.0, place(both)),
         up("30", 0, front, 30.0),
         up("12", 0, front, 12.0),
         up("20", 1, above, 20.0),
@@ -305,4 +311,46 @@ fn a_length_that_is_not_to_scale_needs_a_ring_that_fits_it() {
     assert!(!unproved(&given));
     given.sizes[2].value = Some(41.0);
     assert!(unproved(&given));
+}
+
+/// A doubt is closed only by the same number. 14.4 and 26 say 40.4: a 40 beside them may be rounded, so nothing contradicts it, but it
+/// may also have lost its decimal, and that is what the doubt asks.
+#[test]
+fn a_number_that_is_only_near_closes_no_doubt() {
+    for (length, value, witness, closes) in [
+        ("40.4", 40.4, true, true),
+        ("40,4", 40.4, true, true),
+        ("40", 40.0, true, false),
+        ("40,3", 40.3, false, false),
+    ] {
+        let mut given = step_of(["14.4", "26", "40.4"], 0.0);
+        given.sizes[2].value = Some(value);
+        given.sizes[2].step = last_digit(length, value);
+        let fine = Fine {
+            near: 1.5,
+            ..Fine::default()
+        };
+        let verdict = check(&given, &fine);
+        let found = &verdict.findings;
+        assert!(
+            !found
+                .iter()
+                .any(|f| matches!(f, Finding::Contradict { .. })),
+            "{length}: {found:?}"
+        );
+        assert_eq!(
+            verdict.others_say(2).is_some(),
+            witness,
+            "{length}: {found:?}"
+        );
+        assert!(
+            ![0, 1].iter().any(|n| verdict.marked_at(*n)),
+            "{length}: {found:?}"
+        );
+        assert_eq!(
+            proved(&given, &verdict, 2).is_some(),
+            closes,
+            "{length}: {found:?}"
+        );
+    }
 }

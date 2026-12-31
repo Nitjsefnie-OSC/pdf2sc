@@ -177,11 +177,17 @@ fn or_a_plate(views: &Why, plate: Why) -> Why {
 /// The part that these sizes make, or why there is none. `asides`: what stands on the sheet and is in no size.
 /// First the rows of the report about the thickness that was typed: it has them with a part and without.
 /// When all shapes of the sheet together do not line up, only some of them may be its views (some_views.rs).
-pub fn tried(
-    read: Read,
-    typed: Answers,
-    asides: &[Aside],
-) -> (Vec<[String; 2]>, Result<Tried, Why>) {
+/// With "Stop and tell me" what the part says about itself is asked here, whichever way it came.
+pub fn tried(read: Read, typed: Answers, asides: &[Aside]) -> Went {
+    let (rows, made) = by_each_way(read, typed, asides);
+    match typed.doubt {
+        Doubt::Build => (rows, made),
+        Doubt::Stop => (rows, made.and_then(agrees).and_then(has_all_circles)),
+    }
+}
+
+/// By all shapes of the sheet, by places of different height, by some of the shapes.
+fn by_each_way(read: Read, typed: Answers, asides: &[Aside]) -> Went {
     let (rows, first, views) = by_all_shapes(read.clone(), typed, asides);
     let some = || {
         some_views(&read, &|read| {
@@ -224,7 +230,7 @@ pub fn tried(
     }
 }
 
-type Went = (Vec<[String; 2]>, Result<Tried, Why>);
+pub type Went = (Vec<[String; 2]>, Result<Tried, Why>);
 
 /// A sheet with sides that are drawn smaller than what the builder takes as one place (#78). Looked at larger, they are in the part;
 /// when that gives none, they are built straight, and the part says so. None when there are no such sides.
@@ -287,6 +293,14 @@ pub fn agrees(made: Tried) -> Result<Tried, Why> {
     }
 }
 
+/// The same for circles in its views that were left out: each can be a hole.
+fn has_all_circles(made: Tried) -> Result<Tried, Why> {
+    match &made.guesses.circles {
+        Some(circles) => Err(asked(circles)),
+        None => Ok(made),
+    }
+}
+
 /// The same from all shapes on the sheet. Last: why the views alone make no part, when it is a plate all the same.
 fn by_all_shapes(
     read: Read,
@@ -302,11 +316,6 @@ fn by_all_shapes(
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
         let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
-        let made = made.and_then(agrees);
-        let made = made.and_then(|made| match &made.guesses.circles {
-            Some(circles) => Err(asked(circles)),
-            None => Ok(made),
-        });
         return (rows, made, None);
     }
     let views = |read| go(read, Way::Views);

@@ -4,13 +4,17 @@
 
 use crate::again::Again;
 use crate::again_marks::{differs, marks, unproved};
-use crate::answers_tests::common::sheet::{angle, one_view, ring, tapped_plate};
+use crate::answers_tests::common::sheet::{
+    Drawing, across, angle, box_of, down, one_view, ring, tapped_plate,
+};
 use crate::ask::Question;
 use crate::sizes::Read;
-use crate::tried::{Answers, DIFFERS, Doubt, Tried, tried};
-use pdf2sc_check::given::{Given, Kind, Place, Size};
+use crate::tried::{Answers, DIFFERS, Doubt, STOP, Tried, tried};
+use crate::tried_tests::opened;
+use pdf2sc_check::given::{Given, Kind, Place, Size, last_digit};
 use pdf2sc_check::verdict::{Finding, State, Verdict};
-use pdf2sc_plugin::file::read;
+use pdf2sc_plugin::file::{self, Unit, read};
+use pdf2sc_plugin::number;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -47,6 +51,7 @@ fn by_hand(more: Vec<Finding>) -> Again {
     let twice = |size: usize, with: [usize; 2]| Finding::Twice {
         size,
         with: with.to_vec(),
+        same: true,
     };
     let mut findings = vec![twice(0, [1, 2]), twice(1, [0, 2]), twice(2, [0, 1])];
     findings.extend(more);
@@ -212,4 +217,149 @@ fn a_part_that_differs_is_built_with_its_mark_or_not_at_all() {
     let why = crate::tried::agrees(made).err().expect("a question");
     assert_eq!(why.rule, DIFFERS);
     assert!(why.about.contains("The front view has a line"));
+}
+
+/// The ring, drawn 8 thick, with this number at its thickness.
+fn ring_that_says(value: f64) -> Drawing {
+    let mut d = ring(Some("THRU"));
+    d.thin.push([100.0, 330.0, 124.0, 330.0]);
+    d.sizes[0].value = value;
+    d
+}
+
+/// A decimal comma says as much about a number as a point does: how exact it is, and so whether its line fits it.
+#[test]
+fn a_decimal_comma_is_held_against_its_line_as_a_point_is() {
+    for (text, value) in [
+        ("8.2", 8.2),
+        ("8,2", 8.2),
+        ("8,20", 8.2),
+        ("8,2 mm", 8.2),
+        ("8.0", 8.0),
+        ("8,0", 8.0),
+    ] {
+        let mut file = ring_that_says(value).file();
+        file["dimensions"][0]["text"] = text.into();
+        // The scale is that of the other sizes, as a reader has it.
+        file["drawing"]["scale"] =
+            json!({"from": [350.0, 100.0], "to": [530.0, 100.0], "distance": 60.0, "text": "60"});
+        let made = tried_from(file, None, Doubt::Build).expect("a part");
+        let checks = made.built.params.checks.iter();
+        let off = checks.filter(|c| c.ask == "it does not fit the length of its line");
+        assert_eq!(off.count(), usize::from(value != 8.0), "{text}");
+    }
+}
+
+/// The check reads no number: it only asks how fine one is written, and says the same as of the number that the builder took from
+/// the text, which is always written with a point.
+#[test]
+fn how_fine_a_number_is_does_not_depend_on_its_sign_for_the_decimals() {
+    for (text, value, one) in [
+        ("12,5", 12.5, 0.1),
+        ("12.5", 12.5, 0.1),
+        ("0,125", 0.125, 0.001),
+        (",50", 0.5, 0.01),
+        ("1,250", 1.25, 0.001),
+        ("1,250", 1250.0, 1.0),
+        ("40", 40.0, 1.0),
+        ("3 7/16", 3.4375, 0.0625),
+    ] {
+        let taken = number::size(text, value, file::Kind::Length, Unit::Mm).expect(text);
+        assert!(taken.as_written, "{text}");
+        assert_eq!(last_digit(&taken.expression, value), one, "{text}");
+        assert_eq!(last_digit(text, value), one, "{text}");
+    }
+}
+
+/// A block of 80 x 50 x 32 mm with one corner cut down to 14, 3 points for a mm: from the front, from above and from the right. Only
+/// the way of levels.rs makes a part of it.
+fn low_corner() -> Drawing {
+    let mut d = Drawing::new();
+    for [x, y, u, v] in [
+        [100.0, 250.0, 340.0, 346.0],
+        [100.0, 60.0, 340.0, 210.0],
+        [400.0, 250.0, 550.0, 346.0],
+    ] {
+        d.solid.extend(box_of(x, y, u, v));
+    }
+    d.solid.extend([
+        [190.0, 304.0, 340.0, 304.0],
+        [190.0, 250.0, 190.0, 304.0],
+        [190.0, 150.0, 340.0, 150.0],
+        [190.0, 150.0, 190.0, 210.0],
+        [400.0, 304.0, 460.0, 304.0],
+        [460.0, 250.0, 460.0, 304.0],
+    ]);
+    d.thin.push([100.0, 390.0, 340.0, 390.0]);
+    d.sizes.extend([
+        across(80.0, 100.0, 340.0, 390.0),
+        across(30.0, 100.0, 190.0, 370.0),
+        down(32.0, 250.0, 346.0, 60.0),
+        down(14.0, 304.0, 346.0, 370.0),
+        across(50.0, 400.0, 550.0, 370.0),
+        across(20.0, 400.0, 460.0, 390.0),
+    ]);
+    d
+}
+
+/// From a number that is 0.4 mm off its line, which the look of the builder lets pass, to what the person gets: the part with the place
+/// named first, or no part and the question. By each way to a part, for each has to ask.
+#[test]
+fn what_the_check_finds_goes_all_the_way_to_the_person() {
+    let mut low = low_corner();
+    low.sizes[2].value = 32.4;
+    for (d, by_levels) in [(ring_that_says(8.4), false), (low, true)] {
+        let made = tried_from(d.file(), None, Doubt::Build).expect("a part");
+        assert_eq!(made.built.levels.is_some(), by_levels);
+        let first = made.guesses.differs.first().expect("a difference")[0].clone();
+
+        let (design, line, _) = opened(&d, json!({}));
+        assert!(
+            design["name"]
+                .as_str()
+                .is_some_and(|n| n.starts_with("CHECK: ")),
+            "{design:#}"
+        );
+        let begins = format!("Built although the drawing differs: {first}");
+        assert!(line.starts_with(&begins), "{line}");
+
+        let (design, line, rows) = opened(&d, json!({"if_missing": STOP}));
+        let features = design["features"].as_array().expect("features").iter();
+        let kinds: Vec<&str> = features.filter_map(|f| f["type"].as_str()).collect();
+        assert!(kinds.iter().all(|k| *k == "sketch"), "{kinds:?}");
+        assert!(line.contains("There is no part yet"), "{line}");
+        let why = rows.first().expect("a row");
+        assert_eq!(
+            why,
+            "No part: the part differs from the drawing at one place."
+        );
+    }
+}
+
+/// The work of the check grows with the third power of the bodies, so a sheet with hundreds of holes is left to the look of the builder.
+#[test]
+fn a_part_with_hundreds_of_holes_is_not_drawn_again() {
+    for (side, is_drawn) in [(2_u32, true), (18, false)] {
+        let mut file = one_view(300.0);
+        let [x, y] = [380.0, 220.0].map(|long| long / f64::from(side));
+        let at = |i: u32| {
+            [
+                110.0 + x * (f64::from(i % side) + 0.5),
+                110.0 + y * (f64::from(i / side) + 0.5),
+            ]
+        };
+        let hole = |i: u32| json!([at(i)[0], at(i)[1], 4.0, 0.0, 360.0]);
+        file["drawing"]["lines"][0]["arcs"] = (0..side * side).map(hole).collect();
+        file["drawing"]["lines"][1]["lines"] = json!([]);
+        file["drawing"]["scale"] =
+            json!({"from": [100.0, 380.0], "to": [500.0, 380.0], "distance": 100.0, "text": "100"});
+        let [x, y] = at(0);
+        let its = &mut file["dimensions"][2];
+        its["points"] = json!([[x + 4.0, y], [x, y + 4.0], [x - 4.0, y]]);
+        its["value"] = json!(2);
+        its["text"] = json!("\u{d8}2");
+        its["count"] = json!(side * side);
+        let made = tried_from(file, Some(10.0), Doubt::Build).expect("a part");
+        assert_eq!(made.built.again.is_some(), is_drawn, "{side}");
+    }
 }

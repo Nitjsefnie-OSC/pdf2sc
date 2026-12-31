@@ -152,10 +152,16 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
                 by: *by,
             }),
     );
-    findings.extend(counted.twice.iter().map(|(size, with)| Finding::Twice {
-        size: *size,
-        with: with.clone(),
-    }));
+    findings.extend(
+        counted
+            .twice
+            .iter()
+            .map(|(size, with, same)| Finding::Twice {
+                size: *size,
+                with: with.clone(),
+                same: *same,
+            }),
+    );
     findings.extend(
         counted
             .loose
@@ -174,7 +180,7 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
     );
     // 3. Each number against its line.
     let mut witnessed = vec![false; given.sizes.len()];
-    for (size, _) in &counted.twice {
+    for (size, ..) in &counted.twice {
         witnessed[*size] = true;
     }
     let (more, exact) = exact(given, &model, &x, &views, &circles, &witnessed, fine);

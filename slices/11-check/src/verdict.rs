@@ -43,8 +43,13 @@ pub enum Finding {
     OneWidth,
     /// Two bodies of the part meet in a curve that the check cannot draw, or a view looks at the part aslant.
     CannotDraw,
-    /// The others say this size in another way, and closer than half of its last digit: its second witness.
-    Twice { size: usize, with: Vec<usize> },
+    /// The others say this size in another way, and closer than half of its last digit: its second witness. `same`: they say
+    /// just this number, and not one that is rounded to it.
+    Twice {
+        size: usize,
+        with: Vec<usize>,
+        same: bool,
+    },
     /// The size stands in a view that could not be laid on the part, such as a detail: nothing was asked about it.
     NotLaid { size: usize },
     /// A section has dashes that the part does not have.
@@ -164,7 +169,7 @@ impl Finding {
             Finding::Unseen { body } => format!("No view shows {} with a full line, and its hidden lines could not be compared.", given.part.named(*body, &values)),
             Finding::OneWidth => "The sheet has one width of line: only whether each edge of the part is drawn was checked.".to_string(),
             Finding::CannotDraw => "The part has a shape that the check cannot draw again: it was not compared in full.".to_string(),
-            Finding::Twice { size: s, with } => format!("The size {} follows from {}, and they agree.", size(*s), list(with)),
+            Finding::Twice { size: s, with, .. } => format!("The size {} follows from {}, and they agree.", size(*s), list(with)),
             Finding::HiddenNotCompared { view: v } => format!("The hidden lines of the {} view were not compared.", view(*v)),
         }
     }
@@ -189,7 +194,20 @@ impl Verdict {
     /// The sizes that say this one in another way, and could tell it from its neighbour. None: it has no such witness.
     pub fn others_say(&self, size: usize) -> Option<&[usize]> {
         self.findings.iter().find_map(|f| match f {
-            Finding::Twice { size: s, with } if *s == size => Some(with.as_slice()),
+            Finding::Twice { size: s, with, .. } if *s == size => Some(with.as_slice()),
+            _ => None,
+        })
+    }
+
+    /// Those that say just this number: only they may answer a doubt about it. A 40 beside 14.4 and 26 can be 40.4, rounded, and
+    /// it can have lost its decimal.
+    pub fn others_say_the_same(&self, size: usize) -> Option<&[usize]> {
+        self.findings.iter().find_map(|f| match f {
+            Finding::Twice {
+                size: s,
+                with,
+                same: true,
+            } if *s == size => Some(with.as_slice()),
             _ => None,
         })
     }

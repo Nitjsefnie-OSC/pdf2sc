@@ -45,6 +45,7 @@ pub fn measured_drill(
     if hole.depth.is_none() {
         hole.depth.clone_from(&note.depth);
     }
+    hole.drilled.clone_from(&note.drilled);
     hole.noted &= hole.depth.is_none();
     hole.tap = Some(Tap {
         text: tidy(hole.value, 4),

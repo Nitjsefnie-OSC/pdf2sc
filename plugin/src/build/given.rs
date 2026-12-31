@@ -11,7 +11,8 @@ use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{P, dist};
 use super::speaks::says_not_through;
-use super::thread_depth::with_depth;
+use super::tap_drill::Drilled;
+use super::thread_depth::{measured_of, with_depth};
 use super::threads::{COUNTS, Thread, thread};
 use super::{Depth, Given, Res, stop};
 use crate::assume::{AS_DRAWN, is_measured};
@@ -171,6 +172,10 @@ pub struct Note {
     pub points: Vec<P>,
     /// The one that the text of the note gives the hole.
     pub depth: Option<Depth>,
+    /// How deep its drill goes and the angle of its point, when the note does not say them, and how a view shows it (tap_drill.rs).
+    pub drill: Option<Depth>,
+    pub point: Option<Depth>,
+    pub drilled: Option<Drilled>,
 }
 
 /// `4X` in the text counts where the file has the note once, as when the text was typed. Other numbers are a question.
@@ -197,6 +202,9 @@ fn note(size: usize, d: &Dimension, text: &str, unit: Unit, turn: &Turn) -> Note
         thread,
         points: d.points.iter().map(|p| turn.at(*p)).collect(),
         depth: None,
+        drill: None,
+        point: None,
+        drilled: None,
     }
 }
 
@@ -252,7 +260,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
     };
     let depths = |size: usize| {
         let all = file.dimensions.iter().enumerate();
-        let its = all.filter(move |(_, d)| whose(d) == Some(size));
+        let its =
+            all.filter(move |(_, d)| whose(d) == Some(size) && !(d.of_thread && is_measured(d)));
         its.filter_map(move |(size, d)| {
             let value = depth_of(d, unit)?.value * factor;
             Some(Depth { size, value })
@@ -260,7 +269,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
     };
     for (size, d) in file.dimensions.iter().enumerate() {
         // The depth of a thread counts only where its note does.
-        if skip.contains(&size) || d.of_thread && d.kind == Kind::Note {
+        if skip.contains(&size) || d.of_thread && matches!(d.kind, Kind::Note | Kind::Angle) {
             continue;
         }
         let name = format!("{{{size}}}");
@@ -288,6 +297,12 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             }
             if let (Some(About::Thread), Some(text)) = (d.about, d.text.as_deref()) {
                 let one = note(size, d, text, unit, turn);
+                let [drill, point] = measured_of(file, size);
+                let one = Note {
+                    drill,
+                    point,
+                    ..one
+                };
                 out.threads.push(with_depth(one, depths(size).next()));
             }
             continue;

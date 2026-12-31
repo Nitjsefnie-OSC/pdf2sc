@@ -27,6 +27,17 @@
 - **A question, never an assumption:** a thread that is not in the table and has no drill, until the person says yes to [its drawn hole](#a-thread-that-no-table-has), a thread that is not said to go through and that no view shows [going through](102-one-part-of-a-sheet.md), another word in the note (`HELICOIL`), a thread that fits no group of equal holes or more than one.
 - The thread is not cut. The hole has the size of the drill and carries the name of the thread.
 
+### A thread that is drawn shorter than its drill
+
+**Proposed** in the pull request that adds this part ([#371](https://github.com/mkinney/pdf2sc/issues/371)). CAD programs draw a tapped hole from the side as two pairs of dashed lines about one middle line: the drill, and outside of it the thread. The thread ends before the drill does, with a line across or with two short slanted lines where it runs out, and the drill ends flat or in a point.
+
+- **When it is one tapped hole:** the outer pair is as wide as the thread of the note, the inner one as wide as its core or its drill, and both begin at one face. The end of the thread is then a mark and no edge of the part.
+- **It goes through** when its drill does. The end of the thread and its run-out need no size, and nothing is marked for them.
+- **How deep the drill of a blind hole goes:** what the note says of the drill, else a size of the drawing that ends at its floor, else what the lines measure, by [the rules for measuring](201-assumed.md). A measured depth is marked "does the drill go this deep behind its thread?". The depth of the thread in the note has to fit the lines of the thread, or there is no part.
+- **The point** is cut as a cone. How deep the drill goes counts to where it has its full width. The angle of the point comes from its lines, in whole degrees, and is always marked "is this the angle of the drill's point?". It is no usual angle that somebody assumed. A drawing on which it can be off by more than 5 degrees, or a point sharper than 60 or blunter than 160 degrees, is a question.
+- **A stepped hole stays one:** its wide pair does not fit the thread. When it does fit, a size of that diameter, or a view that shows both circles in the lines of the outlines, says that it is a real bore. Then it is a question, or the part has the bore with a mark.
+- **It stays a question:** a note with the depth of its thread, without the word DRILL, at a drill that the lines show going through.
+
 ### A thread that no table has
 
 **Proposed** in [#248](https://github.com/mkinney/pdf2sc/pull/248). It replaces the first line under "Dropped" for these threads only. The owner has decided since that [a diameter may be measured when the scale is sure, always marked "check this"](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093). That this holds for the hole of a thread too is how this file reads it.

@@ -164,6 +164,7 @@ pub fn tapped(note: &Note, tap: &Tap) -> Given {
         typical: tap.typical,
         depth: note.depth.clone(),
         tap: Some(tap.clone()),
+        drilled: note.drilled.clone(),
         ..Given::new(note.size, Kind::Diameter)
     }
 }

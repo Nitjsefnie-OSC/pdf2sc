@@ -132,6 +132,8 @@ mod stands;
 mod stands_tests;
 mod surfaces;
 #[cfg(test)]
+mod tapped_tests;
+#[cfg(test)]
 mod tests;
 mod texts;
 mod thick;

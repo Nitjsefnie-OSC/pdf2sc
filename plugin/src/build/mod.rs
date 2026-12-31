@@ -36,6 +36,7 @@ mod diagonal;
 pub mod diameters;
 pub mod divided;
 pub mod drawn_holes;
+mod drill_points;
 pub mod ends;
 pub mod enlarged;
 pub mod equal;
@@ -114,6 +115,9 @@ pub mod steps;
 mod straight;
 pub mod strokes;
 mod sure_scale;
+pub mod tap_drill;
+pub mod tap_lines;
+mod tap_marks;
 pub mod thread_depth;
 pub mod thread_groups;
 pub mod thread_table;
@@ -226,6 +230,8 @@ pub struct Given {
     pub wider: bool,
     /// The thread of a hole whose size is its drill.
     pub tap: Option<threads::Tap>,
+    /// How a view shows the drilled hole of its thread from the side.
+    pub drilled: Option<tap_drill::Drilled>,
     /// Its tolerance, fit or role, when SolidCraft can take it.
     pub own: Option<own::Own>,
     /// The tolerance is the general one of the drawing.
@@ -256,6 +262,7 @@ impl Given {
             centered: None,
             wider: false,
             tap: None,
+            drilled: None,
             own: None,
             general: false,
             measured: false,
@@ -267,6 +274,13 @@ impl Given {
     pub fn num(&self) -> Num {
         let own = || Num::size(self.size, self.value);
         self.shared.clone().unwrap_or_else(own)
+    }
+
+    /// Its own number in the file, that of its depth, and that of the point of its drill.
+    fn own_sizes(&self) -> [Option<usize>; 3] {
+        let point = self.drilled.as_ref().and_then(|d| d.point.as_ref());
+        let of = |d: Option<&Depth>| d.map(|d| d.size);
+        [Some(self.size), of(self.depth.as_ref()), of(point)]
     }
 
     /// Whether the sheet says that this hole goes through.

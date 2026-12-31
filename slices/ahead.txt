@@ -109,6 +109,7 @@ plugin/src/build/straight.rs plugin/src/build/look.rs 2
 plugin/src/build/straight.rs plugin/src/build/look_hidden.rs 2
 plugin/src/build/straight.rs plugin/src/build/sheet.rs 2
 plugin/src/build/straight.rs plugin/src/build/steps.rs 2
+plugin/src/build/tap_lines.rs plugin/src/build/look_thread.rs 1  # how wide a view shows the drill of a thread is said there once, as unplaced.rs and thread_groups.rs take it
 plugin/src/build/thread_groups.rs plugin/src/build/look_thread.rs 2
 plugin/src/build/threads.rs plugin/src/build/thread_depth.rs 3
 plugin/src/build/true_scale.rs plugin/src/build/diagonal.rs 2

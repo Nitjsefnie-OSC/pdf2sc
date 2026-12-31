@@ -103,9 +103,7 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         Topic::Comments => format!("Comments and stamps in the PDF ({text})"),
         Topic::Pictures => format!("What stands in pictures on the page ({text})"),
         Topic::Pictorial => format!("The edges over a shaded picture of the part ({text})"),
-        Topic::Plan => {
-            format!("The numbers 1 to {text} in circles were taken as an inspection plan")
-        }
+        Topic::Plan => format!("{text} taken as an inspection plan"),
         Topic::Tables => {
             format!(
                 "The sheet has a table of sizes ({text} numbers): sizes named by a letter are missing"

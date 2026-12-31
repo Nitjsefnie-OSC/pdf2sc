@@ -30,6 +30,7 @@ mod depth;
 mod doubt;
 mod doubt_plain;
 mod drawn;
+mod drawn_numbers;
 mod drawn_words;
 mod dual;
 mod dual_text;
@@ -53,6 +54,8 @@ mod hole_rows;
 mod hole_table;
 mod idle;
 mod in_pictures;
+mod inspected;
+mod inspection;
 mod join;
 mod kinds;
 mod leaders;
@@ -160,6 +163,7 @@ pub use facts::{
 pub use frames::InFrame;
 pub use general::{General, Open, Question};
 pub use hole_table::{Holes, Off};
+pub use inspected::Numbered;
 pub use kinds::{Kinds, Other, Proof, SheetKind, Witness};
 pub use main_unit::Sign as MainSign;
 pub use meaning::{Meaning, meaning};
@@ -336,6 +340,9 @@ pub struct Sizes {
     /// The numbers 1 to this one stand in circles of one size, each once, and no note has such a number. They are taken as those of
     /// an inspection plan, and no size asks because of them.
     pub plan: Option<usize>,
+    /// All numbers in circles that were taken so by their form, each with the size beside it (inspection.rs). They were left out before
+    /// the sizes were read, and are in no other list here.
+    pub numbered: Vec<Numbered>,
     /// What says that the sheet shows several parts: each kind of sign once. `are_several` says whether they are enough.
     pub assembly: Vec<Sign>,
     /// What holds for the sizes without a tolerance of their own. It is written into none of them.

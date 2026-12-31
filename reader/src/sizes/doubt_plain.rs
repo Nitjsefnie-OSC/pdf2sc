@@ -15,6 +15,9 @@ impl Doubt {
             Self::Beside => {
                 "Something is drawn beside this number that cannot be read. Compare it with the drawing."
             }
+            Self::UnreadSign => {
+                "A sign in a circle stands beside it that nobody has read, because it is drawn as lines. It was taken as a number of an inspection. A letter there, such as M or L, changes what the size means: compare it with the drawing."
+            }
             Self::CrossedBar => {
                 "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction."
             }

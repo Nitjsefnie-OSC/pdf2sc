@@ -11,6 +11,7 @@ use super::budget::Budget;
 use super::doubt::Doubt;
 use super::ground::Ground;
 use super::guard::Unknown;
+use super::inspected::Numbered;
 use super::join::{Drawn, Item, Place};
 use super::named::Named;
 use super::reading::{About, Reading, Sort};
@@ -32,6 +33,8 @@ pub(super) struct Seen<'a> {
     pub sheet: Sheet,
     /// The texts beside which something is drawn that nobody knows.
     pub unknown: Unknown,
+    /// The numbers of an inspection. Neither the ground nor the runs have them.
+    pub numbered: Vec<Numbered>,
 }
 
 /// The unit that was taken, and what the last steps have to know about it.

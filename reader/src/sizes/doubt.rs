@@ -41,6 +41,8 @@ pub enum Doubt {
     DrawnText,
     /// Something is drawn before or behind it, in the place of a sign, that no rule knows (guard.rs).
     Beside,
+    /// A sign in a circle that nobody has read stands beside it, and was taken as a number of an inspection (inspected.rs).
+    UnreadSign,
     CrossedBar,
     /// The signs of a diameter and of a radius.
     TwoSigns,

@@ -50,6 +50,7 @@ mod walls;
 mod wash;
 mod ways;
 mod words;
+mod worn;
 
 pub use open::{Format, format_of};
 pub use sheet::Doubtful;
@@ -234,6 +235,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     continued::continued(&mut found, &round, sight.slip(), cap);
     let round = [round, found.bows.clone()].concat();
     let mut arrows = arrows::arrows_on(layers, &mut found.strokes, &round);
+    worn::second(ink, cap, &mut found.strokes, &mut arrows);
     leader::reached(&mut found.strokes, &arrows, &sight);
     arrows.extend(arrows::arrows_on_bows(layers, &mut found.bows));
     if let Some(p) = part {

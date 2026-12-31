@@ -71,6 +71,8 @@ BASE = {
     "copies": 0, "blue": 0, "lost": None,
     # Large pale words in wide strokes that lie under the whole drawing (asides.py): how dark they are, 0 is none.
     "watermark": 0,
+    # Each second filled arrow head is worn to a lump, grown together with the line at its tip.
+    "worn": False,
 }
 
 # What a sheet needs that becomes a picture: raster.py paints lines and shapes, no text and no dashes of the PDF.
@@ -139,6 +141,8 @@ PICTURES = {
                    "dpi": [150, 200], **PAINTED, "arrows": "fill", "arrow": (3.6, 4.6), "spread": (0.72, 0.78)},
     "watermark": {"about": "a clean picture of the screen whose black drawing lies over large, pale words in wide strokes", "picture": "screen",
                   "dpi": [130, 150, 200], **PAINTED, "arrows": "fill", "watermark": (0.24, 0.32)},
+    "worn-heads": {"about": "a clean picture of the screen on which one of the two arrow heads of each size is worn to a lump", "picture": "screen",
+                   "dpi": [130, 150, 200], **PAINTED, "arrows": "fill", "worn": True},
 }
 ALL = {**STYLES, **PICTURES}
 

@@ -13,18 +13,47 @@ use pdf2sc_check::check::check;
 use pdf2sc_check::compare::Fine;
 use pdf2sc_check::given::{Given, Kind, Place, Size};
 use pdf2sc_check::verdict::Verdict;
+use pdf2sc_plugin::build::look::Looked;
 use pdf2sc_plugin::build::plan::Plan;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::row::Row;
-use serde_json::Value;
 use std::collections::BTreeSet;
 
 /// A PDF draws a circle with four curves that are none, and in between they bulge by this share of the radius at most: so much too
 /// wide the circle through them can be read. Worked out from the formula of such a curve with its ends and its middle on the circle.
 const BULGE: f64 = 0.000_273;
-/// So many bodies of a part, a hole being one, are drawn again. The work grows with their third power: 400 holes take 3 seconds on a
-/// computer, and SolidCraft stops a plugin after 30.
+/// So many bodies of a part, a hole being one, are drawn again. The work grows about with the square of them, and faster near the
+/// limit: 100 holes in one view take 0.007 seconds natively, 196 take 0.04 and 324 take 0.19. In SolidCraft it is some times more.
 const MOST: usize = 200;
+
+/// Why a part was not checked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unchecked {
+    /// It has more than `MOST` bodies.
+    Large,
+    /// The check has no input for a shape of the part, or for the sheet.
+    NoInput,
+}
+
+impl Unchecked {
+    /// The row of the report, and what stands behind it.
+    pub fn row(self) -> [String; 2] {
+        let (row, why) = match self {
+            Unchecked::Large => (
+                format!("No second check: the part has more than {MOST} holes and shapes"),
+                "the check ends there, so that a sheet with very many does not take too long",
+            ),
+            Unchecked::NoInput => (
+                "No second check: it cannot take this part or this sheet".into(),
+                "the check has no way to draw one of its shapes, or a view of the sheet",
+            ),
+        };
+        let more = format!(
+            "The part was not drawn again and held against the sheet, because {why}. The first look at its lines was done. Compare the part and its sizes with the drawing."
+        );
+        [row, more]
+    }
+}
 
 /// What the check says about a part.
 pub struct Again {
@@ -36,18 +65,15 @@ pub struct Again {
     pub without: BTreeSet<usize>,
 }
 
-/// `shots`: the part as the look has it; `needed`: the sizes that the part goes by; `mm`: how large each size of the file is,
-/// and `rows`: how the report calls it. None when the check cannot take the part.
+/// `looked`: what the look of the builder has worked out about the part; `needed`: the sizes that the part goes by; `mm`: how large each size of the file is,
+/// and `rows`: how the report calls it.
 pub fn again(
     file: &File,
     plan: &Plan,
-    (features, solid, shots): (&[Feature], &Solid, &[Value]),
+    (features, solid, looked): (&[Feature], &Solid, &Looked),
     needed: &BTreeSet<usize>,
     (mm, rows): (&[f64], &[Row]),
-) -> Option<Again> {
-    if plan.sheet.no_witness {
-        return None;
-    }
+) -> Result<Again, Unchecked> {
     let taken: Vec<usize> = needed.iter().copied().collect();
     let unit = file.drawing.unit.unwrap_or(Unit::Mm).factor();
     let its = Sizes {
@@ -55,8 +81,11 @@ pub fn again(
         taken: &taken,
         unit,
     };
-    let part = part(features, &its, solid).filter(|part| part.bodies.len() <= MOST)?;
-    let views = looks(file, &plan.sheet, unit)?;
+    let part = part(features, &its, solid).ok_or(Unchecked::NoInput)?;
+    if part.bodies.len() > MOST {
+        return Err(Unchecked::Large);
+    }
+    let views = looks(file, &plan.sheet, unit).ok_or(Unchecked::NoInput)?;
     let threads: BTreeSet<usize> = plan.taps.iter().map(|t| t.0).collect();
     let threads = threads
         .iter()
@@ -66,9 +95,9 @@ pub fn again(
     let strokes = strokes(file, &plan.sheet, plan.stands);
     // From lengths and angles alone the builder draws a view of its own, which is not on the page: that is no witness.
     if !views.iter().all(|v| strokes.iter().any(|s| look_has(v, s))) {
-        return None;
+        return Err(Unchecked::NoInput);
     }
-    let strokes = as_the_part(strokes, (&plan.sheet, shots), &views, unit);
+    let strokes = as_the_part(strokes, (&plan.sheet, looked), &views, unit);
     let placed = sizes(file, plan, (&views, &strokes), &its);
     let given = Given {
         sizes: placed
@@ -97,7 +126,7 @@ pub fn again(
         }
     }
     let verdict = check(&given, &fine);
-    Some(Again {
+    Ok(Again {
         given,
         verdict,
         taken,

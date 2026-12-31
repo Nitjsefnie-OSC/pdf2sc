@@ -7,12 +7,10 @@
 
 use pdf2sc_check::flat::Path;
 use pdf2sc_check::given::{Look, Stroke};
-use pdf2sc_plugin::build::look::{Built, NEAR, built};
-use pdf2sc_plugin::build::look_mouth::through_the_mouth;
+use pdf2sc_plugin::build::look::{Built, Looked, NEAR};
 use pdf2sc_plugin::build::look_thread::as_built;
 use pdf2sc_plugin::build::page::{Arc, Line, P};
 use pdf2sc_plugin::build::sheet::{Lines, Sheet};
-use serde_json::Value;
 
 /// Places along a line at which it is asked whether the part has it.
 const LOOKS: u32 = 12;
@@ -67,20 +65,18 @@ fn without(line: Line, others: &[Line]) -> Vec<Line> {
     left
 }
 
-/// The strokes, those of a hole as the part has it. `shots`: the part as the look has it, a picture for each view. `unit`: mm of one
-/// unit of the sheet.
+/// The strokes, those of a hole as the part has it. `looked`: what the look of the builder has worked out, which is not done again
+/// here. `unit`: mm of one unit of the sheet.
 pub fn as_the_part(
     strokes: Vec<Stroke>,
-    (sheet, shots): (&Sheet, &[Value]),
+    (sheet, looked): (&Sheet, &Looked),
     looks: &[Look],
     unit: f64,
 ) -> Vec<Stroke> {
-    let Ok((_, parts)) = built(sheet, shots) else {
-        return strokes;
-    };
     let mut strokes = strokes;
-    for (i, (look, part)) in looks.iter().zip(&parts).enumerate() {
-        let mouths = through_the_mouth(&part.hidden).lines;
+    let parts = looked.parts.iter().zip(&looked.mouths);
+    for (i, (look, (part, mouths))) in looks.iter().zip(parts).enumerate() {
+        let mouths = &mouths.lines;
         let mut out = Vec::new();
         for mut stroke in strokes {
             if !look_has(look, &stroke) {
@@ -100,7 +96,7 @@ pub fn as_the_part(
             }
             match stroke.path {
                 Path::Line { a, b } if !stroke.dash.is_empty() && !mouths.is_empty() => {
-                    out.extend(without((a, b), &mouths).into_iter().map(|(a, b)| Stroke {
+                    out.extend(without((a, b), mouths).into_iter().map(|(a, b)| Stroke {
                         path: Path::Line { a, b },
                         ..stroke.clone()
                     }));

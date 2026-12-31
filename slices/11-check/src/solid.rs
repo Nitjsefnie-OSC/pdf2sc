@@ -2,7 +2,7 @@
 //! crosses the skin of any body, and each piece between two cuts is asked in its middle: so no body needs to be convex.
 //! Provenance: original code; school geometry (a ray against a plane, a circle and a cone).
 
-use crate::geo::{P2, V3, across, flat};
+use crate::geo::{P2, V3, across, flat, within};
 use crate::outline::Outline;
 use crate::part::Does;
 
@@ -56,8 +56,7 @@ impl Made {
         match self {
             Made::Pushed { axis, outline, .. } => outline.inside(flat(*axis, p)),
             Made::Round { axis, at, r, .. } => {
-                let q = flat(*axis, p);
-                (q[0] - at[0]).hypot(q[1] - at[1]) < Self::radius(*r, from, to, along)
+                within(flat(*axis, p), *at, Self::radius(*r, from, to, along))
             }
         }
     }
@@ -156,31 +155,48 @@ impl Solid {
     }
 
     pub fn inside(&self, p: V3) -> bool {
-        let mut added = false;
-        for lump in &self.lumps {
-            match (lump.does, lump.made.inside(p)) {
-                (Does::Add, is) => added |= is,
-                (Does::Cut, true) | (Does::Keep, false) => return false,
-                _ => {}
-            }
-        }
-        added
+        inside(self.lumps.iter(), p)
     }
 
     /// Is more than `least` of the part on the ray from `o` along `w`, in one piece?
     pub fn blocked(&self, o: V3, w: V3, least: f64, breaks: &mut Vec<f64>) -> bool {
-        breaks.clear();
-        for lump in &self.lumps {
-            lump.made.breaks(o, w, breaks);
-        }
-        breaks.retain(|t| t.is_finite() && *t > 0.0);
-        breaks.push(0.0);
-        breaks.sort_by(f64::total_cmp);
-        breaks.windows(2).any(|t| {
-            let m = (t[0] + t[1]) / 2.0;
-            t[1] - t[0] > least && self.inside([o[0] + m * w[0], o[1] + m * w[1], o[2] + m * w[2]])
-        })
+        blocked(self.lumps.iter(), o, w, least, breaks)
     }
+}
+
+/// Is the point in what these bodies make together?
+pub fn inside<'a>(lumps: impl Iterator<Item = &'a Lump>, p: V3) -> bool {
+    let mut added = false;
+    for lump in lumps {
+        match (lump.does, lump.made.inside(p)) {
+            (Does::Add, is) => added |= is,
+            (Does::Cut, true) | (Does::Keep, false) => return false,
+            _ => {}
+        }
+    }
+    added
+}
+
+/// Is more than `least` of what these bodies make on the ray from `o` along `w`, in one piece?
+pub fn blocked<'a>(
+    lumps: impl Iterator<Item = &'a Lump> + Clone,
+    o: V3,
+    w: V3,
+    least: f64,
+    breaks: &mut Vec<f64>,
+) -> bool {
+    breaks.clear();
+    for lump in lumps.clone() {
+        lump.made.breaks(o, w, breaks);
+    }
+    breaks.retain(|t| t.is_finite() && *t > 0.0);
+    breaks.push(0.0);
+    breaks.sort_by(f64::total_cmp);
+    breaks.windows(2).any(|t| {
+        let m = (t[0] + t[1]) / 2.0;
+        let p = [o[0] + m * w[0], o[1] + m * w[1], o[2] + m * w[2]];
+        t[1] - t[0] > least && inside(lumps.clone(), p)
+    })
 }
 
 #[cfg(test)]

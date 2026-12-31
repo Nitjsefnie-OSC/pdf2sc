@@ -3,7 +3,7 @@
 //! piece between that cut and the arc where the corner points outward, minus it where the corner points inward.
 //! Provenance: original code; school geometry.
 
-use crate::geo::{P2, far, on_arc, ray_circle};
+use crate::geo::{P2, far, on_arc, ray_circle, within};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Edge {
@@ -152,7 +152,8 @@ impl Outline {
 
     pub fn inside(&self, p: P2) -> bool {
         for bow in &self.bows {
-            if far(p, bow.c) < bow.r && side(bow.a, bow.b, p) * side(bow.a, bow.b, bow.corner) > 0.0
+            if within(p, bow.c, bow.r)
+                && side(bow.a, bow.b, p) * side(bow.a, bow.b, bow.corner) > 0.0
             {
                 return bow.adds;
             }

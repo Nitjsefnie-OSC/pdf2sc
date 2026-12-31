@@ -10,6 +10,7 @@ pub mod curves;
 pub mod damage;
 pub mod draw;
 pub mod exact;
+pub mod few;
 pub mod flat;
 pub mod geo;
 pub mod given;

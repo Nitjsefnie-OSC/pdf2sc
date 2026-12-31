@@ -259,10 +259,23 @@ fn side_holes(sheet: &Sheet, view: usize, scale: f64) -> Vec<(usize, f64, f64)> 
     out
 }
 
+/// What the look has worked out about a part that passed it, one for each view. A check that comes after it takes it from here: on a
+/// part with many holes, to work it out is most of the time of the look (#319).
+pub struct Looked {
+    pub parts: Vec<Built>,
+    /// What a sheet may have beside the hidden lines of the part (look_mouth.rs).
+    pub mouths: Vec<Lines>,
+}
+
 /// What is not as on the drawing, in words with `{3}` for size 3. `shots`: the answers to `questions`.
 pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
+    looked(sheet, shots).map(|_| ())
+}
+
+/// The same, with what was worked out for it. None when the sheet is no witness, and nothing was compared.
+pub fn looked(sheet: &Sheet, shots: &[Value]) -> Result<Option<Looked>, String> {
     if sheet.no_witness {
-        return Ok(());
+        return Ok(None);
     }
     let (scale, built) = built(sheet, shots)?;
     in_place(sheet, scale)?;
@@ -304,6 +317,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
     }
     // The sheet may have no hidden lines at all. On a turned part each diameter has its size in the side view.
     let bare = bare(sheet);
+    let mut all_mouths = Vec::new();
     for (i, (part, on)) in built.iter().zip(&sheet.views).enumerate() {
         let (side, where_) = (sheet.side == Some(i), part.view.called());
         let wrong = |what: &str| Err(format!("{where_} {what}"));
@@ -362,6 +376,10 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
         {
             return wrong("has a middle line where the part has no round");
         }
+        all_mouths.push(mouths);
     }
-    Ok(())
+    Ok(Some(Looked {
+        parts: built,
+        mouths: all_mouths,
+    }))
 }

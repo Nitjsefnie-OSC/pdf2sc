@@ -4,6 +4,7 @@
 
 mod no_part;
 
+use crate::again::Unchecked;
 use crate::as_drawn::OUT_OF_LINE;
 use crate::choice::Against;
 use crate::doubts;
@@ -261,6 +262,9 @@ impl Report {
             .and(std::mem::take(&mut self.points));
         self.aside(|topic| topic == Topic::Drawn);
         self.left(&built.not);
+        if let Some([row, more]) = built.unchecked.map(Unchecked::row) {
+            self.add(LOOK, "second", &row, &more);
+        }
         self.said(said, &built.params, built.noted.as_deref());
         for text in &built.assumed {
             if let Some(row) = assumed(text, &built.params) {

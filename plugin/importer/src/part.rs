@@ -2,7 +2,7 @@
 //! before anything is written. What does not look like the drawing is no part.
 //! Provenance: original code; the rules of the builder and of the look are those of `plugin/` of this repository.
 
-use crate::again::{Again, again};
+use crate::again::{Again, Unchecked, again};
 use crate::again_marks::marks;
 use crate::ask::Question;
 use crate::edges::Skin;
@@ -66,8 +66,11 @@ impl Why {
 }
 
 pub struct Built {
-    /// What the check of slice 11 says about it. None when it could not take the part.
+    /// What the check of slice 11 says about it. None when it did not take the part.
     pub again: Option<Again>,
+    /// Why it did not. None also when no line of the sheet is a witness: a row of its own says that (rows.rs).
+    #[allow(dead_code)] // the page does not run the check (plugin/save)
+    pub unchecked: Option<Unchecked>,
     pub params: Params,
     pub features: Vec<Feature>,
     /// The part as it was looked at: a turned one lies along X.
@@ -242,11 +245,12 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
             ..Why::new(ODD)
         },
     };
-    let odd = odd.map_err(|why| and_probably(unlike(why), &probably, &rows))?;
-    // That sheet is no witness: not_to_scale.rs has looked at it in another way.
+    let (odd, looked) = odd.map_err(|why| and_probably(unlike(why), &probably, &rows))?;
+    // Nothing was looked at when the sheet is no witness: not_to_scale.rs has looked at it in another way.
     let known = (first.values.as_slice(), rows.as_slice());
-    let again = (!seen).then(|| again(&file, plan, (&features, &solid, &shots), &needed, known));
-    let again = again.flatten();
+    let again = looked.map(|its| again(&file, plan, (&features, &solid, &its), &needed, known));
+    let unchecked = again.as_ref().and_then(|a| a.as_ref().err().copied());
+    let again = again.and_then(Result::ok);
     let mut asks: Vec<(usize, Question)> = Vec::new();
     if let Some(odd) = &odd {
         let whole = format!("One line does not fit the others. {}.", text(odd));
@@ -274,6 +278,7 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
     let assumed: Vec<String> = plan.assumed.iter().cloned().chain(lies).collect();
     Ok(Built {
         again,
+        unchecked,
         body: body_name(&kept, &[]),
         assumed: all(&[assumed, left_off(&plan.sheet, &shots)].concat()),
         not: all(&[plan.not.as_slice(), &plan.over].concat()),

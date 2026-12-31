@@ -8,11 +8,13 @@ use crate::answers_tests::common::sheet::{
     Drawing, across, angle, box_of, down, one_view, ring, tapped_plate,
 };
 use crate::ask::Question;
+use crate::report::Report;
 use crate::sizes::Read;
 use crate::tried::{Answers, DIFFERS, Doubt, STOP, Tried, tried};
 use crate::tried_tests::opened;
 use pdf2sc_check::given::{Given, Kind, Place, Size, last_digit};
 use pdf2sc_check::verdict::{Finding, State, Verdict};
+use pdf2sc_plugin::build::work::done;
 use pdf2sc_plugin::file::{self, Unit, read};
 use pdf2sc_plugin::number;
 use serde_json::{Value, json};
@@ -162,8 +164,11 @@ fn a_right_sheet_gets_no_mark_and_no_question() {
     let mut d = ring(Some("THRU"));
     // The line of a size, thinner than the edges.
     d.thin.push([100.0, 330.0, 124.0, 330.0]);
+    let before = done().mouths;
     let made = tried_from(d.file(), None, Doubt::Stop).expect("a part");
     let again = made.built.again.as_ref().expect("the check takes it");
+    // The look of the builder has done the dear work, once for each view, and the check does none of it again.
+    assert_eq!(done().mouths - before, again.given.views.len() as u64);
     let found = &again.verdict.findings;
     assert_eq!(again.verdict.state(), State::Fits, "{found:?}");
     assert!(made.guesses.differs.is_empty() && made.guesses.unproved.is_empty());
@@ -336,7 +341,7 @@ fn what_the_check_finds_goes_all_the_way_to_the_person() {
     }
 }
 
-/// The work of the check grows with the third power of the bodies, so a sheet with hundreds of holes is left to the look of the builder.
+/// The work of the check grows about with the square of the bodies, so a sheet with hundreds of holes is left to the look of the builder.
 #[test]
 fn a_part_with_hundreds_of_holes_is_not_drawn_again() {
     for (side, is_drawn) in [(2_u32, true), (18, false)] {
@@ -361,5 +366,15 @@ fn a_part_with_hundreds_of_holes_is_not_drawn_again() {
         its["count"] = json!(side * side);
         let made = tried_from(file, Some(10.0), Doubt::Build).expect("a part");
         assert_eq!(made.built.again.is_some(), is_drawn, "{side}");
+        // The report says so, and it is no mark.
+        assert!(is_drawn || made.guesses.unproved.is_empty() && made.guesses.differs.is_empty());
+        let mut report = Report::of_a_file();
+        report.part(&made);
+        let report = report.json();
+        let rows = report["items"].as_array().expect("rows").iter();
+        let rows = rows.filter(|r| r["code"] == "second");
+        let rows: Vec<&str> = rows.filter_map(|r| r["title"].as_str()).collect();
+        let row = "No second check: the part has more than 200 holes and shapes";
+        assert_eq!(rows, if is_drawn { vec![] } else { vec![row] });
     }
 }

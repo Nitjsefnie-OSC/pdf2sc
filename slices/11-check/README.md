@@ -27,7 +27,7 @@ It repairs nothing. `seam::close` closes a doubt about a size with the right of 
 | File | What |
 |---|---|
 | `part.rs`, `outline.rs`, `solid.rs` | The part: an outline pushed along an axis, or a round along an axis, added, cut, or kept (all outside of it goes). Each number is a formula of the sizes. |
-| `curves.rs`, `meets.rs`, `draw.rs`, `flat.rs`, `geo.rs` | The projector: the lines of the part from one side, seen and hidden. |
+| `curves.rs`, `meets.rs`, `draw.rs`, `few.rs`, `flat.rs`, `geo.rs` | The projector: the lines of the part from one side, seen and hidden. For the points of one curve it asks only the bodies that can matter there (`few.rs`). |
 | `ink.rs`, `compare.rs` | The strokes of a view by their pen, and the four questions between them and the part. |
 | `model.rs`, `ties.rs`, `count.rs`, `exact.rs` | What the sizes fix, what a moved size moves, and each number against its line. |
 | `check.rs`, `verdict.rs`, `seam.rs` | All of it together, the sentences, and the doubts. |

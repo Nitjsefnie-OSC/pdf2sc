@@ -7,11 +7,13 @@
 //! computer graphics (ray casting); the ring is our own.
 
 use crate::curves::{Cand, Curve, edges, turns};
+use crate::few::{Boxes, Few};
 use crate::flat::{Path, Piece, tidy};
 use crate::geo::{FULL, P2, V3, across, add, cross, dot, far, times};
 use crate::outline::Outline;
 use crate::part::Does;
 use crate::solid::{Lump, Made, Solid};
+use std::sync::LazyLock;
 
 /// How a view looks at the part: what of the room goes to the right on the paper, and what goes up.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,9 +117,18 @@ pub fn cut_open(solid: &Solid, frame: &Frame, at: f64) -> Solid {
 
 const RING: usize = 32;
 
+/// The ring's places, each as its two shares across the curve.
+static PLACES: LazyLock<[(f64, f64); RING]> = LazyLock::new(|| {
+    std::array::from_fn(|i| {
+        // Not along a face that stands square or at 45 degrees to the axes.
+        let a = 0.1234 + i as f64 * FULL / RING as f64;
+        (a.cos(), a.sin())
+    })
+});
+
 /// What the part has at a point of a curve: nothing, or a line that is seen (true) or hidden.
 fn look(
-    solid: &Solid,
+    few: &Few,
     p: V3,
     along: V3,
     turn: bool,
@@ -135,11 +146,9 @@ fn look(
     let v = cross(along, u);
     let mut filled = [false; RING];
     let mut ways = [[0.0; 3]; RING];
-    for i in 0..RING {
-        // Not along a face that stands square or at 45 degrees to the axes.
-        let a = 0.1234 + i as f64 * FULL / RING as f64;
-        ways[i] = add(times(u, a.cos()), times(v, a.sin()));
-        filled[i] = solid.inside(add(p, times(ways[i], near)));
+    for (i, (cos, sin)) in PLACES.iter().enumerate() {
+        ways[i] = add(times(u, *cos), times(v, *sin));
+        filled[i] = few.inside(add(p, times(ways[i], near)));
     }
     let count = filled.iter().filter(|f| **f).count();
     if count == 0 || count == RING {
@@ -152,7 +161,7 @@ fn look(
         return None; // a face, flat or round, goes through here: no edge
     }
     Some((0..RING).any(|i| {
-        !filled[i] && !solid.blocked(add(p, times(ways[i], near)), to_eye, 4.0 * near, breaks)
+        !filled[i] && !few.blocked(add(p, times(ways[i], near)), to_eye, 4.0 * near, breaks)
     }))
 }
 
@@ -227,6 +236,7 @@ pub fn draw(solid: &Solid, frame: &Frame) -> Drawn {
     let (near, small) = (span * 1e-5, span * 1e-6);
     let (mut cands, cannot) = edges(solid);
     cands.extend(turns(solid, to_eye));
+    let boxes = Boxes::of(solid);
     let mut pieces = Vec::new();
     let mut breaks = Vec::new();
     for Cand { curve, of, turn } in &cands {
@@ -237,9 +247,11 @@ pub fn draw(solid: &Solid, frame: &Frame) -> Drawn {
                 continue;
             }
             let n = ((l / (span / 150.0)).ceil() as usize).clamp(6, 160);
+            // A quarter of a round runs from one corner of its box to the other, as a line does.
+            let few = boxes.few(part.at(0.0), part.at(1.0), 2.0 * near, to_eye);
             let mut ask = |s: f64| {
                 look(
-                    solid,
+                    &few,
                     part.at(s),
                     part.along(s),
                     *turn,

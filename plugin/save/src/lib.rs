@@ -72,6 +72,7 @@ mod ask {
 mod again {
     use crate::model::Feature;
     use crate::solid::Solid;
+    use pdf2sc_plugin::build::look::Looked;
     use pdf2sc_plugin::build::plan::Plan;
     use pdf2sc_plugin::file::File;
     use pdf2sc_plugin::row::Row;
@@ -79,14 +80,17 @@ mod again {
 
     pub struct Again;
 
+    #[derive(Clone, Copy)]
+    pub struct Unchecked;
+
     pub fn again(
         _: &File,
         _: &Plan,
-        _: (&[Feature], &Solid, &[serde_json::Value]),
+        _: (&[Feature], &Solid, &Looked),
         _: &BTreeSet<usize>,
         _: (&[f64], &[Row]),
-    ) -> Option<Again> {
-        None
+    ) -> Result<Again, Unchecked> {
+        Err(Unchecked)
     }
 }
 

@@ -16,7 +16,7 @@ import sys
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)]
+sys.path.append(str(HERE))  # last: tests/hunt has a run.py too
 import make  # noqa: E402  (it makes tests/drawings the first folder)
 from make import pen  # noqa: E402
 

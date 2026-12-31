@@ -1,0 +1,32 @@
+name: OSC unit of a note 46
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      red_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  reader:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the test, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: cargo test --locked -p pdf2sc-reader --lib --test sizes --test unit_signs --test two_units --test kinds --no-fail-fast
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked -p pdf2sc-reader --all-targets -- -D warnings

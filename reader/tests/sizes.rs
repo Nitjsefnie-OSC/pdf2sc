@@ -6,7 +6,7 @@ mod common;
 use common::drawn::{arm, leader, length, one, others_are_sure, read, round, sizes_of, two};
 use common::{text, with};
 use pdf2sc_reader::Refusal;
-use pdf2sc_reader::sizes::{Doubt, Kind, Sizes, State, Unit};
+use pdf2sc_reader::sizes::{Doubt, Kind, Size, Sizes, State, Unit};
 
 #[test]
 fn plain_lengths_are_sure_and_give_the_scale() {
@@ -303,6 +303,25 @@ fn a_unit_is_named_in_these_words() {
         "BORE AS SHOWN, 2 IN IN DEPTH",
     ] {
         assert_eq!(named(words), None, "{words}");
+    }
+}
+
+/// #46: one foot mark among many sizes can be a slip of the pen or the minutes of an angle.
+#[test]
+fn one_foot_mark_among_many_sizes_is_not_the_unit() {
+    let sheet = |numbers: &[&str]| {
+        let row = |(i, n): (usize, &&str)| length(n, 60.0, 100.0 + 50.0 * i as f64, 200.0);
+        let rows: String = numbers.iter().enumerate().map(row).collect();
+        sizes_of(&with(&rows))
+    };
+    let many = sheet(&["100", "110", "120", "130", "5'"]);
+    assert_eq!((many.foreign, many.unit), (None, None));
+    let of_feet: Vec<_> = many.sizes.iter().filter(|s| s.text.contains('5')).collect();
+    let is_open = |s: &&Size| s.value.is_none() || !s.doubts.is_empty();
+    assert!(of_feet.iter().all(is_open), "{of_feet:#?}");
+    let enough: [&[&str]; 2] = [&["100", "110", "5'"], &["5'", "6'", "100", "110", "120"]];
+    for numbers in enough {
+        assert_eq!(sheet(numbers).foreign, Some("feet"), "{numbers:?}");
     }
 }
 

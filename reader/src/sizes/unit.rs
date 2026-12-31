@@ -328,6 +328,27 @@ mod tests {
         }
     }
 
+    /// #46: the unit of an amount, of a pipe or of a torque.
+    #[test]
+    fn a_long_word_at_an_amount_names_no_unit() {
+        for text in [
+            "PLATING THICKNESS 0.005 MILLIMETERS MINIMUM.",
+            "0.5 MILLIMETERS",
+            "FILM 1/2 INCHES",
+            "TIGHTEN SCREWS TO 25 POUND-INCHES.",
+            "2 INCHES PIPE",
+            "FOR INCHES PIPE",
+        ] {
+            assert_eq!(named(text), [], "{text}");
+        }
+        for text in ["INCHES", "ASME Y14.5-2009 INCHES", "VALUES - INCHES"] {
+            assert_eq!(named(text), [Unit::Inch], "{text}");
+        }
+        assert_eq!(named("DIMENSIONS ±0.1 MILLIMETERS"), [Unit::Mm]);
+        // Said twice, once for an amount.
+        assert_eq!(named("PIPE 2 INCHES, VALUES INCHES"), [Unit::Inch]);
+    }
+
     /// An office, a number of pieces, one size: the unit of something else.
     #[test]
     fn another_meaning_of_these_words_names_no_unit() {

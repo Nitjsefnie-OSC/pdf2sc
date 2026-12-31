@@ -75,6 +75,11 @@ fn thickness(leads: Leads) -> String {
 }
 
 fn sizes(leads: Leads) -> String {
+    sizes_at(leads, 340.0)
+}
+
+/// `upright`: where the upright 50 stands. The front view ends at 300.
+fn sizes_at(leads: Leads, upright: f64) -> String {
     let mut out = thickness(leads);
     for (number, ends, from) in [
         (
@@ -89,8 +94,8 @@ fn sizes(leads: Leads) -> String {
         ),
         (
             "50",
-            [[340.0, 150.0], [340.0, 250.0]],
-            [[300.0, 150.0], [300.0, 250.0]],
+            [[upright, 150.0], [upright, 250.0]],
+            [150.0, 250.0].map(|y| [upright.min(300.0), y]),
         ),
         (
             "25",
@@ -123,14 +128,20 @@ pub fn drawn(color: &str) -> Vec<u8> {
 
 /// The plate and its sizes alone, in a frame.
 pub fn alone(color: &str) -> Vec<u8> {
-    let (hole, sizes) = (round(200.0, 200.0, 20.0), sizes(Leads::Closed));
+    alone_with(color, 340.0, "")
+}
+
+/// `more` has its own colors.
+pub fn alone_with(color: &str, upright: f64, more: &str) -> Vec<u8> {
+    let hole = round(200.0, 200.0, 20.0);
+    let sizes = sizes_at(Leads::Closed, upright);
     bytes(&format!(
-        "{FRAME}{PLATE}{hole}{color} RG {color} rg {sizes}"
+        "{FRAME}{PLATE}{hole}{color} RG {color} rg {sizes}{more}"
     ))
 }
 
 /// `more` is drawn in black.
-fn with(color: &str, more: &str) -> Vec<u8> {
+pub fn with(color: &str, more: &str) -> Vec<u8> {
     // Pale lines that the notes were written on.
     let pale = "0.88 G 450 320 m 520 340 l 515 350 l 445 330 l h S 0 G\n";
     let hole = round(200.0, 200.0, 20.0);

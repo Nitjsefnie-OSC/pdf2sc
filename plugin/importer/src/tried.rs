@@ -5,6 +5,7 @@
 //! Decision: docs/decisions/188-asked-in-solidcraft.md. Provenance: original code; what can be taken, only `plugin/src` says.
 
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
+use crate::circles::asked;
 use crate::compare::are_alike;
 use crate::guesses::{Guesses, misfit};
 use crate::hollow::lacks_its_bore;
@@ -281,6 +282,10 @@ fn by_all_shapes(
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
         let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
+        let made = made.and_then(|made| match &made.guesses.circles {
+            Some(circles) => Err(asked(circles)),
+            None => Ok(made),
+        });
         return (rows, made, None);
     }
     let views = |read| go(read, Way::Views);

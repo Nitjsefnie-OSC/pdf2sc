@@ -140,6 +140,9 @@ mod word_behind;
 mod words;
 mod words_of;
 mod works;
+mod zero_edge;
+mod zero_lines;
+mod zero_rows;
 mod zones;
 
 pub use agree::Common;
@@ -244,6 +247,8 @@ pub struct Size {
     pub reference: bool,
     /// In a box: its tolerance stands in a frame.
     pub basic: bool,
+    /// Measured from the place with the 0 of a row of numbers (zero_edge.rs). Then its count says how many places stand that far from it.
+    pub from_zero: bool,
     pub doubts: Vec<Doubt>,
     /// What a person can want to know, and that asks nothing.
     pub told: Vec<String>,

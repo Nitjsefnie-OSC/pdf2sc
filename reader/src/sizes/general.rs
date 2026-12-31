@@ -101,6 +101,7 @@ fn is_never(why: Why) -> bool {
             | Why::Joined
             | Why::Second
             | Why::Strange
+            | Why::Nil
             | Why::Scale
             | Why::Work(_)
     )

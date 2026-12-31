@@ -95,6 +95,12 @@ pub enum Doubt {
     MaybeCount(String),
     NotJoined,
     DoesNotFit,
+    /// No line stands at the 0 of its row: the other numbers of the row say where it is.
+    ZeroPlaced,
+    /// It fits the zero of another row, and not that of its own.
+    OtherZero,
+    /// Nothing says the scale, so nothing confirms from which zero it is measured.
+    ZeroUnproved,
     /// It does not either, and a line under it says why.
     Underlined,
     /// Some lines of the page may be hidden, and nobody knows which.

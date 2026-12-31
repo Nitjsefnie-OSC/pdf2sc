@@ -33,6 +33,8 @@ pub struct Pair {
     pub alone: bool,
     /// It only looks like a place for a number (none.rs).
     pub none: bool,
+    /// No arrows: from the zero of a row to the line of a number (zero_edge.rs). `of` says nothing then.
+    pub row: bool,
     /// The circle that has this line as its diameter.
     pub circle: Option<usize>,
     /// Other places that share an arrow with this one.
@@ -210,6 +212,7 @@ impl Finder<'_> {
                 of: [i, k],
                 alone: false,
                 none: false,
+                row: false,
                 circle: None,
                 not: Vec::new(),
                 beside: Vec::new(),
@@ -259,6 +262,7 @@ impl Finder<'_> {
             of: [i, k],
             alone: self.is_free(i, s) && !(self.used.contains(&i) && self.used.contains(&k)),
             none: false,
+            row: false,
             circle: None,
             not: Vec::new(),
             beside: Vec::new(),

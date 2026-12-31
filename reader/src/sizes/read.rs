@@ -73,7 +73,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         is_of_sheet,
         is_text,
         mut items,
-        drawn,
+        mut drawn,
     } = places;
     let unit = taken.unit;
     // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
@@ -92,7 +92,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         &crowded,
         &seen.runs,
         &mut seen.sheet,
-        &drawn,
+        &mut drawn,
         &seen.ground,
         unit,
     );

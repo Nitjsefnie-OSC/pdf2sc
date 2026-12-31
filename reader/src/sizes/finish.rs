@@ -276,6 +276,7 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
         fits,
         reference: main.reference,
         basic: r.frame.as_ref().is_some_and(|f| f.cells() == 1),
+        from_zero: got.is_some_and(|g| whole.drawn.is_from_zero(&g.place)),
         doubts: main.doubts,
         told: main.told,
         alike: Vec::new(),

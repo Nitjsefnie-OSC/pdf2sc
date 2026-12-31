@@ -60,6 +60,7 @@ pub mod known;
 pub mod lack;
 mod lengths;
 pub mod letters;
+pub mod levels;
 pub mod look;
 pub mod look_ask;
 mod look_bend;
@@ -97,6 +98,7 @@ mod plan_told;
 mod plate_side;
 pub mod prism;
 pub mod readings;
+mod ready;
 pub mod reference;
 pub mod round_sizes;
 pub mod rounded;
@@ -320,6 +322,8 @@ pub struct Draft {
     drilled: BTreeSet<usize>,
     /// The floors that a question names (sheet.rs).
     asked: Vec<(usize, f64)>,
+    /// Which other parts these views fit too (levels/).
+    levels: Option<levels::Fits>,
 }
 
 impl Draft {
@@ -340,6 +344,7 @@ impl Draft {
             bosses: 0,
             drilled: BTreeSet::new(),
             asked: Vec::new(),
+            levels: None,
         }
     }
 

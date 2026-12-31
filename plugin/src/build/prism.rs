@@ -11,13 +11,13 @@ use super::divided::undivided;
 use super::ends::no_open_side;
 use super::explain::{Floor, explained, hidden_too, on_floor, shown};
 use super::floors::{depth_of, fits, taken_through};
-use super::follows::follow;
 use super::look_thread::threaded;
 use super::lost::no_shared_middle;
 use super::num::Num;
-use super::outer::{Loop, outer_loops};
+use super::outer::Loop;
 use super::page::{Group, P, View};
 use super::places::{Round, Solver};
+use super::ready::{Ready, ready};
 use super::sheet::Section;
 use super::side_holes::SideHole;
 use super::sides::{READ, roles, runs, toward};
@@ -60,28 +60,13 @@ pub fn prism<'a>(
     if views.len() < 2 && (thick.is_none() || hatched.is_some()) {
         return Err(stop("only one view", ""));
     }
-    let mut solver = Solver::new(views, sizes)?;
-    let edges = chamfers.edges.iter();
-    edges.for_each(|c| c.step(&mut solver, &[0, 1]));
-    let (mut rounds, mut open) = (Vec::new(), Vec::new());
-    for v in 0..views.len() {
-        let (sized, others) = solver.round_sizes(v)?;
-        rounds.push(sized);
-        open.extend(others.into_iter().map(|arc| (v, arc)));
-    }
-    solver.hidden_rounds()?;
-    super::side_drill::mark_used(&mut solver, side);
-    solver.all_used()?;
-    for (v, all) in rounds.iter().enumerate() {
-        for round in all.iter().filter(|r| !r.arc.whole()) {
-            solver.touch(v, round);
-        }
-        solver.slot_tips(v);
-    }
-    solver.solve()?;
-    let bent = solver.bent(open, &mut rounds)?;
-    let loops = outer_loops(views)?;
-    let follows = follow(&mut solver, &loops, hatched.is_some())?;
+    let Ready {
+        solver,
+        rounds,
+        loops,
+        follows,
+        bent,
+    } = ready(views, sizes, side, chamfers, hatched.is_some())?;
     no_shared_middle(&solver, side)?;
     // Two posts seen from two sides look like four: only a view of the third direction says which places
     // belong together.

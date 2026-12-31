@@ -85,7 +85,7 @@ pub struct Built {
     smooth: Lines,
     smooth_hidden: Lines,
     /// mm along the paper's x and y: where a line ends, or a round has its middle or its side.
-    places: [Vec<f64>; 2],
+    pub(super) places: [Vec<f64>; 2],
     /// (middle in mm, radius in mm)
     pub rounds: Vec<(P, f64)>,
 }
@@ -249,6 +249,7 @@ pub fn built(sheet: &Sheet, shots: &[Value]) -> Result<(f64, Vec<Built>), String
             }
         }
     }
+    super::look_middle::from_the_side(&mut built);
     Ok((scale, built))
 }
 

@@ -16,6 +16,7 @@ use super::flat_plan::flat_plan;
 use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::given::{Sizes, Turn, sizes_of};
 use super::lack::with_lack;
+use super::levels::{Fits, levels};
 use super::look_hidden::{ASSUMED, bare};
 use super::lost::no_shared_width;
 use super::mouths::restored;
@@ -90,6 +91,9 @@ pub struct Plan {
     /// The sizes that differ from the sum of others as after rounding, and what is to say about each (rounding.rs).
     #[serde(skip)]
     pub rounded: Vec<(usize, String)>,
+    /// Which other parts these views fit too, when it was asked for one with places of different height (levels/).
+    #[serde(skip)]
+    pub levels: Option<Fits>,
 }
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
@@ -256,7 +260,13 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             let thick = all.thick.as_ref();
             let on_page = (views.as_mut_slice(), groups);
             let known = (sizes.as_slice(), side_found.holes.as_slice(), &all.angles);
-            let made = prism(on_page, known, first, hatched, &edges, thick);
+            let made = match file.levels {
+                Some(nth) => {
+                    let made = levels(nth, on_page.0, known, first, hatched, &edges);
+                    made.map(|draft| (draft, None))
+                }
+                None => prism(on_page, known, first, hatched, &edges, thick),
+            };
             let made = made.map_err(|why| with_lack(hint(why), file, turn, &views, &all, None))?;
             restored(&mut views, &drawn, &edges.rims);
             made
@@ -343,6 +353,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         chamfers: edges.said,
         ends: draft.ends,
         rounded: Vec::new(),
+        levels: draft.levels.map(|fits| fits.on_part(d)),
         sheet,
         kind: draft.kind.into(),
         will: draft.will,
@@ -379,17 +390,4 @@ fn new_plan(file: &File, which: Which) -> Res<Plan> {
         about: on_part(&why.about, &file.drawing),
         ..why
     })
-}
-
-impl Plan {
-    /// Remembers which tolerances of the `full` plan are not on the dimensions of this one.
-    pub fn leaves_off(&mut self, full: &Plan) {
-        let all = full.tolerated.iter().chain(&full.left_off).copied();
-        self.left_off = all.filter(|i| !self.tolerated.contains(i)).collect();
-    }
-
-    pub(super) fn same(&self, other: &Plan) -> bool {
-        let text = |p: &Plan| serde_json::to_string(p).ok();
-        text(self).is_some() && text(self) == text(other)
-    }
 }

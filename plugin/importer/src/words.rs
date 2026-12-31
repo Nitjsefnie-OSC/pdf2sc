@@ -126,8 +126,12 @@ mod tests {
             "THRU ",
         ];
         let mut out = BTreeSet::new();
-        for file in std::fs::read_dir(folder).expect("the builder") {
-            let text = std::fs::read_to_string(file.expect("a file").path()).expect("its text");
+        let files = [folder.into(), format!("{folder}/levels")]
+            .into_iter()
+            .flat_map(|f| std::fs::read_dir(f).expect("the builder"))
+            .map(|file| file.expect("a file").path());
+        for file in files.filter(|f| f.is_file()) {
+            let text = std::fs::read_to_string(file).expect("its text");
             let code = text.split("\nmod tests").next().unwrap_or_default();
             for line in code.lines().filter(|l| !l.trim_start().starts_with("//")) {
                 let line = line.replace("'\"'", "").replace("\\\"", "'");

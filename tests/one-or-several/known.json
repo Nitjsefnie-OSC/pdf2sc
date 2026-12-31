@@ -19,11 +19,6 @@
     "today": "no part (the text that says how thick it is was not used)",
     "why": "Fell into the flat-plate thickness prompt because of the three THK notes instead of reporting three separate parts."
   },
-  "07a-loose-boss-in-view.pdf": {
-    "outcome": "wrong",
-    "today": "no part (no view shows if an opening goes through)",
-    "why": "The outline of the boss inside the outline of the plate is taken for an opening, though the side view shows the boss stand out."
-  },
   "07a-loose-boss-in-view.png": {
     "outcome": "wrong",
     "today": "no part (one size was not found on the drawing)",

@@ -306,7 +306,7 @@ fn one_or_two_drawn_signs_in_circles_still_ask() {
 /// The notes of the sheet have a number each. The circles go on beyond them, and stand at sizes: they are no signs of these notes.
 #[test]
 fn a_numbered_note_makes_no_circle_at_a_size_a_sign_of_it() {
-    let note = text("1. BREAK ALL EDGES", 300.0, 60.0);
+    let note = text("NOTES:", 300.0, 72.0) + &text("1. BREAK ALL EDGES", 300.0, 60.0);
     let plain = read(&(rows(0, 1, None) + &note));
     let all = read(&(rows(6, 1, None) + &note));
     assert_eq!(said(&all), said(&plain));

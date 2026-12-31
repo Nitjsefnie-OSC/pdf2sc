@@ -4,9 +4,9 @@
 mod common;
 
 use common::drawn::{length, sizes_of};
-use common::with;
+use common::{text, with};
 use pdf2sc_reader::Drawing;
-use pdf2sc_reader::sizes::{Says, Size, Unit};
+use pdf2sc_reader::sizes::{Says, Size, Sure, Unit, sheet_facts, unit_that_fits};
 use std::path::{Path, PathBuf};
 
 fn pdfs(folder: &Path, out: &mut Vec<PathBuf>) {
@@ -51,6 +51,47 @@ fn no_sheet_speaks_for_the_other_unit() {
     }
     println!("right {right}, too few or not agreed {open}, wrong 0");
     assert!(right > 5, "{right}");
+}
+
+/// #46: a note that gives a film in mm is not the unit of a sheet that has a word for inches too, and a general tolerance in inches
+/// is against each word for mm.
+#[test]
+fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
+    let unit = |notes: &[&str]| {
+        // At 1:2, one inch is 36 points.
+        let rows = [("4.50", 162.0), ("2.50", 90.0), ("1.25", 45.0)];
+        let rows = rows.iter().enumerate();
+        let rows = rows.map(|(i, (n, long))| length(n, 60.0, 340.0 - 60.0 * i as f64, *long));
+        let notes = notes.iter().enumerate();
+        let notes = notes.map(|(i, n)| text(n, 60.0, 80.0 - 12.0 * i as f64));
+        let page = with(&rows.chain(notes).collect::<String>()).read().unwrap();
+        let sizes = page.sizes().unwrap();
+        let fits = unit_that_fits(&page, &sizes).and_then(|f| f.value);
+        let sure = sheet_facts(&page, &sizes).unit.sure;
+        (sizes.units.clone(), sure, fits.map(|v| v.unit))
+    };
+    const FILM: &str = "FILM THICKNESS IN MM: 0.02 TO 0.05";
+    const GENERAL: &str = "TOLERANCES \\2610.005 INCHES";
+    for notes in [
+        [GENERAL, FILM],
+        [GENERAL, "ALL DIMENSIONS IN MM"],
+        ["PLATING THICKNESS 0.0002 INCHES", FILM],
+        ["TIGHTEN SCREWS TO 25 POUND-INCHES", FILM],
+        ["FOR 2 INCHES PIPE", FILM],
+    ] {
+        let both = vec![Unit::Mm, Unit::Inch];
+        let wanted = (both, Sure::Asked, Some(Unit::Inch));
+        assert_eq!(unit(&notes), wanted, "{notes:?}");
+    }
+    // What is said for the whole sheet is not in doubt by an amount.
+    for notes in [
+        ["ALL DIMENSIONS IN INCHES", "PLATING 0.005 MILLIMETERS"],
+        ["INCHES UNLESS NOTED", "PLATING 0.005 MILLIMETERS"],
+        ["ALL DIMENSIONS IN INCHES", GENERAL],
+    ] {
+        let (units, sure, _) = unit(&notes);
+        assert_eq!((units, sure), (vec![Unit::Inch], Sure::Sure), "{notes:?}");
+    }
 }
 
 /// #46: one foot mark among many sizes can be a slip of the pen or the minutes of an angle.

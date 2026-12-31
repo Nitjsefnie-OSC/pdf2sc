@@ -53,7 +53,15 @@ mod tests {
 
     #[test]
     fn a_word_that_begins_as_a_thread_does_is_none() {
-        for text in ["1/4-20 UNC", "UNF-2A", "UNEF2B", "8 UN", "NPTF", "BSPP"] {
+        for text in [
+            "1/4-20 UNC",
+            "UNCX.75",
+            "UNF-2A",
+            "UNEF2B",
+            "8 UN",
+            "NPTF",
+            "BSPP",
+        ] {
             assert!(is_bought(text), "{text}");
         }
         for text in ["UNLESS", "UNITS", "UNDER", "UNTOLERANCED", "UNKNOWN"] {

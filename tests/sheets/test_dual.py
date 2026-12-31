@@ -40,8 +40,11 @@ class Dual(unittest.TestCase):
     def test_what_a_person_reads_stands_in_the_note(self):
         for name, form in FORMS.items():
             numbers = [float(n) for n in NUMBER.findall(form.about)]
-            for size in READ[name]["diameters"] + READ[name]["depths"]:
-                self.assertIn(size, numbers, name)
+            single = READ[name]["single"]
+            there = [size in numbers for size in READ[name]["diameters"] + READ[name]["depths"]]
+            self.assertEqual(there.count(False), 0 if single is None else 1, name)
+            if single is not None:
+                self.assertIn(single, numbers, name)
 
     def test_the_volume_by_hand(self):
         def volume(name):
@@ -58,7 +61,7 @@ class Dual(unittest.TestCase):
 
     def test_what_is_not_sure_says_so(self):
         for name in FORMS:
-            self.assertEqual("must_ask" in sheet(name)[1], "-wrong-" in name, name)
+            self.assertEqual("must_ask" in sheet(name)[1], "-wrong-" in name or "-single-" in name, name)
 
 
 if __name__ == "__main__":

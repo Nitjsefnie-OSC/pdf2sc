@@ -52,11 +52,11 @@ python3 plugin/importer/ci/test_family.py <package folder> <empty folder>
 | disc | 4 | 14 | 0 | 14 | 2 | 0 | 0 |
 | bar | 3 | 11 | 0 | 11 | 5 | 0 | 0 |
 | bracket | 6 | 14 | 0 | 14 | 2 | 0 | 0 |
-| tapped | 4 | 9 | 0 | 9 | 7 | 0 | 0 |
+| tapped | 4 | 10 | 0 | 10 | 6 | 0 | 0 |
 | pin | 15 | 16 | 0 | 16 | 0 | 0 | 0 |
 | rounded | 4 | 14 | 0 | 14 | 2 | 0 | 0 |
 | slot | 10 | 14 | 0 | 14 | 2 | 0 | 0 |
 | cbore | 0 | 12 | 0 | 12 | 4 | 0 | 0 |
-| **all** | **69** | **171** | **8** | **163** | **37** | **0** | **0** |
+| **all** | **69** | **172** | **8** | **164** | **36** | **0** | **0** |
 
-"In `main`" is the importer of `main` after [#262](https://github.com/mkinney/pdf2sc/pull/262), "after" is with the rules of [the decision](../../docs/decisions/301-plain-parts.md), both with SolidCraft 0.76.0 on the same sheets. In `main`, 1 is right, 68 are right and marked, 136 ask, and 3 give a wrong part with a mark. Each of the 8 sheets of one view that say nothing about their thickness asks. What still asks most: the thickness of a part of one view (10, of which 8 do not say it), a size that was not found (9), a side that no view shows (4), sizes that make another shape than the drawing (4), signs for mm and for inches that do not agree (3). Three counterbores with mm and inches in their note give their part since [#418](https://github.com/mkinney/pdf2sc/issues/418).
+"In `main`" is the importer of `main` after [#262](https://github.com/mkinney/pdf2sc/pull/262), "after" is with the rules of [the decision](../../docs/decisions/301-plain-parts.md), both with SolidCraft 0.76.0 on the same sheets. In `main`, 1 is right, 68 are right and marked, 136 ask, and 3 give a wrong part with a mark. Each of the 8 sheets of one view that say nothing about their thickness asks. What still asks most: the thickness of a part of one view (10, of which 8 do not say it), a size that was not found (5), a side that no view shows (4), the projection (4), sizes that make another shape than the drawing (3), signs for mm and for inches that do not agree (3). Three counterbores with mm and inches in their note give their part since [#418](https://github.com/mkinney/pdf2sc/issues/418).

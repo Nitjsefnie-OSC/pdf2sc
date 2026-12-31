@@ -286,7 +286,7 @@ The judge of [slices 10 and 10b](../../slices/10b-depth/README.md) counts them. 
 
 ## Sheets whose note has mm and inches
 
-[dual.py](dual.py) makes the same block with a note in which each size stands in both units, `Ø.35[9] THRU` over `⌴Ø.55[14] ↧.24[6]` ([#418](https://github.com/mkinney/pdf2sc/issues/418)): a hole, a depth, a counterbore and a countersink, by sign and by word, on a sheet in mm and in inches, with either number first, in square and in round brackets, in one line and in two, at one hole and with `4X`. Each is there in one unit too, to compare with, and with two numbers that do not agree, where the reader has to ask.
+[dual.py](dual.py) makes the same block with a note in which each size stands in both units, `Ø.35[9] THRU` over `⌴Ø.55[14] ↧.24[6]` ([#418](https://github.com/mkinney/pdf2sc/issues/418)): a hole, a depth, a counterbore and a countersink, by sign and by word, on a sheet in mm and in inches, with either number first, in square and in round brackets, in one line and in two, at one hole and with `4X`. What has a second part is there without THRU too. Each is there in one unit, to compare with; with two numbers that do not agree, where the reader has to ask; and with one number only at one size, that of the other unit, where it has to ask at this size and not at another one.
 
 ```sh
 python3 -I tests/sheets/dual.py --list                                                       # the forms, and what has to come out

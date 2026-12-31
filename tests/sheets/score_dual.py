@@ -5,7 +5,8 @@ python3 -I tests/sheets/score_dual.py <example program "sizes" of reader/> [--se
 
 right: all of it, and nothing asks. marked: all of it, and something asks. asked: something is not right or not there, and something asks.
 left out: no round is read there, and the note stands in the list of what was left out. WRONG, NO MARK: something is not right or not
-there, and nothing says so; of a note with two numbers that do not agree, also each answer that takes one of them and does not say that they differ. Worse than in one unit: the
+there, and nothing says so; of a note with two numbers that do not agree, also each answer that takes one of them and does not say that
+they differ, and of a size with the number of the other unit only, each answer that takes it and does not ask there. Worse than in one unit: the
 same note on the same sheet with one number for each size does better. `--strict` ends with an error when a sheet is one of the last two.
 The judge shares no code with what it judges. Original code, no packages.
 """
@@ -57,6 +58,10 @@ def judged(truth, got):
              and got.get("unit") in (truth["unit"], UNIT[truth["unit"]]))
     if not rounds and any(FIRST.search(text) for text, _ in got.get("left", [])):
         return "left out", ""
+    if note["single"] is not None:
+        # The question has to stand at this number, and not at another one of the note.
+        sure = [one["value"] for one in rounds if one["sure"]] + [n for one, numbers in zip(depths, deep) if not one["doubts"] for n in numbers]
+        return (WRONG if note["single"] in sure or not asks else "asked"), "; ".join(said)
     if "must_ask" in truth:
         differ = any(doubt[0] == "NotTheSame" for one in [*rounds, *depths] for doubt in one["doubts"])
         is_taken = note["not_sure"] in [one["value"] for one in rounds] + [n for numbers in deep for n in numbers]
@@ -78,7 +83,7 @@ def main():
         found = [judged(*both) for both in zip(truths, read(said.program, paths))]
     count, state_of = collections.defaultdict(collections.Counter), dict(zip(names, (state for state, _ in found)))
     for (name, seed), truth, (state, why) in zip(names, truths, found):
-        group = "two numbers that do not agree" if "must_ask" in truth else ", ".join(
+        group = "one number, of the other unit" if "-single-" in name else "two numbers that do not agree" if "must_ask" in truth else ", ".join(
             [name.split("-mm-")[0].split("-inch-")[0], "one unit" if "-alone" in name else "(  )" if "-round" in name else "[  ]"])
         count[group][state] += 1
         alone = state_of[KIND.sub("", BOTH.sub("-alone", name)), seed] if "must_ask" not in truth else state

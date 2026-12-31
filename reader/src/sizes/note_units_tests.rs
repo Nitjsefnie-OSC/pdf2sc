@@ -99,6 +99,11 @@ fn two_numbers_that_do_not_agree_ask() {
             // 6.9 mm is no 6, and .3 is no 6 mm.
             ("⌴Ø14 [.551] ↧6 [.272]", [false, true]),
             ("⌴Ø.55 [14] ↧.3 [6]", [false, true]),
+            // The same digits stand in the other size too.
+            ("⌴Ø18 [.709] ↧8 [.24]", [false, true]),
+            ("⌴Ø.625 [15.88] ↧.25 [8]", [false, true]),
+            ("⌴Ø6 [.236] ↧6 [.3]", [false, true]),
+            ("⌴Ø6 [.3] ↧6 [.236]", [true, false]),
         ] {
             let got: Vec<bool> = read(text, unit).iter().map(is).collect();
             assert_eq!(got, wrong, "{text} in {unit}");
@@ -119,27 +124,95 @@ fn a_depth_with_one_number_asks_when_the_hole_was_turned() {
     assert_eq!(deep("⌴Ø.55[14] ↧.24", Unit::Inch), []);
 }
 
-/// A number without a second one asks when it is written like those of the other unit, and else not.
+/// Which sizes of the note ask for their unit, by their place in it?
+fn open(text: &str, unit: Unit) -> Vec<bool> {
+    let is = |r: &Reading| r.doubts.contains(&Doubt::DepthUnit);
+    read(text, unit).iter().map(is).collect()
+}
+
+/// A number without a second one asks when it is written like those of the other unit, wherever it stands, and else not. A first
+/// size without one asks always: the brackets in its note are of another size, and before #418 it was compared with them.
 #[test]
 fn a_number_alone_that_looks_like_the_other_unit_asks() {
-    let asks = |text: &str, unit| {
-        let reads = read(text, unit);
-        reads.iter().any(|r| r.doubts.contains(&Doubt::DepthUnit))
-    };
     for (text, unit, want) in [
-        ("⌴Ø14 ↧.24 [6]", Unit::Inch, true),
-        ("⌴Ø14 ↧.240 [6.1]", Unit::Inch, true),
-        ("⌴Ø14 [.55] ↧.24", Unit::Mm, true),
-        ("⌴Ø.55 [14] ↧6", Unit::Inch, true),
-        ("Ø9 [.354] ↧12", Unit::Mm, false),
-        ("Ø9.5 ↧12 [.472]", Unit::Mm, false),
-        ("Ø.35 [9] ↧.5", Unit::Inch, false),
-        ("Ø1 [25.4] ↧.5", Unit::Inch, false),
-        // The 1 is the pitch.
-        ("M6X1 ↧12 [.472]", Unit::Inch, false),
+        ("⌴Ø14 ↧.24 [6]", Unit::Inch, [true, false]),
+        ("⌴Ø14 ↧.240 [6.1]", Unit::Inch, [true, false]),
+        ("⌴Ø14 [.55] ↧.24", Unit::Mm, [false, true]),
+        ("⌴Ø.55 [14] ↧6", Unit::Inch, [false, true]),
+        ("Ø9 [.354] ↧12", Unit::Mm, [false, false]),
+        ("Ø9.5 ↧12 [.472]", Unit::Mm, [true, false]),
+        ("Ø.35 [9] ↧.5", Unit::Inch, [false, false]),
+        ("Ø1 [25.4] ↧.5", Unit::Inch, [false, false]),
+        // Right behind the sign or the word of a counterbore or a countersink, and before DIA or DRILL.
+        ("⌴14 ↧6 [.236]", Unit::Inch, [true, false]),
+        ("⌴14 ↧.24[6]", Unit::Inch, [true, false]),
+        ("C'BORE 14 X 6 [.236] DEEP", Unit::Inch, [true, false]),
+        ("14 C'BORE X 6 [.236] DEEP", Unit::Inch, [true, false]),
+        ("9.5 DIA ↧12 [.472]", Unit::Inch, [true, false]),
+        ("9.5 DRILL ↧12 [.472]", Unit::Inch, [true, false]),
+        ("4X 9.5 DIA ↧12 [.472]", Unit::Inch, [true, false]),
+        ("9 X 12 [.472] DEEP", Unit::Inch, [true, false]),
+        // As many digits as both others: larger than the mm, or smaller than the inches.
+        ("Ø.25 [6.35] ↧19.05", Unit::Inch, [false, true]),
+        ("Ø14.0 [.551] ↧0.24", Unit::Mm, [false, true]),
+        ("Ø.25 [6.35] ↧2.50", Unit::Inch, [false, false]),
+        (".25 [6.3] DIA ↧19.05", Unit::Inch, [false, true]),
+        ("⌴Ø14 [.551] ↧0.5", Unit::Mm, [false, false]),
+        // Only the sum says that round brackets hold a second unit: before #418 the whole note was a question.
+        (".25 (6.3) DIA ↧19.05", Unit::Inch, [false, true]),
+        ("⌴Ø14 (.551) ↧6", Unit::Mm, [false, true]),
+        // The number of another size has the same digits in it.
+        ("⌴Ø.625 [15.88] ↧6", Unit::Inch, [false, true]),
+        ("⌴Ø16 [.63] ↧6 [.24]", Unit::Mm, [false, false]),
+        // The same number twice, and as often.
+        ("6X Ø.250 [6.35] ↧6", Unit::Inch, [false, true]),
+        ("⌴6 ↧6 [.236]", Unit::Inch, [true, false]),
+        ("⌴Ø6 [.236] ↧6", Unit::Inch, [false, true]),
     ] {
-        assert_eq!(asks(text, unit), want, "{text} in {unit}");
+        assert_eq!(open(text, unit), want, "{text} in {unit}");
     }
+    // No size of the note: the pitch of a thread, how many, and an angle.
+    for text in [
+        "M6X1 ↧12 [.472]",
+        "1/4-20 UNC ↧12.7 [.5]",
+        "4X Ø14 [.551] ↧6 [.236]",
+        "Ø14 [.551] ↧6 [.236] (4 PLCS)",
+        "CSK Ø18 [.709] X 90°",
+    ] {
+        assert!(!open(text, Unit::Inch).contains(&true), "{text}");
+    }
+}
+
+/// Ø1 and 1/2 are two sizes, and 1 1/2 is another one.
+#[test]
+fn two_numbers_are_never_joined_to_one() {
+    for (text, unit) in [
+        ("Ø1 [25.4] 1/2 [12.7]", Unit::Inch),
+        ("⌴Ø1 [25.4] 1/2 [12.7]", Unit::Inch),
+        ("Ø1 [25.4] 1/2 [12.7] THRU", Unit::Inch),
+        ("Ø25.4 [1] 12.7 [1/2]", Unit::Inch),
+        ("Ø1 [25.4] 1/2 [12.7]", Unit::Mm),
+    ] {
+        let reads = read(text, unit);
+        let is_one = |r: &Reading| r.value == Some(1.5) || r.text.contains("1 1/2");
+        assert!(!reads.iter().any(is_one), "{text}: {reads:?}");
+        assert!(reads.iter().any(|r| !r.doubts.is_empty()), "{text}");
+    }
+    // The word says what the second one is.
+    for text in [
+        "Ø1 [25.4] 1/2 [12.7] DEEP",
+        "Ø25.4 [1] 12.7 [1/2] DEEP",
+        "Ø1 [25.4] X 1/2 [12.7] DEEP",
+    ] {
+        let reads = read(text, Unit::Inch);
+        let [hole, deep] = &reads[..] else {
+            panic!("{text}: {reads:?}");
+        };
+        assert_eq!(hole.value, Some(1.0), "{text}");
+        assert_eq!(deep.text.trim_start_matches("X "), "1/2 DEEP", "{text}");
+    }
+    let half = settle("Ø1 [25.4] 1/2 DEEP ⌴", Some(Unit::Inch)).map(|s| s.text);
+    assert_eq!(half.as_deref(), Some("Ø1 X 1/2 DEEP ⌴"));
 }
 
 /// Then all sizes of the note are in the unit of its first number, also when the order changes in it.

@@ -62,3 +62,11 @@ CSK Ø.71[18] X 90° | inch | size | csk dia 0.71 at 90 | taken | an angle has n
 ⌴Ø.55[16] ↧.24[6] | inch | size | cbore dia 0.55 deep 0.24 | asked | not the same size: one of the two is wrong
 ⌴Ø.55[14] ↧.24[8] | inch | size | cbore dia 0.55 deep 0.24 | asked | not the same depth
 CSK Ø.71[20] X 90° | inch | size | csk dia 0.71 at 90 | asked | not the same size
+⌴14 ↧6 [.236] | inch | size | cbore dia 14 deep 0.236 | asked | the counterbore has one number, and it is written like the mm
+9.5 DIA ↧12 [.472] | inch | size | dia 9.5 deep 0.472 | asked | the hole has one number, and it is written like the mm
+⌴Ø.625 [15.88] ↧6 | inch | size | cbore dia 0.625 deep 6 | asked | the depth has one number, and it is written like the mm
+Ø1 [25.4] 1/2 [12.7] | inch | size | dia 1 | asked | two sizes: what the second one is, nothing says
+⌴Ø18 [.709] ↧8 [.24] | mm | size | cbore dia 18 deep 8 | asked | not the same depth
+Ø.201 [5.11] CSK Ø.385 [9.78] X 82° | inch | size | dia 0.201 + csk dia 0.385 at 82 | taken | without THRU, the countersink has a size of its own
+Ø.257 [6.53] C'BORE Ø.4375 [11.11] X .25 [6.35] DEEP | inch | size | dia 0.257 + cbore dia 0.4375 deep 0.25 | taken | without THRU, the counterbore has a size of its own
+Ø9 [.354] Ø14 [.551] C'BORE X 6 [.236] DEEP | mm | size | dia 9 + cbore dia 14 deep 6 | taken | without THRU, the word behind its number

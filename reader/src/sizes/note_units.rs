@@ -1,14 +1,16 @@
 //! A note at a hole with each size in two units: Ø.35[9] ↧.47[12], ⌴Ø14 (.551) ↧6 (.236), CSK Ø.71[18] X 90° (#418). Of each two
 //! numbers the one in the unit of the sheet is read, and the other one is told beside it. Which unit that is, is not decided here.
-//! Provenance: original code; the rule for a size alone is in twice.rs.
+//! Provenance: original code; the rule for a size alone is in twice.rs, and which number of the note is which in note_places.rs.
 
 use super::Unit;
 use super::doubt::Doubt;
 use super::measure::{NUMBER, SIGN, UNIT, ZERO, limits_form, unit_of};
+use super::note_places::{Place, places};
 use super::pattern::{Found, patterns};
 use super::reading::{Reading, Sort};
 use super::run::Run;
 use super::twice::{Same, may_count, said, same};
+use super::value::value;
 
 /// A number with its unit and its limits.
 fn part(name: &str) -> String {
@@ -23,24 +25,34 @@ patterns! {
     NOTE = any_case(r"[↧⌴⌵°]|\( ?\d\d?\d? ?(?:[X×]|PLACES?|PLCS?|HOLES?|TIMES) ?\)|\b(?:DEEP|DEPTH|DP|TIEF|CSK|CHAM(?:FER)?|CHFR|SENKUNG)\b|BORE|SINK");
     /// Limits behind both numbers: nobody knows in which unit they are.
     LIMITS = new(r"^ ?(?:{}|[±+-] ?[\d.,]|{ZERO} ?[+-])", limits_form());
-    /// A size without a second number: a depth, or a side behind an X. No count, no angle, and no pitch of M6X1.
-    SINGLE = any_case(r"(?<!M ?[\d.,]+ ?)(?:[↧ØX×]|DEEP|DEPTH) ?(?<n>{NUMBER})(?![\d.,/]| ?(?:°|[X×]|PLACES?|PLCS?|HOLES?))|(?<m>{NUMBER}) ?(?:{UNIT} ?)?(?:DEEP|DEPTH|DP)\b");
+    /// A number, and the word that makes it a depth.
+    IS_DEEP = any_case(r"^{NUMBER} ?(?:{UNIT} ?)?(?:DEEP|DEPTH|DP)\b");
+    ENDS_WHOLE = new(r"(?<![\d.,/⁄])\d+[ -]?$");
+    BEGINS_FRACTION = new(r"^[ -]?\d+ ?[/⁄] ?\d");
 }
 
 /// Two numbers of the note that are one size.
 struct Pair {
     /// The number that counts, as it stands in the text now.
     own: String,
+    /// The number beside it, and the same with its unit and its limits.
     other: String,
+    told: String,
     doubt: Option<Doubt>,
+}
+
+/// A number of the note that has no second one.
+struct Alone {
+    place: Place,
+    /// It is not clear in which unit it is. Without that it asks only as the first size of the note.
+    is_open: bool,
 }
 
 /// The note with one number for each size.
 pub struct Settled {
     pub text: String,
-    pairs: Vec<Pair>,
-    /// These have no second one, and it is not clear in which unit they are.
-    open: Vec<String>,
+    pairs: Vec<(Place, Pair)>,
+    alone: Vec<Alone>,
     /// That of the sheet, else that of the first number.
     unit: Unit,
     /// Does the sheet say it?
@@ -50,7 +62,7 @@ pub struct Settled {
 /// Is a number without a second one written like the other numbers of the note, and not like those that count? The 14 of Ø14 ↧.24 [6]
 /// on a sheet in inches, and the .24 of Ø14 [.55] ↧.24 on one in mm.
 fn is_like_other(number: &str, pairs: &[Pair], unit: Unit) -> bool {
-    if number.starts_with(['.', ',']) || number.contains(['/', '⁄']) {
+    if number.starts_with(['.', ',']) || number.contains('/') {
         return unit == Unit::Mm;
     }
     let digits = |text: &str| {
@@ -59,7 +71,18 @@ fn is_like_other(number: &str, pairs: &[Pair], unit: Unit) -> bool {
     };
     let own = digits(number);
     let off = |text: &str| digits(text).abs_diff(own);
-    pairs.iter().any(|p| off(&p.other) < off(&p.own))
+    pairs.iter().any(|p| {
+        let both = value(number).ok().zip(value(&p.other).ok());
+        let nearer = off(&p.other).cmp(&off(&p.own));
+        match unit {
+            // 19.05 beside .25 [6.35] is more than the mm there: no inches, however it is written.
+            Unit::Inch => nearer.is_lt() || both.is_some_and(|(own, other)| own >= other),
+            // 0.24 beside 14.0 [.551] is less than the inches. A depth of 0.5 mm can be so too: only when the digits do not say it.
+            Unit::Mm => {
+                nearer.is_lt() || (nearer.is_eq() && both.is_some_and(|(own, other)| own <= other))
+            }
+        }
+    })
 }
 
 /// The number called `n` with its unit and its limits.
@@ -92,8 +115,30 @@ fn pair(f: &Found, two: &Same, own: &str, other: &str) -> Pair {
     };
     Pair {
         own: text(own),
-        other: whole(f, other),
+        other: text(other),
+        told: whole(f, other),
         doubt,
+    }
+}
+
+/// Puts the next piece behind the note as it is so far, and never makes one number of two: Ø1 [25.4] 1/2 [12.7] is no 1 1/2. The
+/// word of a depth says what the second one is, else it asks. `is_behind`: the note ends with a number that stays. `next`: the
+/// number that stays behind the piece, with the rest of the text.
+fn put(out: &mut String, is_behind: bool, piece: &str, next: Option<&str>) {
+    let is_one = |a: &str, b: &str| ENDS_WHOLE.is(a) && BEGINS_FRACTION.is(b);
+    let between = |next: &str| if IS_DEEP.is(next) { " X " } else { ", " };
+    let blank = [' ', '-'];
+    if is_behind && is_one(out, piece) {
+        let piece = piece.trim_start_matches(blank);
+        *out += between(piece);
+        *out += piece;
+        return;
+    }
+    *out += piece;
+    let Some(next) = next else { return };
+    if (is_behind && piece.trim().is_empty()) || is_one(out, next) {
+        out.truncate(out.trim_end_matches(blank).len());
+        *out += between(next);
     }
 }
 
@@ -109,7 +154,9 @@ pub fn settle(text: &str, unit: Option<Unit>) -> Option<Settled> {
     }
     let letters: Vec<char> = text.chars().collect();
     let (mut out, mut at) = (String::new(), 0);
-    let (mut pairs, mut is_turned, mut set) = (Vec::new(), false, unit);
+    // Where each number that stays stands in `out`.
+    let (mut pairs, mut spots) = (Vec::new(), Vec::new());
+    let (mut is_open, mut set) = (false, unit);
     for f in &all {
         let names = ["au", "bu"].map(|n| f.named(n).and_then(|u| unit_of(&u)));
         let two = same(&f.named("a")?, &f.named("b")?, names)?;
@@ -122,10 +169,14 @@ pub fn settle(text: &str, unit: Option<Unit>) -> Option<Settled> {
         if !is_first && LIMITS.is(&f.after()) {
             return None;
         }
-        is_turned |= !is_first;
+        // The order was turned, or nothing but the sum says that the brackets hold a second unit: then no number alone is sure.
+        is_open |= !is_first || f.named("open")? == "(";
         let (own, other) = if is_first { ("a", "b") } else { ("b", "a") };
-        out.extend(&letters[at..f.start()]);
-        out += &whole(f, own);
+        let (piece, mine): (String, _) = (letters[at..f.start()].iter().collect(), whole(f, own));
+        let next = format!("{mine}{}", f.after());
+        put(&mut out, !pairs.is_empty(), &piece, Some(&next));
+        spots.push(out.chars().count());
+        out += &mine;
         at = f.end();
         // .24[6]DEEP
         if letters.get(at).is_some_and(|c| c.is_alphanumeric()) {
@@ -133,20 +184,23 @@ pub fn settle(text: &str, unit: Option<Unit>) -> Option<Settled> {
         }
         pairs.push(pair(f, &two, own, other));
     }
-    out.extend(&letters[at..]);
+    let rest: String = letters[at..].iter().collect();
+    put(&mut out, true, &rest, None);
     // 9 [.354] [.36]: a third number.
     if PAIR.is(&out) {
         return None;
     }
     let own = set?;
-    let rest = PAIR.replaced(text, |_| " ; ".into());
-    let open = SINGLE.all(&rest).into_iter();
-    let open = open.filter_map(|f| f.named("n").or_else(|| f.named("m")));
-    let open = open.filter(|n| is_turned || is_like_other(n, &pairs, own));
+    let kept = spots.into_iter().zip(pairs.iter().map(|p| p.own.as_str()));
+    let (kept, alone) = places(&out, &kept.collect::<Vec<_>>());
+    let alone = alone.into_iter().map(|place| Alone {
+        is_open: is_open || is_like_other(&place.number, &pairs, own),
+        place,
+    });
     Some(Settled {
         text: out,
-        open: open.collect(),
-        pairs,
+        alone: alone.collect(),
+        pairs: kept.into_iter().zip(pairs).collect(),
         unit: own,
         is_said: unit.is_some(),
     })
@@ -164,36 +218,39 @@ pub fn in_one_unit(r: &Run, whole: &str, unit: Option<Unit>) -> Option<(Run, Set
 }
 
 impl Settled {
-    /// Says at each size what stood beside it.
+    /// Says at each size what stood beside it, and asks at each one that had nothing beside it and can be in the other unit.
     pub fn tell(self, reads: &mut [Reading]) {
-        // The sizes come in the order of the text: each number is looked for behind the one before it.
-        let (mut at, mut from) = (0, 0);
-        for pair in self.pairs {
-            let find = |i: usize, from: usize| {
-                let rest = reads.get(i)?.text.get(from..)?;
-                rest.find(&pair.own).map(|n| (i, from + n + pair.own.len()))
-            };
-            let ahead = (at..reads.len()).find_map(|i| find(i, if i == at { from } else { 0 }));
-            let any = || (0..reads.len()).find_map(|i| find(i, 0));
-            (at, from) = ahead.or_else(any).unwrap_or((0, 0));
-            let Some(read) = reads.get_mut(at) else {
-                return;
-            };
-            if matches!(pair.doubt, None | Some(Doubt::OtherSays(_))) {
-                read.told.push(said(&pair.other));
-            }
-            // Two numbers that do not agree say no unit.
-            let is_unit = self.is_said || !matches!(pair.doubt, Some(Doubt::NotTheSame { .. }));
-            if let Some(doubt) = pair.doubt {
-                read.doubt(doubt);
-            }
-            if is_unit && read.is_size() && read.sort != Sort::Angle && read.unit.is_none() {
-                read.unit = Some(self.unit);
+        for (place, pair) in self.pairs {
+            for i in place.among(reads).unwrap_or_else(|| vec![0]) {
+                let Some(read) = reads.get_mut(i) else {
+                    return;
+                };
+                if matches!(pair.doubt, None | Some(Doubt::OtherSays(_))) {
+                    read.told.push(said(&pair.told));
+                }
+                // Two numbers that do not agree say no unit.
+                let is_unit = self.is_said || !matches!(pair.doubt, Some(Doubt::NotTheSame { .. }));
+                if let Some(doubt) = &pair.doubt {
+                    read.doubt(doubt.clone());
+                }
+                if is_unit && read.is_size() && read.sort != Sort::Angle && read.unit.is_none() {
+                    read.unit = Some(self.unit);
+                }
             }
         }
-        for number in self.open {
-            if let Some(read) = reads.iter_mut().find(|r| r.text.contains(&number)) {
-                read.doubt(Doubt::DepthUnit);
+        for one in self.alone {
+            let is_count = reads
+                .iter()
+                .any(|r| r.count.to_string() == one.place.number);
+            let at = one.place.among(reads);
+            for i in at.unwrap_or_else(|| if is_count { vec![] } else { vec![0] }) {
+                // The brackets of its note are of another size. So the first size asks also when its digits say nothing.
+                let is_first = i == 0 && one.place.is_first;
+                if let Some(read) = reads.get_mut(i)
+                    && (one.is_open || (is_first && read.is_size()))
+                {
+                    read.doubt(Doubt::DepthUnit);
+                }
             }
         }
     }

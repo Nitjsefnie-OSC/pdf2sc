@@ -29,7 +29,7 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 |---|---|
 | `views` | its name, from where it is seen, and the box around its outline. A `detail` also has the view that it is `of`, and how many `times` larger it is |
 | `sizes` | its words, value, kind (`length`, `diameter`, `radius`, `depth`), how many it counts for, its view (the number in `views`, from 0), the box and the turn of its words, the ends of its dimension line, and what it measures: two `points` or a `circle` `[x, y, radius]` of the view. `broken`: a piece of what it measures is not on the paper. `drawn`: what it measures, where another number stands. `letter`: it stands there and no number does. `crossed`: the old number beside it that is crossed out, with its words, value and box. `lost`: nobody can read this size; the word says why (`blot`, `hole`, `rubbed`) |
-| `others` | what is no view and no size, with its kind and box: the frame, the title block, notes, a logo, a stamp, a small symbol (`form` says which: `surface`, `balloon`, `revision`, `datum`), a picture of the part, a `table` with its rows, the words below a view (`caption`), the letters of a section or a detail. The symbol of the projection has no words; `means` says which it is |
+| `others` | what is no view and no size, with its kind and box: the frame, the title block, notes, a logo, a stamp, a small symbol (`form` says which: `surface`, `balloon`, `revision`, `datum`), the `zero` of a row of sizes, a picture of the part, a `table` with its rows, the words below a view (`caption`), the letters of a section or a detail. The symbol of the projection has no words; `means` says which it is |
 
 ## The styles
 
@@ -64,6 +64,7 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | `unreadable` | an old scan on which a blot, a hole or rubbing took one size. **No part may come from it without a question** |
 | `one-pen` | the lines of the sizes are drawn with the pen of the edges: no width tells them apart |
 | `large-arrows` | arrows as long as those of a large sheet that was printed small |
+| `zero-edge` | each length is counted from one zero edge: a row of numbers along a side of a view, each at the end of a thin line without arrows, and one of them is `0`. Where two places are close, a line steps aside. The 0 is at the low or at the high end of the row. The part is the same as in `tidy` |
 
 ## Troubles of pictures
 
@@ -80,6 +81,7 @@ A trouble that keeps the reader of pictures from finding the lines of real pictu
 | `coloured-edges` | the same the other way round: the edges have a color, the sizes are black |
 | `one-colour` | the sheet of `coloured-sizes` with edges and sizes in one color: only the form of the lines tells them apart |
 | `red-stamp` | thin black edges, blue sizes, and a red stamp that lies over the edges of a view |
+| `zero-edge-seen` | a clean picture of the screen of a sheet as in `zero-edge`. The `0` is not read there, because a hole looks like one: see [zero_edge_seen.rs](../../reader/tests/zero_edge_seen.rs) |
 
 [aslant.py](aslant.py) draws one more trouble, which no part of the styles has: a plate that stands aslant, with its numbers along its sides, where `60` from the other side is a clean `09`. The tests of all these are in [reader/tests/colored_pictures.rs](../../reader/tests/colored_pictures.rs), each as a PNG and as a JPEG.
 
@@ -236,6 +238,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [styles.py](styles.py) | the styles as data: `BASE` is what is usual, a style is what it changes of it. A pair is a range, a list is a choice, and the seed takes one |
 | [drawn.py](drawn.py), [title.py](title.py), [paper.py](paper.py) | a view with its sizes; the frame, title block and notes; the pen and the labels |
 | [cuts.py](cuts.py) | a section, a detail, a broken view |
+| [zero_edge.py](zero_edge.py) | the sizes of one side of a view as a row from one zero edge |
 | [raster.py](raster.py) | paints a sheet as a picture: a screenshot or a scan |
 | [full.py](full.py) | the full sheet: a base with as many ribs as you say, in place of a part and a style |
 | [letters.py](letters.py), [font.py](font.py) | letters of our own as strokes of a pen, plain or by hand; the TrueType font that is made of them |

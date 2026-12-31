@@ -73,6 +73,8 @@ BASE = {
     "watermark": 0,
     # Each second filled arrow head is worn to a lump, grown together with the line at its tip.
     "worn": False,
+    # Are the lengths counted from one zero edge, at lines without arrows (zero_edge.py), and is the 0 at the low or at the high end of a row?
+    "zero_edge": None,
     # Are the edges drawn that something hides? Many sheets leave them out (plates.py).
     "hidden": True,
     # A picture of the screen keeps its colours (raster.py); and a red stamp was pressed over the first view (asides.py).
@@ -132,6 +134,7 @@ STYLES = {
                    "copies": [0, 1], "stains": [0.5, 1], "creases": [0.5, 1], "torn": [0.5, 1], "lost": ["blot", "hole", "rubbed"]},
     "one-pen": {"about": "the lines of the sizes are drawn with the pen of the edges: no width tells them apart", "thin_share": (1.0, 1.0)},
     "large-arrows": {"about": "arrows as long as those of a large sheet that was printed small", "arrow": (16.5, 19)},
+    "zero-edge": {"about": "each length is counted from one zero edge: a row of numbers at thin lines without arrows, and one of them is 0", "zero_edge": ["low", "low", "high"]},
 }
 
 COLOURED = {"picture": "screen", "dpi": [130, 150, 200], **PAINTED, "colours": True, "arrows": "fill", "thick": (0.5, 0.7), "thin_share": (1.0, 1.0)}
@@ -158,6 +161,7 @@ PICTURES = {
     "one-colour": {"about": "all lines of one width and of one colour: only their form tells them apart", **COLOURED, "same": "coloured-sizes",
                    **dict.fromkeys(("ink", "ink_hidden", "ink_centre", "ink_sizes"), "blue")},
     "red-stamp": {"about": "thin black edges, blue sizes, and a red stamp pressed over a view", **COLOURED, "ink_sizes": "blue", "pressed": True},
+    "zero-edge-seen": {"about": "a clean picture of the screen of a sheet as in zero-edge", "picture": "screen", "dpi": [130, 150, 200], **PAINTED, "zero_edge": ["low", "low", "high"]},
 }
 ALL = {**STYLES, **PICTURES}
 

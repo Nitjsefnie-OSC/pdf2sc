@@ -116,7 +116,7 @@ fn area_of(corners: [Point; 4]) -> Area {
 /// What the sheet itself shows about a text. The last three are found by later steps and are no kind of a text.
 fn kind_of(why: Option<Why>) -> Kind {
     match why {
-        None | Some(Why::Second | Why::Joined | Why::Tolerance) => Kind::Free,
+        None | Some(Why::Second | Why::Joined | Why::Tolerance | Why::Nil) => Kind::Free,
         Some(Why::Title) => Kind::Title,
         Some(Why::Table) => Kind::Table,
         Some(Why::Zone | Why::Outside) => Kind::Zone,

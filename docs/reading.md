@@ -152,7 +152,7 @@ What the page cannot see: a groove whose width is drawn in another view only. Th
 
 The page takes the unit that the drawing names. It can stand in three places:
 
-- in words: `DIMENSIONS IN INCHES`, `ALL DIMENSIONS IN MM`, `UNITS: IN`. Of two units the one in brackets, as in `INCHES [MM]`, and one that is said of the sizes in brackets are not the unit of the drawing;
+- in words: `DIMENSIONS IN INCHES`, `ALL DIMENSIONS IN MM`, `UNITS: IN`. Of two units the one in brackets, as in `INCHES [MM]`, and one that is said of the sizes in brackets are not the unit of the drawing, and neither is the one of an amount or of a pipe, as in `PLATING 0.005 MILLIMETERS` or `2 INCHES PIPE`;
 - at the sizes: `2"`, `1/2"`, `2'-6"`, `50.8 mm`. More than half of the sizes must say it, and at least four times as many as say the other unit;
 - in two numbers for one size, as `25.4 [1.00]`: the first one is the size, and only in millimeters both are the same.
 
@@ -165,7 +165,7 @@ The page takes the unit that the drawing names. It can stand in three places:
 | only a few sizes say one | Only 1 of 4 sizes says inches, please check. It does not decide: a pipe has inches on a drawing in millimeters too |
 | centimeters, meters or feet | The drawing says feet, which this page does not have. Please check. This stays after you choose a unit, also above the button that saves |
 
-A thread (`1/2"-13 UNC`), a pipe, the seconds of an angle and a word in quotation marks say nothing about the unit. Feet and inches name the unit, but the page does not read their number: you type it in inches.
+A thread (`1/2"-13 UNC`), a pipe, the seconds of an angle and a word in quotation marks say nothing about the unit. One foot mark says "feet" only when at least a quarter of the sizes have one. Feet and inches name the unit, but the page does not read their number: you type it in inches.
 
 ## The scale
 

@@ -103,9 +103,21 @@ fn says(texts: &[String], words: &[&str]) -> bool {
     })
 }
 
+/// Is the unit in `text[from..to]` the one of an amount or of a thing that is bought: 0.005 MILLIMETERS, POUND-INCHES, INCHES PIPE?
+fn is_of_amount(text: &str, (from, to): (usize, usize)) -> bool {
+    let before = text[..from].split(' ').rfind(|w| !w.is_empty());
+    let is_number = before.is_some_and(|w| {
+        w.contains(|c: char| c.is_ascii_digit())
+            && w.chars()
+                .all(|c| c.is_ascii_digit() || "±+-.,/⁄(".contains(c))
+    });
+    let behind = text[to..].strip_prefix(' ').unwrap_or_default();
+    is_number || text[..from].ends_with('-') || behind.split(' ').next().is_some_and(is_bought)
+}
+
 fn has(texts: &[String], words: &[&str]) -> bool {
-    let one = |t: &String| words.iter().any(|w| !places(t, w).is_empty());
-    texts.iter().any(one)
+    let is_there = |t: &str, w: &str| places(t, w).into_iter().any(|at| !is_of_amount(t, at));
+    texts.iter().any(|t| words.iter().any(|w| is_there(t, w)))
 }
 
 fn first(text: &str) -> String {
@@ -166,12 +178,17 @@ pub fn foreign_of(texts: &[String], items: &[Item]) -> Option<&'static str> {
     let feet = |t: &String| {
         number_with(t, &["'"], "./ ") || number_with(t, &["FEET", "FT.", "FT"], ".,/ -")
     };
+    // One of many can be the minutes of an angle, or a slip of the pen. Inches need a quarter of the sizes too (unit_signs.rs).
+    let in_feet = at.iter().filter(|t| feet(t)).count();
+    let sizes = items.iter().zip(&at);
+    let sizes = sizes.filter(|(i, t)| i.main.is_size() || feet(t)).count();
+    let are_feet = in_feet > 0 && 4 * in_feet >= sizes;
     if says(texts, &CM) || at.iter().any(cm) {
         Some("centimeters")
     } else if says(texts, &["METERS", "METRES"]) {
         Some("meters")
     } else {
-        (says(texts, &["FEET", "FT"]) || at.iter().any(feet)).then_some("feet")
+        (says(texts, &["FEET", "FT"]) || are_feet).then_some("feet")
     }
 }
 
@@ -326,6 +343,27 @@ mod tests {
         for text in ["ISO METRIC THREAD M9", "METRIC COARSE", "HYBRID BEARING"] {
             assert_eq!(named(text), [], "{text}");
         }
+    }
+
+    /// #46: the unit of an amount, of a pipe or of a torque.
+    #[test]
+    fn a_long_word_at_an_amount_names_no_unit() {
+        for text in [
+            "PLATING THICKNESS 0.005 MILLIMETERS MINIMUM.",
+            "0.5 MILLIMETERS",
+            "FILM 1/2 INCHES",
+            "TIGHTEN SCREWS TO 25 POUND-INCHES.",
+            "2 INCHES PIPE",
+            "FOR INCHES PIPE",
+        ] {
+            assert_eq!(named(text), [], "{text}");
+        }
+        for text in ["INCHES", "ASME Y14.5-2009 INCHES", "VALUES - INCHES"] {
+            assert_eq!(named(text), [Unit::Inch], "{text}");
+        }
+        assert_eq!(named("DIMENSIONS ±0.1 MILLIMETERS"), [Unit::Mm]);
+        // Said twice, once for an amount.
+        assert_eq!(named("PIPE 2 INCHES, VALUES INCHES"), [Unit::Inch]);
     }
 
     /// An office, a number of pieces, one size: the unit of something else.

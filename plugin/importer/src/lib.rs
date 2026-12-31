@@ -11,6 +11,8 @@ mod again_part;
 mod again_sheet;
 mod again_strokes;
 #[cfg(test)]
+mod again_strokes_tests;
+#[cfg(test)]
 mod again_tests;
 #[cfg(test)]
 mod all_outputs;

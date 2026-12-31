@@ -493,6 +493,7 @@ dependencies = [
  "pdf2sc-check",
  "pdf2sc-plugin",
  "pdf2sc-reader",
+ "pdf2sc-reader-page",
  "pdf2sc-sheet",
  "png",
  "serde_json",
@@ -527,6 +528,7 @@ dependencies = [
 name = "pdf2sc-reader-page"
 version = "0.1.0"
 dependencies = [
+ "pdf2sc-plugin",
  "pdf2sc-reader",
  "serde_json",
 ]

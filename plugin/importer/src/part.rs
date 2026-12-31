@@ -15,6 +15,7 @@ use crate::solid::{P3, Solid};
 use crate::stands::{stood, upright};
 use pdf2sc_plugin::build::advice::advice;
 use pdf2sc_plugin::build::all_through::{Note, note};
+use pdf2sc_plugin::build::levels::Fits;
 use pdf2sc_plugin::build::look_hidden::left_off;
 use pdf2sc_plugin::build::look_odd::{Odd, agree};
 use pdf2sc_plugin::build::num::{named, sizes_in};
@@ -86,6 +87,8 @@ pub struct Built {
     pub odd: Option<String>,
     /// The note ALL HOLES THROUGH, when a hole of the part goes through by it; or the text why it does not count, which `not` names.
     pub noted: Option<String>,
+    /// Which other parts with places of different height the views fit too (levels.rs).
+    pub levels: Option<Fits>,
 }
 
 impl Built {
@@ -278,6 +281,7 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
         texts: plan.texts.clone(),
         odd,
         noted,
+        levels: plan.levels.clone(),
         params,
         stood: up.is_some(),
         features: up.unwrap_or(features),

@@ -43,6 +43,38 @@ fn is_axis(line: &Line, v: &View, k: usize) -> bool {
     near(line.0[k], middle, 1.0) && dist(line.0, line.1) > WHOLE * whole
 }
 
+/// A round that one view shows as a circle has its middle in the other views too, where they have both of its sides: a size can end
+/// there (#362).
+pub fn from_the_side(built: &mut [Built]) {
+    let mut found = Vec::new();
+    for (i, part) in built.iter().enumerate() {
+        let ways = runs(part.view.role);
+        for other in built.iter().filter(|o| o.view.role != part.view.role) {
+            for (j, (axis, _)) in runs(other.view.role).into_iter().enumerate() {
+                let Some(k) = (0..2).find(|k| ways[*k].0 == axis) else {
+                    continue;
+                };
+                for (c, r) in &other.rounds {
+                    let along = |at: f64| place_on(&other.view, j, other.place([at; 2])[j]).1;
+                    let here = |at: f64| {
+                        let on = |p: &&f64| {
+                            let there = part.place([**p; 2])[k];
+                            near(place_on(&part.view, k, there).1, along(at), 0.05)
+                        };
+                        part.places[k].iter().find(on).copied()
+                    };
+                    if let (Some(a), Some(b)) = (here(c[j] - r), here(c[j] + r)) {
+                        found.push((i, k, (a + b) / 2.0));
+                    }
+                }
+            }
+        }
+    }
+    for (i, k, middle) in found {
+        built[i].places[k].push(middle);
+    }
+}
+
 /// Does the middle line belong to a round of the built part? Either it goes through the middle of a circle, or it runs
 /// between the two sides of a round that another view shows as a circle, or between the walls of one of `holes`, which are
 /// seen only from the side (look.rs). How far it goes on says nothing, but for a line that can be the axis of the

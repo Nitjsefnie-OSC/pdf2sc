@@ -1,7 +1,7 @@
 //! Rows of numbers from a zero edge, for the tests of zero_edge.rs and zero_edge_not.rs. Original code.
 
 use super::drawn::{length, one, sizes_of};
-use super::{text, with};
+use super::{Sheet, text, with};
 use pdf2sc_reader::sizes::{Size, Sizes, Unit};
 
 /// Where the plate begins, y up. The sheet is 400 points high.
@@ -61,16 +61,27 @@ pub fn side(numbers: &[(&str, f64)]) -> String {
     numbers.iter().map(one).collect()
 }
 
-/// A sheet in this unit, on which two sizes with arrows say the scale: 2 points for 1 mm, or 100 for 1 inch. These two are taken out.
-pub fn read_in(unit: Unit, more: &str) -> Sizes {
-    let (long, short, name) = match unit {
+/// The two sizes that say the scale, and the name of the unit.
+fn scale_of(unit: Unit) -> (&'static str, &'static str, &'static str) {
+    match unit {
         Unit::Mm => ("97", "48.5", "MM"),
         Unit::Inch => ("1.940", ".970", "INCHES"),
-    };
+    }
+}
+
+/// A sheet in this unit, on which two sizes with arrows say the scale: 2 points for 1 mm, or 100 for 1 inch.
+pub fn sheet_in(unit: Unit, more: &str) -> Sheet {
+    let (long, short, name) = scale_of(unit);
     let two = length(long, 60.0, 360.0, 194.0)
         + &length(short, 400.0, 360.0, 97.0)
         + &text(&format!("ALL DIMENSIONS IN {name}"), 60.0, 40.0);
-    let mut all = sizes_of(&with(&(two + more)));
+    with(&(two + more))
+}
+
+/// What is read on it, without these two.
+pub fn read_in(unit: Unit, more: &str) -> Sizes {
+    let (long, short, _) = scale_of(unit);
+    let mut all = sizes_of(&sheet_in(unit, more));
     for text in [long, short] {
         assert!(one(&all, text).sure(), "{:?}", one(&all, text));
     }

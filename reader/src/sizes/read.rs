@@ -34,6 +34,7 @@ use super::synonyms::says_no_more;
 use super::times::Counts;
 use super::title::title_of;
 use super::unsaid::text_of;
+use super::zero_edge::says_places;
 use super::{By, Left, Sizes, Unit};
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -227,7 +228,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
             loose.push((item.id, size));
             continue;
         }
-        let odd = |w: &&String| !says_no_more(w);
+        let odd = |w: &&String| !says_no_more(w) && !says_places(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)
         {

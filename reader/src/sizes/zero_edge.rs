@@ -7,6 +7,7 @@ use super::assign::{Done, Got};
 use super::doubt::Doubt;
 use super::join::{Drawn, Item};
 use super::pairs::Pair;
+use super::reading::Reading;
 use super::scale::is_off;
 use super::zero_lines::Stub;
 use super::zero_rows::{Number, ONE, Rows};
@@ -33,35 +34,60 @@ pub struct Tie {
 }
 
 impl Rows {
-    /// The zero that this line is measured from, when the number fits one.
-    fn zero_that_fits(&self, n: &Number, line: &Stub, scale: f64) -> Option<Zero> {
-        let fits = |(_, z): &&(usize, Stub)| {
-            z.k == line.k && !is_off(n.value, (line.at - z.at).abs(), scale)
-        };
+    /// The zero that this line is measured from, when the number fits one: that of its own row goes first. `voted`: where its own row
+    /// says that its zero is, when no line stands there. A second zero that can be meant as well is a doubt.
+    fn zero_that_fits(
+        &self,
+        n: &Number,
+        line: &Stub,
+        scale: f64,
+        voted: Option<f64>,
+    ) -> Option<Zero> {
         let away = |z: &Stub| (line.at - z.at).abs();
-        let (own, other): (Vec<_>, Vec<_>) = self
-            .zeros
-            .iter()
-            .filter(fits)
-            .partition(|(row, _)| *row == n.row);
-        let nearest = |all: Vec<&(usize, Stub)>| {
-            let all = all.into_iter().map(|z| z.1);
-            all.min_by(|a, b| away(a).total_cmp(&away(b)))
+        let its_way = self.zeros.iter().filter(|(_, z)| z.k == line.k);
+        let (own, other): (Vec<_>, Vec<_>) = its_way.partition(|(row, _)| *row == n.row);
+        let fitting = |all: &[&(usize, Stub)]| -> Vec<Stub> {
+            let all = all.iter().map(|z| z.1);
+            all.filter(|z| !is_off(n.value, away(z), scale)).collect()
         };
-        let zero = |z: Stub, doubt| Zero {
-            at: z.at,
-            line: Some(z.piece),
+        let its = fitting(&own);
+        let is_own = !its.is_empty();
+        let its = if is_own { its } else { fitting(&other) };
+        let nearest = its.iter().min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        let is_apart = |at: f64| (at - nearest.at).abs() > ONE;
+        let is_strange = if is_own {
+            self.is_across(n.row, line.at, nearest, scale)
+        } else {
+            !own.is_empty() || voted.is_some_and(is_apart)
+        };
+        let doubt = if its.iter().any(|z| is_apart(z.at)) {
+            Some(Doubt::TwoZeros)
+        } else {
+            is_strange.then_some(Doubt::OtherZero)
+        };
+        Some(Zero {
+            at: nearest.at,
+            line: Some(nearest.piece),
             doubt,
+        })
+    }
+
+    /// Two views side by side are one row with two zeros. Does the way from this place to its zero lead over another zero of the row, or
+    /// over a number that is measured from another one? Then it is likelier that the number fits this zero by chance. A number that
+    /// passes over a zero itself says nothing about the others.
+    fn is_across(&self, row: usize, at: f64, zero: &Stub, scale: f64) -> bool {
+        let zeros = self.zeros.iter().filter(|z| z.0 == row);
+        let zeros: Vec<f64> = zeros.map(|z| z.1.at).collect();
+        let is_between = |p: f64, a: f64, b: f64| a.min(b) + ONE < p && p < a.max(b) - ONE;
+        let passes = |a: f64, b: f64| zeros.iter().any(|z| is_between(*z, a, b));
+        let of_another = |n: &Number| {
+            let its = n.lines[0].at;
+            let fits = |z: f64| !is_off(n.value, (its - z).abs(), scale);
+            let clear = |z: &f64| fits(*z) && !passes(its, *z);
+            is_between(its, at, zero.at) && !fits(zero.at) && zeros.iter().any(clear)
         };
-        if let Some(z) = nearest(own) {
-            return Some(zero(z, None));
-        }
-        let apart = other
-            .windows(2)
-            .any(|w| (w[0].1.at - w[1].1.at).abs() > ONE);
-        let has_own = self.zeros.iter().any(|z| z.0 == n.row && z.1.k == line.k);
-        let doubt = (has_own || apart).then_some(Doubt::OtherZero);
-        nearest(other).map(|z| zero(z, doubt))
+        let mut numbers = self.numbers.iter().filter(|n| n.row == row);
+        passes(at, zero.at) || numbers.any(of_another)
     }
 
     /// Where most numbers of a row say that their zero is, and with which scale. None when two places are as good.
@@ -119,24 +145,34 @@ impl Rows {
     /// Each number at its place, with the zero that it fits, or else with the nearest one of its row. New places go into `drawn`.
     pub fn tie(&self, scale: Option<f64>, drawn: &mut Drawn) -> Vec<Tie> {
         drawn.pairs.retain(|d| !d.row);
+        // Only of the rows that have no line at their zero.
         let mut voted: HashMap<usize, Option<(f64, f64)>> = HashMap::new();
+        for n in &self.numbers {
+            if !self.zeros.iter().any(|z| z.0 == n.row) {
+                let its = voted.entry(n.row);
+                its.or_insert_with(|| self.voted(n.row, scale));
+            }
+        }
         let mut out = Vec::new();
         for n in &self.numbers {
             let fitting = scale.and_then(|by| {
+                let its = voted.get(&n.row).copied().flatten().map(|v| v.0);
                 let each = n.lines.iter();
-                let real = each.filter_map(|l| Some((*l, self.zero_that_fits(n, l, by)?)));
-                real.min_by_key(|(_, z)| z.doubt.is_some())
+                let mut real = each.filter_map(|l| Some((*l, self.zero_that_fits(n, l, by, its)?)));
+                let (line, mut zero) = real.next()?;
+                // The likelier line, with a mark when it fits at another one as well.
+                if real.any(|(l, _)| (l.at - line.at).abs() > ONE) {
+                    zero.doubt = Some(Doubt::TwoZeros);
+                }
+                Some((line, zero))
             });
             let own = |l: &Stub| {
                 let own = self.zeros.iter().filter(|z| z.0 == n.row && z.1.k == l.k);
                 own.map(|z| z.1)
                     .min_by(|a, b| (a.at - l.at).abs().total_cmp(&(b.at - l.at).abs()))
             };
-            let placed = |voted: &mut HashMap<usize, Option<(f64, f64)>>| {
-                let by = *voted
-                    .entry(n.row)
-                    .or_insert_with(|| self.voted(n.row, scale));
-                let (at, by) = by.filter(|_| own(&n.lines[0]).is_none())?;
+            let placed = || {
+                let (at, by) = voted.get(&n.row).copied().flatten()?;
                 let line = *n
                     .lines
                     .iter()
@@ -158,7 +194,7 @@ impl Rows {
                 };
                 Some((line, zero))
             };
-            let found = fitting.or_else(|| placed(&mut voted)).or_else(nearest);
+            let found = fitting.or_else(placed).or_else(nearest);
             let Some((line, zero)) = found else { continue };
             let long = (line.at - zero.at).abs();
             if long < ONE {
@@ -219,6 +255,25 @@ fn place_of(line: &Stub, zero: &Zero) -> Pair {
         not: Vec::new(),
         beside: Vec::new(),
     }
+}
+
+/// Behind how many places a number of a row is for. The builder knows these words too (plugin/src/build/given.rs), and so does the page
+/// (web/page/judge.js).
+const PLACES: &str = " places from the zero";
+
+/// Do these words of a size say only that?
+pub fn says_places(word: &str) -> bool {
+    let many = word.strip_suffix(PLACES);
+    many.is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// "2X 40" in a row: two places are at 40, and no length of 40 is there twice. What builds a part takes a count for equal lengths, so
+/// it stands in the words.
+pub fn as_places(main: &mut Reading) {
+    if main.count > 1 {
+        main.words.insert(0, format!("{}{PLACES}", main.count));
+    }
+    (main.count, main.counted) = (1, false);
 }
 
 /// Puts the rows into what was found at the arrows. A number that stands at arrows and fits there stays there.

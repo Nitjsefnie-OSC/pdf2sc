@@ -200,7 +200,10 @@ fn a_count_a_tolerance_and_a_diameter_keep_their_meaning() {
             .expect("a size")
     };
     let twice = find(20.0);
-    assert_eq!((twice.count, twice.points.len()), (2, 2));
+    // Two places are at 20: no length of 20 is there twice.
+    assert_eq!((twice.count, twice.counted), (1, false));
+    assert_eq!(twice.words, ["2 places from the zero"]);
+    assert_eq!(twice.points.len(), 2);
     assert!(twice.sure() && twice.from_zero, "{twice:?}");
     let limits = find(60.0).tolerance.expect("limits");
     assert_eq!((limits.upper, limits.lower), (0.1, -0.1));

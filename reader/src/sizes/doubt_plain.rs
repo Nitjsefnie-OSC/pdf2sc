@@ -38,7 +38,10 @@ impl Doubt {
                 "It is measured from the zero of its row, and no line was found there. The other numbers of the row say where it is: look whether they are measured from that place."
             }
             Self::OtherZero => {
-                "It fits the zero of another row, and not the one of its own. Look from where it is measured."
+                "It fits a zero, but not the one that is likelier its own. Look from where it is measured."
+            }
+            Self::TwoZeros => {
+                "It fits more than one place: from two zeros, or to two parts of its line. Look from where to where it is measured."
             }
             Self::ZeroUnproved => {
                 "It is measured from the zero of its row, and nothing on the sheet confirms the length. Look from where it is measured."

@@ -133,11 +133,11 @@ How often that happens on crowded made-up sheets: [tests/sure](../tests/sure/REA
 **Sizes from one zero edge** (`reader/src/sizes/zero_lines.rs`, `zero_rows.rs` and `zero_edge.rs`, [#370](https://github.com/mkinney/pdf2sc/issues/370)), also called ordinate dimensions. Numbers stand side by side along a side of a view, each at the end of a thin line without arrows, and one of them is `0`. Each number says how far its line is from the line of the `0`.
 - The line may step aside twice, as where two numbers have no room. What counts is where it ends at the part. A line of dashes counts at a `0`, for the zero is often a centre line; the sign of a centre line may stand beside a number.
 - The `0` can stand at either end of the row or inside of it, and numbers on its other side may have a minus. It is a place and no size: the list of what was left out calls it "the zero of a row of sizes".
-- Each view can have its own zero, and a row across from it, or in the next view, can go on from the same one. A number goes to the zero of its own row that it fits, by the scale of the sheet. When it only fits the zero of another row though its own has one, it asks for a look.
+- Each view can have its own zero, and a row across from it, or in the next view, can go on from the same one. A number goes to the zero of its own row that it fits, by the scale of the sheet. It asks for a look when two zeros at different places fit, when another zero or a number that is measured from one stands between, or when it only fits the zero of another row though its own row says another place.
 - A number that fits no zero stays at its place and says that it does not fit. The others stay as they are.
 - When no line is found at the zero, three numbers or more that agree say where it is, and each asks for a look. When nothing on the sheet proves the scale, each asks too.
 - On a picture a `0` that stands alone is not read, because a small hole looks like one. A row of three numbers or more is found there as if the zero had no line, and each asks for a look; a shorter row is left out, and the list of texts has it.
-- `2X 40` is two places at 40, and not two lengths of 40. A tolerance, a box and brackets mean what they mean elsewhere.
+- `2X 40` is two places at 40, and not two lengths of 40: "2 places from the zero" stands in its words, and its count is 1. A tolerance, a box and brackets mean what they mean elsewhere.
 - No row: a table, a scale bar (short even marks with even numbers), a `0` in a note or a tolerance, and numbers at lines with arrows, which stay as they were. A line shorter than a letter counts only when its number fits.
 
 What was decided: [370-zero-edge.md](decisions/370-zero-edge.md).

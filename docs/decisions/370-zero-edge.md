@@ -7,7 +7,9 @@
 | What stands on the sheet | What comes out |
 |---|---|
 | A number at the end of a thin line, and a `0` in the same row; the distance of the two lines is what the number says, in the scale of the sheet (0.6 % or 0.6 points, as for each other size) | sure |
-| The same, but the only `0` along that way stands in another row, across from it or in another view | sure. It is asked when two such zeros fit, or when its own row has a zero that it does not fit |
+| The same, but the only `0` along that way stands in another row, across from it or in another view | sure. It is asked when its own row has a zero that it does not fit, or when three numbers or more of its own row agree on another place |
+| Two zeros at different places fit: both in its own row, as for a number midway between two views side by side, or, when none of its own row fits, both in other rows. Or the number fits at two pieces of its line | it asks for a look |
+| It fits a zero of its row, but another zero stands between, or a number that is measured from another zero | it asks for a look: it may fit by chance |
 | The number fits no zero | it stays at its place, measured from the nearest zero of its row, and says that it does not fit |
 | No line is found at the zero, and three numbers or more of the row, more than half of them, agree where it is | each asks for a look |
 | Nothing on the sheet proves the scale | each asks for a look |
@@ -16,9 +18,9 @@
 
 **The `0` itself is a place and no size.** It gets no parameter. The list of what was left out names it.
 
-**A count counts places.** `2X 40` says that two features are at 40. The builder takes a count for equal lengths, so it does not get this one as a count: the size has "2 places" in its words.
+**A count counts places.** `2X 40` says that two features are at 40. The builder takes a count for equal lengths, so it does not get this one as a count: the reader puts "2 places from the zero" into the words of the size, for the plugin and the page alike.
 
-**Why the scale is enough.** The line says which place is meant, and the scale checks the number against it: two witnesses that do not know of each other. A wrong zero in the same row would have to be as far away as the right one.
+**Why the scale is enough.** The line says which place is meant, and the scale checks the number against it: two witnesses that do not know of each other. A wrong zero in the same row would have to be as far away as the right one, and then the number asks. When a zero of its own row fits, those of other rows are not looked at: the row says to which one it belongs. What stays: a number that is wrong on the sheet, or was read wrongly, and fits exactly one zero with nothing in between is taken, as a wrong number is that fits its line between two arrows.
 
 ## What it hands on
 
@@ -26,4 +28,4 @@ A place of such a row is handed on as a length from the zero to the place, the s
 
 ## What it costs to change
 
-Little: three files of the reader and a line in the importer.
+Little: three files of the reader, and the words for the number of places in the builder and on the page.

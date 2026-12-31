@@ -51,7 +51,12 @@ def wrong_in(want, got):
         return f"value {got['value']}"
     if not any(same(got["value"], value) and all(same(a, b) for a, b in zip(limits(got["tolerance"]) or [0, 0], limits(t) or [0, 0])) for value, t in ways):
         return f"tolerance {got['tolerance']}"
-    if got["count"] != want.get("count", 1):
+    count = want.get("count", 1)
+    if want.get("ordinate") and count > 1:  # 2X in a row from a zero: two places, said in words, and no length that is there twice
+        words = got.get("words") or []
+        if got["count"] != 1 or not any(w.startswith(f"{count} places") for w in words):
+            return f"count {got['count']}, words {words}"
+    elif got["count"] != count:
         return f"count {got['count']}"
     for name in ("reference", "basic"):
         if bool(got[name]) != bool(want.get(name)):

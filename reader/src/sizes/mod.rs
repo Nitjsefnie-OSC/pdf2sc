@@ -248,7 +248,7 @@ pub struct Size {
     pub reference: bool,
     /// In a box: its tolerance stands in a frame.
     pub basic: bool,
-    /// Measured from the place with the 0 of a row of numbers (zero_edge.rs). Then its count says how many places stand that far from it.
+    /// Measured from the place with the 0 of a row of numbers (zero_edge.rs). How many places a count such as 2X says stands in its words.
     pub from_zero: bool,
     pub doubts: Vec<Doubt>,
     /// What a person can want to know, and that asks nothing.

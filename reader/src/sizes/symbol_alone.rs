@@ -59,6 +59,15 @@ impl Shape {
         [low.map(|n| n - more), high.map(|n| n + more)]
     }
 
+    /// From its left and upper end to its right and lower one, with the centre lines that go on beyond it.
+    pub fn reach(&self, page: &Page) -> [f64; 4] {
+        let area = self.around(TOUCH);
+        let its = page.lines.iter().map(|(line, _)| *line);
+        let its = its.filter(|l| meets(*l, area) && (self.is_centre(*l) || self.is_mark(*l)));
+        let ends: Vec<Point> = its.flatten().chain(area).collect();
+        super::geometry::box_of(&ends)
+    }
+
     /// One of the four edges of the cone, or a piece of it.
     fn is_edge(&self, line: [Point; 2]) -> bool {
         let [[a, b], [c, d]] = self.ends;

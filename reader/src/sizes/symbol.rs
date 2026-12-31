@@ -109,10 +109,10 @@ fn beside(page: &Page, centre: Point, radii: [f64; 2], k: usize) -> Vec<Shape> {
     out
 }
 
-/// `third` or `first`, when all symbols of the page say the same.
-pub fn symbol(page: &Page) -> Option<&'static str> {
+/// All symbols of the page.
+pub(super) fn symbols(page: &Page) -> Vec<Shape> {
     let circles = circles(page);
-    let mut said = Vec::new();
+    let mut out = Vec::new();
     for large in circles.iter().filter(|c| c.radius >= RADII[0]) {
         let within = |c: &&Circle| {
             let share = c.radius / large.radius;
@@ -122,10 +122,16 @@ pub fn symbol(page: &Page) -> Option<&'static str> {
         for small in circles.iter().filter(within) {
             for k in 0..2 {
                 let all = beside(page, large.centre, [small.radius, large.radius], k);
-                said.extend(all.iter().filter(|s| s.alone(page)).map(Shape::says));
+                out.extend(all.into_iter().filter(|s| s.alone(page)));
             }
         }
     }
+    out
+}
+
+/// `third` or `first`, when all symbols of the page say the same.
+pub fn symbol(page: &Page) -> Option<&'static str> {
+    let said: Vec<_> = symbols(page).iter().map(Shape::says).collect();
     let first = said.first().copied()?;
     said.iter().all(|s| *s == first).then_some(first)
 }

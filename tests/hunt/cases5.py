@@ -81,6 +81,8 @@ CASES = {
     "inch-film-mm": inch_plate(("2. FILM THICKNESS IN MM: 0.02 TO 0.05.",), "inches; a note gives a film in mm"),
     "inch-tolerance-film": inch_block(("2. TOLERANCES ±0.005 INCHES.", FILM), "inches, as the general tolerance; a note gives a film in mm"),
     "inch-amount-film": inch_block(("2. PLATING THICKNESS 0.0002 INCHES.", FILM), "inches; one note gives a plating in inches, one a film in mm"),
+    "inch-torque-screw": inch_block(("2. TIGHTEN SCREWS TO 25 POUND-INCHES.", "3. SCREW SIZES IN MM."), "inches; one note gives a torque in pound-inches, one says that screw sizes are in mm"),
+    "mm-plating-pipe": bar(USUAL, notes=("2. PIPE SIZES IN INCHES.", "3. PLATING THICKNESS 0.005 MILLIMETERS."), about="mm; one note says that pipe sizes are in inches, one gives the plating in millimeters"),
     "mm-microinches": bar(USUAL, notes=("2. SURFACE FINISH 125 MICROINCHES.",), about="mm; a note gives the finish in microinches"),
     "mm-torque": bar(USUAL, notes=("2. TIGHTEN SCREWS TO 25 POUND-INCHES.",), about="mm; a note gives a torque in pound-inches"),
     "mm-pipe": bar(USUAL, notes=("2. PIPE SIZES IN INCHES.",), about="mm; a note says that pipe sizes are in inches"),

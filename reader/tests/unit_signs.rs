@@ -53,13 +53,14 @@ fn no_sheet_speaks_for_the_other_unit() {
     assert!(right > 5, "{right}");
 }
 
-/// #46: a note that gives a film in mm is not the unit of a sheet that has a word for inches too, and a general tolerance in inches
-/// is against each word for mm.
+/// #46: a note that gives the unit of one thing, as a film in mm, is not the unit of a sheet that has a word for the other one
+/// too, and a general tolerance in inches is against each word for mm.
 #[test]
 fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
-    let unit = |notes: &[&str]| {
-        // At 1:2, one inch is 36 points.
-        let rows = [("4.50", 162.0), ("2.50", 90.0), ("1.25", 45.0)];
+    // At 1:2, one inch is 36 points. At 2:1, 12.5 mm are 70.87 points.
+    const INCHES: [(&str, f64); 3] = [("4.50", 162.0), ("2.50", 90.0), ("1.25", 45.0)];
+    const MM: [(&str, f64); 3] = [("22.5", 127.56), ("12.5", 70.87), ("7.5", 42.52)];
+    let unit = |rows: [(&str, f64); 3], notes: &[&str]| {
         let rows = rows.iter().enumerate();
         let rows = rows.map(|(i, (n, long))| length(n, 60.0, 340.0 - 60.0 * i as f64, *long));
         let notes = notes.iter().enumerate();
@@ -72,27 +73,52 @@ fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
     };
     const FILM: &str = "FILM THICKNESS IN MM: 0.02 TO 0.05";
     const GENERAL: &str = "TOLERANCES \\2610.005 INCHES";
+    const TORQUE: &str = "TIGHTEN SCREWS TO 25 POUND-INCHES";
+    const PLATING: &str = "PLATING THICKNESS 0.005 MILLIMETERS";
     for notes in [
         [GENERAL, FILM],
         [GENERAL, "ALL DIMENSIONS IN MM"],
         ["TOLERANCES \\2610.005 IN", FILM],
         ["PLATING THICKNESS 0.0002 INCHES", FILM],
-        ["TIGHTEN SCREWS TO 25 POUND-INCHES", FILM],
+        [TORQUE, FILM],
         ["FOR 2 INCHES PIPE", FILM],
+        [TORQUE, "SCREW SIZES IN MM"],
+        ["TOLERANCES \\2610.005 IN", "SCREW SIZES IN MM"],
+        [TORQUE, "BALANCE TO 5 GRAM-MILLIMETERS"],
+        [TORQUE, "DRILL \\3305 MILLIMETERS"],
     ] {
         let both = vec![Unit::Mm, Unit::Inch];
         let wanted = (both, Sure::Asked, Some(Unit::Inch));
-        assert_eq!(unit(&notes), wanted, "{notes:?}");
+        assert_eq!(unit(INCHES, &notes), wanted, "{notes:?}");
+    }
+    for notes in [
+        ["PIPE SIZES IN INCHES", PLATING],
+        ["PIPE SIZES: IN", PLATING],
+        ["DRILL \\330.5 INCHES", PLATING],
+    ] {
+        let (units, sure, fits) = unit(MM, &notes);
+        let both = vec![Unit::Mm, Unit::Inch];
+        assert_eq!((units, sure), (both, Sure::Asked), "{notes:?}");
+        // A drill with inches of its own leaves it a question.
+        assert_ne!(fits, Some(Unit::Inch), "{notes:?}");
     }
     // What is said for the whole sheet is not in doubt by an amount.
     for notes in [
-        ["ALL DIMENSIONS IN INCHES", "PLATING 0.005 MILLIMETERS"],
-        ["INCHES UNLESS NOTED", "PLATING 0.005 MILLIMETERS"],
+        ["ALL DIMENSIONS IN INCHES", PLATING],
+        ["INCHES UNLESS NOTED", PLATING],
         ["ALL DIMENSIONS IN INCHES", GENERAL],
         ["DIMENSIONS ARE IN INCHES", "TOLERANCES \\2610.1 MM"],
     ] {
-        let (units, sure, _) = unit(&notes);
+        let (units, sure, _) = unit(INCHES, &notes);
         assert_eq!((units, sure), (vec![Unit::Inch], Sure::Sure), "{notes:?}");
+    }
+    for note in [
+        "DIMENSIONS ARE IN MM",
+        "UNITS: MM",
+        "MILLIMETERS UNLESS NOTED",
+    ] {
+        let (units, sure, _) = unit(MM, &[note, TORQUE]);
+        assert_eq!((units, sure), (vec![Unit::Mm], Sure::Sure), "{note}");
     }
 }
 

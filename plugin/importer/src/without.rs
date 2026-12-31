@@ -107,7 +107,7 @@ pub fn without(
 ) -> Without {
     let read = match unit::taken(page, sizes, choice, on_doubt) {
         Ok(mut taken) => {
-            let again = mixed::again(page, sizes, &mut taken);
+            let again = mixed::again(page, sizes, choice, &mut taken);
             let sizes = again.as_ref().unwrap_or(sizes);
             read_in(page, sizes, source, choice, taken)
         }

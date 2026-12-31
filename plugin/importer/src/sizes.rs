@@ -252,7 +252,7 @@ pub fn read(
         return Err(nothing::why(&why));
     }
     let mut taken = unit::taken(page, sizes, choice, on_doubt)?;
-    let again = mixed::again(page, sizes, &mut taken);
+    let again = mixed::again(page, sizes, choice, &mut taken);
     let sizes = again.as_ref().unwrap_or(sizes);
     read_in(page, sizes, source, choice, taken)
 }

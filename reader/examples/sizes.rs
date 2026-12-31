@@ -105,6 +105,7 @@ fn as_json(got: &Sizes) -> Value {
         "sizes": got.sizes.iter().map(size).collect::<Vec<_>>(),
         "notes": got.notes.iter().map(note).collect::<Vec<_>>(),
         "general": general(&got.general), "plan": got.plan, "bare": got.bare,
+        "numbered": got.numbered.iter().map(|n| json!([n.number, n.beside])).collect::<Vec<_>>(),
         "title": {
             "part_name": field(&got.title.part_name), "drawing_number": field(&got.title.drawing_number),
             "revision": field(&got.title.revision), "material": field(&got.title.material),

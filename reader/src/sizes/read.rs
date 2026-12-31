@@ -14,6 +14,7 @@ use super::finish::{Round, Whole, count_circles, doubt_file, finish, is_stray};
 use super::frames::{frames, joined};
 use super::general::general_of;
 use super::geometry::round;
+use super::inspected;
 use super::kinds::{self, Kinds};
 use super::lost::{missed, only_words, outside};
 use super::named::Named;
@@ -126,7 +127,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
     let stray: Vec<bool> = stray.collect();
     let mut order_of: Vec<usize> = (0..seen.runs.len()).collect();
     order_of.sort_by_key(|i| (!is_of_sheet[*i], !is_text[*i]));
-    let (own, plan) = of_sheet(&seen.runs, &seen.sheet.others, &seen.ground);
+    let (own, plan) = of_sheet(&seen.runs, &seen.numbered, &seen.sheet.others, &seen.ground);
     let assembly = signs_of(&seen.runs, &seen.sheet, &seen.ground, &drawn.pairs);
     let texts = Beside {
         runs: &seen.runs,
@@ -183,6 +184,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         runs,
         mut sheet,
         unknown,
+        mut numbered,
     } = seen;
     let Named {
         unit: by,
@@ -258,6 +260,8 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     from_picture(&mut sizes, &mut notes, page, lines.as_ref());
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
+    inspected::pair(&mut numbered, &mut sizes, &mut notes);
+    inspected::set_outside(&mut numbered, &sizes, &ground);
     let general = general_of(&runs, &ground, &sheet.others, &units, &sizes, &notes);
     let title = title_of(&runs, &sheet, &ground);
     let used: HashSet<usize> = general.from.iter().chain(&title.from).copied().collect();
@@ -304,6 +308,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         notes,
         left,
         plan,
+        numbered,
         assembly,
         general,
         title,

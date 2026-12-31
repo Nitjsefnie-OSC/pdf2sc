@@ -88,6 +88,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.75rem 0; }
 .buttons:not(:has(> :not([hidden]))) { display: none; }
+.buttons > button { max-width: 100%; overflow-wrap: anywhere; }
 .error { margin: 0.25rem 0; color: var(--bad); font-weight: 600; }
 .error:empty, .result:empty { display: none; }
 .result { border-left: 4px solid var(--line); padding: 0.25rem 0.75rem; }

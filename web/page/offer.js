@@ -160,9 +160,10 @@ export function offerWords(found, kind, unit, scan = false) {
 let taken = ""; // the marks and the number of the offer that was pressed: its note stays while they do
 let given = {}; // what the last offer put into the fields beside the number
 
-// A form was opened: what stands in its fields is from no offer.
-export function newOffers() {
-  [taken, given] = ["", {}];
+// A form was opened. `read`: what stands beside its number was read and is not confirmed, so it goes with that number, as
+// what an offer has put there. Else it is the person's.
+export function newOffers(read) {
+  [taken, given] = ["", read ? Object.fromEntries(["tolerance", "count", "words", "role"].map((id) => [id, $(id).value.trim()])) : {}];
 }
 
 // Puts what stands beside the number into the fields. What the person has typed there stays; what an offer before this

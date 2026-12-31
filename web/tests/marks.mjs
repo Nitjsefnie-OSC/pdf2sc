@@ -312,6 +312,32 @@ await test("a second offer takes the place of the first", {}, async (h) => {
   assert.deepEqual(mine, ["130 mm Length General tolerance ±0.3 mm, in the title block.", "130 mm ±0.3 Length"]);
 });
 
+// The marks of a size that was read go to another line (#44): the tolerance that the page read beside the first number
+// belongs to that number, and nobody has confirmed it. What the person typed stays.
+await test("an offer takes the place of what was read beside another number", {}, async (h) => {
+  const fields = () => h.run(`["value", "tolerance", "count", "words"].map((id) => document.getElementById(id).value)`);
+  const [hundred, wide] = [[[172.5, 439], [456, 439]], [[130, 457], [498.5, 457]]];
+  await h.choose(new URL("../../tests/drawings/01-plate.pdf", import.meta.url).pathname);
+  await h.says("The page has read this drawing");
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await h.run(`[...document.querySelectorAll("#list .row")].find((b) => b.innerText.includes("±0.1") && b.innerText.includes("100")).click()`);
+  assert.deepEqual(await fields(), ["100", "±0.1", "1", ""]);
+  await h.type("words", "MINE");
+  await h.type("value", "");
+  await h.click("move");
+  for (const i of [1, 0]) await (await h.dragTo(hundred[i], wide[i]))();
+  assert.match(await h.text("offer"), /130 mm(\?| measured\. Take it\?)$/);
+  // In a narrow window with large letters the offer does not stick out.
+  await h.size(320, 568, 2, true);
+  await h.run(`document.documentElement.style.fontSize = "200%"`);
+  await sleep(200);
+  await h.run(`${h.id("offer")}.scrollIntoView({ block: "center" })`);
+  await h.picture("narrow");
+  await fits(h, "an offer in 320 px");
+  await h.click("offer");
+  assert.deepEqual(await fields(), ["130", "", "1", "MINE"]);
+});
+
 // Since version 2 of the file, what the drawing says beside a number has a field of its own (#7).
 await test("the words of an offer are no name", {}, async (h) => {
   await h.choose(new URL("../../tests/drawings/01-plate.pdf", import.meta.url).pathname);

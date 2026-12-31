@@ -193,7 +193,6 @@ export async function startOther(text) {
 
 function openForm(kind, points, old = null) {
   draft = { kind, points, old };
-  newOffers();
   const note = kind === "note";
   const absent = !points.length;
   const number = old ? app.work.dimensions.indexOf(old) + 1 : app.work.dimensions.length + 1;
@@ -216,6 +215,7 @@ function openForm(kind, points, old = null) {
   $("tolerance").value = showTolerance(old?.tolerance);
   $("count").value = old?.count ?? 1;
   $("role").value = old?.role ?? "";
+  newOffers(old && !old.confirmed && !old.corrected_from && old.read_by.who === "reader");
   // The doubt of a program stands above; here only the person says it.
   $("doubtful").checked = Boolean(old?.doubtful && (old.confirmed || old.read_by.who === "person"));
   $("more").open = Boolean(old && (old.tolerance || old.count > 1 || old.view || old.role));

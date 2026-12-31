@@ -18,8 +18,8 @@ use crate::holds::role;
 /// Units of the page: how far a mark can be from its place, and how level a line is in a file that was drawn.
 const MARK: f64 = 0.5;
 const LEVEL: f64 = 0.05;
-/// So much work goes into the sizes of one view, and into those of all views together (solve.rs). The fullest drawings in `tests/` take
-/// 300 and 410 millions, and the first of them opens in 2 seconds.
+/// So much work goes into the sizes of one view, and into those of all views together (solve.rs). The fullest drawing in `tests/` takes 85
+/// and 171 millions, and a plain outline of 100 places stays below the limit (tests/sketch_stays.rs).
 const VIEW: u64 = 400_000_000;
 const SHEET: u64 = 700_000_000;
 /// The same for comparing the sizes of all views that stay.

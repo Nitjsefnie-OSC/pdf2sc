@@ -117,6 +117,25 @@ python3 -I tests/sheets/plates.py side-slope-odd --seed 2  # side-slope-odd-2.pd
 
 An even seed is in mm, an odd one in inch, and two of four seeds have no hidden lines. No sheet forbids to scale it. The forms that end with `-tall` are as high as they are deep, so that the view from the front is as large as the one from above. The importer tries a flat plate only when the views make no part, so each block is there four times: with all its sizes, without one (`-unsaid`), with one that contradicts the others (`-odd`), and with a letter for one (`-letter`). The truth has the volume of the wrong part too, as `flat_plate_mm3`. [test_plates.py](../../plugin/importer/ci/test_plates.py) opens four of each with SolidCraft, those with a trouble once more with a typed thickness. It is red when a block comes as a flat plate, also as one with a mark, and when a real plate does not come.
 
+## Sheets whose holes end in a curve
+
+[meeting.py](meeting.py) makes sheets of blocks with a hole through a slanted face (`slant`), a row of holes over a V groove (`groove`), a blind hole that ends in a cross hole (`into`), and two holes that cross, one wider (`across`) or both equal (`alike`), in mm and in inch ([#373](https://github.com/mkinney/pdf2sc/issues/373)). Even seeds are in third angle, odd ones in first:
+
+```sh
+python3 -I tests/sheets/meeting.py --list                  # the sheets, and what has to come out
+python3 -I tests/sheets/meeting.py slant-mm-drawn          # meeting-slant-mm-drawn-0.pdf and its two files, in target/sheets
+```
+
+| How | The curve at which the hole ends | What has to come out |
+|---|---|---|
+| `drawn` | is drawn as it is, as curves of the PDF or as many short lines | the part |
+| `simple` | is a straight line, or a part of a circle | the part |
+| `none` | is left out | the part |
+| `lacks` | is left out, and one straight edge of the hole too | a question |
+| `wrong` | is drawn, and one straight edge stands at another place | a question |
+
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
+
 ## Sheets whose note is easily misread
 
 [notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
@@ -197,6 +216,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [laid.py](laid.py), [meeting.py](meeting.py), [test_meeting.py](test_meeting.py) | how a sheet with views of its own is laid out; the sheets whose holes end in a curve, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

@@ -3,6 +3,7 @@
 //! Provenance: original code against SolidCraft's interface for importers (wit/plugin.wit) and the replies of its commands
 //! `inspect.measure` and `model.edges` (v0.75.0).
 
+use crate::curves::Curve;
 use crate::edges::{Piece, Skin, Spot};
 use crate::solid::{P3, Solid};
 use crate::stands::lying;
@@ -29,12 +30,12 @@ const NEAR: f64 = 0.1;
 pub fn are_alike(a: &Solid, b: &Solid) -> bool {
     let all = |s: &Solid| {
         let skin = Skin::new(s);
-        let (edges, low) = (skin.edges()?, skin.ends()?[0]);
-        let one = |p: &Piece| {
-            let at = p.path.at((p.from + p.to) / 2.0);
-            [at[0] - low[0], at[1] - low[1], at[2] - low[2], p.long()]
-        };
-        Some(edges.iter().map(one).collect::<Vec<[f64; 4]>>())
+        let (edges, bent, low) = (skin.edges(), skin.curves()?, skin.ends()?[0]);
+        let one = |at: P3, long: f64| [at[0] - low[0], at[1] - low[1], at[2] - low[2], long];
+        let straight = |p: &Piece| one(p.path.at((p.from + p.to) / 2.0), p.long());
+        let mut all: Vec<[f64; 4]> = edges.iter().map(straight).collect();
+        all.extend(bent.iter().map(|c| one(c.middle(), c.long())));
+        Some(all)
     };
     let (Some(a), Some(b)) = (all(a), all(b)) else {
         return false;
@@ -96,8 +97,11 @@ pub fn compare(
             Spot::Off => return Err("it has an edge at another place".into()),
         }
     }
-    let mine = skin.edges().ok_or("its edges are not known")?;
-    let mine: f64 = mine.iter().filter(|p| !p.smooth).map(|p| p.long()).sum();
+    let bent = skin.curves().ok_or("its edges are not known")?;
+    let bent: f64 = bent.iter().map(Curve::long).sum();
+    let straight = skin.edges();
+    let straight = straight.iter().filter(|p| !p.smooth);
+    let mine = straight.map(Piece::long).sum::<f64>() + bent;
     if (long - mine).abs() > LENGTH * mine {
         return Err("its edges are longer or shorter".into());
     }

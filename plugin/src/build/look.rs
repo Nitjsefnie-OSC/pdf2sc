@@ -5,6 +5,7 @@
 //! Provenance: original code; plane geometry. The rules of tools/roundtrip/looks.py, and more for a slight bend.
 
 use super::look_bend::slight;
+use super::look_curve::{Bend, curves};
 use super::look_hidden::{bare, none, shown_elsewhere};
 use super::look_middle::{on_middle, pitch, ring};
 use super::look_mouth::through_the_mouth;
@@ -83,13 +84,15 @@ pub struct Built {
     /// Where a round runs into a side without a bend, or with a slight one (look_bend.rs). A sheet may leave such a line out.
     smooth: Lines,
     smooth_hidden: Lines,
+    /// Where a round ends in a slanted face or in another round (look_curve.rs).
+    pub bends: Vec<Bend>,
     /// mm along the paper's x and y: where a line ends, or a round has its middle or its side.
     places: [Vec<f64>; 2],
     /// (middle in mm, radius in mm)
     pub rounds: Vec<(P, f64)>,
 }
 
-fn pair(v: &Value) -> Option<P> {
+pub(super) fn pair(v: &Value) -> Option<P> {
     Some([v.get(0)?.as_f64()?, v.get(1)?.as_f64()?])
 }
 
@@ -111,6 +114,7 @@ impl Built {
             hidden: Lines::default(),
             smooth: Lines::default(),
             smooth_hidden: Lines::default(),
+            bends: Vec::new(),
             places: Default::default(),
             rounds: Vec::new(),
         };
@@ -121,6 +125,11 @@ impl Built {
                 .and_then(Value::as_bool);
             for piece in line.get("pieces")?.as_array()? {
                 let seen = piece.get("visibility")?.as_str()? == "visible";
+                if source.is_some_and(|s| s.get("curve") == Some(&Value::Bool(true))) {
+                    let bend = Bend::new(seen, piece.get("path")?, |p| out.place(p))?;
+                    out.bends.push(bend);
+                    continue;
+                }
                 for step in piece.get("path")?.as_array()? {
                     out.add(step, seen, tangent == Some(true))?;
                 }
@@ -318,7 +327,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
         };
         let seen = moved(&on.seen, [&part.seen, &part.smooth]);
         let hidden = moved(&on.hidden, [&part.hidden, &part.smooth_hidden]);
-        if !seen.all_on(&[&part.seen, &part.smooth]) {
+        if !seen.all_on(&[&part.seen, &part.smooth, &curves(part, &seen, true)]) {
             return wrong("has a line that the part lacks");
         }
         if !part.seen.all_on(&[&seen]) {
@@ -328,7 +337,8 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
         let walls = walls(sheet, i, scale, &part.seen);
         // The walls of a hole may be drawn on through its counterbore.
         let mouths = through_the_mouth(&part.hidden);
-        if !hidden.all_on(&[&part.hidden, &part.smooth_hidden, &walls, &mouths]) {
+        let bent = curves(part, &hidden, false);
+        if !hidden.all_on(&[&part.hidden, &part.smooth_hidden, &walls, &mouths, &bent]) {
             return wrong("has a hidden line that the part lacks");
         }
         let cut = sheet.section.is_some_and(|s| s.view == i);

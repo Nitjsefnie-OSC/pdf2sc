@@ -33,6 +33,7 @@ pub mod compare;
 mod component;
 #[cfg(test)]
 mod count_tests;
+mod curves;
 mod cutters;
 mod design;
 mod doubts;

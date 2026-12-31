@@ -4,6 +4,7 @@
 
 use super::across::across;
 use super::alike::level;
+use super::apart_curves::without_curves;
 use super::aside::said_aside;
 use super::axis_holes::{either, side_of, turned_with_holes};
 use super::beside::beside_the_views;
@@ -371,8 +372,10 @@ pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
 
 fn new_plan(file: &File, which: Which) -> Res<Plan> {
     work::planned();
-    let chosen = Turn::new(file.drawing.turn).and_then(|turn| Chosen::new(file, &turn));
+    let turn = Turn::new(file.drawing.turn)?;
+    let chosen = Chosen::new(file, &turn);
     let out = chosen.and_then(|c| another_way(file, c, which));
+    let out = out.or_else(|why| without_curves(file, &turn, which).ok_or(why));
     let out = out.map(|plan| crate::whole_sheet::told(file, by_sizes_alone(file, plan)));
     out.map_err(|why| Stop {
         about: on_part(&why.about, &file.drawing),

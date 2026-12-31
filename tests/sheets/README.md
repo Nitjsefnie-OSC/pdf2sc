@@ -150,6 +150,21 @@ An even seed is in mm, an odd one in inch, and two of four seeds have no hidden 
 
 [test_worded.py](../../plugin/importer/ci/test_worded.py) builds two of each with SolidCraft.
 
+## Sheets whose note settles how deep a thread goes
+
+[settled.py](settled.py) makes a turned part, an angle and a block in two or three views with one tapped hole whose note says how deep it goes ([#371](https://github.com/mkinney/pdf2sc/issues/371)). The forms with `-off` have one size with two limits, one over the other, whose line is not as long as they say. `python3 -I tests/sheets/settled.py --list` names the 178 forms.
+
+| Form | What it shows | What has to come out |
+|---|---|---|
+| `once`, `twice`, `apart`, `below` | `THRU ALL`, and the thread said once more under it, away from it or over it | the part |
+| `drill-thru` | a depth of the thread, and `DRILL THRU` | the part |
+| the same with `-dashes`, `-pieces`, `-stop` | each dash is a line of its own, the line of the far face is in pieces, the lines of the hole end a little before it | the same part |
+| the same with `-floor`, `-point` | the lines show a floor, or the point of a drill, that the note does not know | the part with the hole through, marked |
+| `both`, `both-point` | a depth of the thread and one of the drill | the part; the point marked |
+| `one-depth` | one depth, and the drill goes deeper | the part, marked; a question when the sheet is not in scale |
+
+[test_settled.py](../../plugin/importer/ci/test_settled.py) builds one of each with SolidCraft and names the forms that give a question today.
+
 ## Sheets whose note is easily misread
 
 [notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
@@ -232,6 +247,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [tapped.py](tapped.py), [test_tapped.py](test_tapped.py) | the sheets with a tapped hole from the side, and their test |
 | [worded.py](worded.py), [test_worded.py](test_worded.py) | the sheets with a thread in other words, and their test |
+| [settled.py](settled.py), [test_settled.py](test_settled.py) | the sheets whose note settles how deep a thread goes, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

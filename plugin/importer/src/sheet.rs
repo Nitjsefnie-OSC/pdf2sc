@@ -141,10 +141,17 @@ fn basic(sizes: &Sizes) -> Option<[String; 2]> {
         ),
     };
     let more = format!(
-        "The drawing says \"{note}\". So a size without a tolerance of its own is an exact one, and gets none{}.",
+        "The drawing says \"{note}\". So a size without a tolerance of its own is an exact one, and gets none{}.{}",
         match text.is_empty() {
             true => String::new(),
             false => format!(", also not \"{}\"", short(text, 120)),
+        },
+        match &sizes.general.angles[..] {
+            [] => String::new(),
+            all => format!(
+                " For angles it is not clear, so no angle is called so: \"{}\".",
+                short(&all.join("; "), 120)
+            ),
         }
     );
     Some([row, more])

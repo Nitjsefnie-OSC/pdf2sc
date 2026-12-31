@@ -36,6 +36,11 @@ ALL UNTOLERANCED DIMENSIONS ARE BASIC | mm | general | plain-basic | taken | RUL
 UNTOLERANCED DIMENSIONS // below ARE BASIC | mm | general | plain-basic | taken | RULES 83, in two rows
 UNTOLERANCED DIMENSIONS ARE BASIC // below GENERAL TOLERANCE ±0.1 | mm | general | plain-basic | taken | RULES 83: also not the one of the sheet
 UNTOLERANCED DIMENSIONS ARE BASIC // below EXCEPT HOLES | mm | general | ? | asked | only for some sizes
+UNTOLERANCED DIMENSIONS ARE BASIC // below HOLES ONLY | mm | general | ? | asked | only for some sizes, the word at the end
+UNTOLERANCED DIMENSIONS ARE BASIC // above VIEW A | mm | general | ? | asked | a heading: only for one view
+UNTOLERANCED DIMENSIONS ARE BASIC // above HOLE PATTERN | mm | general | ? | asked | a heading without a comma
+UNTOLERANCED DIMENSIONS ARE BASIC // below HOLES ±0.05 | mm | general | ? | asked | the holes have a tolerance, and no general one is there
+UNTOLERANCED DIMENSIONS ARE BASIC // below BREAK SHARP EDGES | mm | general | plain-basic | taken | look-alike: another note, which limits nothing
 BASIC DIMENSIONS ARE IN BOXES | mm | none | - | ignored | look-alike: it says how a basic size is drawn
 BASIC DIMENSIONS ARE IN BOXES // below GENERAL TOLERANCE ±0.1 | mm | general | all 0.1 -0.1 | taken | look-alike: the plain sizes keep it
 UNTOLERANCED DIMENSIONS ±0.1 | mm | general | all 0.1 -0.1 | asked | look-alike: a value for the same sizes, without the word tolerance

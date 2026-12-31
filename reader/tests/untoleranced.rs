@@ -141,6 +141,121 @@ fn what_speaks_against_the_note_is_asked() {
     assert!(named(&angles), "{angles:?}");
 }
 
+/// The same when the sheet has no general tolerance, or one for angles only: then the note alone would make each hole a basic one.
+#[test]
+fn a_tolerance_for_some_sizes_is_asked_without_a_general_one() {
+    let some_only = [
+        "HOLES \\2610.05",
+        "HOLES: \\2610.05",
+        "PINS +0.1 -0.05",
+        "BORES \\2610.05",
+        "TURNED DIAMETERS \\2610.1",
+    ];
+    let title = "TOLERANCES: ANGLES \\2611\\260";
+    for some in some_only {
+        for block in [None, Some(title)] {
+            let block_text = block.map(|b| text(b, 400.0, 40.0)).unwrap_or_default();
+            let all = read(&(notes(&[NOTE]) + &text(some, 400.0, 100.0) + &block_text));
+            others_are_sure(&all);
+            let g = &all.general;
+            assert!(g.basic.is_none(), "{some}, {block:?}: {g:?}");
+            let kind = some.split([' ', ':']).next().unwrap();
+            let named = g.questions.iter().any(|q| q.text.contains(kind));
+            assert!(named, "{some}, {block:?}: {g:?}");
+            assert_eq!(are_basic(&all), [false; 2]);
+        }
+    }
+    // A name over its value.
+    let apart = text("HOLES", 400.0, 113.0) + &text("\\2610.05", 400.0, 100.0);
+    let g = read(&(notes(&[NOTE]) + &apart)).general;
+    assert!(g.basic.is_none() && !g.questions.is_empty(), "{g:?}");
+    // For angles only: no length has it.
+    let g = read(&(notes(&[NOTE]) + &text(title, 400.0, 40.0))).general;
+    assert!(g.basic.is_some(), "{g:?}");
+}
+
+/// Words in letters so high.
+fn put(words: &str, y: f64, high: f64) -> String {
+    format!("BT /F1 {high} Tf 1 0 0 1 60 {y} Tm ({words}) Tj ET\n")
+}
+
+fn is_asked(lines: &str) {
+    for block in [String::new(), text(BLOCK, 400.0, 40.0)] {
+        let all = read(&(lines.to_string() + &block));
+        others_are_sure(&all);
+        let g = &all.general;
+        assert!(g.basic.is_none(), "{lines}: {g:?}");
+        let mut asked = g.questions.iter();
+        assert!(asked.any(|q| q.text.contains("UNTOLERANCED")), "{g:?}");
+        assert_eq!(are_basic(&all), [false; 2], "{lines}");
+    }
+}
+
+const SOME: [&str; 8] = [
+    "VIEW A",
+    "PINS",
+    "HOLE PATTERN",
+    "HOLES",
+    "PART 2",
+    "FLANGES:",
+    "HOLES ONLY",
+    "BOLT CIRCLE",
+];
+
+/// Right at the note, a line without a number that is not understood is asked, as at a general tolerance (#73).
+#[test]
+fn a_line_over_the_note_that_is_not_understood_is_asked() {
+    for by in SOME {
+        for (up, high) in [(10.0, 8.0), (13.0, 8.0), (14.0, 11.0), (20.0, 14.0)] {
+            is_asked(&(put(by, 200.0 + up, high) + &put(NOTE, 200.0, 8.0)));
+        }
+    }
+    let two = put("UNTOLERANCED DIMENSIONS", 200.0, 8.0) + &put("ARE BASIC", 188.0, 8.0);
+    is_asked(&(put("PINS", 212.0, 8.0) + &two));
+}
+
+#[test]
+fn a_line_below_the_note_that_is_not_understood_is_asked() {
+    for by in SOME {
+        let below = |y| put(by, y, 8.0);
+        is_asked(&(put(NOTE, 200.0, 8.0) + &below(188.0)));
+        // Behind the point of a note with its number, behind a line that says nothing else, and in the same line.
+        let first = put(&format!("2. {NOTE}."), 200.0, 8.0);
+        is_asked(&(first + &below(188.0) + &put("3. DEBURR", 176.0, 8.0)));
+        let far = put(NOTE, 200.0, 8.0) + &put("ALL DIMENSIONS IN MM", 188.0, 8.0);
+        is_asked(&(far + &below(176.0)));
+        is_asked(&put(&format!("{NOTE}. {by}"), 200.0, 8.0));
+    }
+    let two = put("UNTOLERANCED DIMENSIONS", 200.0, 8.0) + &put("ARE BASIC", 188.0, 8.0);
+    is_asked(&(two + &put("HOLES ONLY", 176.0, 8.0)));
+}
+
+/// What is known, what has a number of its own and what stands far away limit nothing.
+#[test]
+fn other_notes_around_it_ask_nothing() {
+    for around in [
+        &["BREAK SHARP EDGES", NOTE, "MATERIAL: STEEL"][..],
+        &["GENERAL NOTES", NOTE, "ALL DIMENSIONS IN MM"],
+        &[
+            "1. PINS ARE PRESSED IN",
+            "2. UNTOLERANCED DIMENSIONS ARE BASIC",
+            "3. HOLES ARE REAMED",
+        ],
+        &["PINS", "", "", NOTE, "", "", "HOLES ONLY"],
+        &["THIRD ANGLE PROJECTION", NOTE, "DO NOT SCALE DRAWING"],
+    ] {
+        is_basic(around);
+    }
+    // The numbers of the notes can be texts of their own.
+    let rows = ["PINS ARE PRESSED IN", NOTE, "HOLES ARE REAMED"];
+    let rows = rows.into_iter().enumerate().map(|(i, t)| {
+        let y = 200.0 - 12.0 * i as f64;
+        put(&format!("{}.", i + 1), y, 8.0) + &text(t, 90.0, y)
+    });
+    let g = read(&rows.collect::<String>()).general;
+    assert!(g.basic.is_some(), "{g:?}");
+}
+
 /// Two values in the title block are only about what does not hold now.
 #[test]
 fn a_general_tolerance_that_is_not_clear_in_itself_asks_nothing_more() {

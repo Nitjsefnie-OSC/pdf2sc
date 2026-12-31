@@ -166,7 +166,8 @@ export function showGeneral() {
   const lines = [generalLine(drawing, result)];
   if (!g && read?.unit && read.unit !== drawing.unit) lines.push(`It is in ${UNITS[read.unit]}, and the drawing is set to ${UNITS[drawing.unit]}.`);
   // Only where an angle needs one: not for a sheet without angles, or with one for reference.
-  if (g && isRead(g) && read?.angles.length && app.work.dimensions.some((d) => d.kind === "angle" && !needsNone(d) && !without(d))) lines.push(`For angles it is not clear: ${read.angles.join("; ")}.`);
+  const unclearAngles = (!g && result?.general?.state === "basic" ? result.general : g && isRead(g) ? read : null)?.angles ?? [];
+  if (unclearAngles.length && app.work.dimensions.some((d) => d.kind === "angle" && !needsNone(d) && !without(d))) lines.push(`For angles it is not clear: ${unclearAngles.join("; ")}.`);
   if (gone?.drawing === drawing) lines.push(gone.text);
   $("general-text").textContent = lines.join(" ");
   $("general").classList.toggle("look", (!g && result?.general?.state !== "basic") || g?.from === "assumed" || Boolean(read && !isRead(g)) || differs(g) || lines.length > 1);

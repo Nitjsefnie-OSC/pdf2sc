@@ -21,6 +21,7 @@ mod bores;
 mod boxes;
 mod brackets;
 mod budget;
+mod called_basic;
 mod callouts;
 mod captions;
 mod circled;
@@ -184,8 +185,8 @@ pub use value::Tolerance;
 pub use works::Work;
 
 pub(crate) use asides::asides;
+pub(crate) use called_basic::call_basic;
 pub(crate) use hole_rows::read;
-pub(crate) use untoleranced::call_basic;
 
 use crate::shapes::Point;
 use std::fmt;

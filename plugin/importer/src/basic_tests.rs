@@ -70,6 +70,23 @@ fn one_quiet_row_says_why() {
     }
 }
 
+/// A text about angles that is not clear keeps them out, and the row says so (the review of #434).
+#[test]
+fn angles_that_are_not_clear_are_named() {
+    let block = text("TOLERANCES: ±.010", 0) + &text("MACH ±1° BEND ±2°", 5);
+    let bytes = onto(sheet(), &(block + &text(NOTE, 3)));
+    let mut host = StandIn::new(&built_from(bytes.clone()).solid);
+    let report = crate::open(bytes, "x.pdf", MODEL, &mut host);
+    let report = report.expect("opened").report;
+    let items = report["items"].as_array().expect("items");
+    let ours = items.iter().map(|i| word(&i["message"]));
+    let ours: Vec<String> = ours.filter(|m| m.contains(NOTE)).collect();
+    assert!(
+        ours.len() == 1 && ours[0].contains("MACH ±1° BEND ±2°"),
+        "{items:#?}"
+    );
+}
+
 /// A depth stands in a note, and a note has no role in a file.
 #[test]
 fn a_size_from_a_note_is_basic_too() {

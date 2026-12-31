@@ -3,6 +3,7 @@
 
 use super::agree::{Common, agreed, is_nothing, together};
 use super::areas::Why;
+use super::called_basic::settled;
 use super::gather::{Finder, LONE_X, NAMED, Said, TABLE, Used, is_strong, is_whole, short};
 use super::ground::Ground;
 use super::letters::tidy;
@@ -10,7 +11,7 @@ use super::limited::{Around, is_of_a_kind};
 use super::rows::Changes;
 use super::run::Run;
 use super::statement::{For, LONG, Rule, Statement, statement};
-use super::untoleranced::{note_of, settled};
+use super::untoleranced::note_of;
 use super::{Note, Size, Unit};
 use std::collections::HashSet;
 use std::fmt;
@@ -95,7 +96,7 @@ impl General {
 }
 
 /// These are never asked: their numbers belong to a frame, a surface, a scale or a size.
-fn is_never(why: Why) -> bool {
+pub(super) fn is_never(why: Why) -> bool {
     matches!(
         why,
         Why::Frame
@@ -108,6 +109,11 @@ fn is_never(why: Why) -> bool {
             | Why::Scale
             | Why::Work(_)
     )
+}
+
+/// Does it have a length with a ±, and words that are not known: HOLES ±0.1?
+pub(super) fn is_value(s: &Statement) -> bool {
+    s.unknown > 0 && s.turns.iter().any(|turned| !turned)
 }
 
 fn asked(questions: &[Question]) -> Vec<usize> {
@@ -124,16 +130,18 @@ pub fn general_of(
     sizes: &[Size],
     notes: &[Note],
 ) -> General {
-    let Some(note) = note_of(runs, others) else {
-        return stated(runs, ground, others, units, sizes, notes);
+    let Some(note) = note_of(runs, ground, others) else {
+        return stated(runs, ground, others, units, sizes, notes, false);
     };
     // Its own words limit no value beside it: they are looked at here, and `is_never` has this reason.
     let mut others = others.to_vec();
     note.from.iter().for_each(|i| others[*i] = Some(Why::Flag));
-    settled(stated(runs, ground, &others, units, sizes, notes), note)
+    let stated = stated(runs, ground, &others, units, sizes, notes, true);
+    settled(stated, note)
 }
 
-/// What the sheet says about the general tolerance, whatever a note makes of the plain sizes.
+/// What the sheet says about the general tolerance, whatever a note makes of the plain sizes. `noted`: there is such a note, so a
+/// tolerance for some sizes only is asked also without a general one that it could limit.
 fn stated(
     runs: &[Run],
     ground: &Ground,
@@ -141,6 +149,7 @@ fn stated(
     units: &[Unit],
     sizes: &[Size],
     notes: &[Note],
+    noted: bool,
 ) -> General {
     let is_short = |i: &usize| runs[*i].text.chars().count() < LONG;
     let say = |i: usize| (i, statement(&runs[i].text));
@@ -161,6 +170,9 @@ fn stated(
     };
     finder.sort(&list, &changes);
     let named = finder.name();
+    let is_far =
+        |(i, s): &&Said| is_value(s) && is_of_a_kind(&runs[*i].text) && !changes.has(runs, *i);
+    let for_some: Vec<usize> = list.iter().filter(is_far).map(|s| s.0).collect();
     // ANGLES ±1° alone can speak of one place; near other words about tolerances it is general.
     let own = finder.used.iter().map(|u| (u.id, &u.s));
     let rest = finder.labels.iter().chain(&list).chain(&besides);
@@ -223,6 +235,22 @@ fn stated(
         alone: alone.iter().map(|i| short(&tidy(&runs[*i].text))).collect(),
         ..General::default()
     };
+    // HOLES ±0.1 says so wherever it stands. With a note about the plain sizes it is asked by itself when there is nothing else that
+    // it limits.
+    let is_length =
+        |u: &&&Used| u.s.standard.is_some() || u.s.rules.iter().any(|r| r.of != For::Angles);
+    let has_length = sure.iter().any(|u| is_length(&u));
+    if noted && !has_length {
+        let asked = asked(&finder.questions);
+        for i in for_some.iter().filter(|i| !asked.contains(i)) {
+            finder.ask(*i, Open::Limited);
+        }
+        for i in std::mem::take(&mut finder.nameless) {
+            finder.ask(i, Open::Alone);
+        }
+    }
+    // With such a note only some of them stay, so none is left out here (called_basic.rs).
+    let most = if noted { usize::MAX } else { ASKED };
     if sure.is_empty() {
         if finder.questions.is_empty() {
             for (i, _) in finder.labels.clone().iter().filter(|(_, s)| s.speaks) {
@@ -239,7 +267,7 @@ fn stated(
             }
         }
         out.questions = finder.questions;
-        out.questions.truncate(ASKED);
+        out.questions.truncate(most);
         out.from.extend(asked(&out.questions));
         return out;
     }
@@ -250,7 +278,6 @@ fn stated(
         .flatten()
         .collect();
     let can = |i: &usize| others[*i].is_none_or(|w| w == Why::Joined || !is_never(w));
-    let is_value = |s: &Statement| s.unknown > 0 && s.turns.iter().any(|turned| !turned);
     let values = list.iter().chain(&besides).filter(|(_, s)| is_value(s));
     let around = Around {
         runs,
@@ -270,18 +297,9 @@ fn stated(
         }
     }
     let beside = limits.len();
-    // HOLES ±0.1 says so wherever it stands.
-    let is_length =
-        |u: &&&Used| u.s.standard.is_some() || u.s.rules.iter().any(|r| r.of != For::Angles);
     if let Some(u) = sure.iter().find(is_length) {
         let asked = asked(&finder.questions);
-        let is_far = |(i, s): &&Said| {
-            is_value(s)
-                && is_of_a_kind(&runs[*i].text)
-                && !changes.has(runs, *i)
-                && !asked.contains(i)
-        };
-        for (i, _) in list.iter().filter(is_far) {
+        for i in for_some.iter().filter(|i| !asked.contains(i)) {
             if !limits.iter().any(|l| l.0 == *i) {
                 limits.push((*i, u));
             }
@@ -336,7 +354,7 @@ fn stated(
         None => questions.extend(finder.sides(&sure, !limits.is_empty())),
     }
     questions.append(&mut finder.questions);
-    questions.truncate(ASKED);
+    questions.truncate(most);
     out.from.extend(asked(&questions));
     out.questions = questions;
     if out.sure() {

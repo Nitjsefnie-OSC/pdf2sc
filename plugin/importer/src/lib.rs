@@ -14,6 +14,8 @@ mod as_drawn;
 mod as_drawn_tests;
 mod ask;
 #[cfg(test)]
+mod basic_same_tests;
+#[cfg(test)]
 mod basic_tests;
 #[cfg(test)]
 mod bite_tests;

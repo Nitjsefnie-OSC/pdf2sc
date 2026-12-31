@@ -59,7 +59,7 @@ impl<'a> Meant<'a> {
         for row in each {
             let mut own = rows.zeros.iter().filter(|z| z.0 == row);
             if let Some((at, _)) = rows.voted(row, Some(scale))
-                && !own.any(|z| all.is_same(row, at, z.1.at))
+                && !own.any(|z| all.is_that_zero(row, at, z.1.at))
             {
                 all.most.insert(row, at);
             }
@@ -69,7 +69,7 @@ impl<'a> Meant<'a> {
 
     /// Is the place that most numbers of a row say this zero? A long number may be off by more than a line is wide: when each of those
     /// that say the place fits the zero too, they do not tell the two apart.
-    fn is_same(&self, row: usize, at: f64, zero: f64) -> bool {
+    fn is_that_zero(&self, row: usize, at: f64, zero: f64) -> bool {
         let fits = |n: &Number, p: f64| !is_off(n.value, (n.lines[0].at - p).abs(), self.scale);
         let its = self.rows.numbers.iter().filter(|n| n.row == row);
         let mut say = its.filter(|n| !n.lines[0].short && fits(n, at));
@@ -88,7 +88,7 @@ impl<'a> Meant<'a> {
             own_first.then(away(&a.1).total_cmp(&away(&b.1)))
         })?;
         let most = self.most.get(&n.row).copied();
-        let most = most.filter(|at| !self.is_same(n.row, *at, zero.at));
+        let most = most.filter(|at| !self.is_that_zero(n.row, *at, zero.at));
         let mut others = fitting.iter().map(|z| z.1.at).chain(most);
         let doubt = if others.any(|at| is_apart(at, zero.at) && fits(at))
             || self.fits_with_lost(n, line, zero.at)

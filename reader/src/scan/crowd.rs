@@ -20,6 +20,33 @@ const WORK: usize = 54_000;
 /// To look at one piece that can be a letter takes as long as so many pieces of lines.
 const LETTER: usize = 12;
 
+/// To go over so many pixels once takes as long as one piece of lines: 12.5 million took 0.21 seconds, and a crowded sheet 0.22
+/// milliseconds for each piece.
+pub const PIXELS: usize = 12_500;
+/// To begin with a picture anew, up to its letters, takes as long as so many passes.
+pub const ANEW: usize = 5;
+
+/// What was done on a sheet up to now.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Spent {
+    /// Pieces that were looked at as letters.
+    pub letters: usize,
+    /// All else, as so many pieces of lines.
+    pub lines: usize,
+}
+
+impl Spent {
+    pub fn and(self, letters: usize) -> Self {
+        let letters = self.letters + letters;
+        Self { letters, ..self }
+    }
+
+    pub fn and_passes(self, n: usize, once: usize) -> Self {
+        let lines = self.lines + n * once;
+        Self { lines, ..self }
+    }
+}
+
 /// A run of points, alone or with something beside it.
 pub trait Run {
     fn points(&self) -> &[Point];
@@ -56,17 +83,17 @@ pub struct Load {
     lines: usize,
     /// How many pieces each of these has, by its number.
     of: HashMap<u16, usize>,
-    /// How many can be a letter, also those that turn out to be lines.
-    letters: usize,
+    /// What all looks at the sheet took, with each piece that can be a letter, also those that turn out to be lines.
+    spent: Spent,
 }
 
 impl Load {
-    /// `chains`: of all ink. `letters`: how many pieces were looked at, with these.
-    pub fn of(chains: &[Chain], pass: &Pass, letters: usize) -> Self {
+    /// `chains`: of all ink. `spent`: with the letters of this pass.
+    pub fn of(chains: &[Chain], pass: &Pass, spent: Spent) -> Self {
         let mut out = Self {
             lines: 0,
             of: HashMap::new(),
-            letters,
+            spent,
         };
         for c in chains {
             let own = c.points.get(c.points.len() / 2);
@@ -92,13 +119,13 @@ impl Load {
     /// Only a crowded picture is, one with clearly more pieces of lines than are followed. Many letters alone have a limit of
     /// their own.
     pub fn is_too_much(&self) -> bool {
-        too_much(self.lines, self.letters)
+        too_much(self.lines, self.spent)
     }
 }
 
-/// The same for so many pieces of lines and so many that can be letters.
-pub fn too_much(lines: usize, letters: usize) -> bool {
-    4 * lines > 5 * MOST && lines + LETTER * letters > WORK
+/// The same for so many pieces of lines, and what the letters and the passes over the picture take.
+pub fn too_much(lines: usize, spent: Spent) -> bool {
+    4 * lines > 5 * MOST && lines + LETTER * spent.letters + spent.lines > WORK
 }
 
 /// Keeps the `most` longest, in their order, and says how many went.
@@ -289,7 +316,8 @@ mod tests {
     fn a_crowded_picture_has_a_limit_too() {
         let is = |lines: usize, letters: usize| {
             let of = HashMap::from([(7, 2_000)]);
-            Load { lines, of, letters }.is_too_much()
+            let spent = Spent::default().and(letters);
+            Load { lines, of, spent }.is_too_much()
         };
         assert!(!is(20_000, 500) && !is(9_000, 3_000));
         assert!(is(60_000, 100) && is(15_000, 4_600));
@@ -298,7 +326,7 @@ mod tests {
         let mut load = Load {
             lines: 6_000,
             of: HashMap::from([(7, 2_000)]),
-            letters: 5_000,
+            spent: Spent::default().and(5_000),
         };
         load.lines_after_all([7, 8].into_iter());
         assert!(load.is_too_much());

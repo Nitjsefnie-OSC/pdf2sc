@@ -184,3 +184,21 @@ impl Made {
         }
     }
 }
+
+/// An A3 sheet with the ten sizes, so many rows of small print over them, and so many rows of large words beside them. Each height of
+/// letters is looked at by itself.
+pub fn crowded(small: usize, large: usize) -> Sheet {
+    let mut out = made("small print and points").sheet().content;
+    for k in 0..small {
+        out += &print(PRINT[k % PRINT.len()], 30.0, 500.0 + 6.5 * k as f64, 4.5);
+    }
+    for k in 0..large {
+        let words: String = PRINT[k % PRINT.len()].chars().take(30).collect();
+        out += &print(&words, 620.0, 20.0 + 31.0 * k as f64, 27.0);
+    }
+    Sheet {
+        content: out,
+        box_: "0 0 1190 842",
+        ..Sheet::default()
+    }
+}

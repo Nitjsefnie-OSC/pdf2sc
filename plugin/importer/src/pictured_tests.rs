@@ -172,3 +172,30 @@ fn a_watermark_that_was_taken_out_is_a_row_of_the_report() {
     );
     assert_eq!(crate::rows::behind(Topic::Washed).0, "washed");
 }
+
+/// The row of the report says what to look at, for a line without arrows and for a point that can be lost, each in its own words.
+#[test]
+fn a_bare_line_and_a_lost_point_ask_for_what_is_to_be_looked_at() {
+    let mut page = page("unit/mm-by-tolerance");
+    let all = sizes(&page, Unit::Mm).sizes;
+    let size = |text: &str| all.iter().find(|s| s.text == text).expect("the size");
+    let [p, q] = size("60").points[..] else {
+        panic!("a length has two ends");
+    };
+    page.bare = vec![[p, q]];
+    let corners = size("100").corners;
+    let middle = [0, 1].map(|k| corners.iter().map(|c| c[k]).sum::<f64>() / 4.0);
+    page.scanned = Some(vec![Doubtful {
+        at: middle,
+        sign: '.',
+        other: None,
+        lost: true,
+    }]);
+    let built = built(&page, Unit::Mm).map_err(|w| w.rule).expect("a part");
+    let asks = |text: &str| {
+        let own = built.params.checks.iter().filter(|c| c.size.contains(text));
+        own.map(|c| c.ask.as_str()).collect::<Vec<_>>()
+    };
+    assert_eq!(asks("60"), ["is its line a dimension line, or an edge?"]);
+    assert_eq!(asks("100"), ["is a decimal point lost between its digits?"]);
+}

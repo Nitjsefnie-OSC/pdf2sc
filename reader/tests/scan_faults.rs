@@ -8,7 +8,8 @@ mod faulty;
 #[path = "common/worn.rs"]
 mod worn;
 
-use faulty::{End, FACES, Made, length, made, print};
+use faulty::{End, FACES, Made, crowded, length, made, print};
+use pdf2sc_reader::Refusal;
 use pdf2sc_reader::scan::Shot;
 use pdf2sc_reader::sizes::{Doubt, Size, Sizes, Unit};
 use worn::{painted, worn};
@@ -43,6 +44,21 @@ fn sizes_are_read_beside_much_small_print() {
         let sheet = made(name);
         assert_eq!(right(sheet, &read(sheet, 150.0, look)), 10, "{name}");
     }
+}
+
+/// Each height of letters is one more way over all pixels of the sheet, and that time is in the limit too. Without it this sheet was
+/// read as if it had room for all three heights. Now the large words are given up, all sizes stay, and the report says where nobody read.
+#[test]
+fn a_crowded_sheet_has_no_time_for_each_height_and_names_what_it_gives_up() {
+    let shot = Shot::open(&painted(crowded(9, 25).bytes(), 300.0).png());
+    let page = shot.and_then(|s| s.read()).unwrap();
+    let large = page.texts.iter().filter(|t| t.height > 15.0).count();
+    assert_eq!(large, 0, "{:?}", page.texts);
+    let sizes = page.sizes_in(Some(Unit::Mm)).unwrap();
+    assert_eq!(right(made("small print and points"), &sizes), 10);
+    let said = page.asides(&sizes).into_iter().map(|a| a.text);
+    let said = said.collect::<Vec<_>>().join("\n");
+    assert!(said.contains("could not be read: at the"), "{said}");
 }
 
 /// Signs of a script that nobody taught to the reader, as large as the sizes: the report says where they are.
@@ -177,6 +193,20 @@ fn a_small_stacked_fraction_is_one_number() {
     let mut all: Vec<_> = got.sizes.iter().filter_map(|s| s.value).collect();
     all.sort_by(f64::total_cmp);
     assert_eq!(all, [1.75, 2.5, 3.625], "{got:?}");
+}
+
+/// Without any line it is no drawing, and the bars of its fractions are none.
+#[test]
+fn fractions_alone_are_no_drawing() {
+    let mut sheet = made("plain").sheet();
+    sheet.content = String::from("0.6 w\n");
+    for (i, [above, below]) in [["3", "4"], ["1", "2"], ["5", "8"]].into_iter().enumerate() {
+        let (x, y) = (100.0 + 90.0 * i as f64, 300.0);
+        sheet.content += &(print(above, x, y + 4.5, 10.0) + &print(below, x, y - 9.0, 10.0));
+        sheet.content += &format!("{} {y} m {} {y} l S\n", x - 1.5, x + 7.0);
+    }
+    let shot = Shot::open(&painted(sheet.bytes(), 200.0).png());
+    assert_eq!(shot.and_then(|s| s.read()).err(), Some(Refusal::Photo));
 }
 
 /// A speck beside one number looks like the mark of a foot, and the sheet is not in feet for that. When many have it, it is.

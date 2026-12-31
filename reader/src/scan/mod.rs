@@ -69,6 +69,7 @@ pub use open::{Format, format_of};
 pub use sheet::Doubtful;
 
 use crate::{Page, Refusal};
+use crowd::{ANEW, PIXELS, Spent};
 use grey::{Grey, Ink};
 use letters::Lettered;
 
@@ -120,29 +121,32 @@ impl Shot {
         let least = heights.iter().copied().fold(first, f64::min);
         let most = (MOST_PIXELS / pic.g.len() as f64).sqrt();
         let by = |cap: f64| (CAP / cap).min(3.0).min(most).max(1.0);
-        let lettered = |inked| letters::lettered(pic, inked, paper, 0);
+        let mut spent = Spent::default();
         // The letters of the sizes are to be large enough. With several heights, which ones those are is known when they are read.
         let is_quick = inked.all.list.len() <= FIRST_LOOK;
         let mut page = if heights.len() > 1 && by(least) > ENLARGED && is_quick {
-            let seen = lettered(inked)?;
+            let seen = letters::lettered(pic, inked, paper, &mut spent)?;
             let k = by(seen.cap);
             if k > ENLARGED {
-                larger(pic, k, paper, seen.looked)?
+                larger(pic, k, paper, &mut spent)?
             } else {
                 traced(pic, seen, paper)?.page()
             }
         } else if by(first) > ENLARGED {
             drop(inked);
-            match larger(pic, by(first), paper, 0) {
+            match larger(pic, by(first), paper, &mut spent) {
                 // It can still be read as it came: each speck of a larger one is a larger piece of ink.
                 Err(Refusal::TooMuch) if !is_quick => {
                     let inked = specks::inked(pic, paper, REACH).ok_or(Refusal::TooMuch)?;
-                    traced(pic, lettered(inked)?, paper)?.page()
+                    spent.lines += ANEW * pic.g.len() / PIXELS;
+                    let seen = letters::lettered(pic, inked, paper, &mut spent)?;
+                    traced(pic, seen, paper)?.page()
                 }
                 page => page?,
             }
         } else {
-            traced(pic, lettered(inked)?, paper)?.page()
+            let seen = letters::lettered(pic, inked, paper, &mut spent)?;
+            traced(pic, seen, paper)?.page()
         };
         page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {
@@ -157,8 +161,8 @@ impl Shot {
     }
 }
 
-/// The page from a picture that is made `k` times larger. `spent`: how many pieces were looked at before.
-fn larger(pic: &Grey, k: f64, paper: u8, spent: usize) -> Result<Page, Refusal> {
+/// The page from a picture that is made `k` times larger. `spent`: what was done before, and then this too.
+fn larger(pic: &Grey, k: f64, paper: u8, spent: &mut Spent) -> Result<Page, Refusal> {
     let large = pic.enlarged(k);
     let reach = (REACH as f64 * k).round() as usize;
     let inked = specks::inked(&large, paper, reach).ok_or(Refusal::TooMuch)?;
@@ -207,7 +211,6 @@ fn traced(pic: &Grey, seen: Lettered, paper: u8) -> Result<sheet::Trace, Refusal
         lies,
         unread,
         frame,
-        looked: _,
     } = seen;
     lies.upright()?;
     let is_line = |i: usize| lines[i] != 0;
@@ -276,13 +279,16 @@ fn traced(pic: &Grey, seen: Lettered, paper: u8) -> Result<sheet::Trace, Refusal
     tips.extend(arrows.iter().map(|a| a.tip));
     tips.extend(dots.iter().map(|d| d.centre));
     let bare = bare::bare(&lines, &tips, &said, cap);
-    // The bar of a fraction was taken out with its numbers, and the rules look for it.
-    let width = lines.iter().map(|l| l.width).fold(f64::MAX, f64::min);
-    lines.extend(bars.into_iter().map(|ends| pens::Drawn {
-        ends,
-        width,
-        dash: "none",
-    }));
+    // The bar of a fraction was taken out with its numbers, and the rules look for it. A sheet with no other line is no drawing.
+    let width = lines.iter().map(|l| l.width).min_by(f64::total_cmp);
+    let bars = bars.into_iter().filter_map(|ends| {
+        Some(pens::Drawn {
+            ends,
+            width: width?,
+            dash: "none",
+        })
+    });
+    lines.extend(bars.collect::<Vec<_>>());
     Ok(sheet::Trace {
         size: [pic.w, pic.h],
         cap,

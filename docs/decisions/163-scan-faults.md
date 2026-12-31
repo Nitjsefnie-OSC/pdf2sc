@@ -8,12 +8,13 @@
 
 - **Each height of letters is read by itself**, up to four of them. The sizes are measured by the height that most plain numbers have, not by the small print, also when that has ten times as many letters. Lines and arrows are measured by the most common height as long as the sizes are less than 1.6 times as high: a sheet with small arrow heads lost them otherwise.
 - **A crowded sheet gives up a height before it is refused.** Each height takes time, and the plugin has 30 seconds. The height with the most letters goes first, never the most common one, so that no sheet is refused that was read with one height.
+- **Each time that the picture is gone over counts to the limit** of [163-pictures-in-rust.md](163-pictures-in-rust.md), and not only its lines and letters. With four heights that is up to nine times: once to look at each height, once to read it, and once more for the most common one. Once over 12.5 million pixels took 0.21 seconds, about as long as 1000 pieces of lines, and counts as so many. When there is no room for that, the least common heights go before anybody looks at them. A picture that is read again as it came, because the enlarged one is too full, counts with what the first try took.
 - **A first look has a limit.** It says how much larger the picture is to be made, and its pieces count to the same time. A sheet with more than 2000 pieces of ink goes without it. When the enlarged picture is then too full, the sheet is read as it came.
 - **One mark of a foot does not put a scan in feet.** A speck beside a number looks like it, and the sheet lost all its sizes for that. On a picture a third of the numbers have to have the mark. A PDF is read as before.
 - **A word that is not wholly read behind a whole hole size leaves the size, with a doubt:** 2X Ø7 T?U gives Ø7, and asks.
 - **A number beside ink that nobody read asks.** A digit or a tolerance can be lost there.
 - **A decimal point is judged by the height of its letters**, not by a number of pixels. Where two digits have room for a point between them, the size asks: "Look whether there is a decimal point between them."
-- **What is as large as a letter and was not read is named in the report with its place:** beside "62.5", or at the top left. Holes, arrows and marks of two strokes are left out. It is one row, "A size may be missing".
+- **What is as large as a letter and was not read is named in the report with its place:** beside "62.5", or at the top left. That holds for the letters of a height that a crowded sheet gives up as well. Holes, arrows and marks of two strokes are left out. It is one row, "A size may be missing".
 - **Slashes count as arrows** where two lines meet squarely. Dots are found as before (`scan/dots.rs`). A filled head may be up to twice as wide as long, when it touches a line.
 - **A line that ends without any arrow counts only with a doubt of its own.** A number has to stand over its middle or in it, and the lines at both ends have to go a little past it. The edge of a part with a number beside it can look the same, so such a size always asks: "Its line has no arrows at its ends."
 - **Specks are taken out first** when many of them stand all over the sheet. What stands at the foot of a letter stays, because it can be a decimal point. On such a sheet every point asks.
@@ -43,6 +44,7 @@ The 3 that count as not marked are one sheet at 100 dpi in three looks. It has t
 - **Stronger noise is still refused as a photo.** The noise here spreads by 5 of 255 steps of gray. With 9 the reader did not find the paper.
 - **Still weak:** letters that are 7 pixels high or lower (100 dpi), blurred ones, small fractions with a slash, two units at one line, and tolerances that stand apart from their number.
 - **Not repaired from the list:** a round part without a diameter sign that is given as a plain length (4), parts of dates near a table that are given as sizes (6), and sizes in the box around a shaded picture or a watermark (9).
+- **A height with fewer than three plain numbers is taken for something else,** such as small holes. Letters more than 1.5 times as high as those that lines are measured by can then be missing without a word, as on `main` before.
 - **More doubts.** That comment says that many right numbers ask already. The repairs that keep wrong ones from being silent add to that.
 
 ## Dropped

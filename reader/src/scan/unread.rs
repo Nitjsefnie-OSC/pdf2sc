@@ -27,13 +27,15 @@ fn is_like_letters(p: &Piece, cap: f64) -> bool {
     is(share, SHARE) && (is(long, HIGH) && short > 0.3 || is(short, HIGH) && long < LONG)
 }
 
-/// `list`: the pieces of the whole picture. `left`: the number of its piece for each pixel, and 0 where a letter was read.
-pub fn pieces(list: &[Piece], left: &[u16], cap: f64) -> Vec<Place> {
+/// `list`: the pieces of the whole picture. `left`: the number of its piece for each pixel, and 0 where a letter was read. `caps`: the
+/// height of the letters, and those that nobody had the time to read.
+pub fn pieces(list: &[Piece], left: &[u16], caps: &[f64]) -> Vec<Place> {
     let mut is_left = vec![false; usize::from(u16::MAX) + 1];
     left.iter().for_each(|id| is_left[usize::from(*id)] = true);
     let all = list.iter().filter(|p| is_left[usize::from(p.id)]);
     let of = |p: &Piece| [p.x0, p.y0, p.x1 + 1, p.y1 + 1].map(|v| v as f64);
-    all.filter(|p| is_like_letters(p, cap)).map(of).collect()
+    let is_like = |p: &&Piece| caps.iter().any(|cap| is_like_letters(p, *cap));
+    all.filter(is_like).map(of).collect()
 }
 
 fn holds([x0, y0, x1, y1]: Place, [x, y]: Point, more: f64) -> bool {

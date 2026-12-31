@@ -2,10 +2,11 @@
 //! everything else is measured.
 //! Provenance: original code; how a number is cut free from its line follows `web/page/scan.js`, of this repository.
 
+use super::crowd::{PIXELS, Spent};
 use super::grey::{Grey, Ink, Piece, Pieces};
 use super::heights::{APART, heights};
 use super::net::NONE;
-use super::passes::{MOST_LETTERS, plan};
+use super::passes::{MOST_LETTERS, given_up, plan};
 use super::specks::Inked;
 use super::text::{Reader, Said};
 use super::thin::thinned;
@@ -49,8 +50,6 @@ pub struct Lettered {
     pub unread: Vec<unread::Place>,
     /// The frame of the sheet, when it has one.
     pub frame: Option<[f64; 4]>,
-    /// How many pieces were looked at.
-    pub looked: usize,
 }
 
 /// A plain number, as a size is. One with a sign before it is a tolerance.
@@ -105,8 +104,13 @@ fn height_of_sizes(heights: &[f64], said: &[Said]) -> Option<f64> {
     Some(if is_near { first } else { own })
 }
 
-/// `spent`: how many pieces a first look at the smaller picture took already.
-pub fn lettered(pic: &Grey, inked: Inked, paper: u8, spent: usize) -> Result<Lettered, Refusal> {
+/// `spent`: what was done before on the sheet, and then this too, also when it ends with a refusal.
+pub fn lettered(
+    pic: &Grey,
+    inked: Inked,
+    paper: u8,
+    spent: &mut Spent,
+) -> Result<Lettered, Refusal> {
     let Inked {
         mut ink,
         all: mut whole,
@@ -129,7 +133,12 @@ pub fn lettered(pic: &Grey, inked: Inked, paper: u8, spent: usize) -> Result<Let
     let (mut said, mut lies, mut looked) = (Vec::new(), Lies::default(), 0);
     let mut bars = Vec::new();
     let of_height = |cap: f64| letters(&ink, &whole, cap).map(|(all, ..)| all.list);
-    for (cap, next) in plan(&heights, [chains.len(), spent], of_height) {
+    let once = pic.g.len() / PIXELS;
+    let passes = plan(&heights, chains.len(), (spent, once), of_height);
+    let mut caps = given_up(&heights, &passes);
+    for (k, (cap, next)) in passes.into_iter().enumerate() {
+        // The limit has room for the first one (crowd.rs).
+        spent.lines += once * usize::from(k > 0);
         let (mut all, mut dropped, erased) = letters(&ink, &whole, cap).ok_or(Refusal::TooMuch)?;
         if let Some(t) = &tones {
             dropped.extend(t.without_mixed(&mut all));
@@ -148,10 +157,11 @@ pub fn lettered(pic: &Grey, inked: Inked, paper: u8, spent: usize) -> Result<Let
             taken: &words.taken,
             later: &later,
         };
-        let mut load = crowd::Load::of(&chains, &pass, looked);
+        let mut load = crowd::Load::of(&chains, &pass, spent.and(words.taken.len()));
         if load.is_too_much() {
             return Err(Refusal::TooMuch);
         }
+        spent.letters += words.taken.len();
         let view = signs::Sheet {
             pic,
             id: &all.id,
@@ -178,7 +188,12 @@ pub fn lettered(pic: &Grey, inked: Inked, paper: u8, spent: usize) -> Result<Let
         tail::ended(&mut mine);
         beside::doubted(&mut mine, &[&all.list[..], &erased].concat(), &dropped);
         said.extend(mine);
-        bars.extend(words.bars.iter().map(|(bar, up)| middle_line(bar, *up)));
+        bars.extend(
+            words
+                .bars
+                .iter()
+                .map(|(bar, up)| words::middle_line(bar, *up)),
+        );
         read_out(&mut whole, &all, &words.taken);
     }
     let own = height_of_sizes(&heights, &said).unwrap_or(first);
@@ -189,7 +204,8 @@ pub fn lettered(pic: &Grey, inked: Inked, paper: u8, spent: usize) -> Result<Let
     };
     beside::cut(&mut said, &ink, &whole.id);
     doubt_odd(&mut said, own);
-    let unread = unread::pieces(&whole.list, &whole.id, cap);
+    caps.push(cap);
+    let unread = unread::pieces(&whole.list, &whole.id, &caps);
     let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
     Ok(Lettered {
         ink,
@@ -202,20 +218,7 @@ pub fn lettered(pic: &Grey, inked: Inked, paper: u8, spent: usize) -> Result<Let
         lies,
         unread,
         frame,
-        looked,
     })
-}
-
-/// Through the middle of a bar, from end to end.
-fn middle_line(p: &Piece, up: bool) -> [[f64; 2]; 2] {
-    let middle = |a: usize, b: usize| (a + b) as f64 / 2.0;
-    if up {
-        let x = middle(p.x0, p.x1);
-        [[x, p.y0 as f64], [x, p.y1 as f64]]
-    } else {
-        let y = middle(p.y0, p.y1);
-        [[p.x0 as f64, y], [p.x1 as f64, y]]
-    }
 }
 
 /// What was read is no line, and no letter of another text.

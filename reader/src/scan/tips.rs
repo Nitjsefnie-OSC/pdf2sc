@@ -20,7 +20,7 @@ fn trace(shapes: Vec<(Shape, f64)>) -> Trace {
         ink,
         specked: false,
     };
-    let seen = super::letters::lettered(&pic, inked, 255, 0).unwrap();
+    let seen = super::letters::lettered(&pic, inked, 255, &mut Default::default()).unwrap();
     super::traced(&pic, seen, 255).unwrap()
 }
 

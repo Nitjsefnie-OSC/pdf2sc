@@ -2,7 +2,7 @@
 //! on a crowded sheet some heights are left out, but never the most common one.
 //! Provenance: original code.
 
-use super::crowd;
+use super::crowd::{self, Spent};
 use super::grey::Piece;
 use super::words::words_of;
 
@@ -24,25 +24,52 @@ fn in_order(heights: &[f64], first: f64) -> Vec<Pass> {
     out
 }
 
-/// `heights`: the most common one first. `pieces`: those that can be letters of a height, when they can be told apart at all.
-/// `lines`: all pieces of lines, with those of the letters, so that a plan that fits is not refused later on. `spent`: how many pieces
-/// were looked at before, on the same picture when it was smaller.
+/// The heights that a plan leaves out: a size can be among their letters.
+pub fn given_up(heights: &[f64], passes: &[Pass]) -> Vec<f64> {
+    let is_read = |h: &f64| passes.iter().any(|(own, _)| own == h);
+    heights.iter().copied().filter(|h| !is_read(h)).collect()
+}
+
+/// `heights`: the most common one first. `pieces`: those that can be letters of a height, when they can be told apart at all: to find
+/// them is a pass over the picture, which takes `once`. `lines`: all pieces of lines, with those of the letters, so that a plan that
+/// fits is not refused later on. `spent`: what was done before, also on the same picture when it was smaller.
 pub fn plan(
     heights: &[f64],
-    [lines, spent]: [usize; 2],
+    lines: usize,
+    (spent, once): (&mut Spent, usize),
     pieces: impl Fn(f64) -> Option<Vec<Piece>>,
 ) -> Vec<Pass> {
     let Some(&first) = heights.first() else {
         return Vec::new();
     };
-    if heights.len() == 1 {
-        return in_order(heights, first);
+    let alone = in_order(&[first], first);
+    // Each height is looked at here and read later, and the most common one can be read twice. The least common ones go before they
+    // take time.
+    let before = *spent;
+    let with_room = |heights: &[f64], own: usize| {
+        let is_full = |n: &usize| {
+            let all = before.and(own).and_passes(2 * n, once);
+            *n > 1 && crowd::too_much(lines, all)
+        };
+        let n = (1..=heights.len()).rev().find(|n| !is_full(n));
+        n.unwrap_or(1)
+    };
+    let n = with_room(heights, 0);
+    if n == 1 {
+        return alone;
     }
-    let seen = heights.iter().filter_map(|h| Some((*h, pieces(*h)?)));
-    let mut seen: Vec<(f64, Vec<Piece>)> = seen.collect();
-    if seen.first().is_none_or(|(h, _)| *h != first) {
-        return in_order(&[first], first);
+    let Some(own) = pieces(first) else {
+        return alone;
+    };
+    // The look that tells it is not counted then: no sheet is refused for it that can be read with one height.
+    let n = with_room(&heights[..n], words_of(&own, first, None).taken.len());
+    if n == 1 {
+        return alone;
     }
+    let others = heights[1..n].iter();
+    let others = others.filter_map(|h| Some((*h, pieces(*h)?)));
+    let mut seen: Vec<(f64, Vec<Piece>)> = [(first, own)].into_iter().chain(others).collect();
+    *spent = before.and_passes(n, once);
     loop {
         let own: Vec<f64> = seen.iter().map(|(h, _)| *h).collect();
         let passes = in_order(&own, first);
@@ -51,8 +78,9 @@ pub fn plan(
             list.map_or(0, |(_, list)| words_of(list, *cap, *next).taken.len())
         };
         let counts: Vec<usize> = passes.iter().map(count).collect();
-        let all = spent + counts.iter().sum::<usize>();
-        if own.len() == 1 || (all <= MOST_LETTERS && !crowd::too_much(lines, all)) {
+        let all = spent.and(counts.iter().sum());
+        let all = all.and_passes(passes.len() - 1, once);
+        if own.len() == 1 || (all.letters <= MOST_LETTERS && !crowd::too_much(lines, all)) {
             return passes;
         }
         // The one that takes the longest goes. That is small print, or the dirt of the scan.
@@ -80,11 +108,39 @@ mod tests {
     }
 
     fn of(counts: [usize; 3], work: [usize; 2]) -> Vec<Pass> {
+        timed(counts, work, 0).0
+    }
+
+    /// The plan when one pass takes `once`, after how many looks, and what they took.
+    fn timed(counts: [usize; 3], work: [usize; 2], once: usize) -> (Vec<Pass>, usize, usize) {
         let heights = [20.0, 40.0, 10.0];
-        plan(&heights, work, |cap| {
+        let looks = std::cell::Cell::new(0);
+        let mut spent = Spent::default().and(work[1]);
+        let passes = plan(&heights, work[0], (&mut spent, once), |cap| {
+            looks.set(looks.get() + 1);
             let k = heights.iter().position(|h| *h == cap)?;
             Some(letters(counts[k], cap as usize))
-        })
+        });
+        (passes, looks.get(), spent.lines)
+    }
+
+    /// Three looks and three more passes at 1 000 each go on top of the lines, and of 12 for each letter.
+    #[test]
+    fn the_passes_over_the_picture_are_in_the_limit() {
+        let seen = |counts, lines, once| {
+            let (passes, looks, took) = timed(counts, [lines, 0], once);
+            (passes.len(), looks, took)
+        };
+        let few = [100, 100, 100];
+        assert_eq!(seen(few, 40_000, 1_000), (4, 3, 3_000));
+        // It would fit with all heights if the passes took nothing.
+        assert_eq!(seen(few, 47_500, 0), (4, 3, 0));
+        assert_eq!(seen(few, 47_500, 1_000), (2, 2, 2_000));
+        // With no room for a second height nobody looks for one: what fits alone is read as before.
+        assert_eq!(seen(few, 52_000, 1_000), (1, 0, 0));
+        assert_eq!(seen([900, 100, 100], 42_000, 1_000), (1, 1, 0));
+        // A sheet that is not crowded has no such limit.
+        assert_eq!(seen(few, 5_000, 9_000), (4, 3, 27_000));
     }
 
     #[test]

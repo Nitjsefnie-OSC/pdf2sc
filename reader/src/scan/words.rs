@@ -41,6 +41,18 @@ pub struct Words {
     pub taken: HashSet<u16>,
 }
 
+/// Through the middle of a bar, from end to end.
+pub fn middle_line(p: &Piece, up: bool) -> [[f64; 2]; 2] {
+    let middle = |a: usize, b: usize| (a + b) as f64 / 2.0;
+    if up {
+        let x = middle(p.x0, p.x1);
+        [[x, p.y0 as f64], [x, p.y1 as f64]]
+    } else {
+        let y = middle(p.y0, p.y1);
+        [[p.x0 as f64, y], [p.x1 as f64, y]]
+    }
+}
+
 fn role_of(p: &Piece, cap: f64) -> Option<Role> {
     let (w, h) = (p.wide() as f64, p.high() as f64);
     let (long, short) = (w.max(h), w.min(h));

@@ -36,6 +36,8 @@ pub struct Page {
     pub arcs: Vec<(Arc, Pen)>,
     /// Only their color says which lines are thinner than the edges (by_color.rs).
     pub by_color: bool,
+    /// They were left out, because no part came of what they say (by_color.rs).
+    pub without_colors: bool,
     /// How many lines of the sizes were told from the edges by their arrows, because one pen draws both (one_pen.rs).
     pub one_pen: usize,
     pub fills: Vec<Vec<Point>>,

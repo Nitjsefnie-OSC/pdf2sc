@@ -8,7 +8,7 @@ use crate::color_tests::{
 };
 use crate::opened::Seen;
 use crate::tests::{MODEL, StandIn};
-use crate::{Opened, one_way};
+use crate::{End, Opened, one_way};
 use pdf2sc_reader::{Drawing, Page};
 use serde_json::Value;
 
@@ -62,13 +62,13 @@ fn opened(page: Page) -> (bool, Vec<String>, String) {
         kind: "png",
     };
     let made = one_way(seen, &"a".repeat(64), 0, "x.png", MODEL, &mut host);
-    let (Opened { design, report }, is_part) = made.expect("opened");
+    let (Opened { design, report }, end) = made.expect("opened");
     let items = report["items"].as_array().expect("rows").iter();
     let titles = items.filter_map(|i| i["title"].as_str());
     let rows = titles.filter(|t| t.contains("color") || t.starts_with("No part"));
     let design: Value = serde_json::from_str(&design).expect("a design");
     let name = design["name"].as_str().unwrap_or_default().to_string();
-    (is_part, rows.map(String::from).collect(), name)
+    (end == End::Part, rows.map(String::from).collect(), name)
 }
 
 /// The edge of a step in the color of the sizes.

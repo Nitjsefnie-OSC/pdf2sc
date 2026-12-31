@@ -220,13 +220,10 @@ pub fn passed_over(
     };
     // Then all lines that are not as wide as the edges are so by their color, but for letters.
     let is_colored = groups.iter().any(|g| g.width == COLORED);
-    let others = groups
-        .iter()
-        .filter(|g| !g.dash && g.width != width && g.width != LETTERS);
-    let lines: Vec<Line> = others.clone().flat_map(|g| g.lines.clone()).collect();
-    let arcs: Vec<Arc> = others.flat_map(|g| g.arcs.clone()).collect();
-    let is_loose = |g: &&Group| !g.dash && [LOOSE, COLORED].contains(&g.width);
-    let loose: Vec<&Group> = groups.iter().filter(is_loose).collect();
+    let is_other = |g: &&Group| !g.dash && g.width != width && g.width != LETTERS;
+    let others: Vec<&Group> = groups.iter().filter(is_other).collect();
+    let lines: Vec<Line> = others.iter().flat_map(|g| g.lines.clone()).collect();
+    let arcs: Vec<Arc> = others.iter().flat_map(|g| g.arcs.clone()).collect();
     let mut out = Over::default();
     for (i, v) in views.iter().enumerate() {
         let its: Vec<&Threaded> = threads.iter().filter(|t| t.view == i).collect();
@@ -239,12 +236,9 @@ pub fn passed_over(
             arcs: &arcs,
         };
         let (mut mine, mut rounds) = other_lines((groups, width), v, sizes, &its, hatched);
-        // Only the color, or that they close nothing, says that these are no edges: then no line is too small to be named.
-        let mut small = if loose.is_empty() {
-            0
-        } else {
-            small_lines::can_be_edges(&loose, &known, sizes, &its, (short_in(v), hatched))
-        };
+        // No line is too small to be named, whatever says that it is no edge.
+        let mut small =
+            small_lines::can_be_edges(&others, &known, sizes, &its, (short_in(v), hatched));
         if is_colored && mine.len() + rounds.len() + small > 0 {
             out.by_color
                 .push(by_color(mine.len() + rounds.len() + small, v));

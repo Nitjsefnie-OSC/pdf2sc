@@ -2,13 +2,17 @@
 //! them: as a PDF, as lines that are taken for those of a picture, and as painted pictures. Original code.
 
 use crate::both_tests::common::{self as sheet, drawn::round};
-use crate::color_tests::{FRAME, Leads, alone_with, built, bytes, head, size, with_a_step};
+use crate::color_tests::{
+    FRAME, Leads, alone_with, built, bytes, head, size, with_a_step, with_a_step_in,
+};
 use crate::opened::Seen;
 use crate::pictured_color_tests::from_edge_to_edge;
 use crate::solid::Solid;
 use crate::tests::{MODEL, StandIn};
 use crate::{Opened, one_way, open};
+use pdf2sc_plugin::sketches::NO_PART;
 use pdf2sc_reader::Drawing;
+use serde_json::Value;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Way {
@@ -31,6 +35,8 @@ pub enum Plate {
     /// blue edges.
     Wide,
     Blue,
+    /// All in black, with its sizes in a pen of half the width of the edges: two real pens.
+    Pens,
 }
 
 pub const PLATES: [Plate; 7] = [
@@ -49,6 +55,7 @@ impl Plate {
             Plate::Step => with_a_step(340.0, more),
             Plate::StepNear => with_a_step(105.0, more),
             Plate::Across => from_edge_to_edge(more),
+            Plate::Pens => with_a_step_in("0.18 w", 340.0, more),
             Plate::Round => alone_with("0.6 0 0", 340.0, more),
             Plate::Black => alone_with("0 0 0", 340.0, more),
             Plate::Wide => wide_side(["0 0 0", "0.8 0 0"], more),
@@ -66,7 +73,7 @@ impl Plate {
 
     pub fn solid(self) -> Solid {
         let of = match self {
-            Plate::Step | Plate::StepNear | Plate::Across => Plate::Step,
+            Plate::Step | Plate::StepNear | Plate::Across | Plate::Pens => Plate::Step,
             Plate::Round | Plate::Black => Plate::Round,
             Plate::Wide | Plate::Blue => Plate::Wide,
         };
@@ -169,13 +176,15 @@ pub fn said(bytes: Vec<u8>, how: Way, solid: &Solid) -> Said {
             open(picture.expect("a picture").png, "x.png", MODEL, &mut host)
         }
     };
-    let Opened { report, .. } = made.map_err(|why| format!("{why:?}"))?;
+    let Opened { design, report } = made.map_err(|why| format!("{why:?}"))?;
     let rows = report["items"].as_array().into_iter().flatten();
     let rows: Vec<String> = rows.map(|row| row.to_string()).collect();
-    let summary = report["summary"].as_str().unwrap_or_default();
-    if summary.starts_with("The part is built") {
-        Ok(rows)
+    let design: Value = serde_json::from_str(&design).expect("a design");
+    // A part that is a guess has another first line in its report, and it is a part all the same.
+    let name = design["name"].as_str().unwrap_or_default();
+    if name.starts_with(NO_PART) {
+        Err(rows.join(" | "))
     } else {
-        Err(format!("{summary} {}", rows.join(" | ")))
+        Ok(rows)
     }
 }

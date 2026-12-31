@@ -130,10 +130,10 @@ pub struct Small {
 }
 
 impl Small {
-    /// Is it at an edge and no more than two pixels large? Its ink is that of the edge then, and each report about a picture says so.
+    /// Is it at an edge and smaller than two pixels? Its ink is that of the edge then, and each report about a picture says so.
     pub fn is_in_an_edge(&self, dots: u32) -> bool {
         [Shape::Corner, Shape::KeySeat, Shape::Boss].contains(&self.shape)
-            && self.size * f64::from(dots) / 72.0 <= 2.0
+            && self.size * f64::from(dots) / 72.0 < 2.0
     }
 
     pub fn painted(&self, deep: f64) -> String {

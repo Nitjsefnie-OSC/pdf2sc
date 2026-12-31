@@ -147,11 +147,16 @@ impl Grey {
         (0..40).find(|far| 10 * of(*far) >= 9 * all).unwrap_or(40) as u8
     }
 
+    /// What is less dark than this is none for sure.
+    pub fn least(&self, paper: u8) -> u8 {
+        FAINT.max(self.noise(paper).saturating_mul(4))
+    }
+
     /// Ink is what is nearly as dark as the darkest place beside it, up to `reach` pixels away: so a pale line counts like a black
     /// one, and a black one is not wider than it is.
     pub fn ink(&self, paper: u8, reach: usize) -> Ink {
         let (w, h) = (self.w, self.h);
-        let least = FAINT.max(self.noise(paper).saturating_mul(4));
+        let least = self.least(paper);
         let dark = |g: u8| paper.saturating_sub(g);
         // The darkest of the places around, first along the rows, then along the columns.
         let mut row = vec![0_u8; w];

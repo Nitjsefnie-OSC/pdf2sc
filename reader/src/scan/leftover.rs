@@ -4,13 +4,14 @@
 //! Provenance: original code.
 
 use super::dots::Dot;
-use super::grey::Ink;
+use super::grey::{Grey, Ink};
+use super::on_lines::on_lines;
 use super::pens::Drawn;
 use super::sheet::Trace;
 use crate::shapes::{Point, distance};
 
 /// Pixels of the picture as it came: so far beside a line its ink is its own.
-const RIM: f64 = 1.1;
+pub const RIM: f64 = 1.1;
 /// Pixels as they came: with fewer a speck is a grain of the paper, and at a line it is the knot where it meets another one.
 const LONE: f64 = 2.0;
 const AT_LINE: f64 = 2.0;
@@ -109,8 +110,9 @@ fn ends_a_size(dot: &Dot, lines: &[Drawn]) -> bool {
     lines.iter().any(ends) && lines.iter().any(runs_through)
 }
 
-/// `is_letter`: is this pixel of a letter that was read? `k`: how much larger the traced picture is than the one that came.
+/// `pic`: the picture with its greys, and its paper. `is_letter`: is this pixel of a letter that was read? `k`: how much larger the traced picture is than the one that came.
 pub fn leftover(
+    (pic, paper): (&Grey, u8),
     ink: &Ink,
     trace: &Trace,
     is_letter: impl Fn(usize) -> bool,
@@ -123,16 +125,6 @@ pub fn leftover(
         b: ink.b.iter().enumerate().map(of).collect(),
     };
     let rim = RIM * k;
-    for l in &trace.lines {
-        rest.line(l.ends[0], l.ends[1], l.width / 2.0 + rim);
-    }
-    for bow in &trace.bows {
-        let steps = (bow.sweep * bow.circle.radius).ceil().max(1.0) as usize;
-        let reach = trace.pens.width(bow.weight) / 2.0 + rim;
-        for i in 0..=steps {
-            rest.explain(bow.at(i as f64 / steps as f64), reach);
-        }
-    }
     for a in &trace.arrows {
         let steps = a.long.ceil().max(1.0) as usize;
         for i in 0..=steps {
@@ -154,7 +146,36 @@ pub fn leftover(
             rest.explain(at, 0.75 * r.cap);
         }
     }
-    rest.marks(k)
+    // Beside a letter, an arrow or a dot the ink is not that of a line alone.
+    let by = rim as usize;
+    let mut other = vec![false; rest.b.len()];
+    for i in (0..rest.b.len()).filter(|i| rest.b[*i] == 2) {
+        let (x, y) = (i % rest.w, i / rest.w);
+        for v in y.saturating_sub(by)..(y + by + 1).min(rest.h) {
+            let row = v * rest.w;
+            other[row + x.saturating_sub(by)..row + (x + by + 1).min(rest.w)].fill(true);
+        }
+    }
+    let on = on_lines(pic, paper, trace, |i| !other[i], k);
+    for l in &trace.lines {
+        rest.line(l.ends[0], l.ends[1], l.width / 2.0 + rim);
+    }
+    for bow in &trace.bows {
+        let steps = (bow.sweep * bow.circle.radius).ceil().max(1.0) as usize;
+        let reach = trace.pens.width(bow.weight) / 2.0 + rim;
+        for i in 0..=steps {
+            rest.explain(bow.at(i as f64 / steps as f64), reach);
+        }
+    }
+    let mut out = rest.marks(k);
+    // One that reaches beyond the rim is found twice.
+    let meets = |a: &[f64; 4], b: &[f64; 4]| {
+        (0..2).all(|n| a[n] - rim <= b[n + 2] && b[n] - rim <= a[n + 2])
+    };
+    let is_new = |m: &[f64; 4]| !out.iter().any(|o| meets(m, o));
+    let more: Vec<[f64; 4]> = on.into_iter().take(MOST).filter(is_new).collect();
+    out.extend(more);
+    out
 }
 
 #[cfg(test)]

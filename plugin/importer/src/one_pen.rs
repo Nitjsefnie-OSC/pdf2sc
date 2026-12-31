@@ -11,6 +11,15 @@ pub fn may(want: &Want) -> bool {
     want.then == Then::Model && want.answers.doubt == Doubt::Build
 }
 
+pub const NO_COLORS: &str = "Assumed: the colors of the picture do not say what an edge is";
+
+/// The same for a picture whose colors gave no part, and that was looked at once more without them.
+pub fn mark_without_colors(read: &mut Read) {
+    let more = "With the lines in the color of the sizes left out there is no part, so all lines were taken by their form and width alone. Compare each small shape of the views with the part: one in another pen or color can be missing.";
+    read.about.insert(0, [NO_COLORS.into(), more.into()]);
+    read.guesses.of_the_sheet = true;
+}
+
 /// The part from it is a guess: its name says `CHECK:`, and the report says why in its first lines.
 pub fn mark(read: &mut Read, taken: usize) {
     let more = format!(

@@ -17,7 +17,7 @@ pub fn about(page: &Page) -> Vec<[&'static str; 3]> {
         out.push([
             "scanned",
             "Check each size: they were read from a picture",
-            "A picture has no texts and no lines that a program can take over. The letters, lines and arrows were recognized, and one of them can be wrong or missing. A very small round, step or notch, of two pixels or less, looks like a sharp corner or a straight edge there: compare them too. A PDF from the CAD program is read more surely.",
+            "A picture has no texts and no lines that a program can take over. The letters, lines and arrows were recognized, and one of them can be wrong or missing. A hole, step, notch or cut corner of less than two pixels can look like a part of a line or like dust there: compare them too. A PDF from the CAD program is read more surely.",
         ]);
     }
     if page.damaged {

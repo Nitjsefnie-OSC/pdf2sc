@@ -132,12 +132,8 @@ pub const NOT_READ: &str = " of the part, though nobody could read ";
 /// Points: so near at a view a mark can be an edge of it.
 const BESIDE: f64 = 4.0;
 
-/// The marks in or at each view that are neither a line nor a letter for the reader of a picture, in words. Without the colors of the
-/// picture there would be no part from it, so it has to say what the part may lack.
+/// The marks in or at each view that are neither a line nor a letter for the reader of a picture, in words: what the part may lack.
 pub fn unread_marks(file: &File, turn: &Turn, views: &[View]) -> Vec<String> {
-    if !file.by_color {
-        return Vec::new();
-    }
     let boxes = file.unexplained.iter().map(|[x0, y0, x1, y1]| {
         let corners = [[*x0, *y0], [*x1, *y0], [*x1, *y1], [*x0, *y1]];
         bounds(&corners.map(|p| turn.at(p)))

@@ -236,6 +236,11 @@ pub const STEP_VOLUME: f64 = (100.0 * 50.0 - 50.0 * 25.0 - PI * 25.0) * 10.0;
 /// That plate in black, and lines in red as the sizes are. `step`: where the upright length of the lower step is marked. The hole is
 /// dashed from the side: a sheet without any dashed line has a guess of its own.
 pub fn with_a_step(step: f64, more: &str) -> Vec<u8> {
+    with_a_step_in("0.6 0 0 RG 0.6 0 0 rg", step, more)
+}
+
+/// `own`: the pen and the color of the sizes.
+pub fn with_a_step_in(own: &str, step: f64, more: &str) -> Vec<u8> {
     let plate = "100 150 m 300 150 l 300 200 l 200 200 l 200 250 l 100 250 l h S 380 150 20 100 re S 380 200 m 400 200 l S\n[6 3] 0 d 380 165 m 400 165 l S 380 185 m 400 185 l S [] 0 d\n";
     let hole = round(250.0, 175.0, 10.0);
     let leads = Leads::Closed;
@@ -279,8 +284,7 @@ pub fn with_a_step(step: f64, more: &str) -> Vec<u8> {
     let [x, y] = [250.0 + 10.0 * s, 175.0 - 10.0 * s];
     sizes += &format!("{x} {y} m 335 90 l 345 90 l S\n");
     sizes += &(head([x, y], [-s, s]) + &sheet::text("\\33010 THRU", 348.0, 86.5));
-    let red = "0.6 0 0 RG 0.6 0 0 rg";
-    bytes(&format!("{FRAME}{plate}{hole}{red} {sizes}{more}"))
+    bytes(&format!("{FRAME}{plate}{hole}{own} {sizes}{more}"))
 }
 
 /// A length across the cut is marked at the wall itself, and the edge of a step goes on from there, with a gap at its end.

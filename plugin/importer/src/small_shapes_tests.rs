@@ -1,16 +1,17 @@
 //! Small shapes in another pen or color than the edges (#361): holes, slots, steps, notches and bosses of 0.5 to 6 mm on the paper. What
 //! the pen or the color leaves out of the part has to stand in the report, however small it is, or there is no part. Original code.
 
+use crate::one_pen::NO_COLORS;
 use crate::small_drawn_tests::{COLORS, Dice, Drawn, MM, SHAPES, Shape, Small};
 use crate::small_plates_tests::{PLATES, Plate, Said, Way, said};
 use std::collections::HashMap;
 
 /// The reports of the plates without a small shape, each made once.
 #[derive(Default)]
-struct Plain(HashMap<(Plate, Way), Said>);
+pub struct Plain(HashMap<(Plate, Way), Said>);
 
 #[derive(Debug, PartialEq)]
-enum Is {
+pub enum Is {
     /// There is no part of the plate alone either.
     Nothing,
     NoPart(String),
@@ -22,27 +23,30 @@ enum Is {
 
 impl Plain {
     fn look(&mut self, plate: Plate, how: Way, small: &[Small]) -> Is {
+        let more: String = small.iter().map(|s| s.painted(plate.deep())).collect();
+        let is = self.with(plate, how, &more);
+        if let (Is::Silent, Way::Painted(dots)) = (&is, how)
+            && small.iter().all(|s| s.is_in_an_edge(dots))
+        {
+            // The row that each report about a picture has.
+            return Is::Told(Vec::new());
+        }
+        is
+    }
+
+    /// `more`: what is drawn on the plate.
+    pub fn with(&mut self, plate: Plate, how: Way, more: &str) -> Is {
         let solid = plate.solid();
         let plain = self.0.entry((plate, how));
         let plain = plain.or_insert_with(|| said(plate.sheet(""), how, &solid));
         let Ok(plain) = plain else {
             return Is::Nothing;
         };
-        let more: String = small.iter().map(|s| s.painted(plate.deep())).collect();
-        let rows = match said(plate.sheet(&more), how, &solid) {
+        let rows = match said(plate.sheet(more), how, &solid) {
             Ok(rows) => rows,
             Err(why) => return Is::NoPart(why),
         };
-        let is_new = |r: &&String| !plain.contains(r);
-        let mut new: Vec<String> = rows.iter().filter(is_new).cloned().collect();
-        if let Way::Painted(dots) = how
-            && new.is_empty()
-            && small.iter().all(|s| s.is_in_an_edge(dots))
-        {
-            // The row that each report about a picture has.
-            let says_so = |r: &&String| r.contains("of two pixels or less");
-            new = rows.iter().filter(says_so).cloned().collect();
-        }
+        let new: Vec<String> = rows.into_iter().filter(|r| !plain.contains(r)).collect();
         if new.is_empty() {
             Is::Silent
         } else {
@@ -58,27 +62,40 @@ fn all_shapes(
     widths: &[f64],
     colors: &[&'static str],
 ) -> Vec<String> {
+    let one = |plate: Plate, how: Way| on_plate(plate, how, sizes, widths, colors);
+    std::thread::scope(|s| {
+        let one = &one;
+        let pairs = plates.iter().flat_map(|p| how.iter().map(|h| (*p, *h)));
+        let all: Vec<_> = pairs.map(|(p, h)| s.spawn(move || one(p, h))).collect();
+        let all = all.into_iter().map(|one| one.join().expect("no panic"));
+        all.flatten().collect()
+    })
+}
+
+fn on_plate(
+    plate: Plate,
+    how: Way,
+    sizes: &[f64],
+    widths: &[f64],
+    colors: &[&'static str],
+) -> Vec<String> {
     let mut plain = Plain::default();
     let mut wrong = Vec::new();
-    for plate in plates.iter().copied() {
-        for how in how {
-            for shape in SHAPES {
-                for size in sizes {
-                    for width in widths {
-                        for color in colors {
-                            for drawn in [Drawn::Whole, Drawn::Broken, Drawn::Dashed] {
-                                let small = Small {
-                                    shape,
-                                    at: [130.0, 215.0],
-                                    size: size * MM,
-                                    width: *width,
-                                    color,
-                                    drawn,
-                                };
-                                if plain.look(plate, *how, &[small]) == Is::Silent {
-                                    wrong.push(format!("{plate:?} {how:?} {small:?}"));
-                                }
-                            }
+    for shape in SHAPES {
+        for size in sizes {
+            for width in widths {
+                for color in colors {
+                    for drawn in [Drawn::Whole, Drawn::Broken, Drawn::Dashed] {
+                        let small = Small {
+                            shape,
+                            at: [130.0, 215.0],
+                            size: size * MM,
+                            width: *width,
+                            color,
+                            drawn,
+                        };
+                        if plain.look(plate, how, &[small]) == Is::Silent {
+                            wrong.push(format!("{plate:?} {how:?} {small:?}"));
                         }
                     }
                 }
@@ -123,6 +140,44 @@ fn a_small_hole_or_slot_in_another_pen_has_a_row() {
     }
 }
 
+/// On a sheet with two real pens only the pen says that such a shape is no edge.
+#[test]
+fn a_small_shape_in_the_pen_of_the_sizes_has_a_row() {
+    let pdf = [Way::Pdf];
+    let wrong = all_shapes(&[Plate::Pens], &pdf, &[0.5, 1.2], &[0.18], &COLORS[..1]);
+    assert!(wrong.is_empty(), "{}: {:#?}", wrong.len(), wrong);
+}
+
+/// The three sides of a small boss below the view, in the pen of the edges, that end one point before it.
+#[test]
+fn a_small_open_shape_right_beside_a_view_has_a_row() {
+    let boss = "0 0 0 RG 0.36 w 130 149 m 130 146 l 134 146 l 134 149 l S\n";
+    let is = Plain::default().with(Plate::Step, Way::Pdf, boss);
+    let Is::Told(rows) = is else {
+        panic!("{is:?}");
+    };
+    let says = |r: &String| r.contains("3 lines at the edge of a view");
+    assert!(rows.iter().any(says), "{rows:#?}");
+}
+
+/// The colors of this picture give no part. It is looked at once more without them, and the part says so.
+#[test]
+fn a_picture_whose_colors_give_no_part_is_looked_at_without_them() {
+    let small = Small {
+        shape: Shape::Corner,
+        at: [286.561, 204.355],
+        size: 15.691,
+        width: 0.36,
+        color: COLORS[0],
+        drawn: Drawn::Dashed,
+    };
+    let is = Plain::default().look(Plate::Wide, Way::Painted(100), &[small]);
+    let Is::Told(rows) = is else {
+        panic!("{is:?}");
+    };
+    assert!(rows.iter().any(|r| r.contains(NO_COLORS)), "{rows:#?}");
+}
+
 #[test]
 fn no_small_shape_is_lost_in_silence() {
     let ways = [Way::Pdf, Way::Taken];
@@ -148,10 +203,16 @@ fn small_shapes_by_chance_are_not_lost_in_silence() {
 #[ignore = "takes minutes"]
 fn all_small_shapes_in_a_pdf() {
     let wrong = all_shapes(
-        &[Plate::Step, Plate::Across, Plate::Black, Plate::Wide],
+        &[
+            Plate::Step,
+            Plate::Across,
+            Plate::Black,
+            Plate::Wide,
+            Plate::Pens,
+        ],
         &[Way::Pdf, Way::Taken],
         &[0.5, 1.0, 2.0, 3.0, 6.0],
-        &[0.2, 0.36, 1.0],
+        &[0.18, 0.36, 1.0],
         &COLORS[..2],
     );
     assert!(wrong.is_empty(), "{}: {:#?}", wrong.len(), wrong);

@@ -167,6 +167,16 @@ impl Page {
         others >= EDGES && many(true) * OTHERS <= others
     }
 
+    /// For the second look at a picture whose colors gave no part: a hue that was seen wrong can take a whole edge away. False: there are
+    /// no colors.
+    pub fn drop_colors(&mut self) -> bool {
+        let lines = self.lines.iter_mut().filter_map(|(_, pen)| pen.as_mut());
+        let pens = lines.chain(self.arcs.iter_mut().map(|(_, pen)| pen));
+        let colors: Vec<Color> = pens.filter_map(|pen| pen.color.take()).collect();
+        self.without_colors = !colors.is_empty();
+        self.without_colors
+    }
+
     /// Makes the lines of the sizes thinner than the edges when only the color tells them apart, and the dashed lines too. A stroke that
     /// was not asked for its width gets the thin pen as well: the edges are the widest whole lines for all who come after.
     pub fn thin_by_color(&mut self, sizes: &Sizes) {

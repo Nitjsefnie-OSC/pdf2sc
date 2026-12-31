@@ -28,6 +28,7 @@ mod looks;
 mod meet;
 mod mirror;
 mod net;
+mod on_lines;
 mod open;
 #[cfg(feature = "picture")]
 mod paint;
@@ -304,7 +305,7 @@ fn traced(
         unexplained: Vec::new(),
     };
     if let Some(k) = marks {
-        trace.unexplained = leftover::leftover(whole, &trace, |i| !is_line(i), k);
+        trace.unexplained = leftover::leftover((pic, paper), whole, &trace, |i| !is_line(i), k);
     }
     Ok(trace)
 }

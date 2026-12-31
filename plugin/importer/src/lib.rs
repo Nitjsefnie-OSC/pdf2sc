@@ -136,6 +136,8 @@ mod sizes;
 #[cfg(test)]
 mod small_drawn_tests;
 #[cfg(test)]
+mod small_pixels_tests;
+#[cfg(test)]
 mod small_plates_tests;
 #[cfg(test)]
 mod small_shapes_tests;
@@ -175,10 +177,10 @@ use choice::{Choice, in_each_unit};
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
-use opened::{Seen, by_one_pen, seen};
+use opened::{Seen, by_one_pen, seen, without_colors};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
-use pdf2sc_reader::Refusal;
+use pdf2sc_reader::{Refusal, scan::format_of};
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
@@ -229,10 +231,19 @@ pub fn open(
 ) -> Result<Opened, Refusal> {
     let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
+    let picture = format_of(&bytes).map(|_| bytes.clone());
     let (seen, drawing) = seen(bytes, name)?;
-    let (first, is_part) = one_way(seen, &sha256, 0, name, want, host)?;
+    let (first, end) = one_way(seen, &sha256, 0, name, want, host)?;
+    // The colors of a picture gave no part: it is looked at once more without them, and a part from that is marked.
+    if let (Some(bytes), End::NotByColor, true) = (picture, end, one_pen::may(&want))
+        && let Some(again) = without_colors(&bytes, name)
+        && let Ok((second, End::Part)) = one_way(again, &sha256, 0, name, want, host)
+    {
+        return Ok(second);
+    }
+    let is_part = end == End::Part;
     // No part from a PDF: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part
-    // is marked. A picture is read one way only. When the second look fails, the report of the first one stands.
+    // is marked. When the second look fails, the report of the first one stands.
     let Some(drawing) = drawing.filter(|_| !is_part && one_pen::may(&want)) else {
         return Ok(first);
     };
@@ -240,13 +251,21 @@ pub fn open(
         return Ok(first);
     };
     match one_way(again, &sha256, taken, name, want, host) {
-        Ok((second, true)) => Ok(second),
+        Ok((second, End::Part)) => Ok(second),
         _ => Ok(first),
     }
 }
 
+/// What came of one way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum End {
+    Part,
+    NoPart,
+    /// No part, and the colors said which lines are edges.
+    NotByColor,
+}
+
 /// One way through the page. `taken`: how many lines of one pen were told apart before, on the second way.
-/// The flag says if there is a part.
 fn one_way(
     seen: Seen,
     sha256: &str,
@@ -254,7 +273,7 @@ fn one_way(
     name: &str,
     want: Want,
     host: &mut dyn Host,
-) -> Result<(Opened, bool), Refusal> {
+) -> Result<(Opened, End), Refusal> {
     let Seen {
         mut page,
         painted,
@@ -292,6 +311,9 @@ fn one_way(
     let read = read.map(|mut read| {
         if taken > 0 {
             one_pen::mark(&mut read, taken);
+        }
+        if page.without_colors {
+            one_pen::mark_without_colors(&mut read);
         }
         read
     });
@@ -366,5 +388,10 @@ fn one_way(
         design: whole(&more, picture.as_ref()),
         report: report.json(),
     };
-    Ok((opened, more.body.is_some()))
+    let end = match more.body {
+        Some(_) => End::Part,
+        None if page.by_color => End::NotByColor,
+        None => End::NoPart,
+    };
+    Ok((opened, end))
 }

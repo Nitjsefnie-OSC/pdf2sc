@@ -35,6 +35,8 @@ pub struct Signs {
     pub pictures: usize,
     /// Item numbers, a list of parts, a title: what says that there are several parts, when that is enough.
     pub several: Option<String>,
+    /// One such sign alone, which can mean something else.
+    pub one_sign: Option<String>,
 }
 
 impl Signs {
@@ -43,6 +45,7 @@ impl Signs {
         Signs {
             pictures: self.pictures + more,
             several: self.several.clone(),
+            one_sign: self.one_sign.clone(),
         }
     }
 }
@@ -171,6 +174,11 @@ impl Together {
             return;
         }
         if n == 1 {
+            if let Some(sign) = &signs.one_sign {
+                let why =
+                    format!("the views fit one part, but the sheet says something else: {sign}");
+                (self.answer, self.reason) = (Answer::NotSure, why);
+            }
             return;
         }
         let part = |i: usize| self.parts.iter().position(|p| p.contains(&i));

@@ -30,11 +30,11 @@ No sign alone says it: two plates can be equally wide and stand in line. So each
 
 Two views are of one part when they are in line and the sum is 3 or more ([together.rs](../../plugin/src/build/together.rs)). What is joined to one of them is joined to all.
 
-- **One part:** all views are joined.
+- **One part:** all views are joined, and no sign of [293](293-several-parts.md) stands on the sheet.
 - **Several parts:** the signs of [293](293-several-parts.md) say it, or no view is joined to another part, nothing speaks for that, and each has a full set of sizes.
 - **Not sure:** everything else, with the reason.
 
-The weights are chosen, not measured on many sheets: a view in line is enough when nothing speaks against it, and one strong sign against it is enough for a doubt.
+The weights are chosen: a view in line is enough when nothing speaks against it, and one strong sign against it is enough for a doubt. Then they were counted on 56 made-up sheets whose truth was written by somebody else (42 PDFs, 14 of them as PNG too): MEASURED
 
 ## What the person sees
 

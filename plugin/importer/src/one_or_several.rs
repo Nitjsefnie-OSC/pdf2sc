@@ -28,13 +28,17 @@ fn pictures(page: &Page) -> usize {
 
 /// Puts what the sheet says into the file. The row is there when views stand in line and as much speaks against one part.
 pub fn look(file: &mut File, page: &Page, sizes: &Sizes) -> Option<[String; 2]> {
-    let several = are_several(&sizes.assembly).then(|| {
-        let all: Vec<String> = sizes.assembly.iter().map(ToString::to_string).collect();
-        all.join("; ")
-    });
+    let all: Vec<String> = sizes.assembly.iter().map(ToString::to_string).collect();
+    let all = (!all.is_empty()).then(|| all.join("; "));
+    let (several, one_sign) = if are_several(&sizes.assembly) {
+        (all, None)
+    } else {
+        (None, all)
+    };
     file.signs = Signs {
         pictures: pictures(page),
         several,
+        one_sign,
     };
     let together = Together::of(file)?;
     let why = together.against()?;

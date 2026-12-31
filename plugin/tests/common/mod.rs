@@ -8,6 +8,7 @@ pub mod post;
 pub mod sheet;
 pub mod shop;
 pub mod spanned;
+pub mod views;
 
 use pdf2sc_plugin::design::Parameter;
 use pdf2sc_plugin::file::read;

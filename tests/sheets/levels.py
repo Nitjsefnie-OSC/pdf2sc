@@ -186,13 +186,24 @@ def write(out, name, seed=0, lost=None):
     return save(out, f"{name}-{seed}" + (f"-lost-{lost}" if lost is not None else ""), *made)
 
 
+def with_room(name, make, seed):
+    """The sheet of a part by chance. When its sizes have no room in any look, that of another part."""
+    for more in range(9):
+        try:
+            return sheet(name, make(f"{seed}/{more}" if more else seed), "part", seed)
+        except ValueError:
+            pass
+    raise ValueError(f"{name} {seed}: no part whose sizes have room")
+
+
 def write_luck(out, seed, voxels=False, two=False):
     """`two`: without the view from the side."""
-    part = by_luck(seed, voxels)
-    if two:
-        part = areas.Part(part.title, part.unit, part.material, part.views[:2], part.adds, part.cuts)
+    def make(luck):
+        part = by_luck(luck, voxels)
+        return areas.Part(part.title, part.unit, part.material, part.views[:2], part.adds, part.cuts) if two else part
+
     name = f"luck{'-voxels' * voxels}{'-two' * two}"
-    return save(out, f"{name}-{seed}", *sheet(name, part, "part", seed))
+    return save(out, f"{name}-{seed}", *with_room(name, make, seed))
 
 
 def write_slanted(out, edge, way, holes):
@@ -203,7 +214,7 @@ def write_slanted(out, edge, way, holes):
 
 def write_luck_slanted(out, seed, voxels=False, way="front-above"):
     name = f"luck-slanted{'-voxels' * voxels}-{way}"
-    return save(out, f"{name}-{seed}", *sheet(name, by_luck_slanted(seed, voxels, way), "part", seed))
+    return save(out, f"{name}-{seed}", *with_room(name, lambda luck: by_luck_slanted(luck, voxels, way), seed))
 
 
 def main():

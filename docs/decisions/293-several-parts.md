@@ -20,6 +20,7 @@ The lines of parts that are put together can close to one solid. A shaft with tw
 - **One sign gives the part, and a question.** The first line begins with `Built as one part, but` and names the sign, the name of the design begins with `CHECK:`, and each size says `?? check this:`. All of them, because each can be one of another part.
 - **"Stop and tell me" stops at one sign too:** the person wants no guess.
 - **"Review first" shows the sizes as before.** It makes no part.
+- **The web page names each sign** in one sentence, beside what it did not read. It shows all sizes as before. A scan or a photo, which is still read in JavaScript, gets no such sentence.
 - **The way out when the signs are wrong** is the web page: a person looks at the sizes there and saves them, and the saved file is built without this question. There the person can also type which views belong to one part ([102](102-one-part-of-a-sheet.md)).
 - **It is in the Rust reader,** [assembly.rs](../../reader/src/sizes/assembly.rs), so that the web page can use it when it reads with Rust ([163](163-rust-first.md)).
 

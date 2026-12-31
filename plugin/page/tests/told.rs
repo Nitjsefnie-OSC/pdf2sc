@@ -79,3 +79,24 @@ fn a_view_that_no_size_moves_is_named_before_the_save() {
     let row = "View 2 has no dimension: it stays when a size is changed";
     assert!(rows.iter().any(|r| r == row), "{rows:?}");
 }
+
+/// The only size of the second view is wrong, so the view has no dimension: both are said.
+#[test]
+fn a_wrong_size_that_is_alone_in_its_view_is_named_before_the_save() {
+    let front = box_of(100.0, 100.0, 420.0, 260.0);
+    let right = box_of(500.0, 100.0, 580.0, 260.0);
+    let sheet = Drawing {
+        solid: [front, right].concat(),
+        sizes: vec![
+            across(80.0, 100.0, 420.0, 80.0),
+            down(40.0, 100.0, 260.0, 60.0),
+            across(25.0, 500.0, 580.0, 80.0),
+        ],
+        ..Drawing::new()
+    };
+    let rows = [
+        "View 2 has no dimension: it stays when a size is changed",
+        "25 mm is only in Parameters: it has no place in a sketch",
+    ];
+    assert_eq!(told(&sheet), rows);
+}

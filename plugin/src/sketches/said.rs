@@ -22,6 +22,57 @@ fn views(all: &[usize]) -> String {
     all.join(", ")
 }
 
+/// One row for all places that stay because no size holds them, in views that move and in views without a dimension: the report is short,
+/// and what stands behind the row has the list.
+fn unsized_places(told: &Told) -> Option<[String; 2]> {
+    let fixed = "When you change a size, the rest of the outline moves, and what no size holds does not. In the sketch such a point is fixed: give it a dimension, and take the fixing away.";
+    let by_hand = |all: &str| {
+        format!(
+            "No size of the drawing is a dimension in {all}. When a change of a size moves another view, the two no longer agree: change this one by hand too."
+        )
+    };
+    let (row, more) = match (told.loose.as_slice(), told.bare.as_slice()) {
+        ([], []) => return None,
+        ([(view, 1)], []) => (
+            format!("1 place of view {view} has no size: it stays as it is drawn"),
+            fixed.into(),
+        ),
+        ([(view, n)], []) => (
+            format!("{n} places of view {view} have no size: they stay as they are drawn"),
+            fixed.into(),
+        ),
+        ([], [one]) => (
+            format!("View {one} has no dimension: it stays when a size is changed"),
+            by_hand(&views(&[*one])),
+        ),
+        ([], all) => (
+            format!(
+                "{} views have no dimension: they stay when a size is changed",
+                all.len()
+            ),
+            by_hand(&views(all)),
+        ),
+        (loose, bare) => {
+            let some = |(view, n): &(usize, usize)| match n {
+                1 => format!("1 place of view {view}"),
+                n => format!("{n} places of view {view}"),
+            };
+            let all = bare.iter().map(|view| format!("all of view {view}"));
+            let list: Vec<String> = loose.iter().map(some).chain(all).collect();
+            let mut more = format!("They are {}. {fixed}", list.join(", "));
+            if !bare.is_empty() {
+                more = format!("{more} {}", by_hand(&views(bare)));
+            }
+            let row = format!(
+                "{} views have places without a size: they stay as they are drawn",
+                list.len()
+            );
+            (row, more)
+        }
+    };
+    Some([row, more])
+}
+
 /// What does not move or does not agree. `size`: how a size is written, by its number in the file. `inch`: the unit of the drawing.
 /// Each row, and what stands behind it.
 pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[String; 2]> {
@@ -76,28 +127,7 @@ pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[Str
         );
         out.push([row, more]);
     }
-    for (view, n) in &told.loose {
-        let row = match n {
-            1 => format!("1 place of view {view} has no size: it stays as it is drawn"),
-            n => format!("{n} places of view {view} have no size: they stay as they are drawn"),
-        };
-        let more = "When you change a size, the rest of the outline moves, and what no size holds does not. In the sketch such a point is fixed: give it a dimension, and take the fixing away.";
-        out.push([row, more.into()]);
-    }
-    if !told.bare.is_empty() {
-        let row = match told.bare.as_slice() {
-            [one] => format!("View {one} has no dimension: it stays when a size is changed"),
-            all => format!(
-                "{} views have no dimension: they stay when a size is changed",
-                all.len()
-            ),
-        };
-        let more = format!(
-            "No size of the drawing is a dimension in {}. When a change of a size moves another view, the two no longer agree: change this one by hand too.",
-            views(&told.bare)
-        );
-        out.push([row, more]);
-    }
+    out.extend(unsized_places(told));
     if !told.without.is_empty() {
         let row = match told.without.as_slice() {
             [one] => format!(
@@ -164,7 +194,11 @@ mod tests {
             loose: vec![(12, 1), (13, 99)],
         };
         let all = rows(&told, &size, true);
-        assert_eq!(all.len(), 6 + 1 + 1 + 1 + 2 + 1 + 1);
+        // However many views stay, they take one row: a report is short.
+        assert_eq!(all.len(), 6 + 1 + 1 + 1 + 1 + 1);
+        let stay = all.iter().find(|r| r[0].starts_with("3 views have places"));
+        let list = "1 place of view 12, 99 places of view 13, all of view 14.";
+        assert!(stay.is_some_and(|r| r[1].contains(list)), "{all:?}");
         assert!(all[0][0].contains("the sketch has 48.605 in there"));
         assert!(all[3][0].contains("1234.57 deg"), "{}", all[3][0]);
         let more = Told {

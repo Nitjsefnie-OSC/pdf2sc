@@ -223,7 +223,7 @@ await test("a size that does not fit makes no part", WIDE, async (h) => {
   assert.match(await h.text("make-instead"), /^You can save the 2 views as sketches in true size and the \d+ sizes, .* It is no finished part/);
   // What the report in SolidCraft says of the sketches stands here before the save (#359).
   const told = await h.run(`[...document.querySelectorAll("#make-told-list summary")].map((s) => s.textContent)`);
-  assert.equal(told[0], "Check 25 mm: the sketch has 20 mm there");
+  for (const row of ["View 2 has no dimension: it stays when a size is changed", "25 mm is only in Parameters: it has no place in a sketch"]) assert.ok(told.includes(row), `${row}: ${told}`);
   assert.ok(await visible(h, "make-told"));
   await fits(h, "does-not-fit");
   await h.click("make-save");

@@ -4,6 +4,9 @@
 use super::grey::Ink;
 use crate::shapes::Point;
 
+/// So many times as wide as it is long is a head whose thinned ink has more than its line. One of 90 degrees is twice as wide.
+const WIDE: f64 = 1.3;
+
 #[derive(Clone, Debug)]
 pub struct Arrow {
     pub tip: Point,
@@ -57,7 +60,9 @@ impl Arrow {
         4 * full < seen
     }
 
-    /// Is this stroke only its own ink? It lies in the body, to a pixel, and aslant to the line of the head.
+    /// Is this stroke only its own ink? The ink of a wide head is thinned to its line and one more to each corner of its back. Such a
+    /// stroke begins in the body, behind the tip, and stays on one side of the line and in the black of the head, to a pixel: there
+    /// nobody can see a line. What stands at the tip can be a short edge or a small chamfer of the part.
     pub(super) fn has_barb(&self, ends: [Point; 2]) -> bool {
         let [u, v] = self.way;
         let [p, q] = ends.map(|p| {
@@ -65,10 +70,14 @@ impl Arrow {
             [x * u + y * v, x * v - y * u]
         });
         let is_in = |[back, out]: [f64; 2]| {
-            back > -1.0 && back < self.long + 1.0 && out.abs() < self.wide / 2.0 + 1.0
+            let share = back / self.long;
+            let half = self.wide / 2.0 * share.min(1.0);
+            share > 0.25 && back < self.long + 1.0 && out.abs() < half + 1.0
         };
         let [along, across] = [0, 1].map(|k| (p[k] - q[k]).abs());
-        is_in(p) && is_in(q) && across > 0.3 * along
+        let is_wide = self.wide > WIDE * self.long;
+        let one_side = p[1] * q[1] > 0.0 || p[1].abs().min(q[1].abs()) < 1.0;
+        is_wide && is_in(p) && is_in(q) && one_side && across > 0.3 * along
     }
 
     /// It as a filled shape with three corners, as a CAD program would draw it.
@@ -96,12 +105,20 @@ mod tests {
         };
         for (ends, is) in [
             ([[94.0, 50.0], [90.0, 58.0]], true),
-            // Its own line, also a short one; the line that crosses at the tip; one that goes on.
+            // Its own line, also a short one; the line that crosses at the tip, also a short one; a small chamfer that is touched at
+            // its middle or at its end; what goes from one side to the other; one that goes on.
             ([[100.0, 50.0], [90.0, 50.0]], false),
             ([[100.0, 20.0], [100.0, 80.0]], false),
+            ([[100.0, 45.0], [100.0, 55.0]], false),
+            ([[95.0, 45.0], [105.0, 55.0]], false),
+            ([[100.0, 50.0], [91.0, 59.0]], false),
+            ([[92.0, 43.0], [92.0, 57.0]], false),
             ([[94.0, 50.0], [80.0, 64.0]], false),
         ] {
             assert_eq!(head.has_barb(ends), is, "{ends:?}");
         }
+        // A slim head is thinned to its line alone.
+        let slim = Arrow::at([100.0, 50.0], [1.0, 0.0], 10.0);
+        assert!(!slim.has_barb([[94.0, 50.0], [90.0, 51.5]]));
     }
 }

@@ -195,9 +195,10 @@ pub struct Unasked {
     pub dashes: usize,
 }
 
-/// The four questions for one view that is laid at `at`.
+/// The four questions for one view that is laid at `at`. `slight`: edges that the sheet may show or leave out.
 pub fn compare(
     pieces: &[Piece],
+    slight: &[Piece],
     ink: &Ink,
     look: &Look,
     at: P2,
@@ -216,6 +217,11 @@ pub fn compare(
             .collect()
     };
     let (seen, hidden) = (on_page(true), on_page(false));
+    let may = |seen: bool| -> Vec<Path> {
+        let some = slight.iter().filter(|p| p.seen || !seen);
+        some.flat_map(|p| look.paths(at, &p.path)).collect()
+    };
+    let (may_seen, may_hidden) = (may(true), may(false));
     let just = |some: &[(Path, Option<usize>)]| some.iter().map(|s| s.0).collect::<Vec<Path>>();
     let (seen_paths, hidden_paths) = (just(&seen), just(&hidden));
     let of_sheet = |paths: &[Path]| paths.iter().map(|p| (*p, None)).collect::<Vec<_>>();
@@ -241,7 +247,7 @@ pub fn compare(
     } else {
         missing(
             &of_sheet(&ink.thick),
-            &[&seen_paths],
+            &[&seen_paths, &may_seen],
             fine.near,
             Which::SheetSeen,
             in_box,
@@ -254,7 +260,7 @@ pub fn compare(
         let before = out.len();
         missing(
             &of_sheet(&ink.dashed),
-            &[&hidden_paths, &seen_paths],
+            &[&hidden_paths, &seen_paths, &may_hidden],
             fine.near,
             Which::SheetHidden,
             in_box,
@@ -274,7 +280,7 @@ pub fn compare(
         );
         missing(
             &of_sheet(&ink.dashed),
-            &[&hidden_paths],
+            &[&hidden_paths, &may_hidden],
             fine.near,
             Which::SheetHidden,
             in_box,
@@ -325,7 +331,7 @@ mod tests {
                 && laid.fit == laid.of
         );
         assert!(
-            compare(&pieces, &ink, &look, laid.at, &Fine::default(), false)
+            compare(&pieces, &[], &ink, &look, laid.at, &Fine::default(), false)
                 .0
                 .is_empty()
         );
@@ -335,7 +341,7 @@ mod tests {
             b: [120.0, 200.0],
         });
         let laid = lay(&pieces, &ink, &look, &Fine::default()).unwrap();
-        let (odd, _) = compare(&pieces, &ink, &look, laid.at, &Fine::default(), false);
+        let (odd, _) = compare(&pieces, &[], &ink, &look, laid.at, &Fine::default(), false);
         assert_eq!(odd.len(), 1);
         assert_eq!((odd[0].which, odd[0].round), (Which::SheetSeen, false));
         // And the part gets a hidden line that the sheet, which draws dashes, does not have.
@@ -346,7 +352,7 @@ mod tests {
         });
         pieces.push(line([0.0, 5.0], [15.0, 5.0], false));
         pieces.push(line([20.0, 0.0], [20.0, 10.0], false));
-        let (odd, unasked) = compare(&pieces, &ink, &look, laid.at, &Fine::default(), false);
+        let (odd, unasked) = compare(&pieces, &[], &ink, &look, laid.at, &Fine::default(), false);
         assert_eq!(
             odd.iter().map(|o| o.which).collect::<Vec<_>>(),
             [Which::PartHidden]

@@ -180,7 +180,7 @@ mod tests {
     /// A block of 100 x 60 x 30 mm, 3 points for a mm, whose top falls from 60 mm on. The edge there is drawn from above.
     #[test]
     fn the_edge_of_a_slope_is_no_difference_however_slight_it_is() {
-        for falls in [4.0, 9.0, 14.0, 20.0] {
+        for falls in [4.0, 6.7, 9.0, 14.0, 20.0] {
             let mut d = Drawing::new();
             let (left, right, bottom) = (100.0, 400.0, 490.0);
             let (edge, top, low) = (left + 180.0, bottom - 90.0, bottom - 90.0 + 3.0 * falls);

@@ -13,6 +13,7 @@ use crate::geo::{FULL, P2, V3, across, add, cross, dot, far, times};
 use crate::outline::Outline;
 use crate::part::Does;
 use crate::solid::{Lump, Made, Solid};
+use std::ops::Range;
 use std::sync::LazyLock;
 
 /// How a view looks at the part: what of the room goes to the right on the paper, and what goes up.
@@ -76,6 +77,8 @@ impl Frame {
 pub struct Drawn {
     /// In the unit of the part: the first number to the right, the second one up.
     pub pieces: Vec<Piece>,
+    /// The edges with a slight bend: a sheet may show them or leave them out.
+    pub slight: Vec<Piece>,
     /// Two bodies meet in a curve that is no line and no circle, or the view is aslant: lines may be missing.
     pub cannot: bool,
 }
@@ -131,15 +134,16 @@ fn place(i: f64) -> f64 {
     0.1234 + i * FULL / RING as f64
 }
 
-/// Degrees: an edge with a bend of less is not in SolidCraft's picture of a part (look_bend.rs of the builder), and a sheet may leave it out.
-const SLIGHT: f64 = 10.0;
+/// Degrees: an edge with less of a bend may be left out, as in SolidCraft's picture of a part (look_bend.rs of the builder has the
+/// same two numbers), and with less than the first one it is no edge.
+const SLIGHT: Range<f64> = 0.3..10.0;
 
 /// How much the face bends that goes through the middle of a ring, where the ring changes twice: in degrees, 0 for a flat one.
 fn bend(filled: &[bool; RING], ask: impl Fn(f64) -> bool) -> f64 {
     let changes = (0..RING).filter(|&i| filled[i] != filled[(i + 1) % RING]);
     let ends = changes.map(|i| {
         let (mut low, mut high) = (i as f64, i as f64 + 1.0);
-        for _ in 0..6 {
+        for _ in 0..8 {
             let m = (low + high) / 2.0;
             if ask(place(m)) == filled[i] {
                 low = m;
@@ -153,7 +157,7 @@ fn bend(filled: &[bool; RING], ask: impl Fn(f64) -> bool) -> f64 {
     (apart - FULL / 2.0).abs().to_degrees()
 }
 
-/// What the part has at a point of a curve: nothing, or a line that is seen (true) or hidden.
+/// What the part has at a point of a curve: nothing, or a line that is seen (true) or hidden, and whether its bend is slight.
 fn look(
     few: &Few,
     p: V3,
@@ -162,7 +166,7 @@ fn look(
     to_eye: V3,
     near: f64,
     breaks: &mut Vec<f64>,
-) -> Option<bool> {
+) -> Option<(bool, bool)> {
     // Two ways across the curve.
     let k = (0..3)
         .min_by(|&a, &b| along[a].abs().total_cmp(&along[b].abs()))
@@ -188,12 +192,15 @@ fn look(
         let way = add(times(u, a.cos()), times(v, a.sin()));
         few.inside(add(p, times(way, near)))
     };
-    if !turn && changes == 2 && count.abs_diff(RING / 2) <= 1 && bend(&filled, ask) < SLIGHT {
+    let face = !turn && changes == 2 && count.abs_diff(RING / 2) <= 1;
+    let bent = if face { bend(&filled, ask) } else { SLIGHT.end };
+    if bent < SLIGHT.start {
         return None; // a face, flat or round, goes through here: no edge
     }
-    Some((0..RING).any(|i| {
+    let seen = (0..RING).any(|i| {
         !filled[i] && !few.blocked(add(p, times(ways[i], near)), to_eye, 4.0 * near, breaks)
-    }))
+    });
+    Some((seen, bent < SLIGHT.end))
 }
 
 /// A round in four quarters, so that each piece of it runs one way on the paper also when it is seen from the side.
@@ -255,8 +262,8 @@ fn on_paper(curve: &Curve, s0: f64, s1: f64, frame: &Frame, small: f64) -> Optio
 pub fn draw(solid: &Solid, frame: &Frame) -> Drawn {
     if !frame.is_plain() {
         return Drawn {
-            pieces: Vec::new(),
             cannot: true,
+            ..Drawn::default()
         };
     }
     let to_eye = frame.to_eye();
@@ -268,7 +275,7 @@ pub fn draw(solid: &Solid, frame: &Frame) -> Drawn {
     let (mut cands, cannot) = edges(solid);
     cands.extend(turns(solid, to_eye));
     let boxes = Boxes::of(solid);
-    let mut pieces = Vec::new();
+    let (mut pieces, mut slight) = (Vec::new(), Vec::new());
     let mut breaks = Vec::new();
     for Cand { curve, of, turn } in &cands {
         for part in quarters(curve) {
@@ -292,7 +299,7 @@ pub fn draw(solid: &Solid, frame: &Frame) -> Drawn {
                 )
             };
             let at = |i: usize| (i as f64 + 0.5) / n as f64;
-            let said: Vec<Option<bool>> = (0..n).map(|i| ask(at(i))).collect();
+            let said: Vec<Option<(bool, bool)>> = (0..n).map(|i| ask(at(i))).collect();
             let mut begin = 0.0;
             for i in 0..n {
                 let end = if i + 1 == n {
@@ -307,10 +314,11 @@ pub fn draw(solid: &Solid, frame: &Frame) -> Drawn {
                     }
                     (low + high) / 2.0
                 };
-                if let (Some(seen), Some(path)) =
+                if let (Some((seen, bent)), Some(path)) =
                     (said[i], on_paper(&part, begin, end, frame, small))
                 {
-                    pieces.push(Piece {
+                    let all = if bent { &mut slight } else { &mut pieces };
+                    all.push(Piece {
                         path,
                         seen,
                         of: *of,
@@ -322,6 +330,7 @@ pub fn draw(solid: &Solid, frame: &Frame) -> Drawn {
     }
     Drawn {
         pieces: tidy(&pieces, small * 10.0),
+        slight: tidy(&slight, small * 10.0),
         cannot,
     }
 }

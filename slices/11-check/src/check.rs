@@ -51,7 +51,15 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             views.push((*look, None, ink));
             continue;
         };
-        let (mut odd, unasked) = compare(&drawn.pieces, &ink, look, laid.at, fine, !thinner);
+        let (mut odd, unasked) = compare(
+            &drawn.pieces,
+            &drawn.slight,
+            &ink,
+            look,
+            laid.at,
+            fine,
+            !thinner,
+        );
         let dashes = odd.split_off(odd.len() - unasked.dashes);
         findings.extend(dashes.iter().take(MOST_LINES).map(|o| Finding::Dashes {
             view: v,

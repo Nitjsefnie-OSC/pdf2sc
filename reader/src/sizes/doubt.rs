@@ -32,7 +32,8 @@ pub enum Doubt {
     WhichUnit,
     /// It is written as numbers in this unit are, and no line says that it is in the one of the sheet.
     LooksLike(Unit),
-    /// A depth that names no unit, behind a hole whose own unit is not sure.
+    /// A size of a note that names no unit, and the others of the note do not say it for sure: a depth behind a hole whose own unit is
+    /// not sure, or the one number of a note that has all others in mm and in inches.
     DepthUnit,
     /// A letter of it cannot be read.
     Strange,

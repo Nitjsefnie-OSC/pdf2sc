@@ -66,6 +66,8 @@ pub struct Page {
     pub damaged: bool,
     /// The page is a picture that was read, and these signs of its texts are not sure. `None`: it is a page of a PDF.
     pub scanned: Option<Vec<crate::scan::Doubtful>>,
+    /// How sure the lines traced from a picture are. `None`: it is a page of a PDF.
+    pub quality: Option<crate::scan::Quality>,
     /// A picture with too many pieces of lines: so many short ones were left out.
     pub lines_left: usize,
     /// The texts of such a picture that lie outside of the frame of its sheet: no size is looked for in them.

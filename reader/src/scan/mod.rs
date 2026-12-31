@@ -50,7 +50,7 @@ mod ways;
 mod words;
 
 pub use open::{Format, format_of};
-pub use sheet::Doubtful;
+pub use sheet::{Doubtful, Quality};
 
 use crate::{Page, Refusal};
 use grey::{Grey, Ink, Pieces};
@@ -92,6 +92,7 @@ impl Shot {
         let ink = self.pic.ink(paper, REACH);
         let all = ink.pieces().ok_or(Refusal::TooMuch)?;
         let seen = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
+        let edge_blur = self.pic.edge_blur(&ink, paper);
         let most = (MOST_PIXELS / self.pic.g.len() as f64).sqrt();
         let k = (CAP / seen).min(3.0).min(most).max(1.0);
         let page = if k > 1.05 {
@@ -99,9 +100,9 @@ impl Shot {
             let large = self.pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            traced(&large, ink, all, paper)?.page()
+            traced(&large, ink, all, paper, k, edge_blur)?.page()
         } else {
-            traced(&self.pic, ink, all, paper)?.page()
+            traced(&self.pic, ink, all, paper, 1.0, edge_blur)?.page()
         };
         if page.lines.is_empty() && page.arcs.is_empty() {
             let shaded = page.images > 0;
@@ -136,7 +137,14 @@ impl<'a> Look<'a> {
     }
 }
 
-fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
+fn traced(
+    pic: &Grey,
+    mut ink: Ink,
+    mut all: Pieces,
+    paper: u8,
+    enlarged: f64,
+    edge_blur: f64,
+) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
     let frame = crowd::frame(&all, [pic.w, pic.h]);
@@ -228,6 +236,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         found.bows.extend(p.bows);
     }
     leader::unweighed(&mut found.strokes, &arrows);
+    let (fit_px, skew) = sheet::measure_strokes(&found.strokes, [pic.w, pic.h], cap);
     let slack = tidy::Slack::of(cap);
     tidy::levelled(&mut found, &slack);
     tidy::cornered(&mut found.strokes, &slack);
@@ -241,6 +250,10 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     Ok(sheet::Trace {
         size: [pic.w, pic.h],
         cap,
+        enlarged,
+        edge_blur,
+        fit_px,
+        skew,
         lines,
         left: found.left,
         bows: found.bows,

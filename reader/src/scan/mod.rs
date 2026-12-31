@@ -31,6 +31,7 @@ mod pens;
 mod profile;
 mod rejoined;
 mod rounds;
+mod second;
 mod shade;
 mod sharp;
 mod sheet;
@@ -107,9 +108,9 @@ impl Shot {
             let large = pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            traced(&large, ink, all, paper)?.page()
+            traced(&large, ink, all, paper, (pic, k))?.page()
         } else {
-            traced(pic, ink, all, paper)?.page()
+            traced(pic, ink, all, paper, (pic, 1.0))?.page()
         };
         page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {
@@ -153,7 +154,14 @@ impl<'a> Look<'a> {
     }
 }
 
-fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
+/// `first`: the picture as it came, but without its watermark, and how many times as large `pic` is.
+fn traced(
+    pic: &Grey,
+    mut ink: Ink,
+    mut all: Pieces,
+    paper: u8,
+    first: (&Grey, f64),
+) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
     let frame = crowd::frame(&all, [pic.w, pic.h]);
@@ -199,6 +207,11 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     twofold::told(&mut said, &all.list, &mut words.taken);
     beside::doubted(&mut said, &[&all.list[..], &erased].concat(), &dropped);
     let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
+    // Behind all that says what is a letter and what is a line: a number from here changes nothing of the drawing.
+    if load.leaves_time() {
+        let more = second::rows(first, &said, paper);
+        second::added(&mut said, &more, first.1);
+    }
     let is_line = |i: usize| !words.taken.contains(&all.id[i]);
     let look = Look {
         pic,

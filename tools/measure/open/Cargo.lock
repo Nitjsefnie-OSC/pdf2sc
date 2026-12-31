@@ -711,14 +711,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "pdf2sc-check"
+version = "0.1.0"
+dependencies = [
+ "pdf2sc-sheet",
+]
+
+[[package]]
 name = "pdf2sc-importer"
 version = "0.1.0"
 dependencies = [
+ "pdf2sc-check",
  "pdf2sc-plugin",
  "pdf2sc-reader",
+ "pdf2sc-sheet",
  "png",
  "serde_json",
  "wit-bindgen",
+]
+
+[[package]]
+name = "pdf2sc-letters"
+version = "0.1.0"
+dependencies = [
+ "pdf2sc-sheet",
 ]
 
 [[package]]
@@ -737,6 +753,7 @@ dependencies = [
  "hayro",
  "hayro-interpret",
  "image-webp",
+ "pdf2sc-letters",
  "pdf2sc-sheet",
  "png",
  "skrifa 0.50.0",

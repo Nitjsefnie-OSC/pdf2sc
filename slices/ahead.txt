@@ -211,9 +211,9 @@ reader/src/sizes/times.rs reader/src/sizes/pairs.rs 1
 reader/src/sizes/times.rs reader/src/sizes/scale.rs 1
 reader/src/sizes/times.rs reader/src/sizes/stepped.rs 1
 reader/src/sizes/times.rs reader/src/sizes/strip.rs 3
-reader/src/sizes/title.rs reader/src/sizes/said.rs 1
 reader/src/sizes/title.rs reader/src/sizes/speaks.rs 2
 reader/src/sizes/title.rs reader/src/sizes/statement.rs 1
+reader/src/sizes/title_values.rs reader/src/sizes/said.rs 1  # moved with its function out of title.rs: a scale is no number of a drawing
 reader/src/sizes/twice.rs reader/src/sizes/convert.rs 3
 reader/src/sizes/twin.rs reader/src/sizes/scale.rs 1
 reader/src/sizes/underline.rs reader/src/sizes/run.rs 1

@@ -25,7 +25,7 @@ jobs:
       - run: python3 tests/sheets/test_make.py
       - run: python3 tests/sheets/test_old.py
       - run: for so in causes plates levels tapped worded settled crowded meeting leftout eitherway; do python3 tests/sheets/test_$so.py || exit 1; done
-      - run: python3 tests/sheets/test_notes.py && python3 tests/sheets/test_judge.py
+      - run: for so in notes dual judge; do python3 tests/sheets/test_$so.py || exit 1; done
       - run: python3 tests/plain/test_make.py && python3 tests/bars/test_make.py && python3 -I tests/one-or-several/test_check.py && python3 -I tests/one-or-several/check.py
       - run: python3 tests/charts/test_charts.py
       - run: python3 tests/charts/test_cases.py && python3 tests/charts/test_standards.py

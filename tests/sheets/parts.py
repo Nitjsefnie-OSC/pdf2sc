@@ -109,6 +109,7 @@ class Part:
     circles: tuple = ()  # rounds that are only drawn: the circle that holes stand on
     table: tuple = ()  # rows of words that stand beside the views, the first one is the head
     items: tuple = ()  # an assembly: a point on each of its parts, in the order of the table
+    chains: tuple = ()  # chain lines of their own: (view, point, point), each a little longer at both ends (middles.py)
 
     def box(self):
         lows, highs = zip(*(a.box() for a in self.adds))

@@ -134,6 +134,11 @@ class View(Handwork):
         for circle in self.part.circles:
             if abs(eye[circle.axis]) > 0.5:
                 s.ring(*self.flat(circle.point(circle.a)), circle.d / 2 * self.k, thin, chain)
+        for name, a, b in self.part.chains:
+            if name == self.name:
+                p, q = self.flat(a), self.flat(b)
+                u, v = ((n - m) / math.dist(p, q) * over for m, n in zip(p, q))
+                s.line(p[0] - u, p[1] - v, q[0] + u, q[1] + v, thin, chain)
         ways = {}
         for (x1, y1), (x2, y2) in axes:  # pieces of one axis are one line
             level = abs(y1 - y2) < 1e-6

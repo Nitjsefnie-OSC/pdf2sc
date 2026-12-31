@@ -117,6 +117,17 @@ python3 -I tests/sheets/plates.py side-slope-odd --seed 2  # side-slope-odd-2.pd
 
 An even seed is in mm, an odd one in inch, and two of four seeds have no hidden lines. No sheet forbids to scale it. The forms that end with `-tall` are as high as they are deep, so that the view from the front is as large as the one from above. The importer tries a flat plate only when the views make no part, so each block is there four times: with all its sizes, without one (`-unsaid`), with one that contradicts the others (`-odd`), and with a letter for one (`-letter`). The truth has the volume of the wrong part too, as `flat_plate_mm3`. [test_plates.py](../../plugin/importer/ci/test_plates.py) opens four of each with SolidCraft, those with a trouble once more with a typed thickness. It is red when a block comes as a flat plate, also as one with a mark, and when a real plate does not come.
 
+## Sizes that run to a middle line
+
+[middles.py](middles.py) makes plates and blocks whose sizes run to a middle line of the part, where no edge and no hole is ([#383](https://github.com/mkinney/pdf2sc/issues/383)), with the same three files:
+
+```sh
+python3 -I tests/sheets/middles.py --list                  # the forms, and what has to come out
+python3 -I tests/sheets/middles.py two-lines --seed 1      # middle-two-lines-1.pdf and its two files, in target/sheets
+```
+
+An even seed is in mm, an odd one in inch, and two of four seeds have a view from the side too. The forms that begin with `off-` are counterexamples: the line, a hole or a step is 0.3 to 2 mm or 0.01 to 0.08 inch beside the middle, and no size says so. No part may come from them without a mark. [test_middles.py](../../plugin/importer/ci/test_middles.py) opens four of each with SolidCraft, and compares the volume and the place of each hole. It is red when a part is wrong, also with a mark where nothing is off.
+
 ## Sheets whose note is easily misread
 
 [notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
@@ -197,6 +208,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [middles.py](middles.py), [test_middles.py](test_middles.py) | the sheets with sizes to a middle line, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

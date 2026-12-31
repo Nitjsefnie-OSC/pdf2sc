@@ -100,7 +100,12 @@ export function scaleProblem({ scale, unit }) {
 }
 
 // How many places a number in a row from a zero is for (#370): `PLACES` in reader/src/sizes/zero_edge.rs.
-const PLACES = /^\d+ places from the zero$/;
+const PLACES = /^\d+ places from the zero(?:, |$)/;
+// Can these words beside a size change what it means? The number of places before them does not.
+const canChange = (words) => {
+  const rest = words?.replace(PLACES, "");
+  return Boolean(rest) && !HARMLESS.test(rest);
+};
 
 export const isOpen = (list) => list.some(({ flag }) => flag !== "corrected");
 
@@ -118,7 +123,7 @@ export function doubt(d, drawing, reading) {
     : d.read_by.who === "person" ? "you marked it, but nobody has confirmed it on this drawing"
     : d.doubtful || !(d.confidence >= SURE) ? "it is hard to read, or something speaks against it"
     : d.other_readings.length ? "it can be read in more than one way"
-    : size && [d.words, d.name].some((w) => w && !HARMLESS.test(w) && !PLACES.test(w)) ? "what stands beside it can change what it means"
+    : size && [d.words, d.name].some(canChange) ? "what stands beside it can change what it means"
     : !reading?.hints.has(d.id) ? NOT_NOW
     : reading.looks.has(d.id) ? "it needs a look of its own"
     : size && agrees(d, drawing) !== true ? "it is not measured, the scale is not set" : null;

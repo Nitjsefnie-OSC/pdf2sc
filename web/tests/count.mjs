@@ -39,7 +39,7 @@ assert.ok(read(sheet("60", [], L)).result.sizes.every((s) => !s.alike?.length), 
   // How many places a number in a row from a zero is for (#370) changes nothing about it, and other words beside it can.
   const { work } = read(sheet("60", [], L));
   const d = work.dimensions.find((x) => x.kind === "length");
-  for (const [words, sign] of [[null, null], ["2 places from the zero", null], ["2 places from the zero, SEE SHEET 2", "?"], ["2 places", "?"]]) {
+  for (const [words, sign] of [[null, null], ["2 places from the zero", null], ["2 places from the zero, THRU", null], ["2 places from the zero, SEE SHEET 2", "?"], ["2 places", "?"]]) {
     d.words = words;
     assert.equal(doubt(d, work.drawing, app.reading)?.sign ?? null, sign, words);
   }

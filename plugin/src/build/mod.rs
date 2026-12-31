@@ -52,6 +52,7 @@ pub mod frame;
 pub mod from_lines;
 pub mod given;
 pub mod harmless;
+pub mod hatched;
 mod heads;
 pub mod heaps;
 mod hole_ends;

@@ -2,7 +2,7 @@
 
 **Status:** the three assumptions and their limits are [decided by the owner](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8163603472). Two questions about measuring were [decided later](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093): it goes in although it frees no drawing by itself yet, and a diameter or a radius may be measured by the same rule. How they are built, and each number below, is proposed in the pull requests that add this file and its parts.
 
-**What a yes of the owner would allow for [#374](https://github.com/mkinney/pdf2sc/issues/374)** (*proposed, not decided*): when a view leaves out its dashed lines, SolidCraft may build the part all the same and mark it with `CHECK:`, if another view shows the same place or the note at the hole says how deep the hole is.
+**Status of the rule for [#374](https://github.com/mkinney/pdf2sc/issues/374):** [accepted by the owner](https://github.com/mkinney/pdf2sc/pull/402#issuecomment-8252239939) on 2026-12-31. When a view leaves out its dashed lines, SolidCraft may build the part all the same and mark it with `CHECK:`, if another view shows the same place or the note at the hole says how deep the hole is.
 
 | Missing | What is taken | Marked "check this:" with |
 |---|---|---|
@@ -77,7 +77,7 @@ The finished part is compared with every line and size of its drawing. Three dif
 
 ### What else explains a view without hidden lines
 
-*Proposed for [#374](https://github.com/mkinney/pdf2sc/issues/374), not decided here.* A hidden line of the part in a view that shows none is also explained by
+*For [#374](https://github.com/mkinney/pdf2sc/issues/374), [accepted](https://github.com/mkinney/pdf2sc/pull/402#issuecomment-8252239939).* A hidden line of the part in a view that shows none is also explained by
 
 - **a hidden line of another view,** when the sheet has hidden lines there: that view has to have them all, so they have been compared;
 - **a note at the hole** that says how deep it is: for the floor of that hole, on a sheet without any hidden line too. Only the height is compared, so it also explains the floor of something else at the same height;

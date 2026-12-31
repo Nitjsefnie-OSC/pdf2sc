@@ -94,6 +94,26 @@ def either_slant(other=False):
     return part("LOW FRONT", TWO, [Block((0, 0, 0), (80, 50, 30))], [Block((0, 0, 14), (80, 16, 30))])
 
 
+def either_back(other=False, holes=False):
+    """The same at the upper back edge: from the front its line is dashed. A step, or a slanted corner. `holes`: one that ends inside, from above,
+    and one through it from the front, so that it can be no plate."""
+    rods = (Rod(2, (20, 15), 8, 20, 30), Rod(1, (60, 7), 10, 0, 50)) if holes else ()
+    if other:
+        return part("LOW BACK", TWO, [Block((0, 0, 0), (80, 50, 30), cut=16, along=0, at=((1, 1),))], rods)
+    return part("LOW BACK", TWO, [Block((0, 0, 0), (80, 50, 30))], [Block((0, 34, 14), (80, 50, 30)), *rods])
+
+
+def unseen_floor(other=False):
+    """Without dashed lines nothing shows how low the notch at the back goes: only the low corner at the front has a height between."""
+    return part("NOTCH AT THE BACK", THREE, [Block((0, 0, 0), (80, 50, 32))], [Block((30, 0, 14), (80, 20, 32)), Block((5, 35, 14 if other else 20), (20, 50, 32))])
+
+
+def unseen_pad(other=False):
+    """High walls hide a pad from the front and from both sides, and no dashed line shows how high it is. The low ends of two walls have a height between."""
+    return part("PAD BEHIND WALLS", THREE, [Block((0, 0, 0), (90, 60, 10)), Block((0, 0, 10), (90, 12, 40)),
+                                           *(Block((x, y, 10), (x + 12, to, high)) for x in (0, 78) for y, to, high in ((12, 46, 40), (46, 60, 28))), Block((20, 24, 10), (50, 40, 28 if other else 22))])
+
+
 def slanted():
     return part("SLANTED FLOOR", THREE, [Block((0, 0, 0), (90, 60, 30))], [Block((20, 15, 10), (70, 45, 30), cut=12, along=0, at=((0, 0),))])
 
@@ -134,11 +154,21 @@ PARTS = {
     "either-pad": ("two hidden walls: which of them is the higher one?", either_pad, "two"),
     "either-slant": ("a step along the front view, or a slanted corner?", either_slant, "two"),
     "flat-pad": ("a square pad in two views: its sides could be slanted", lambda: pad(TWO), "two"),
+    "either-back": ("a step along the upper back edge, or a slanted corner?", either_back, "two"),
+    "either-back-holes": ("the same with two holes, so that it can be no plate", lambda: either_back(holes=True), "two"),
+    "slanted-back": ("a slanted corner along the upper back edge, or a step?", lambda: either_back(True), "two"),
+    "slanted-back-holes": ("the same with two holes", lambda: either_back(True, True), "two"),
+    "unseen-floor": ("a notch whose floor no line shows", unseen_floor, "two"),
+    "unseen-pad": ("a pad whose height no line shows", unseen_pad, "two"),
     "slanted": ("a pocket with a slanted corner at its floor", slanted, "none"),
     "undercut": ("a pocket that is wider below", undercut, "none"),
     "blind-side": ("a hole from the side that ends inside", blind_side, "none"),
     "round-root": ("a rib with round roots", round_root, "none"),
 }
+
+
+# Sheets without any dashed line, as many are.
+BARE = {"unseen-floor", "unseen-pad"}
 
 
 def by_luck(seed, voxels=False):

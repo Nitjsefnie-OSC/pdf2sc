@@ -21,10 +21,12 @@ A plate has one outline and one thickness. A part with a step on two sides, a ra
 **What counts as another part**
 
 - One with other boxes full.
-- In two views, one with a slanted face: without a view along the edge, a step and a slanted face can show the same lines. So a step in two views is marked when that is so.
-- A hollow that only full lines of its mouth show, when nothing shows its end: it could end inside.
+- In two views, one with a slanted face: without a view along the edge, a step and a slanted face can show the same lines. So all solids with one slanted plane are looked for ([slant.rs](../../plugin/src/build/levels/slant.rs)), at each edge and on each side, also a face that a pocket or a step interrupts and one that leans away from both views. When one shows the same lines, the part is marked.
+- An area whose end no line shows: no view from the side has hidden lines, and none sees its floor or its top. A hollow could end inside, and a floor or a pad could have another height than the one that something else has.
 
-**What is taken for granted.** On a sheet without any hidden lines, a hollow that no view shows is not thought up, as [201-assumed](201-assumed.md) has it for holes. A slanted face that leans away from a view, so that this view cannot see it, is not counted among the other parts.
+**A hole without a word about its depth** follows [201](201-always-a-file.md) as on a plate: what speaks against a hole that goes through stays a question, a depth in a note of the sheet among them.
+
+**What is taken for granted.** On a sheet without any hidden lines, a hollow that no view shows is not thought up, as [201-assumed](201-assumed.md) has it for holes. A view without any hidden line may have left some out: a slanted face counts there only when it leaves out no more than the part that is built. Two slanted planes that only together show the lines of the sheet are not looked for, and neither are round faces.
 
 **Left out, each with its own reason in the report**
 
@@ -35,7 +37,7 @@ A plate has one outline and one thickness. A part with a step on two sides, a ra
 | A hole or a pocket from the side that ends inside | The same |
 | A round or slanted edge where two walls meet inside of the part | One view alone does not say how far it goes |
 | A thread or a section beside such places | Its rules are those of the plate |
-| More than 24 places along one axis, 2500 boxes or 24 parts that fit | A drawing is hostile input |
+| More than 24 places along one axis, 2500 boxes or 24 parts that fit | A drawing is hostile input. When the search for slanted faces takes too long, the part is marked |
 
 **Corners that are round or cut in one view only** are cut through everything that they pass there, and nothing else.
 

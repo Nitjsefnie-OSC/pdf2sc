@@ -1,8 +1,8 @@
 """Made-up sheets of parts whose places have different heights (#362), through the importer: steps, pads, rims, pockets.
-python3 test_levels.py <package folder> <empty folder> [solidcraft-cli] [--luck 40]
+python3 test_levels.py <package folder> <empty folder> [solidcraft-cli] [--luck 40] [--first 6] [--only luck]
 
-Each part of tests/sheets/heights.py in some looks, and once without each of its sizes; then parts by chance, also hollow ones and ones with only two
-views. A part is right, or has a mark, or there is a question. What two solids can be is never built in silence, and not at all with
+Each part of tests/sheets/heights.py in some looks, and once without each of its sizes; a block with each of its 12 edges cut slanted, in two views and in
+three; then parts by chance, also hollow ones, ones with only two views and ones with one slanted edge. A part is right, or has a mark, or there is a question. What two solids can be is never built in silence, and not at all with
 "Stop and tell me"; what is left out is a question. How many of each part become the right one stands in LEAST, and may only grow. Original code."""
 
 import argparse
@@ -10,6 +10,7 @@ import collections
 import concurrent.futures
 import pathlib
 import queue
+import re
 import sys
 import time
 
@@ -18,7 +19,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[2] / "tests/sheets")]
 from asked import STOP  # noqa: E402
 from heights import PARTS  # noqa: E402
-from levels import sheet, write, write_luck  # noqa: E402
+from levels import sheet, write, write_luck, write_luck_slanted, write_slanted  # noqa: E402
+from slants import EDGES, VIEWS  # noqa: E402
 from test_styles import MEASURE, WORKERS, one, ready  # noqa: E402
 
 SEEDS = 4
@@ -27,7 +29,7 @@ LEAST = {"one-step": 4, "two-steps": 4, "pad": 4, "round-pad": 4, "rim": 4, "rou
          "corners": 4, "cut-pad": 4, "holes": 4, "boss": 4, "side-hole": 3, "deep-rim": 4, "three-view-step": 4}
 
 
-def jobs_of(luck):
+def jobs_of(luck, first=0):
     """{(what, seed, what is missing): how to write its sheet}"""
     out = {}
     for name, (_, make, comes) in PARTS.items():
@@ -35,7 +37,14 @@ def jobs_of(luck):
             out[name, seed, ""] = lambda folder, n=name, s=seed: write(folder, n, s)
         for lost in range(len(sheet(name, make(), comes)[0].labels["sizes"])) if comes == "part" else ():
             out[name, 0, f"without size {lost}"] = lambda folder, n=name, k=lost: write(folder, n, 0, k)
-    for seed in range(luck):
+    for edge in range(len(EDGES)):
+        for way in VIEWS:
+            for holes in (False, True):
+                out[f"slanted edge {way}" + " holes" * holes, edge, ""] = lambda folder, e=edge, w=way, h=holes: write_slanted(folder, e, w, h)
+    for seed in range(first, first + luck):
+        for way in VIEWS:
+            for voxels in (False, True):
+                out["luck slanted" + " hollow" * voxels + f" {way}", seed, ""] = lambda folder, s=seed, v=voxels, w=way: write_luck_slanted(folder, s, v, w)
         for voxels, two in ((False, False), (True, False), (False, True), (True, True)):
             kind = "luck" + " hollow" * voxels + " two views" * two
             out[kind, seed, ""] = lambda folder, s=seed, v=voxels, t=two: write_luck(folder, s, v, t)
@@ -54,6 +63,8 @@ def judged(results):
         elif comes == "none" and now not in ("question", "asked"):
             wrong.append(f"{name} {seed}: {now}, and this shape is left out. {why}")
     for name, (_, _, comes) in PARTS.items():
+        if (name, 0, "") not in results:
+            continue
         got = sum(results[name, seed, ""][0] in ("right", "marked") for seed in range(SEEDS))
         if comes == "part" and got != LEAST.get(name, 0):
             wrong.append(f"{name}: {got} of {SEEDS} sheets are the right part, and the list says {LEAST.get(name, 0)}")
@@ -80,9 +91,11 @@ def main():
     ask.add_argument("scratch")
     ask.add_argument("cli", nargs="?", default="solidcraft-cli")
     ask.add_argument("--luck", type=int, default=6, help="so many parts by chance of each kind")
+    ask.add_argument("--first", type=int, default=0, help="the number of the first of them")
+    ask.add_argument("--only", default="", help="only the sheets whose name begins like this pattern: so the groups can run at the same time")
     said = ask.parse_args()
     start, scratch = time.monotonic(), pathlib.Path(said.scratch).resolve()
-    paths = {key: make(scratch / "sheets") for key, make in jobs_of(said.luck).items()}
+    paths = {key: make(scratch / "sheets") for key, make in jobs_of(said.luck, said.first).items() if re.match(said.only, key[0])}
     hosts = queue.SimpleQueue()
     for i in range(WORKERS):
         hosts.put(ready(said.cli, said.package, scratch / f"host-{i}"))
@@ -98,13 +111,15 @@ def main():
 
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         results = dict(zip(paths, pool.map(lambda path: with_host(one, path, True), paths.values())))
+        # With "Stop" nothing comes out that is wrong, also not with a mark, when all that is doubtful is a slanted edge.
+        either += [key for key, (now, _) in results.items() if "slanted" in key[0] and now == "wrong, marked"]
         built = pool.map(lambda key: with_host(is_built_after_stop, paths[key]), either)
         wrong = [f"{name} {seed}: two solids give these views, and \"Stop\" did not ask" for (name, seed, _), is_built in zip(either, built) if is_built]
     for (name, seed, lost), (now, why) in results.items():
         print(f"{name} {seed} {lost}: {now}. {why}")
     print(f"\n{table(results)}\n\n{len(results)} sheets in {time.monotonic() - start:.0f} s", flush=True)
     if wrong := wrong + judged(results):
-        sys.exit("\n".join(["", *wrong, "", "To make a sheet again: python3 -I tests/sheets/levels.py <part> --seed <seed>, or --luck <seed>"]))
+        sys.exit("\n".join(["", *wrong, "", "To make a sheet again: python3 -I tests/sheets/levels.py <part> --seed <seed>, or --luck <seed>, or --edge <number>"]))
 
 
 if __name__ == "__main__":

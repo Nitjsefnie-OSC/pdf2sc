@@ -28,15 +28,6 @@ pub struct Act {
     pub what: What,
 }
 
-impl Act {
-    /// Whether it has material all around, and no side that is open.
-    pub fn is_closed(&self, net: &Net) -> bool {
-        let cells = Cells(net.cells(self.view));
-        let mut mine = (0..cells.many()).filter(|i| self.cells[*i]);
-        mine.all(|i| !cells.beside(i).contains(&None))
-    }
-}
-
 pub struct Shape {
     pub acts: Vec<Act>,
     /// The corners that are cut through all that they pass, by their number in the net.

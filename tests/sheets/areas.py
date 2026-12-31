@@ -148,6 +148,8 @@ def curves(body):
 
 def has(body, p):
     """Is this place in the body?"""
+    if hasattr(body, "holds"):  # a slanted piece of slants.py
+        return body.holds(p)
     i, j = others(body.axis if isinstance(body, Rod) else body.along)
     if isinstance(body, Rod):
         return body.a < p[body.axis] < body.b and (p[i] - body.at[0])**2 + (p[j] - body.at[1])**2 < body.d**2 / 4
@@ -165,28 +167,29 @@ def inside(part, p):
     return any(has(body, p) for body in part.adds) and not any(has(body, p) for body in part.cuts)
 
 
-def around(p, way, far):
-    """Sixteen places close around a point, across this way."""
+def around(p, way, far, many=16):
+    """Sixteen places close around a point, across this way. A slanted face can lie close to a level one, so it needs more of them."""
     helper = (1.0, 0.0, 0.0) if abs(way[0]) < 0.6 else (0.0, 1.0, 0.0)
     cross = lambda a, b: (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
     one = cross(way, helper)
     one = tuple(n / math.hypot(*one) for n in one)
     two = cross(way, one)
-    for i in range(16):
-        a = 0.17 + i * math.tau / 16
+    for i in range(many):
+        a = 0.17 + i * math.tau / many
         yield tuple(m + far * (math.cos(a) * u + math.sin(a) * v) for m, u, v in zip(p, one, two))
 
 
 def looks(part, p, way, eye, near, is_round):
     """None where the part has no edge, else whether the eye sees it. `is_round`: a round wall turns away from the eye here."""
-    there = [inside(part, q) for q in around(p, way, near)]
-    if len(set(there)) == 1 or not is_round and all(a != b for a, b in zip(there, there[8:])):
+    many = 80 if any(hasattr(body, "holds") for body in part.adds) else 16
+    there = [inside(part, q) for q in around(p, way, near, many)]
+    if len(set(there)) == 1 or not is_round and all(a != b for a, b in zip(there, there[many // 2:])):
         return None
     return any((t := meets(part, q, eye, 3 * near)) is None for q in around(p, eye, near))
 
 
-def crossed(a, b, all_arcs, marks):
-    """The shares of a straight edge at which something of the part can begin or end."""
+def crossed(a, b, all_arcs, marks, slopes=()):
+    """The shares of a straight edge at which something of the part can begin or end. `slopes`: the slanted edges, which it can cross anywhere."""
     out = {0.0, 1.0}
     for k in (0, 1, 2):
         long = b[k] - a[k]
@@ -200,6 +203,10 @@ def crossed(a, b, all_arcs, marks):
             off = r * r - (a[m] - middle[m])**2
             if off > 0:
                 out |= {(middle[k] + s * math.sqrt(off) - a[k]) / long for s in (1, -1)}
+        for p, q in slopes:
+            for m in others(k):
+                if abs(q[k] - p[k]) > 1e-9 < abs(q[m] - p[m]) and abs(b[m] - a[m]) < 1e-9:
+                    out.add((p[k] + (a[m] - p[m]) / (q[m] - p[m]) * (q[k] - p[k]) - a[k]) / long)
     out = sorted(t for t in out if -1e-9 < t < 1 + 1e-9)
     return [(s, t) for s, t in zip(out, out[1:]) if t - s > 1e-7]
 
@@ -231,12 +238,13 @@ def view(part, name):
                     ends = [[m[0] + r * u, m[1] + r * v] for _ in (0, 1)]
                     [e.insert(axis, n) for e, n in zip(ends, (low, high))]
                     straight.append((*map(tuple, ends), True))
+    slopes = {(a, b) for a, b in lines if sum(abs(p - q) > 1e-9 for p, q in zip(a, b)) > 1}
     drawn, rounds = {}, {}
     for a, b, is_round in straight:
         if math.dist(flat(a), flat(b)) < 1e-6:
             continue
         way = tuple((q - p) / math.dist(a, b) for p, q in zip(a, b))
-        for s, t in crossed(a, b, arcs, marks):
+        for s, t in crossed(a, b, arcs, marks, slopes):
             at = lambda n: go(a, tuple(q - p for p, q in zip(a, b)), n)
             if (seen := looks(part, at(s + 0.47 * (t - s)), way, eye, near, is_round)) is not None:
                 key = tuple(sorted((flat(at(s)), flat(at(t)))))

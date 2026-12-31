@@ -7,8 +7,10 @@ mod body;
 mod edge;
 mod fit;
 mod grid;
+mod join;
 mod shape;
 mod slant;
+mod slice;
 mod squares;
 #[cfg(test)]
 mod tests;
@@ -202,8 +204,17 @@ fn others(net: &Net, all: &[Fit], mine: usize, named: &[Named]) -> Fits {
             out.add(named, net, b, "have another height");
         }
     }
-    for one in named.iter().filter(|n| n.ends_unseen(net)) {
-        out.others.push(format!("{} could end inside", one.name));
+    for one in named.iter().filter(|n| n.ends_unseen(net, full)) {
+        let could = if one.is_open() {
+            "end inside"
+        } else {
+            "have another height"
+        };
+        let text = format!("{} could {could}", one.name);
+        if !out.others.contains(&text) {
+            out.others.push(text);
+        }
+        out.sizes.extend(&one.sizes);
     }
     for b in slant::slanted(net, full) {
         out.add(named, net, b, "have a slanted side");

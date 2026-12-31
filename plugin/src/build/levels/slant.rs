@@ -1,238 +1,245 @@
-//! Slanted faces that two views cannot tell from steps (#362): without a view along an edge, a step and a slanted face from the outer
-//! edge of its floor to the upper edge of its wall look alike. So each block of full or of empty boxes is tried with one half of it
-//! full, cut along its diagonal, and the lines of both views are compared.
-//! Provenance: original code; plane geometry.
+//! Slanted faces that two views cannot tell from steps (#362). Without a view along an edge, a step and a slanted face can show the same
+//! lines, at each of the edges and on each side that the views do not look at. So for each line that a slanted face could lie on, all parts
+//! are looked for that have such a face there and show the lines of the sheet: first each slice across the edge for itself (slice.rs),
+//! then those that fit beside each other (join.rs). One slanted plane is tried at a time.
+//! Provenance: original code; the usual search that tries and goes back (backtracking).
 
 use super::fit::Boxes;
 use super::grid::{Mark, Net};
-use std::ops::Range;
+use super::slice::{Bits, Cut, Skin};
 
-/// More blocks than this are not tried: then it counts as one that could be slanted.
-const TRIES: usize = 20_000;
+/// More than this is not tried, and more ways to fill a slice are not told apart: then it counts as one that could be slanted.
+const TRIES: usize = 100_000;
+const SLICES: usize = 200;
+/// So many slanted faces are enough for the report.
+const ENOUGH: usize = 4;
 
-/// A block of boxes, of which one half is empty.
-struct Block {
-    /// The axis that the slanted face runs along, and the other two.
-    along: usize,
-    axes: [usize; 2],
-    ranges: [Range<usize>; 3],
-    /// At which end of the two axes the empty half has its square corner.
-    high: [bool; 2],
+/// The search has no end in time.
+pub struct TooMany;
+
+/// One view as a slice sees it.
+pub struct Eye {
+    pub look: usize,
+    /// Which of the two ways across the edge it looks along, and whether it stands at the far end of that way.
+    pub deep: usize,
+    pub up: bool,
 }
 
-/// A surface that the eye meets in a cell: how far along at the one side of the cell and at the other.
-type Face = [f64; 2];
-
-/// What two cells beside each other show at their common side: how far along, and how slanted.
-fn at_side(row: &[Face], side: usize, wide: f64) -> Vec<Face> {
-    let at = |f: &Face| [f[side], (f[1] - f[0]) / wide];
-    row.iter().map(at).collect()
+pub struct Search<'a> {
+    pub net: &'a Net,
+    full: &'a Boxes,
+    /// The axis along the edge, and the two across it.
+    pub along: usize,
+    pub axes: [usize; 2],
+    pub eyes: Vec<Eye>,
+    left: usize,
 }
 
-fn alike(a: Option<&Face>, b: Option<&Face>) -> bool {
-    match (a, b) {
-        (Some(a), Some(b)) => a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6),
-        (None, None) => true,
-        _ => false,
-    }
+/// Whether a view that has this line here can show that. `before`: what the part that is built shows there. A view without any hidden line
+/// may have left one out, but only where it left out one of that part too.
+pub fn can_be(drawn: Mark, shows_hidden: bool, now: Mark, before: Mark) -> bool {
+    now == drawn || drawn == Mark::None && !shows_hidden && now == Mark::Hidden && before == now
 }
 
-impl Block {
-    /// How far along `deep` the slanted face is at a place of the other axis.
-    fn slanted(&self, net: &Net, deep: usize, at: f64) -> f64 {
-        let other = 1 - deep;
-        let ends = |a: usize| {
-            let (axis, r) = (self.axes[a], &self.ranges[self.axes[a]]);
-            let ends = [net.places[axis][r.start], net.places[axis][r.end]];
-            // The end with the empty corner last.
-            if self.high[a] {
-                ends
-            } else {
-                [ends[1], ends[0]]
-            }
-        };
-        let ([full, empty], [from, to]) = (ends(other), ends(deep));
-        // Beside the empty corner nothing is left, at the other end all is there.
-        to + (from - to) * (at - full) / (empty - full)
+impl Search<'_> {
+    /// Counts what was done: once for each few cells that were looked at.
+    pub fn tries(&mut self, cells: usize) -> Result<(), TooMany> {
+        let done = 1 + cells / 8;
+        self.left = self.left.checked_sub(done).ok_or(TooMany)?;
+        Ok(())
     }
 
-    /// The faces behind each other in a cell of a view, the one next to the eye first.
-    fn row(&self, net: &Net, full: &Boxes, view: usize, cell: [usize; 2]) -> Vec<Face> {
-        let look = &net.looks[view];
-        let mut place = [0; 3];
-        (place[look.across[0]], place[look.across[1]]) = (cell[0], cell[1]);
-        let Some(deep) = self.axes.iter().position(|a| *a == look.deep) else {
-            return Vec::new();
-        };
-        let (other, range) = (self.axes[1 - deep], &self.ranges[look.deep]);
-        let across = self.ranges[self.along].contains(&place[self.along])
-            && self.ranges[other].contains(&place[other]);
-        let sides = [0, 1].map(|i| net.places[other][place[other] + i]);
-        let mut out: Vec<Face> = Vec::new();
-        let mut add = |from: Face, to: Face| match out.last_mut() {
-            Some(last) if alike(Some(last), Some(&from)) => *last = to,
-            _ => out.extend([from, to]),
-        };
-        let mut t = 0;
-        while t < net.n[look.deep] {
-            place[look.deep] = t;
-            if across && t == range.start {
-                let face = sides.map(|at| self.slanted(net, deep, at));
-                let ends = [range.start, range.end].map(|i| [net.places[look.deep][i]; 2]);
-                if self.high[deep] {
-                    add(ends[0], face);
-                } else {
-                    add(face, ends[1]);
+    /// The line of a view at a place across the edge, in a slice; or between two slices, at a cell across.
+    pub fn drawn(&self, eye: &Eye, axis: usize, place: usize, cell: usize) -> Mark {
+        let look = &self.net.looks[eye.look];
+        let k = usize::from(look.across[1] == axis);
+        look.mark(self.net.n, k, place, cell)
+    }
+
+    /// The part that is built, as the pieces of a slice.
+    pub fn built(&self, cut: &Cut, slice: usize) -> Bits {
+        let mut bits = vec![false; cut.many()];
+        for (i, p) in cut.of[0].iter().enumerate() {
+            for (j, q) in cut.of[1].iter().enumerate() {
+                let mut c = [slice; 3];
+                (c[self.axes[0]], c[self.axes[1]]) = (*p, *q);
+                for piece in cut.pieces([i, j]) {
+                    bits[piece] = self.full[self.net.at(c)];
                 }
-                t = range.end;
+            }
+        }
+        bits
+    }
+
+    /// Whether the views have the line of this slice at a place across. `k`: the way that the place is counted in.
+    fn is_drawn(
+        &self,
+        cut: &Cut,
+        slice: usize,
+        (bits, old): (&Bits, &Bits),
+        k: usize,
+        place: usize,
+    ) -> bool {
+        self.eyes.iter().filter(|e| e.deep != k).all(|e| {
+            let now = cut.shows(bits, e.deep, e.up, place);
+            let Some(own) = cut.places[k][place] else {
+                return now == Mark::None;
+            };
+            let before = cut.shows(old, e.deep, e.up, place);
+            let hidden = self.net.looks[e.look].shows_hidden;
+            can_be(self.drawn(e, self.axes[k], own, slice), hidden, now, before)
+        })
+    }
+
+    /// Where an edge along the slice may be at all, for each place of the two ways.
+    fn edges(&self, cut: &Cut, slice: usize, old: &Bits) -> [Vec<bool>; 2] {
+        [0, 1].map(|k| {
+            let may = |(place, own): (usize, &Option<usize>)| {
+                let Some(own) = *own else { return false };
+                self.eyes.iter().filter(|e| e.deep != k).all(|e| {
+                    self.drawn(e, self.axes[k], own, slice) != Mark::None
+                        || !self.net.looks[e.look].shows_hidden
+                            && cut.shows(old, e.deep, e.up, place) == Mark::Hidden
+                })
+            };
+            cut.places[k].iter().enumerate().map(may).collect()
+        })
+    }
+
+    /// All ways to fill a slice that show what the views show there.
+    pub fn slices(&mut self, cut: &Cut, slice: usize) -> Result<Vec<Bits>, TooMany> {
+        self.tries(cut.many())?;
+        let old = self.built(cut, slice);
+        let may = self.edges(cut, slice, &old);
+        let mut order: Vec<([usize; 2], usize, bool)> = Vec::new();
+        for i in 0..cut.n[0] {
+            for j in 0..cut.n[1] {
+                let [low, high] = cut.pieces([i, j]);
+                order.push(([i, j], low, low == high));
+                if low != high {
+                    order.push(([i, j], high, true));
+                }
+            }
+        }
+        let mut found = Vec::new();
+        let mut now = vec![false; cut.many()];
+        // How far the search is, and what is tried there next.
+        let mut next: Vec<u8> = vec![0];
+        while let Some(tried) = next.pop() {
+            let at = next.len();
+            let ([i, j], piece, is_last) = order[at];
+            now[piece] = tried == 1;
+            if tried > 1 {
+                now[piece] = false;
                 continue;
             }
-            if full[net.at(place)] {
-                add(
-                    [net.places[look.deep][t]; 2],
-                    [net.places[look.deep][t + 1]; 2],
-                );
+            self.tries(1)?;
+            next.push(tried + 1);
+            let fits = |c: [usize; 2]| match cut.skin(&now, c) {
+                Skin::Straight => true,
+                Skin::Edge => may[0][c[0]] && may[1][c[1]],
+                Skin::Pinch => false,
+            };
+            let (right, top) = (i + 1 == cut.n[0], j + 1 == cut.n[1]);
+            let ok = !is_last
+                || fits([i, j])
+                    && (!top || fits([i, j + 1]))
+                    && (!right || fits([i + 1, j]))
+                    && (!(right && top) || fits([i + 1, j + 1]))
+                    && (!top || self.is_drawn(cut, slice, (&now, &old), 0, i));
+            if !ok {
+                continue;
             }
-            t += 1;
+            if at + 1 < order.len() {
+                next.push(0);
+                continue;
+            }
+            let all = (0..=cut.n[1]).all(|j| self.is_drawn(cut, slice, (&now, &old), 1, j));
+            if all && self.is_drawn(cut, slice, (&now, &old), 0, cut.n[0]) {
+                found.push(now.clone());
+                if found.len() > SLICES {
+                    return Err(TooMany);
+                }
+            }
         }
-        if look.sign > 0.0 {
-            out.reverse();
+        Ok(found)
+    }
+
+    /// The lines that a slanted face could lie on: from corner to corner of the net, where the views have an edge at both.
+    fn lines(&self) -> Vec<[[usize; 2]; 2]> {
+        let places = self.axes.map(|a| self.net.places[a].as_slice());
+        let mut out: Vec<[[usize; 2]; 2]> = Vec::new();
+        let last = [0, 1].map(|k: usize| places[k].len() - 1);
+        // Any line will do to look at the net itself.
+        let plain = Cut::new(places, [0, 0], last);
+        for slice in 0..self.net.n[self.along] {
+            let may = self.edges(&plain, slice, &self.built(&plain, slice));
+            let own = [0, 1].map(|k: usize| {
+                let all = plain.places[k].iter().zip(&may[k]);
+                all.filter_map(|(p, may)| p.filter(|_| *may))
+                    .collect::<Vec<usize>>()
+            });
+            for (n, a) in own[0].iter().enumerate() {
+                for b in &own[0][n + 1..] {
+                    for c in &own[1] {
+                        for d in own[1].iter().filter(|d| *d != c) {
+                            let line = [[*a, *c], [*b, *d]];
+                            if !out.contains(&line) {
+                                out.push(line);
+                            }
+                        }
+                    }
+                }
+            }
         }
         out
     }
-
-    /// Whether the views show the same with this half of the block empty.
-    fn fits(&self, net: &Net, full: &Boxes) -> bool {
-        (0..net.looks.len()).all(|view| (0..2).all(|k| self.fits_along(net, full, view, k)))
-    }
-
-    fn fits_along(&self, net: &Net, full: &Boxes, view: usize, k: usize) -> bool {
-        let look = &net.looks[view];
-        let (axis, other) = (look.across[k], look.across[1 - k]);
-        let (mine, beside) = (&self.ranges[axis], &self.ranges[other]);
-        let row = |place: usize, along: usize| {
-            let cell = if k == 0 {
-                [place, along]
-            } else {
-                [along, place]
-            };
-            self.row(net, full, view, cell)
-        };
-        let wide = |a: usize, i: usize| net.places[a][i + 1] - net.places[a][i];
-        mine.clone().chain([mine.end]).all(|place| {
-            beside.clone().all(|along| {
-                let before = place.checked_sub(1).map(|p| (p, row(p, along)));
-                let after = (place < net.n[axis]).then(|| (place, row(place, along)));
-                let side = |cell: Option<(usize, Vec<Face>)>, end: usize| match cell {
-                    None => Vec::new(),
-                    // The slanted face rises along this axis, or it is the same all along it.
-                    Some((_, faces)) if axis == self.along => faces,
-                    Some((p, faces)) => at_side(&faces, end, wide(axis, p)),
-                };
-                let (a, b) = (side(before, 1), side(after, 0));
-                let all =
-                    a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| alike(Some(x), Some(y)));
-                let drawn = look.mark(net.n, k, place, along);
-                if !alike(a.first(), b.first()) {
-                    drawn == Mark::Seen
-                } else if all {
-                    drawn == Mark::None
-                } else {
-                    drawn == Mark::Hidden || drawn == Mark::None && !look.shows_hidden
-                }
-            })
-        })
-    }
-
-    /// A round or cut corner of a view that the slanted face would cut: that would show in the other view.
-    fn cuts_a_corner(&self, net: &Net) -> bool {
-        net.corners.iter().any(|c| {
-            let look = &net.looks[c.view];
-            (0..2).all(|k| {
-                let r = &self.ranges[look.across[k]];
-                r.contains(&c.cell[k]) && (c.at[k] == r.start || c.at[k] == r.end)
-            })
-        })
-    }
-
-    /// Whether nothing lies at the two outer sides of the empty half.
-    fn is_open(&self, net: &Net, full: &Boxes) -> bool {
-        (0..2).all(|a| {
-            let axis = self.axes[a];
-            let r = &self.ranges[axis];
-            let beyond = if self.high[a] {
-                Some(r.end).filter(|i| *i < net.n[axis])
-            } else {
-                r.start.checked_sub(1)
-            };
-            beyond.is_none_or(|i| {
-                let mut ranges = self.ranges.clone();
-                ranges[axis] = i..i + 1;
-                boxes(net, &ranges).all(|b| !full[b])
-            })
-        })
-    }
 }
 
-fn boxes<'a>(net: &'a Net, ranges: &'a [Range<usize>; 3]) -> impl Iterator<Item = usize> + 'a {
-    let [x, y, z] = ranges.clone();
-    z.flat_map(move |k| {
-        let x = x.clone();
-        y.clone()
-            .flat_map(move |j| x.clone().map(move |i| net.at([i, j, k])))
-    })
-}
-
-fn stretches(n: usize) -> impl Iterator<Item = Range<usize>> {
-    (0..n).flat_map(move |from| (from + 1..=n).map(move |to| from..to))
-}
-
-/// A box of each block that could be slanted as well, with a face that both views look at. One that leans away from a view would end below
-/// in a sharp edge: no plate is asked about that either.
+/// A box of each area that could have a slanted side as well. Empty: no part with one slanted plane shows the lines of these views.
 pub fn slanted(net: &Net, full: &Boxes) -> Vec<usize> {
     let Some(along) = (0..3).find(|a| net.looks.iter().all(|l| l.deep != *a)) else {
         return Vec::new();
     };
     let axes = [(along + 1) % 3, (along + 2) % 3];
-    let faces = |high: &[bool; 2]| {
-        let looks = |a: usize| net.looks.iter().filter(move |l| l.deep == axes[a]);
-        (0..2).all(|a| looks(a).any(|l| (l.sign > 0.0) == high[a]))
+    let eye = |(look, l): (usize, &super::grid::Look)| Eye {
+        look,
+        deep: usize::from(l.deep == axes[1]),
+        up: l.sign > 0.0,
     };
+    let mut search = Search {
+        net,
+        full,
+        along,
+        axes,
+        eyes: net.looks.iter().enumerate().map(eye).collect(),
+        left: TRIES,
+    };
+    let places = axes.map(|a| net.places[a].as_slice());
     let mut out = Vec::new();
-    let mut tries = 0;
-    for p in stretches(net.n[axes[0]]) {
-        for q in stretches(net.n[axes[1]]) {
-            for r in stretches(net.n[along]) {
-                let mut ranges = [0..0, 0..0, 0..0];
-                ranges[axes[0]] = p.clone();
-                ranges[axes[1]] = q.clone();
-                ranges[along] = r;
-                let first = net.at([0, 1, 2].map(|a| ranges[a].start));
-                tries += 1;
-                if tries > TRIES {
-                    out.push(first);
-                    return out;
-                }
-                if boxes(net, &ranges).any(|b| full[b] != full[first]) {
-                    continue;
-                }
-                let ways = [[false, false], [false, true], [true, false], [true, true]];
-                for high in ways.into_iter().filter(faces) {
-                    let ranges = ranges.clone();
-                    let block = Block {
-                        along,
-                        axes,
-                        ranges,
-                        high,
-                    };
-                    if block.is_open(net, full)
-                        && !block.cuts_a_corner(net)
-                        && block.fits(net, full)
-                    {
-                        out.push(first);
-                    }
+    let mut done: Vec<Cut> = Vec::new();
+    for [a, b] in search.lines() {
+        let cut = Cut::new(places, a, b);
+        // The same line through two other corners.
+        if done.contains(&cut) {
+            continue;
+        }
+        let found = search.with_line(&cut);
+        done.push(cut);
+        match found {
+            Ok(None) => {}
+            Ok(Some(new)) => {
+                if !out.contains(&new) {
+                    out.push(new);
                 }
             }
+            Err(TooMany) => {
+                out.extend(full.iter().position(|f| *f));
+                return out;
+            }
+        }
+        if out.len() >= ENOUGH {
+            break;
         }
     }
     out

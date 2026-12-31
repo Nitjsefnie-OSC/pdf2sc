@@ -73,6 +73,62 @@ fn a_step_along_the_front_can_be_slanted() {
     assert!(!slanted(&net, &all[0]).is_empty());
 }
 
+/// A step of 16 x 16 along one edge of 80 x 60 x 30, or that edge cut slanted: from the front and from above both show these lines.
+#[test]
+fn a_step_along_each_edge_that_no_view_looks_along_can_be_slanted() {
+    let across = |y: f64| [[0.0, y, 80.0, y]];
+    for up in [true, false] {
+        for back in [true, false] {
+            let front = across(if up { 116.0 } else { 114.0 });
+            let above = across(if back { 16.0 } else { 44.0 });
+            // The front view sees the front edges, and the view from above the upper ones.
+            let front: [&[[f64; 4]]; 2] = if back { [&[], &front] } else { [&front, &[]] };
+            let (seen, hidden): (&[_], &[_]) = if up { (&above, &[]) } else { (&[], &above) };
+            let whole = [frame(0.0, 0.0, 80.0, 60.0), seen.to_vec()].concat();
+            let views = [
+                view(
+                    Role::Front,
+                    &[frame(0.0, 100.0, 80.0, 130.0), front[0].to_vec()].concat(),
+                    front[1],
+                ),
+                view(Role::Above, &whole, hidden),
+            ];
+            let net = Net::new(&views).expect("a net");
+            let all = fits(&net).expect("a part");
+            assert!(!slanted(&net, &all[0]).is_empty(), "up {up}, back {back}");
+        }
+    }
+}
+
+#[test]
+fn a_slanted_edge_behind_a_notch_is_one_in_all_its_pieces() {
+    // A notch in the front face divides the net in three. No piece of the upper back edge can be slanted alone: there would be a line
+    // where it ends.
+    let front = [
+        frame(0.0, 100.0, 80.0, 130.0),
+        vec![[30.0, 100.0, 30.0, 130.0], [50.0, 100.0, 50.0, 130.0]],
+    ]
+    .concat();
+    let above = [
+        [0.0, 0.0, 80.0, 0.0],
+        [0.0, 0.0, 0.0, 60.0],
+        [80.0, 0.0, 80.0, 60.0],
+        [0.0, 60.0, 30.0, 60.0],
+        [30.0, 60.0, 30.0, 50.0],
+        [30.0, 50.0, 50.0, 50.0],
+        [50.0, 50.0, 50.0, 60.0],
+        [50.0, 60.0, 80.0, 60.0],
+        [0.0, 16.0, 80.0, 16.0],
+    ];
+    let views = [
+        view(Role::Front, &front, &[[0.0, 116.0, 80.0, 116.0]]),
+        view(Role::Above, &above, &[]),
+    ];
+    let net = Net::new(&views).expect("a net");
+    let all = fits(&net).expect("a part");
+    assert!(all.iter().all(|full| !slanted(&net, full).is_empty()));
+}
+
 #[test]
 fn two_hidden_walls_are_two_parts() {
     // A high wall in front hides two low ones: 18 and 28 high, and nobody can say which is which.

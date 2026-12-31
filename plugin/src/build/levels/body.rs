@@ -14,8 +14,9 @@ use super::super::steps::{Cut, How, Script};
 use super::super::walls::through;
 use super::super::{Depth, Draft, Res, stop};
 use super::edge::{cut_off, edge};
+use super::fit::Boxes;
 use super::grid::{Look, Net};
-use super::shape::{Act, ROOTS, Shape, What};
+use super::shape::{Act, Cells, ROOTS, Shape, What};
 use std::collections::BTreeSet;
 
 /// A feature that was made: what it is called, and the sizes that say how high or how deep it is.
@@ -23,17 +24,44 @@ pub struct Named {
     pub act: Act,
     pub name: String,
     pub sizes: BTreeSet<usize>,
-    is_hole: bool,
+    /// A round hole that goes through, or whose depth is in its note: of that the person is asked elsewhere, or knows it.
+    is_told: bool,
 }
 
 impl Named {
-    /// An opening that goes through, and no view that shows hidden lines looks at it from the side. Of a hole the person is asked
-    /// elsewhere.
-    pub fn ends_unseen(&self, net: &Net) -> bool {
-        let is_open = matches!(self.act.what, What::Through | What::Lower { to: 0, .. });
-        let deep = net.looks[self.act.view].deep;
-        let shown = |l: &Look| l.deep != deep && l.shows_hidden;
-        is_open && !self.is_hole && self.act.is_closed(net) && !net.looks.iter().any(shown)
+    /// It goes through.
+    pub fn is_open(&self) -> bool {
+        matches!(self.act.what, What::Through | What::Lower { to: 0, .. })
+    }
+
+    /// Whether no line shows where this area ends: no view from the side has hidden lines, and none sees its floor or its top. The height
+    /// that it has is then that of something else.
+    pub fn ends_unseen(&self, net: &Net, full: &Boxes) -> bool {
+        let look = &net.looks[self.act.view];
+        // The box beside the end: of a hollow the last empty one, of what is raised the last full one.
+        let (to, is_full) = match self.act.what {
+            What::Body { .. } => return false,
+            What::Raise { to, .. } => (to.saturating_sub(1), true),
+            What::Lower { to, .. } => (to, false),
+            What::Through => (0, false),
+        };
+        let cells = Cells(net.cells(self.act.view));
+        let own = cells.all().filter(|c| self.act.cells[cells.at(*c)]);
+        let ends = own.filter_map(|c| {
+            let row = net.row(self.act.view, c);
+            row.iter().rev().nth(to).copied()
+        });
+        let ends: Vec<usize> = ends.filter(|b| full[*b] == is_full).collect();
+        let shown = |(view, l): (usize, &Look)| {
+            let sees = |c: [usize; 2]| {
+                let row = net.row(view, c);
+                let first = row.iter().position(|b| full[*b]).unwrap_or(row.len());
+                let seen = row.len().min(first + usize::from(is_full));
+                row[..seen].iter().any(|b| ends.contains(b))
+            };
+            l.deep != look.deep && (l.shows_hidden || Cells(net.cells(view)).all().any(sees))
+        };
+        !self.is_told && !net.looks.iter().enumerate().any(shown)
     }
 }
 
@@ -106,12 +134,19 @@ impl Body<'_> {
             let its = edge((self.net, v, act.view), &act.cells, outer, &mut used)?;
             let (name, height) = self.act(&act, &its, &mut counts, script, draft)?;
             let sizes = height.map_or_else(BTreeSet::new, |h| sizes_in(&h.text()).collect());
-            let is_hole = matches!(its, Loop::Circle(_));
+            let is_open = matches!(act.what, What::Through | What::Lower { to: 0, .. });
+            let is_told = match &its {
+                Loop::Circle(arc) if !matches!(act.what, What::Raise { .. }) => {
+                    let given = self.round(act.view, arc)?.given;
+                    is_open || self.part.solver.sizes[given].depth.is_some()
+                }
+                _ => false,
+            };
             out.push(Named {
                 act,
                 name,
                 sizes,
-                is_hole,
+                is_told,
             });
         }
         for i in shape.corners {
@@ -291,12 +326,7 @@ impl Body<'_> {
                 ));
             }
             if !given.through {
-                let told = through(&part.solver, &part.loops, None, view, round).unwrap_or_else(|_| {
-                    format!(
-                        "the hole {} goes through: the drawing does not say it, and no view shows an end",
-                        given.name()
-                    )
-                });
+                let told = through(&part.solver, &part.loops, None, view, round)?;
                 draft.takes(given.noted, told);
             }
             Cut::Through(self.reach(view)?)

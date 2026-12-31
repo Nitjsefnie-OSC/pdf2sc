@@ -10,10 +10,11 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import areas  # noqa: E402
 import solid  # noqa: E402
-from heights import PARTS, by_luck, either_pad, either_slant, one_step, pad, rim, three_heights  # noqa: E402
+from heights import PARTS, by_luck, either_back, either_pad, either_slant, one_step, pad, rim, three_heights, unseen_floor, unseen_pad  # noqa: E402
 from levels import sheet  # noqa: E402
 from make import PARTS as OLD  # noqa: E402
 from paper import apart  # noqa: E402
+from slants import EDGES, VIEWS, by_luck_slanted, one_block  # noqa: E402
 
 ROUND = math.pi / 4
 SPARE = 1 - ROUND  # what a round corner takes from its square, for a radius of 1
@@ -37,6 +38,12 @@ BY_HAND = {
     "side-hole": (34 * 44 * 40 + 46 * 44 * 14 - ROUND * 11**2 * 44, (80, 44, 40)),
     "deep-rim": (100 * 70 * 26 - 82 * 48 * 18 + 28 * 16 * 11, (100, 70, 26)),
     "either-pad": (90 * 60 * 10 + 90 * 12 * 30 + 50 * 14 * (8 + 18), (90, 60, 40)),
+    "either-back": (80 * (50 * 30 - 16 * 16), (80, 50, 30)),
+    "either-back-holes": (80 * (50 * 30 - 16 * 16) - ROUND * (8**2 * 10 + 10**2 * 50), (80, 50, 30)),
+    "slanted-back": (80 * (50 * 30 - 16 * 16 / 2), (80, 50, 30)),
+    "slanted-back-holes": (80 * (50 * 30 - 16 * 16 / 2) - ROUND * (8**2 * 10 + 10**2 * 50), (80, 50, 30)),
+    "unseen-floor": (80 * 50 * 32 - 50 * 20 * 18 - 15 * 15 * 12, (80, 50, 32)),
+    "unseen-pad": (90 * 60 * 10 + 90 * 12 * 30 + 2 * (12 * 34 * 30 + 12 * 14 * 18) + 30 * 16 * 12, (90, 60, 40)),
     "either-slant": (80 * (50 * 30 - 16 * 16), (80, 50, 30)),
 }
 
@@ -104,11 +111,39 @@ class Levels(unittest.TestCase):
         self.assertEqual(len(rounds), 4)
 
     def test_two_solids_with_the_same_views(self):
-        for make in (either_pad, either_slant):
+        for make in (either_pad, either_slant, either_back, lambda other=False: either_back(other, True)):
             one, other = make(), make(True)
             for name in ("front", "above"):
                 self.assertEqual(looks(one, name), looks(other, name), (make.__name__, name))
             self.assertNotEqual(looks(one, "right"), looks(other, "right"), make.__name__)
+
+    def test_two_solids_with_the_same_full_lines(self):
+        """The sheets without dashed lines: nothing on them tells the two apart."""
+        for make in (unseen_floor, unseen_pad):
+            for name in ("front", "above", "right", "left"):
+                one, other = ({p for p in areas.view(make(n), name)[0] if p[2]} for n in (False, True))
+                self.assertEqual(one, other, (make.__name__, name))
+
+    def test_a_block_with_one_slanted_edge(self):
+        """Each of the 12 edges: a triangle is gone, and only the view along the edge shows a slanted line."""
+        legs, size = (14, 13, 9), (80, 50, 30)
+        for way in VIEWS:
+            for along, high in EDGES:
+                part = one_block((along, high), way, False)
+                i, j = areas.others(along)
+                self.assertAlmostEqual(part.truth()["volume_mm3"], 80 * 50 * 30 - legs[i] * legs[j] / 2 * size[along], 6)
+                self.assertAlmostEqual(areas.by_rays(part, 90)[0] / part.truth()["volume_mm3"], 1, delta=0.03)
+                for k, name in enumerate(("right", "front", "above")):
+                    lines = areas.view(part, name)[0]
+                    slanted = [one for one in lines if one[0][0] != one[1][0] and one[0][1] != one[1][1]]
+                    self.assertEqual((len(slanted), len(lines)), (int(k == along), 5), (way, along, high, name))
+
+    def test_parts_by_chance_with_one_slanted_edge(self):
+        for seed in range(9):
+            part = by_luck_slanted(seed, seed % 2 == 1, list(VIEWS)[seed % 3])
+            self.assertAlmostEqual(areas.by_rays(part, 90)[0] / part.truth()["volume_mm3"], 1, delta=0.05)
+            sides = [(a, b) for piece in part.adds for a, b in zip(piece.ends, piece.ends[1:] + piece.ends[:1])]
+            self.assertTrue(any(a[0] != b[0] and a[1] != b[1] for a, b in sides))
 
     def test_a_square_pad_can_be_a_wedge(self):
         """Why two views do not say it: a pad that rises from nothing at the front has the same front view and the same view from above."""

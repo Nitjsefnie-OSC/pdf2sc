@@ -18,10 +18,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import areas  # noqa: E402
 from causes import PAPER  # noqa: E402
 from drawn import View, number  # noqa: E402
-from heights import PARTS, by_luck  # noqa: E402
+from heights import BARE, PARTS, by_luck  # noqa: E402
 from make import FORMAT, SCALES, moved, placed, save  # noqa: E402
 from paper import CAP, Paper, apart, around, pen  # noqa: E402
 from parts import Long, Rod, Round  # noqa: E402
+from slants import EDGES, by_luck_slanted, one_block  # noqa: E402
+from slants import VIEWS as WAYS  # noqa: E402
 from styles import Luck, looks  # noqa: E402
 from title import MARGIN, Title, fields, frame  # noqa: E402
 
@@ -29,11 +31,12 @@ FACING = {0: "side", 1: "front", 2: "above"}  # the view that looks along each a
 
 
 class Seen(View):
-    """A view of a part of heights.py. `rounds`: (middle, radius, which corner, how many) of the round corners that have their size here."""
+    """A view of a part of heights.py. `rounds`: (middle, radius, which corner, how many) of the round corners that have their size here.
+    `bare`: without dashed lines."""
 
-    def __init__(self, s, part, name, asked, k, rounds=()):
+    def __init__(self, s, part, name, asked, k, rounds=(), bare=False):
         self.s, self.part, self.name, self.asked, self.k, self.look, self.corners = s, part, name, asked, k, s.look, rounds
-        self.lines, self.rounds = areas.view(part, name)
+        self.lines, self.rounds = ([one for one in some if one[2] or not bare] for some in areas.view(part, name))
         ends = [p for a, b, _ in self.lines for p in (a, b)]
         self.low = min(p[0] for p in ends), min(p[1] for p in ends)
         self.size = tuple(max(p[i] for p in ends) - self.low[i] for i in (0, 1))
@@ -55,8 +58,9 @@ class Seen(View):
             s.is_size(words, r, "radius", put, {"circle": [*s.shown(x, y), round(r * self.k, 2)]}, count=count)
 
 
-def places(part, views, axis):
-    """Where a size along an axis has to lead: each level or upright line of a view, and the middle of each round; not where only a round ends."""
+def places(part, views, axis, bare=False):
+    """Where a size along an axis has to lead: each level or upright line of a view, and the middle of each round; not where only a round ends.
+    `bare`: what only dashed lines would show has no size."""
     found, not_these = {}, set()
     for body in part.adds + part.cuts:
         lines, arcs, _ = areas.curves(body)
@@ -69,8 +73,8 @@ def places(part, views, axis):
         for way, k in ((right, 0), (up, 1)):
             if abs(way[axis]) < 0.5:
                 continue
-            for a, b, _ in areas.view(part, name)[0]:
-                for p in (a, b):
+            for a, b, seen in areas.view(part, name)[0]:
+                for p in (a, b) if seen or not bare else ():
                     # The end of a line that only runs into a round has no size of its own.
                     if abs(a[k] - b[k]) < 1e-6 or abs(a[1 - k] - b[1 - k]) > 1e-6:
                         at = round(p[k] * way[axis], 6)
@@ -79,12 +83,13 @@ def places(part, views, axis):
     return sorted(found)
 
 
-def sizes(part, names, luck):
+def sizes(part, names, luck, bare=False):
     """The sizes of a sheet: a row from edge to edge and the whole, or all from one edge, for each of the three ways."""
     out, (_, high) = [], part.box()
-    has_side = "side" in part.views
-    for axis, view, side, rest in ((0, "front", "below", (0, 0)), (1, "side" if has_side else "above", "below" if has_side else "left", (0, 0)), (2, "front", "left", (0, 0))):
-        at = places(part, names, axis)
+    has_side = "side" in part.views and not bare
+    along = "above" if bare else "front"  # the one view that shows all places without dashed lines
+    for axis, view, side, rest in ((0, along, "below", (0, 0)), (1, "side" if has_side else "above", "below" if has_side else "left", (0, 0)), (2, "front", "left", (0, 0))):
+        at = places(part, names, axis, bare)
         point = lambda n: tuple([*rest[:axis], n, *rest[axis:]])
         first = int(axis == 2)  # the first number below the view can stand out to the left
         assert at[0] == 0 and at[-1] == high[axis], (part.title, axis, at)
@@ -119,9 +124,9 @@ def corners(part):
     return views
 
 
-def views_of(s, part, k, asked, rounds):
+def views_of(s, part, k, asked, rounds, bare):
     names = named(part, s.look)
-    return {n: Seen(s, part, n, [one for one in asked if one.view == v], k, rounds.get(v, ())) for n, v in names.items()}
+    return {n: Seen(s, part, n, [one for one in asked if one.view == v], k, rounds.get(v, ()), bare) for n, v in names.items()}
 
 
 def named(part, look):
@@ -139,15 +144,16 @@ def sheet(words, part, comes, seed=0, lost=None):
 
 
 def one_sheet(words, part, comes, seed, lost, luck):
+    bare = words in BARE
     look = {**looks("tidy", luck), "angle": luck.pick(["third", "third", "first"])}
-    asked = list(sizes(part, list(named(part, look)), luck))
+    asked = list(sizes(part, list(named(part, look)), luck, bare))
     if lost is not None:
         del asked[lost % len(asked)]
     for times, scale in SCALES[part.unit]:
         k = times * {"mm": pen.MM, "inch": pen.INCH}[part.unit]
         s, scratch = Paper(*PAPER, look), Paper(*PAPER, look)
         reach = {}
-        for name, one in views_of(scratch, part, k, asked, corners(part)).items():
+        for name, one in views_of(scratch, part, k, asked, corners(part), bare).items():
             scratch.measure()
             one.draw()
             reach[name] = scratch.reach
@@ -163,7 +169,7 @@ def one_sheet(words, part, comes, seed, lost, luck):
     x, y = MARGIN + 15 + room[0] * luck.between(0.1, 0.9) - whole[0], low + room[1] * luck.between(0.3, 0.7) - whole[1]
     frame(s, look)
     title.draw(s, s.width - MARGIN, MARGIN)
-    for name, one in views_of(s, part, k, asked, corners(part)).items():
+    for name, one in views_of(s, part, k, asked, corners(part), bare).items():
         one.x, one.y = at[name][0] + x, at[name][1] + y
         one.draw()
     s.labels = {"format": FORMAT, "made": {"levels": words, "seed": seed, "comes": comes},
@@ -189,6 +195,17 @@ def write_luck(out, seed, voxels=False, two=False):
     return save(out, f"{name}-{seed}", *sheet(name, part, "part", seed))
 
 
+def write_slanted(out, edge, way, holes):
+    """A block with one slanted edge: `edge` is the number of it in slants.EDGES, `way` the views that it has."""
+    name = f"edge-{edge}-{way}{'-holes' * holes}"
+    return save(out, name, *sheet(name, one_block(EDGES[edge], way, holes), "part", edge))
+
+
+def write_luck_slanted(out, seed, voxels=False, way="front-above"):
+    name = f"luck-slanted{'-voxels' * voxels}-{way}"
+    return save(out, f"{name}-{seed}", *sheet(name, by_luck_slanted(seed, voxels, way), "part", seed))
+
+
 def main():
     ask = argparse.ArgumentParser(description="Makes one made-up test sheet of a part whose places have different heights.")
     ask.add_argument("part", nargs="?", choices=PARTS)
@@ -197,17 +214,24 @@ def main():
     ask.add_argument("--luck", type=int, help="in place of a part: one by chance, with this number")
     ask.add_argument("--voxels", action="store_true", help="with --luck: the part can be hollow below")
     ask.add_argument("--two", action="store_true", help="with --luck: only two views")
+    ask.add_argument("--slanted", choices=WAYS, help="with --luck: one edge of the part is cut slanted, and it has these views")
+    ask.add_argument("--edge", type=int, help="a block with this one of its 12 edges cut slanted, in the views of --slanted")
+    ask.add_argument("--holes", action="store_true", help="with --edge: with holes")
     ask.add_argument("--out", default="target/sheets", help="the folder, by default target/sheets")
     ask.add_argument("--list", action="store_true", help="the parts")
     said = ask.parse_args()
     if said.list:
         print(*(f"{n:16} {about}: {comes}" for n, (about, _, comes) in PARTS.items()), sep="\n")
+    elif said.edge is not None:
+        print(write_slanted(said.out, said.edge, said.slanted or "front-above", said.holes))
+    elif said.luck is not None and said.slanted:
+        print(write_luck_slanted(said.out, said.luck, said.voxels, said.slanted))
     elif said.luck is not None:
         print(write_luck(said.out, said.luck, said.voxels, said.two))
     elif said.part:
         print(write(said.out, said.part, said.seed, said.lost))
     else:
-        ask.error("name a part, or --luck, or --list")
+        ask.error("name a part, or --luck, or --edge, or --list")
 
 
 if __name__ == "__main__":

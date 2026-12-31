@@ -213,27 +213,9 @@ An even seed is in mm, an odd one in inch, and two of four seeds have no hidden 
 
 [test_settled.py](../../plugin/importer/ci/test_settled.py) builds one of each with SolidCraft and names the forms that give a question today.
 
-## Sizes that run to a middle line
+## Sheets with middle lines
 
-[middles.py](middles.py) makes plates and blocks whose sizes run to a middle line of the part, where no edge and no hole is ([#383](https://github.com/mkinney/pdf2sc/issues/383)), with the same three files:
-
-```sh
-python3 -I tests/sheets/middles.py --list                  # the forms, and what has to come out
-python3 -I tests/sheets/middles.py two-lines --seed 1      # middle-two-lines-1.pdf and its two files, in target/sheets
-```
-
-An even seed is in mm, an odd one in inch, and two of four seeds have a view from the side too. The forms that begin with `off-` are counterexamples: the line, a hole or a step is 0.3 to 2 mm or 0.01 to 0.08 inch beside the middle, and no size says so. No part may come from them without a mark. [test_middles.py](../../plugin/importer/ci/test_middles.py) opens four of each with SolidCraft, and compares the volume and the place of each hole. It is red when a part is wrong, also with a mark where nothing is off, and when fewer than 32 of the 40 sheets with nothing off are right without a mark. The others ask about a text whose line the reader does not find or doubts.
-
-## Chain lines that are no axis
-
-[chains.py](chains.py) makes plates with chain lines that no hole explains ([#384](https://github.com/mkinney/pdf2sc/issues/384)): a box for a marking, lines through the middle of the plate, through a row of holes and between two equal ones, and one that shows nothing of these. In the forms that begin with `gone-` a hole of the part is not drawn, and only its middle lines are. No part may come from them without a mark.
-
-```sh
-python3 -I tests/sheets/chains.py --list                   # the forms, and what has to come out
-python3 -I tests/sheets/chains.py gone-corner --seed 1     # chain-gone-corner-1.pdf and its two files, in target/sheets
-```
-
-In half of the seeds the lines go on beyond the view, in the others they end inside of it: the builder has looked at the two in different places. [test_middles.py](../../plugin/importer/ci/test_middles.py) opens them with `--of chains`; a sheet of a `gone-` form is right there when it asks or says "check this".
+[middles.py](middles.py) makes sheets whose sizes run to a middle line ([#383](https://github.com/mkinney/pdf2sc/issues/383)), and [chains.py](chains.py) those with chain lines that no hole explains ([#384](https://github.com/mkinney/pdf2sc/issues/384)). [middle-lines.md](middle-lines.md) says more.
 
 ## Sheets whose holes end in a curve
 

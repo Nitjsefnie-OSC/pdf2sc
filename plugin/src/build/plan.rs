@@ -39,6 +39,7 @@ use super::side_drill::all_threads;
 use super::side_holes;
 use super::sides::toward;
 use super::steps::Step;
+use super::tap_drill::tapped_holes;
 use super::threads::Tap;
 use super::turned::{hatching, turned_roles, without_marks};
 use super::turned_reading::{NOT_SO, another_way, reading};
@@ -207,6 +208,13 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         assumed.extend(super::bolt_circle::ready(&views, groups, &mut all.used));
     }
     let mut sizes = all.used.clone();
+    let by = by.or_else(|| all.scale());
+    let (known, on_page) = ((file, turn), (views.as_slice(), groups));
+    let clean = tapped_holes(known, on_page, &mut all, (side, first, by))?;
+    if let Some(clean) = &clean {
+        (views, groups) = (clean.views.clone(), &clean.groups);
+        assumed.extend(clean.told.iter().cloned());
+    }
     // What is for reference only is not used, but it may be what the person looks for.
     let hint = |why: Stop| {
         // A length is no help at a round.
@@ -223,7 +231,6 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     // A plate that is cut right through has slanted edges, and no section.
     let is_section = |i: &usize| file.plate.is_none() && hatching(groups, &views[*i]) >= HATCH;
     let hatched = (0..views.len()).find(is_section);
-    let by = by.or_else(|| all.scale());
     left.strange = strange(groups, &all.threads, by);
     let drawn = views.clone();
     let edges = chamfers(file, &chosen.skip, &mut views, side, by)
@@ -365,11 +372,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         tolerated: draft.tolerated,
         left_off: Vec::new(),
         steps: draft.steps,
-        sizes: sizes
-            .iter()
-            .flat_map(|s| [Some(s.size), s.depth.as_ref().map(|d| d.size)])
-            .flatten()
-            .collect(),
+        sizes: sizes.iter().flat_map(Given::own_sizes).flatten().collect(),
     })
 }
 

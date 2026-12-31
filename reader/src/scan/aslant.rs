@@ -208,9 +208,15 @@ fn is_sure(text: &str, unsure: &[Doubtful]) -> bool {
     unsure.is_empty() && !text.contains('\u{fffd}')
 }
 
-/// The rows aslant between the arrows. What was read of the same letters as they stand is taken out of `said`, but for what is
-/// sure and says something else: a level number can stand between two arrows aslant. A row that took no ink (second.rs) gives way: it
-/// is there only for what this reader does not read itself.
+/// Does what was read of the same letters as they stand stay in place of the row aslant? When it is sure and says something else: a
+/// level number can stand between two arrows aslant. A row that took no ink (second.rs) gives way: it is there only for what this
+/// reader does not read itself.
+fn stays(level: &Said, own: &Slanted) -> bool {
+    let better = is_sure(&level.text, &level.unsure) || !is_sure(&own.text, &own.unsure);
+    level.text != own.text && better && !level.ids.is_empty()
+}
+
+/// The rows aslant between the arrows. What else was read of the same letters is taken out of `said`, or it stays in their place.
 pub fn aslant(
     reader: &Reader,
     (pic, paper, cap): (&Grey, u8, f64),
@@ -226,11 +232,7 @@ pub fn aslant(
                 continue;
             }
             let same = |s: &Said| own.holds(middle_of(s), 0.3);
-            let stays = |s: &Said| {
-                let better = is_sure(&s.text, &s.unsure) || !is_sure(&own.text, &own.unsure);
-                s.text != own.text && better && !s.ids.is_empty()
-            };
-            if said.iter().any(|s| same(s) && stays(s)) {
+            if said.iter().any(|s| same(s) && stays(s, &own)) {
                 continue;
             }
             said.retain(|s| !same(s));
@@ -264,6 +266,38 @@ mod tests {
             let own = one_side(pair.map(|t| seen(t, 1.0))).expect("a number");
             assert_eq!((own.text.as_str(), own.unsure.len()), ("60", 0));
         }
+    }
+
+    #[test]
+    fn only_a_row_of_this_reader_stays_in_place_of_one_aslant() {
+        let doubt = |second| Doubtful {
+            at: [0.0; 2],
+            sign: '6',
+            other: Some('9'),
+            second,
+        };
+        let own = |unsure| Slanted {
+            text: "60".into(),
+            at: [0.0; 2],
+            along: [0.8, -0.6],
+            long: 20.0,
+            cap: 10.0,
+            unsure,
+        };
+        let level = |text: &str, ids, unsure| {
+            let (said, _) = seen(text, 1.0).expect("a row");
+            Said {
+                ids,
+                unsure,
+                ..said
+            }
+        };
+        let read = level("72", vec![1], Vec::new());
+        assert!(stays(&read, &own(Vec::new())) && stays(&read, &own(vec![doubt(false)])));
+        assert!(!stays(&level("60", vec![1], Vec::new()), &own(Vec::new())));
+        // The second reader took no ink for it, and has a doubt at each number.
+        let second = level("72", Vec::new(), vec![doubt(true)]);
+        assert!(!stays(&second, &own(Vec::new())) && !stays(&second, &own(vec![doubt(false)])));
     }
 
     #[test]

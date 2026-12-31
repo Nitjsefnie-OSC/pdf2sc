@@ -18,6 +18,8 @@ A picture in thin lines of one width came in with its dimension lines, extension
 
 A picture gives an edge and its extension line as one line when no gap shows between them. Such a line is cut at the last corner of the outline ([runs_on.rs](../../reader/src/runs_on.rs)): the edge stays, and the end behind it, where the arrow points, is of the size. Short loose lines in a row are the dashes of a middle line that nobody put together, and are doubtful ([in_rows.rs](../../reader/src/in_rows.rs)). Both are asked for the sketches only.
 
+**A number that only the second reader saw** ([#309](309-letters-slice.md)) says nothing here. To that reader two edges can look like an 11, and its numbers take no line out of the drawing. So a line that ends at such a number is judged as if no text stood there.
+
 **What happens to them** ([size_lines.rs](../../plugin/src/size_lines.rs) of the plugin). In the sketches of a drawing without a part, a line of a size is left out, and a doubtful one goes in for construction. The report counts both. "Original drawing" keeps them all. A view that only a doubtful line closes stays a view.
 
 **Parts from a picture.** The rule for a sheet in one width whose sizes have a color ([#188](../../reader/src/by_color.rs), [#277](https://github.com/mkinney/pdf2sc/pull/277)) knew colors only from a PDF. It hears those of a picture now, as strictly as before. The digits are read from the grey picture as before.
@@ -26,7 +28,7 @@ A picture gives an edge and its extension line as one line when no gap shows bet
 
 **The limit.** On a clean picture in color of 100, 150, 200 or 300 dots to the inch, a cut corner, a V in an edge, a notch in a round hole or a square hole on a leader has a row from two pixels on. Below that it can be lost: the largest one that was lost had 1.75 pixels. The report of each picture says so. A V whose tip lies on the end of a line of a size looks like an arrow head and can be taken for one. A picture in black alone has no such list.
 
-**A second look without the colors.** A hue that was seen wrong can take an edge away, and then there is no part. Such a picture is looked at once more by form and width alone. A part from that has a row that says so, and its name begins with `CHECK:`.
+**A second look without the colors.** A hue that was seen wrong can take an edge away, and then there is no part. What was read is looked at once more by form and width alone; the picture is not read again. A part from that has a row that says so, and its name begins with `CHECK:`.
 
 **What can go wrong.** An edge with a loose end that an arrow points at is left out. The row in the report says how many lines went and where they are.
 

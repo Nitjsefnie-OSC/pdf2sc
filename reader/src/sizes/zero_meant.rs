@@ -24,7 +24,7 @@ pub struct Zero {
 struct Hint {
     /// It fits no zero of the page.
     lost: bool,
-    /// It fits a zero, and no other one stands between them.
+    /// It fits a zero, and no other one of the row of that zero stands between them. Those of other rows can stand anywhere.
     clear: bool,
 }
 
@@ -48,26 +48,32 @@ fn is_between(p: f64, a: f64, b: f64) -> bool {
 
 impl<'a> Meant<'a> {
     pub fn new(rows: &'a Rows, scale: f64) -> Self {
-        let mut most = HashMap::new();
-        let each: BTreeSet<usize> = rows.numbers.iter().map(|n| n.row).collect();
-        for row in each {
-            let has_zero = |at: f64| {
-                let mut own = rows.zeros.iter().filter(|z| z.0 == row);
-                own.any(|z| !is_apart(z.1.at, at))
-            };
-            if let Some((at, _)) = rows.voted(row, Some(scale))
-                && !has_zero(at)
-            {
-                most.insert(row, at);
-            }
-        }
         let hints = rows.numbers.iter().map(|n| hint(rows, n, scale)).collect();
-        Self {
+        let mut all = Self {
             rows,
             scale,
             hints,
-            most,
+            most: HashMap::new(),
+        };
+        let each: BTreeSet<usize> = rows.numbers.iter().map(|n| n.row).collect();
+        for row in each {
+            let mut own = rows.zeros.iter().filter(|z| z.0 == row);
+            if let Some((at, _)) = rows.voted(row, Some(scale))
+                && !own.any(|z| all.is_same(row, at, z.1.at))
+            {
+                all.most.insert(row, at);
+            }
         }
+        all
+    }
+
+    /// Is the place that most numbers of a row say this zero? A long number may be off by more than a line is wide: when each of those
+    /// that say the place fits the zero too, they do not tell the two apart.
+    fn is_same(&self, row: usize, at: f64, zero: f64) -> bool {
+        let fits = |n: &Number, p: f64| !is_off(n.value, (n.lines[0].at - p).abs(), self.scale);
+        let its = self.rows.numbers.iter().filter(|n| n.row == row);
+        let mut say = its.filter(|n| !n.lines[0].short && fits(n, at));
+        !is_apart(at, zero) || say.all(|n| fits(n, zero))
     }
 
     /// The zero that this line of the number is measured from, when the number fits one: one of its own row goes first, then the
@@ -82,6 +88,7 @@ impl<'a> Meant<'a> {
             own_first.then(away(&a.1).total_cmp(&away(&b.1)))
         })?;
         let most = self.most.get(&n.row).copied();
+        let most = most.filter(|at| !self.is_same(n.row, *at, zero.at));
         let mut others = fitting.iter().map(|z| z.1.at).chain(most);
         let doubt = if others.any(|at| is_apart(at, zero.at) && fits(at))
             || self.fits_with_lost(n, line, zero.at)
@@ -89,7 +96,7 @@ impl<'a> Meant<'a> {
             Some(Doubt::TwoZeros)
         } else {
             let is_strange = *row != n.row && its_way().any(|z| z.0 == n.row)
-                || most.is_some_and(|at| is_apart(at, zero.at))
+                || most.is_some()
                 || self.is_across(n, line.at, (*row, zero));
             is_strange.then_some(Doubt::OtherZero)
         };
@@ -133,17 +140,16 @@ impl<'a> Meant<'a> {
 fn hint(rows: &Rows, n: &Number, scale: f64) -> Hint {
     let line = &n.lines[0];
     let zeros = rows.zeros.iter().filter(|z| z.1.k == line.k);
-    let zeros: Vec<f64> = zeros.map(|z| z.1.at).collect();
-    // The nearest zero on each side: one behind it is not clear.
-    let below = zeros.iter().copied().filter(|z| *z < line.at - ONE);
-    let above = zeros.iter().copied().filter(|z| *z > line.at + ONE);
-    let low = below.fold(f64::NEG_INFINITY, f64::max) - ONE;
-    let high = above.fold(f64::INFINITY, f64::min) + ONE;
-    let fits = |z: &&f64| !is_off(n.value, (line.at - **z).abs(), scale);
-    let fitting: Vec<&f64> = zeros.iter().filter(fits).collect();
+    let zeros: Vec<&(usize, Stub)> = zeros.collect();
+    let fits = |z: &&&(usize, Stub)| !is_off(n.value, (line.at - z.1.at).abs(), scale);
+    let fitting: Vec<_> = zeros.iter().filter(fits).collect();
+    let is_clear = |z: &(usize, Stub)| {
+        let mut its = zeros.iter().filter(|o| o.0 == z.0);
+        !its.any(|o| is_between(o.1.at, line.at, z.1.at))
+    };
     Hint {
         lost: !line.short && fitting.is_empty(),
-        clear: fitting.iter().any(|z| (low..=high).contains(*z)),
+        clear: fitting.iter().any(|z| is_clear(z)),
     }
 }
 

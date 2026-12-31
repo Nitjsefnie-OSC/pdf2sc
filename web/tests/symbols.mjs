@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { inTime } from "./in-time.mjs";
 import { SHAPES, STRANGE } from "./symbol-sheets.mjs";
 
 const { readPage } = await import(pathToFileURL(resolve(process.argv[2], "read.js")).href);
@@ -146,10 +147,8 @@ same(read(frame([SHAPES["⌖"][0], ...["Ø0.0500", "A", "B", "C"].map((c) => `${
 // A crowd of small strokes is no text, and does not hold up the reader. (Drawn letters: scan-frames.mjs.)
 {
   const lines = Array.from({ length: 30_000 }, (_, i) => [200 + (((i * 7919) % 10_007) / 10_007) * 100, 100 + (((i * 104_729) % 10_009) / 10_009) * 100]).map(([x, y]) => [[x, y], [x + 4, y + 5]]);
-  const start = performance.now();
-  const got = readPage({ pictures: 0, unseen: 0, comments: [], lines, arcs: [], fills: [], texts: [text("PLATE", 40, 40)] }, { width: 600, height: 400 });
+  const got = inTime("a crowd of 30000 strokes", 10_000, () => readPage({ pictures: 0, unseen: 0, comments: [], lines, arcs: [], fills: [], texts: [text("PLATE", 40, 40)] }, { width: 600, height: 400 }));
   same([got.state, got.drawn], ["read", false], "a crowd of strokes");
-  if (performance.now() - start > 10_000) problems.push(`a crowd of strokes took ${Math.round(performance.now() - start)} ms`);
 }
 assert.deepEqual(problems, []);
 console.log("The symbols of tolerance frames: each one known as a letter and as lines, all else has a ?.");

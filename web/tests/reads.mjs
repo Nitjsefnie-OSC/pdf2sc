@@ -218,6 +218,20 @@ await test("other readings, other texts and a place", {}, async (h) => {
   assert.ok(png.readUInt32BE(20) / png.readUInt32BE(16) > 400 / 600 + 0.02, "there is a strip under the drawing");
 });
 
+// While a size gets its place, an end that is set can be dragged. The place counts only once all of it is set (#44).
+await test("a size does not take half a place", {}, async (h) => {
+  await open(h, await h.file("half.pdf", pages(1, LOOSE, FONT)));
+  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await row(h, (await h.rows()).findIndex((r) => /33 mm/.test(r)));
+  await h.click("place");
+  await h.press([60, 150]);
+  await (await h.dragTo([60, 150], [60, 140]))();
+  await add(h);
+  const saved = (await h.save()).dimensions.filter((d) => d.text === "33");
+  assert.deepEqual(saved.map((d) => [d.points, d.confirmed]), [[[], true]], "it is in the file, without a place");
+});
+
 // "It could also be" takes another number, also one of another kind: what the person has typed is asked about or stays.
 await test("another reading keeps what was typed", {}, async (h) => {
   await open(h, await h.file("loose.pdf", pages(1, LOOSE, FONT)));

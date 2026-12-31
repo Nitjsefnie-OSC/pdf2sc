@@ -1,6 +1,6 @@
 # 309: One reader for letters that the file does not name
 
-**Status: accepted for the rules in the table below, which have a record; proposed for all else.** That the picture reader asks this crate where it says nothing itself ([below](#where-it-is-used)) is proposed too. It is slice 2 of [301-slices.md](301-slices.md), in `slices/02-letters/`; its board is [#309](https://github.com/mkinney/pdf2sc/issues/309).
+**Status: accepted for the rules in the table below, which have a record; proposed for all else.** The table also has the record for the one use of the crate ([below](#where-it-is-used)). It is slice 2 of [301-slices.md](301-slices.md), in `slices/02-letters/`; its board is [#309](https://github.com/mkinney/pdf2sc/issues/309).
 
 | Rule | Record |
 |---|---|
@@ -8,6 +8,7 @@
 | A doubt is handed on and never dropped; the slice is scored alone, with the true answer of slice 1 | [#301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8197724416) |
 | "Not known" is an honest answer. A wrong sign, digit or decimal point without a mark is a fault, however worn the sheet is | [#309](https://github.com/mkinney/pdf2sc/issues/309#issuecomment-8200792419) |
 | A sheet whose letters are drawn as lines and were not read has `CHECK:` before the name of its part. That is for the first user of the crate | [#301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8199277818) |
+| On a picture, the crate may read a place where the first reader read nothing. Each number from it has a doubt, it never replaces a number that was read, and it takes no line, arc or hole out of the drawing without a word | [#309, by the coordinator](https://github.com/mkinney/pdf2sc/issues/309#issuecomment-8245524840) |
 | What reads a drawing is one Rust library | [163-rust-first.md](163-rust-first.md) |
 
 **Proposed, each of them:** that strokes, filled shapes and pixels go through one reader; how pieces and rows are found; the two witnesses for a sign, a network and kept examples, and their bounds; what the row settles (0 and O, 1 and I, large and small); the list of doubts; how lines, arcs and worn paper are dealt with; and what stands under "What was dropped". The crate does not hold the second and third rule yet for each text: what is still wrong without a mark stands under "What it cannot do".
@@ -16,10 +17,11 @@ The picture reader that runs today is another one, `reader/src/scan` ([163-pictu
 
 ## Where it is used
 
-**Proposed.** On a scan or a picture, and only there, `reader/src/scan/second.rs` gives this crate the picture with all that was read painted over, and takes the rows with a number that it finds in the rest.
+**Accepted** ([record](https://github.com/mkinney/pdf2sc/issues/309#issuecomment-8245524840)). On a scan or a picture, and only there, `reader/src/scan/second.rs` gives this crate the picture with all that was read painted over, and takes the rows with a number that it finds in the rest.
 
 - **An answer of the picture reader is never changed,** and what a PDF draws or names does not come here.
 - **Each number from here has a doubt at one of its signs,** also where both witnesses are sure: only one reader saw it. A point that can be missing, or another sign that it can be, is what the doubt says.
+- **The drawing stays as it is without this crate.** What a row was read from is still followed as a line or a round, because a small hole beside a number looks like its 0 and an edge like a 1. So ink that is a letter stays in the drawing too, as it did before.
 - **Not taken:** a row without a digit, a row of which half is not known, one in which each sign can be another one, one sign alone that is not sure (the head of an arrow is a 7), bars (hatching), and a row that leans or touches one that was read.
 - **Not asked** on a picture that needs more than a third of the plugin's time without it.
 

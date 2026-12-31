@@ -7,7 +7,11 @@ use crate::tests::{MODEL, StandIn, built_from, sheet};
 
 /// The red rows of the shop sheet with this on it.
 fn red(more: &str) -> Vec<String> {
-    let bytes = onto(sheet(), more);
+    red_on(sheet(), more)
+}
+
+fn red_on(sheet: Vec<u8>, more: &str) -> Vec<String> {
+    let bytes = onto(sheet, more);
     let mut host = StandIn::new(&built_from(bytes.clone()).solid);
     let report = open(bytes, "x.pdf", MODEL, &mut host)
         .expect("opened")
@@ -67,6 +71,104 @@ fn what_looks_like_a_sign_stays_red() {
     assert_eq!(red(&words_in_a_view), [VIEW]);
     let wedge = text("B", 0) + &path(&[[36.0, 77.0], [86.0, 77.0], [36.0, 92.0]], "s");
     assert_eq!(red(&wedge), [VIEW]);
+}
+
+/// A size of this many points across, above a shape in the empty corner: its extension lines begin 3 points from it.
+fn wide(x0: f64, x1: f64, top: f64) -> String {
+    let (from, to, at) = (top + 3.0, top + 26.0, top + 22.0);
+    let line = |a: [f64; 2], b: [f64; 2]| path(&[a, b], "S");
+    let head = |x: f64, way: f64| {
+        let back = x + 7.0 * way;
+        path(&[[x, at], [back, at + 1.2], [back, at - 1.2]], "h f")
+    };
+    line([x0, from], [x0, to])
+        + &line([x1, from], [x1, to])
+        + &line([x0, at], [x1, at])
+        + &(head(x0, 1.0) + &head(x1, -1.0))
+}
+
+/// A view with a word in it looks like a stamp, and is one only when nothing is measured at it.
+#[test]
+fn a_view_that_looks_like_a_stamp_stays_red_when_it_is_measured() {
+    let stamp = text("CHECKED", 2) + &boxed([36.0, 48.0, 80.0, 62.0]);
+    assert!(red(&stamp).is_empty(), "{:#?}", red(&stamp));
+    let measured = red(&(stamp + &wide(36.0, 80.0, 62.0)));
+    assert!(measured.contains(&VIEW.to_string()), "{measured:#?}");
+}
+
+fn ring([x, y]: [f64; 2], r: f64) -> String {
+    let k = 0.5523 * r;
+    let mut out = format!("\n0.5 w [] 0 d {} {y} m", x + r);
+    for [a, b] in [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]] {
+        // From this side a quarter to the next one.
+        let (from, to) = ([x + r * a, y + r * b], [x - r * b, y + r * a]);
+        out += &format!(
+            " {} {} {} {} {} {} c",
+            from[0] - k * b,
+            from[1] + k * a,
+            to[0] + k * a,
+            to[1] + k * b,
+            to[0],
+            to[1]
+        );
+    }
+    out + " s"
+}
+
+/// What stands beside the sign of the projection, between its long centre lines, does not go with it.
+#[test]
+fn a_shape_beside_the_sign_of_the_projection_stays_red() {
+    let at = [900.0, 500.0];
+    let to = |u: f64, v: f64| [at[0] + u, at[1] + v];
+    let cone = [to(16.0, -4.0), to(36.0, -8.0), to(36.0, 8.0), to(16.0, 4.0)];
+    let sign = ring(at, 4.0) + &ring(at, 8.0) + &path(&cone, "s");
+    let short = path(&[to(-12.0, 0.0), to(40.0, 0.0)], "S");
+    let alone = red(&(sign.clone() + &short));
+    assert!(alone.is_empty(), "{alone:#?}");
+    let long = path(&[to(-200.0, 0.0), to(200.0, 0.0)], "S")
+        + &path(&[to(0.0, -200.0), to(0.0, 200.0)], "S");
+    let shape = path(&[to(70.0, 3.0), to(100.0, 3.0), to(70.0, 40.0)], "s");
+    let all = red(&(sign + &long + &shape));
+    assert!(all.contains(&VIEW.to_string()), "{all:#?}");
+    assert!(all.iter().any(|r| r.contains("2 lines")), "{all:#?}");
+}
+
+/// The shop sheet has a frame, and in its lower right corner a title block from 950 on and up to 143. What touches it is one shape with it
+/// and with the frame.
+#[test]
+fn a_view_that_hangs_on_the_title_block_stays_red() {
+    // Its lines are as wide as the edges of the part, and thinner in the second one.
+    let mut thin = sheet();
+    let pen = b"1.0 w [] 0 d 24.000 24.000 m";
+    let from = thin.windows(pen.len()).position(|w| w == pen);
+    for i in from.expect("its frame")..thin.len() - 5 {
+        if thin[i..].starts_with(b"1.0 w") {
+            thin[i..i + 3].copy_from_slice(b"0.7");
+        }
+    }
+    assert!(red_on(thin.clone(), "").is_empty());
+    let slanted = path(&[[980.0, 143.0], [1010.0, 185.0], [1040.0, 143.0]], "S");
+    let level = |[x0, x1]: [f64; 2]| {
+        let corners = [[x0, 143.0], [x0, 185.0], [x1, 185.0], [x1, 143.0]];
+        path(&corners, "S")
+    };
+    let on_top = level([980.0, 1040.0]);
+    let of_two = level([980.0, 1040.0]) + &path(&[[1010.0, 143.0], [1010.0, 185.0]], "S");
+    let at_the_side = [[950.0, 80.0], [925.0, 80.0], [925.0, 50.0], [950.0, 50.0]];
+    let at_the_side = path(&at_the_side, "S");
+    let on_the_frame = [[24.0, 500.0], [70.0, 500.0], [70.0, 440.0], [24.0, 440.0]];
+    let on_the_frame = path(&on_the_frame, "S");
+    for view in [slanted, on_top, of_two, at_the_side, on_the_frame] {
+        assert_eq!(red_on(thin.clone(), &view), [VIEW], "{view}");
+        assert!(!red(&view).is_empty(), "{view}");
+        let wide = view.replace("0.5 w", "1.0 w");
+        assert_eq!(red(&wide), [VIEW], "{wide}");
+    }
+    // One more row of the block, with a text or without one.
+    let row = level([950.0, 1200.0]) + &path(&[[1075.0, 143.0], [1075.0, 185.0]], "S");
+    assert!(red(&row).is_empty(), "{:#?}", red(&row));
+    let both = red_on(thin, &row);
+    assert!(both.is_empty(), "{both:#?}");
 }
 
 /// The name of the part begins with CHECK, and the first line says why.

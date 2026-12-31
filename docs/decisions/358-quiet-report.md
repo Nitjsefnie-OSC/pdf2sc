@@ -13,13 +13,13 @@
 | A stamp, a box around a note, a datum letter | A box that stands tight around words, and no words that name a view |
 | A revision mark | A triangle or a circle around a number or a letter |
 | A finish sign | The two slanted legs of the sign, with their line |
-| The sign of the projection | The two circles and the cone that the reader already looks for |
+| The sign of the projection | The two circles and the cone that the reader already looks for. Each of its centre lines is a sign of its own when it ends near the symbol; a longer line, and what stands beside it, keeps its row |
 | A drawn sign in a size, such as Ø or the sign of a depth | It fills the gap in the text of that size |
-| The frame and the title block | Around all views and along the edges of the page; or in a corner of the frame at two of its sides, or a strip along a whole side, with no view in it |
+| The frame and the title block | Where it stands: around all views and along the edges of the page; or in a corner of the frame at two of its sides, or a strip along a whole side, with no view in it. And what it is made of ([title_block.rs](../../plugin/src/build/title_block.rs)): all that touches the frame is one shape with it, so each face between its lines has to be the place of the views, the margin of the sheet, a cell with a text of the title block, of a table or of the edge, or an empty cell in line with such cells or closed in by them. A slanted or round line, a face that sticks out, or one at which a size is measured, and the whole shape keeps its row |
 | A leader, an open arrow head, the line of a size | It runs into an arrow, or ends at the marks of the size |
-| A middle line | Chain line over a whole view and beyond it |
+| A middle line | A chain line from one side of a view to the other, at its middle or along its side, also when it ends there |
 
-A sign at which a size is measured is not taken for one: then it is a shape with a size. On a sheet with too many lines to look through, nothing is known, and all rows stay. The signs are taken away only after each closed shape was compared with the views.
+A stamp, a triangle or a circle is not taken for a sign when it is measured or an arrow points at it ([measured_at.rs](../../reader/src/sizes/measured_at.rs)): a point of a size stands at its edge, a length is just as wide and in line with both of its sides, an extension line with an arrow or a size on it begins beside it, or an extension line begins at each of its two sides. Then it can be a small view with a word in it. On a sheet with too many lines to look through, nothing is known, and all rows stay. The signs are taken away only after each closed shape was compared with the views.
 
 **What still asks without need.** A logo, a line picture or strokes that stand alone have no shape that proves them. They keep their row, on purpose.
 

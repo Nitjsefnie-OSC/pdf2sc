@@ -71,6 +71,7 @@ mod main_unit;
 mod marks;
 mod meaning;
 mod measure;
+mod measured_at;
 mod named;
 mod near;
 mod no_sizes;
@@ -291,6 +292,12 @@ pub struct Left {
     /// This very text was taken, or is asked, as the general tolerance or as a field of the title block. Another text with the
     /// same letters is not.
     pub used: bool,
+}
+
+impl Left {
+    pub fn middle(&self) -> Point {
+        [0, 1].map(|k| self.corners.iter().map(|p| p[k]).sum::<f64>() / 4.0)
+    }
 }
 
 /// One size of the sheet in both units, as it is written there.

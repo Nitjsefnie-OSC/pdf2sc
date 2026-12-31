@@ -150,6 +150,7 @@ fn each_point(file: &mut File, go: &dyn Fn(P) -> P) {
     for corners in &mut file.signs {
         corners.iter_mut().for_each(to);
     }
+    file.in_cells.iter_mut().flatten().for_each(to);
     if let Some(s) = &mut file.drawing.scale {
         to(&mut s.from);
         to(&mut s.to);

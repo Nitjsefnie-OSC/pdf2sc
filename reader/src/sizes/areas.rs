@@ -54,6 +54,11 @@ pub enum Why {
 pub const IN_TABLE: &str = "in a table";
 
 impl Why {
+    /// Whether the text stands between lines of the sheet: in its title block, in a table or at its edge.
+    pub fn is_in_cell(self) -> bool {
+        matches!(self, Self::Title | Self::Table | Self::Zone)
+    }
+
     pub fn said(self) -> &'static str {
         match self {
             Self::Title => "in the title block",

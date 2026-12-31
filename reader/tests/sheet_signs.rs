@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::drawn::{read, round};
+use common::drawn::{arm, length, read, round};
 use common::text;
 
 /// The page of the tests is so high, and a file counts from below.
@@ -92,4 +92,76 @@ fn a_number_in_a_circle_is_a_sign_with_its_line() {
     assert_eq!(all, [[91, 91, 109, 109]]);
     assert!(signs(&(number + &round(100.0, 100.0, 30.0))).is_empty());
     assert!(signs(&circle).is_empty(), "a round without a number");
+}
+
+/// A small view with a word in it looks like a stamp. What says that it is none is that somebody measures it or points at it.
+#[test]
+fn a_box_that_is_measured_is_no_stamp() {
+    let stamp = text("CHECKED", 100.0, 100.0) + &boxed(95.0, 95.0, 148.0, 112.0);
+    let found = |more: &str| {
+        let all = signs(&(stamp.clone() + more));
+        all.contains(&[95, 95, 148, 112])
+    };
+    assert!(found(""), "nothing is measured at it");
+    // Its extension lines begin 3 points above it, and the arrows are 33 points away.
+    assert!(!found(&length("50", 95.0, 145.0, 53.0)), "its width");
+    assert!(!found(&length("50", 95.0, 112.0, 53.0)), "directly at it");
+    assert!(
+        !found(&length("150", 148.0, 145.0, 150.0)),
+        "from its right side to something else"
+    );
+    // The number of this size was not read, and its lines are there all the same.
+    let bare = "95 115 m 95 149 l S 148 115 m 148 149 l S 95 145 m 148 145 l S\n";
+    assert!(!found(bare), "a size without a number");
+    let points = "148 104 m 155 105.2 l 155 102.8 l f 148 104 m 200 104 l S\n";
+    assert!(!found(points), "an arrow points at it");
+    assert!(found(&length("50", 300.0, 145.0, 53.0)), "a size elsewhere");
+    assert!(
+        found("60 130 m 190 130 l S\n"),
+        "a line that goes past above it"
+    );
+}
+
+#[test]
+fn a_round_or_a_triangle_that_is_measured_is_no_sign() {
+    let number = text("3", 97.2, 96.5) + &round(100.0, 100.0, 9.0);
+    assert_eq!(signs(&number), [[91, 91, 109, 109]]);
+    let wide = length("18", 91.0, 145.0, 18.0);
+    assert!(signs(&(number.clone() + &wide)).is_empty(), "its width");
+    let leader = text("3", 97.2, 96.5) + &arm(100.0, 100.0, 9.0);
+    assert!(!signs(&leader).contains(&[91, 91, 109, 109]), "its leader");
+    let wedge =
+        text("B", 107.0, 103.0) + &closed(&[[100.0, 100.0], [120.0, 100.0], [110.0, 117.4]]);
+    let wide = "100 97 m 100 60 l S 120 97 m 120 60 l S 100 64 m 120 64 l S\n";
+    assert!(signs(&(wedge + wide)).is_empty(), "the width of a wedge");
+}
+
+/// The sign of the third angle: circles of 4 and 8 points around this place, and its cone to the right.
+fn projection(x: f64, y: f64) -> String {
+    let cone = [[16.0, -4.0], [36.0, -8.0], [36.0, 8.0], [16.0, 4.0]];
+    round(x, y, 4.0) + &round(x, y, 8.0) + &closed(&cone.map(|[u, v]| [x + u, y + v]))
+}
+
+/// The sign and each of its centre lines are signs of their own, so that nothing beside them goes with them.
+#[test]
+fn the_sign_of_the_projection_is_no_larger_than_it_is() {
+    let sign = projection(200.0, 200.0);
+    assert_eq!(signs(&sign), [[191, 191, 237, 209]], "alone");
+    let short = "188 200 m 240 200 l S 200 188 m 200 212 l S\n";
+    let all = signs(&(sign.clone() + short));
+    let lines = [[188, 200, 240, 200], [200, 188, 200, 212]];
+    assert_eq!(all, [lines[0], [191, 191, 237, 209], lines[1]]);
+    // These go on over the whole sheet. Nobody knows what they are, and they are no reason to pass over what is beside them.
+    let long = "20 200 m 580 200 l S 200 20 m 200 380 l S\n";
+    assert_eq!(signs(&(sign + long)), [[191, 191, 237, 209]], "long lines");
+}
+
+#[test]
+fn a_datum_has_its_line_and_a_drawn_sign_its_gap() {
+    let datum = text("A", 100.0, 100.0) + &boxed(96.0, 96.0, 110.0, 110.0);
+    let stem = "103 96 m 103 86 l S 103 86 m 99 80 l 107 80 l f\n";
+    let all = signs(&(datum.clone() + stem));
+    assert_eq!(all, [[96, 96, 110, 110], [103, 86, 103, 96]]);
+    let line = "103 96 m 103 86 l S\n";
+    assert_eq!(signs(&(datum + line)), [[96, 96, 110, 110]], "no triangle");
 }

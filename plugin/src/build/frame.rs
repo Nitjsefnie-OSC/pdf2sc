@@ -4,6 +4,7 @@
 
 use super::of_a_size::{drawn_for, goes_on};
 use super::page::{Arc, Group, Line, MOST, P, TOUCH, bounds, circle, dist, near};
+use super::title_block::Block;
 use super::{Given, measured};
 use crate::file::Kind;
 
@@ -49,6 +50,8 @@ pub struct Left {
     pub signs: usize,
     /// Closed shapes in line with no view, without the frame and what stands on it.
     pub shapes: Vec<Shape>,
+    /// Those that stand where a frame or a title block does, until each of them is known (title_block.rs).
+    pub blocks: Vec<Block>,
     /// One was the frame of the sheet, or its title block.
     pub has_frame: bool,
     /// The lines in other kinds that close nothing.

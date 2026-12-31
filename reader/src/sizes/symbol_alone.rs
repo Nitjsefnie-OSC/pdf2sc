@@ -59,13 +59,20 @@ impl Shape {
         [low.map(|n| n - more), high.map(|n| n + more)]
     }
 
-    /// From its left and upper end to its right and lower one, with the centre lines that go on beyond it.
-    pub fn reach(&self, page: &Page) -> [f64; 4] {
-        let area = self.around(TOUCH);
-        let its = page.lines.iter().map(|(line, _)| *line);
-        let its = its.filter(|l| meets(*l, area) && (self.is_centre(*l) || self.is_mark(*l)));
-        let ends: Vec<Point> = its.flatten().chain(area).collect();
-        super::geometry::box_of(&ends)
+    /// The box of the symbol, and each of its centre lines as a sign of its own, so that what stands beside them does not go with
+    /// them. A line that goes on beyond the symbol for more than its larger circle is wide is none: nobody knows what it is.
+    pub fn signs(&self, page: &Page) -> Vec<[Point; 4]> {
+        let [low, high] = self.around(TOUCH);
+        let far = self.around(2.0 * self.radii[1]);
+        let is_near = |line: [Point; 2]| line.iter().all(|p| meets([*p; 2], far));
+        let is_own = |line: &[Point; 2]| {
+            let own = self.is_centre(*line) || self.is_mark(*line);
+            own && is_near(*line) && meets(*line, [low, high])
+        };
+        let mut out = vec![[low, [high[0], low[1]], high, [low[0], high[1]]]];
+        let lines = page.lines.iter().map(|(line, _)| *line).filter(is_own);
+        out.extend(lines.map(|[p, q]| [p, q, q, p]));
+        out
     }
 
     /// One of the four edges of the cone, or a piece of it.

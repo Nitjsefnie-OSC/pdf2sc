@@ -178,7 +178,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let aside = all.aside.iter().map(|s| &s.0).chain(&all.angles.all);
     let aside: Vec<Given> = aside.cloned().collect();
     let (views, mut left) = views_of(groups, [&all.used, &aside], page)?;
-    left.without_known(file, turn);
+    left.without_known(file, turn, (&views, [&all.used, &aside]));
     let (mut views, marks): (Vec<_>, Vec<_>) = views.into_iter().map(without_marks).unzip();
     left.small += marks.iter().sum::<usize>();
     let read = chosen.reading;

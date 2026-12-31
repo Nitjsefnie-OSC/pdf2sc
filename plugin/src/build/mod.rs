@@ -121,6 +121,7 @@ pub mod thread_depth;
 pub mod thread_groups;
 pub mod thread_table;
 pub mod threads;
+mod title_block;
 pub mod tolerances;
 pub mod true_scale;
 pub mod turned;

@@ -78,8 +78,16 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         }
         _ => {}
     }
-    let row = |[text, _]: &[String; 2]| match aside.topic {
+    let row = |[text, why]: &[String; 2]| match aside.topic {
         Topic::Angles => format!("Check \"{text}\": it was taken for all angles"),
+        // The reader gives no reason for one kind only (asides.rs).
+        Topic::General if why.is_empty() => {
+            let row =
+                format!("The tolerance \"{text}\" for angles is at none: add it where you need it");
+            let short = "A tolerance for angles is at none of them: add it where you need it";
+            let fits = row.chars().count() <= ROW;
+            if fits { row } else { short.into() }
+        }
         // Why it is at none stands behind the row (report.rs).
         Topic::General => {
             let row = format!("The tolerance \"{text}\" is at no size: add it where you need it");
@@ -207,6 +215,17 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_general_tolerance_for_angles_says_so_in_its_row() {
+        let row = |why: &str| {
+            let each = vec![["\u{b1}1\u{b0}".to_string(), why.to_string()]];
+            let (topic, text) = (Topic::General, String::new());
+            of_topic(&Aside { topic, text, each })
+        };
+        assert!(row("")[0].contains("for angles"), "{:?}", row(""));
+        assert!(!row("it is not clear which sizes it is for")[0].contains("angles"));
+    }
 
     #[test]
     fn a_size_that_is_drawn_in_another_one_fits_into_a_row() {

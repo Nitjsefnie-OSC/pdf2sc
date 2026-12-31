@@ -3,6 +3,7 @@
 //! the views, and what is not known stays a question.
 //! Provenance: original code; plane geometry.
 
+use super::Given;
 use super::frame::{Left, from_line};
 use super::given::Turn;
 use super::page::{Bounds, Line, P, TOUCH, View, bounds, dist, near};
@@ -23,7 +24,7 @@ const PIECES: usize = 3;
 /// So many steps are made to follow the leaders, and with more of them no line is known.
 const MOST: usize = 2_000_000;
 
-/// Whether a closed shape is the frame, or a line around it: it goes around every view and every mark of a size, along all four edges
+/// Whether a closed shape stands where the frame does, or a line around it: it goes around every view and every mark of a size, along all four edges
 /// of the page. Or it is a title block, which stands in a corner of the frame: a view that hangs on the frame touches one side of it.
 pub fn is_of_frame(b: &[f64; 4], frame: &[f64; 4], views: &[View]) -> bool {
     let around = |v: &View| b[0] < v.x0 && b[1] < v.y0 && v.x1 < b[2] && v.y1 < b[3];
@@ -124,7 +125,26 @@ pub(super) fn leaders(arrows: &[[P; 2]], lines: &[Line]) -> Option<Vec<Line>> {
 
 impl Left {
     /// Takes away what is known, and counts the signs. A sheet that is looked at larger has its lines measured as they are on the paper.
-    pub fn without_known(&mut self, file: &File, turn: &Turn) {
+    /// `sizes`: those that the builder goes by, and the others.
+    pub fn without_known(
+        &mut self,
+        file: &File,
+        turn: &Turn,
+        (views, sizes): (&[View], [&[Given]; 2]),
+    ) {
+        // Without the sheet nobody knows what is a title block, and the person is told that it was taken for one (`with_frame`).
+        let words = file.in_cells.as_ref();
+        let words = words.map(|all| all.iter().map(|p| turn.at(*p)).collect::<Vec<P>>());
+        for block in std::mem::take(&mut self.blocks) {
+            if words
+                .as_ref()
+                .is_none_or(|w| block.is_sure(w, views, sizes))
+            {
+                self.has_frame |= !block.counted;
+            } else {
+                self.shapes.push(block.shape);
+            }
+        }
         let by = file.drawing.larger.unwrap_or(1.0);
         let at = |p: P| turn.at(p).map(|n| n / by);
         let paper = |(a, b): &Line| (a.map(|n| n / by), b.map(|n| n / by));

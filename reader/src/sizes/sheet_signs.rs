@@ -6,9 +6,10 @@
 use super::Size;
 use super::areas::{Sheet, Why};
 use super::balloons::circle_of;
-use super::geometry::{around, box_of};
+use super::geometry::around;
 use super::ground::Ground;
 use super::marks::surface_legs;
+use super::measured_at::Marks;
 use super::run::Run;
 use super::said::names_view;
 use super::symbol::symbols;
@@ -198,37 +199,46 @@ fn drawn_in_text(ground: &Ground, r: &Run) -> Vec<Sign> {
     out
 }
 
-/// All signs of the page. What a size is measured at is none of them, whatever it looks like.
+/// Whether a sign is only a line, such as the one that leads away from a circle.
+fn is_line(s: &Sign) -> bool {
+    s[0] == s[3] && s[1] == s[2]
+}
+
+/// All signs of the page. What is measured, or what an arrow points at, is none of them, whatever it looks like: it can be a view.
+/// `arrows`: the tip of each, and a place before it.
 pub fn sheet_signs(
     page: &Page,
     ground: &Ground,
     (runs, sheet): (&[Run], &Sheet),
-    sizes: &[Size],
+    (sizes, arrows): (&[Size], &[[Point; 2]]),
 ) -> Vec<Sign> {
+    let marks = Marks::new(sizes, arrows);
     let mut out = Vec::new();
     for (r, why) in runs.iter().zip(&sheet.others) {
         // The sizes are read by now: a crowded page keeps them, and each of its lines is asked about.
         if ground.work.is_too_much() {
             return Vec::new();
         }
-        let around_it = boxes(ground, r);
-        out.extend(around_it.iter().filter_map(|b| stem(ground, r, b)));
-        out.extend(around_it);
-        out.extend(triangle(ground, r));
-        out.extend(circled(ground, r));
+        let mut stamp = boxes(ground, r);
+        let stems: Vec<Sign> = stamp.iter().filter_map(|b| stem(ground, r, b)).collect();
+        stamp.extend(stems);
+        let triangle = triangle(ground, r).into_iter().collect();
+        // What belongs together stays together: when one box of a stamp is measured, the other one is no sign either.
+        for mut signs in [stamp, triangle, circled(ground, r)] {
+            let mut shapes = signs.iter().filter(|s| !is_line(s));
+            if !shapes.any(|s| marks.measure(ground, s)) {
+                signs.retain(|s| !marks.touch(s));
+                out.append(&mut signs);
+            }
+        }
+        // It is open, so it is no view, and it often stands on an extension line.
         if *why == Some(Why::Finish) {
             let legs = surface_legs(ground, r).into_iter();
-            out.extend(legs.map(|[left, foot, right]| [left, foot, right, right]));
+            let legs = legs.map(|[left, foot, right]| [left, foot, right, right]);
+            out.extend(legs.filter(|s| !marks.touch(s)));
         }
     }
-    let marks = || sizes.iter().flat_map(|s| &s.points);
-    let at = |p: &Point, s: &Sign| (0..4).any(|i| off(*p, [s[i], s[(i + 1) % 4]]) < 1.0);
-    out.retain(|s| {
-        let area = box_of(s);
-        let near = |p: &&Point| (0..2).all(|k| area[k] - 1.0 < p[k] && p[k] < area[k + 2] + 1.0);
-        !marks().filter(near).any(|p| at(p, s))
-    });
     out.extend(runs.iter().flat_map(|r| drawn_in_text(ground, r)));
-    out.extend(symbols(page).iter().map(|s| boxed(s.reach(page))));
+    out.extend(symbols(page).iter().flat_map(|s| s.signs(page)));
     out
 }

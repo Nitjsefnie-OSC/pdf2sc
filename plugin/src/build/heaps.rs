@@ -7,6 +7,7 @@ use super::frame::{Left, SMALL, Shape, encloses_nothing, frame, from_line, hangs
 use super::meets::{NOTHING, wider};
 use super::page::{Arc, Bounds, Group, Line, P, TOUCH, View, bounds, near};
 use super::signs::is_of_frame;
+use super::title_block::Block;
 use super::views::SMALL_SHAPE;
 use super::{Given, Res, stop};
 
@@ -268,15 +269,23 @@ pub fn no_other_view(
         let mut found = find(&groups, "a view in another kind of line")?;
         let lines = [&found.loose.lines[..], &found.others.lines[..]].concat();
         let may_be_a_view = |b: &Bounds| !inside(b) && !is_head(b, &lines);
-        for b in found.whole.into_iter().filter(may_be_a_view) {
-            if (sheet.iter()).any(|(frame, _)| is_of_frame(&b, frame, views)) {
-                left.has_frame = true;
+        for b in std::mem::take(&mut found.whole) {
+            if !may_be_a_view(&b) {
                 continue;
             }
-            left.shapes.push(Shape {
+            let shape = Shape {
                 bounds: b,
                 around_a_view: around(&b),
-            });
+            };
+            match sheet.filter(|(frame, _)| is_of_frame(&b, frame, views)) {
+                Some(frame) => left.blocks.push(Block {
+                    shape,
+                    pieces: found.pieces_of(&b),
+                    frame,
+                    counted: false,
+                }),
+                None => left.shapes.push(shape),
+            }
         }
         // Full lines only: a middle line that ends at the frame carries nothing.
         if n == 0 {
@@ -289,10 +298,20 @@ pub fn no_other_view(
         left.loose.lines.append(&mut found.loose.lines);
         left.loose.arcs.append(&mut found.loose.arcs);
     }
-    find(
-        &[gone, &hangs],
-        "a view that touches the frame of the sheet",
-    )?;
+    let rule = "a view that touches the frame of the sheet";
+    let mut found = find(&[gone, &hangs], rule)?;
+    // Its lines are counted as those of the sheet, and it has to be known all the same.
+    for b in std::mem::take(&mut found.whole) {
+        left.blocks.extend(sheet.map(|frame| Block {
+            shape: Shape {
+                bounds: b,
+                around_a_view: around(&b),
+            },
+            pieces: found.pieces_of(&b),
+            frame,
+            counted: true,
+        }));
+    }
     let hangs = heaps(&hangs);
     let open = open_views(&hangs, views);
     for (mut h, open) in hangs.into_iter().zip(open) {

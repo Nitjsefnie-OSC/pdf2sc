@@ -285,7 +285,8 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }
-    let signs = sheet_signs(page, &ground, (&runs, &sheet), &sizes);
+    let arrows = drawn.arrows.before_tips();
+    let signs = sheet_signs(page, &ground, (&runs, &sheet), (&sizes, &arrows));
     let views = sheet.views.iter().map(|v| v.text.clone()).collect();
     let mut scale = weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref());
     scale.views = views;
@@ -315,7 +316,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         general,
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
-        arrows: drawn.arrows.before_tips(),
+        arrows,
         drawn: strokes,
         signs,
         unseen: page.unseen + ground.far,

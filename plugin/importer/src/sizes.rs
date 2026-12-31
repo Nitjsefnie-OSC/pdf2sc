@@ -355,6 +355,8 @@ pub fn read_in(
     file.unread = Some(sizes.bare.clone());
     file.arrows.clone_from(&sizes.arrows);
     file.signs.clone_from(&sizes.signs);
+    let cells = sizes.left.iter().filter(|l| l.why.is_in_cell());
+    file.in_cells = Some(cells.map(|l| l.middle()).collect());
     file.by_color = page.by_color;
     file.drawing.general_open = general_open(sizes);
     // The depth in the note of a thread is as sure as the note, and as the unit.

@@ -11,6 +11,7 @@ use super::budget::Budget;
 use super::doubt::Doubt;
 use super::ground::Ground;
 use super::guard::Unknown;
+use super::inspected::Numbered;
 use super::join::{Drawn, Item, Place};
 use super::named::Named;
 use super::reading::{About, Reading, Sort};
@@ -32,6 +33,8 @@ pub(super) struct Seen<'a> {
     pub sheet: Sheet,
     /// The texts beside which something is drawn that nobody knows.
     pub unknown: Unknown,
+    /// The numbers of an inspection. Neither the ground nor the runs have them.
+    pub numbered: Vec<Numbered>,
 }
 
 /// The unit that was taken, and what the last steps have to know about it.
@@ -113,7 +116,7 @@ fn area_of(corners: [Point; 4]) -> Area {
 /// What the sheet itself shows about a text. The last three are found by later steps and are no kind of a text.
 fn kind_of(why: Option<Why>) -> Kind {
     match why {
-        None | Some(Why::Second | Why::Joined | Why::Tolerance) => Kind::Free,
+        None | Some(Why::Second | Why::Joined | Why::Tolerance | Why::Nil) => Kind::Free,
         Some(Why::Title) => Kind::Title,
         Some(Why::Table) => Kind::Table,
         Some(Why::Zone | Why::Outside) => Kind::Zone,

@@ -36,6 +36,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [201-hole-table.md](201-hole-table.md) | A table of holes, and sizes that are measured from the axes of a view |
 | [201-more-sheets-read.md](201-more-sheets-read.md) | Sheets that lie, letters without a table, the projection symbol, and a chamfer around a hole |
 | [301-round-or-flat.md](301-round-or-flat.md) | When a number without the sign Ø is a diameter, a length or a question |
+| [370-zero-edge.md](370-zero-edge.md) | When a number in a row from a zero edge is sure |
 | [303-assumed-about-the-sheet.md](303-assumed-about-the-sheet.md) | What was assumed about the whole sheet goes with the work |
 | [311-sheet-facts.md](311-sheet-facts.md) | What the texts say about the whole sheet, each fact with how sure it is |
 
@@ -55,6 +56,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [201-axis-holes.md](201-axis-holes.md) | A hole beside the axis of a turned part |
 | [201-dashes.md](201-dashes.md) | Hidden lines that the file has as single short strokes |
 | [201-drawn-holes.md](201-drawn-holes.md) | Holes in another line, corners like holes, and the axes of a sheet |
+| [362-levels.md](362-levels.md) | Proposed: parts whose places have different heights, and when two of them fit |
 
 ## SolidCraft: the plugin, the files, the release
 

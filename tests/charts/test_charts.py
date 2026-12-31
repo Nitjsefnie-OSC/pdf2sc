@@ -11,7 +11,7 @@ import unittest
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from alphabet import ALL, FONTS, strokes  # noqa: E402
-from compare import compare, in_row, letters  # noqa: E402
+from compare import compare, in_row, letters, wrong_in  # noqa: E402
 from families import FAMILIES, family, load  # noqa: E402
 from ink import FORMS, book, said  # noqa: E402
 from run import KNOWN, Row, against, names, small  # noqa: E402
@@ -144,6 +144,13 @@ class Comparison(unittest.TestCase):
         angle = {"kind": "angle", "measures": {"points": [[0, 0], [80, 0], [60, 42]]}, "line": None}
         self.assertTrue(one(angle, kind="angle", points=[[0, 0.05], [60, 42], [80, 0]])[4])
         self.assertFalse(one(angle, kind="angle", points=[[0, 0], [60, 60], [80, 0]])[4])
+
+    def test_a_count_in_a_row_from_a_zero_is_a_number_of_places(self):
+        want = {**WANT, "text": "2X 40", "count": 2, "ordinate": True}
+        got = {**GOT, "text": "2X 40"}
+        self.assertEqual(wrong_in(want, {**got, "words": ["2 places from the zero"]}), "")
+        for wrong in ({"count": 2}, {}, {"words": ["3 places from the zero"]}, {"words": ["2 places from the zero"], "basic": True}):
+            self.assertTrue(wrong_in(want, {**got, **wrong}), wrong)
 
     def test_a_chamfer_that_is_told_in_its_words_keeps_its_count(self):
         want = {"text": "2X .25 X 45\u00b0", "value": 0.25, "kind": "chamfer", "count": 2}

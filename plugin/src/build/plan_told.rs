@@ -15,6 +15,17 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 
 impl Plan {
+    /// Remembers which tolerances of the `full` plan are not on the dimensions of this one.
+    pub fn leaves_off(&mut self, full: &Plan) {
+        let all = full.tolerated.iter().chain(&full.left_off).copied();
+        self.left_off = all.filter(|i| !self.tolerated.contains(i)).collect();
+    }
+
+    pub(super) fn same(&self, other: &Plan) -> bool {
+        let text = |p: &Plan| serde_json::to_string(p).ok();
+        text(self).is_some() && text(self) == text(other)
+    }
+
     /// What will be built, what was assumed for it, and what not. `name`: how a size is called.
     pub fn told(&self, name: &dyn Fn(usize) -> String) -> [String; 3] {
         let list = |all: &[String]| named(&all.join("; "), name);

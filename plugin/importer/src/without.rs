@@ -60,6 +60,7 @@ impl Without {
                 unsure: sketches.as_ref().map_or(0, Sketches::unsure),
                 unit: unit.filter(|_| has_sizes),
                 unit_doubt,
+                circles: read.guesses.circles.clone(),
                 ..Kept::default()
             },
             sketches,

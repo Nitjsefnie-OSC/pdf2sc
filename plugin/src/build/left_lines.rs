@@ -1,0 +1,96 @@
+//! What the builder takes for no part of a view, counted and told: the frame of the sheet, marks, the turns of threads, and closed shapes
+//! that stand in line with no view.
+//! Provenance: original code; moved out of frame.rs.
+
+use super::frame::{SMALL, place};
+use super::page::Group;
+
+const FRAME: &str = "of the sheet (its frame, what lies outside of it or touches it)";
+const MARKS: &str = "in small marks beside the views, such as the ends of a section line";
+
+/// Whether a text of what is not built is only about the frame of the sheet or its marks, which are never a part of the shape.
+pub fn of_the_sheet(text: &str) -> bool {
+    [FRAME, MARKS].iter().any(|what| text.ends_with(what))
+}
+
+/// The importer makes its row from these two.
+pub const TURNS: &str = "of the turns of a thread that are drawn one by one";
+const STRANGE: &str = " (no note names a thread as wide as they are; if they are a groove or a spring, this is not the whole part)";
+
+/// How many lines and arcs are taken for no part of a view.
+#[derive(Default)]
+pub struct Left {
+    pub frame: usize,
+    pub single: usize,
+    pub small: usize,
+    /// The lines of the turns of threads (drawn_turns.rs).
+    pub turns: usize,
+    /// No note names a thread as wide as some of them, so they can be a shape of the part (noted_turns.rs).
+    pub strange: bool,
+    /// Closed shapes in other kinds of lines, in line with no view, and the largest of those that go around no view.
+    pub shapes: usize,
+    pub largest: Option<[f64; 4]>,
+    /// One of these shapes is the frame of the sheet, with what stands on it.
+    pub has_frame: bool,
+    /// The lines in other kinds that close nothing.
+    pub loose: Group,
+}
+
+impl Left {
+    /// The only shape is the frame: that is said in its own words, because it is no part of anything that could be built.
+    pub fn framed(&self) -> bool {
+        self.has_frame && self.shapes == 1
+    }
+
+    pub fn count_shape(&mut self, b: [f64; 4], around_a_view: bool) {
+        self.shapes += 1;
+        let size = |b: &[f64; 4]| (b[2] - b[0]).max(b[3] - b[1]);
+        if !around_a_view && self.largest.is_none_or(|l| size(&l) < size(&b)) {
+            self.largest = Some(b);
+        }
+    }
+
+    /// In words, one text for each kind. `page`: its left, upper, right and lower end.
+    pub fn told(&self, page: [f64; 4]) -> Vec<String> {
+        let line = |n: usize| format!("{n} {}", if n == 1 { "line" } else { "lines" });
+        let mut out = Vec::new();
+        if self.frame > 0 {
+            out.push(format!("{} {FRAME}", line(self.frame)));
+        }
+        if self.single > 0 {
+            let what = "that enclose nothing, such as centering marks";
+            out.push(format!("{} {what}", line(self.single)));
+        }
+        if self.small > 0 {
+            out.push(format!("{} {MARKS}", line(self.small)));
+        }
+        if self.turns > 0 {
+            let sure = if self.strange { STRANGE } else { "" };
+            out.push(format!("{} {TURNS}{sure}", line(self.turns)));
+        }
+        if self.shapes > 0 && !self.framed() {
+            let (what, the) = match self.shapes {
+                1 => ("1 closed shape in another kind of line".into(), "it is"),
+                n => (
+                    format!("{n} closed shapes in other kinds of lines"),
+                    "the largest is",
+                ),
+            };
+            let (like, at) = match self.largest {
+                None => ("the frame of the sheet", String::new()),
+                Some(b) => {
+                    let small = (b[2] - b[0]).max(b[3] - b[1]) <= SMALL;
+                    let like = ["a table or a symbol", "the sign of the projection"];
+                    (
+                        like[usize::from(small)],
+                        format!("{the} {}; ", place(b, page)),
+                    )
+                }
+            };
+            out.push(format!(
+                "{what}, in line with no view, such as {like} ({at}if one is a view of the part, this is not the whole part)"
+            ));
+        }
+        out
+    }
+}

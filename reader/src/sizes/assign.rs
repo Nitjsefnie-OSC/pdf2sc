@@ -38,6 +38,27 @@ pub struct Got {
     pub twin: bool,
 }
 
+impl Got {
+    /// In a row of sizes from one zero (zero_edge.rs): the line ends at this number and at no other one.
+    pub fn at_row(pair: usize) -> Self {
+        Self {
+            place: Place {
+                pair: Some(pair),
+                circle: None,
+                leader: None,
+                turn: None,
+            },
+            score: 0.0,
+            bare: 0.0,
+            off: false,
+            next: None,
+            moved: false,
+            pushed: false,
+            twin: false,
+        }
+    }
+}
+
 /// By the number of the item.
 pub type Done = BTreeMap<usize, Got>;
 

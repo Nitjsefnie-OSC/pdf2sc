@@ -242,6 +242,23 @@ impl Ground {
         ground
     }
 
+    /// The same without these texts, lines and arcs.
+    pub fn leave_out(&mut self, texts: &HashSet<usize>, shapes: &HashSet<Shape>) {
+        fn keep<T>(all: &mut Vec<T>, is_out: impl Fn(usize) -> bool) {
+            let mut i = 0;
+            all.retain(|_| {
+                i += 1;
+                !is_out(i - 1)
+            });
+        }
+        keep(&mut self.texts, |i| texts.contains(&i));
+        keep(&mut self.on_page, |i| texts.contains(&i));
+        keep(&mut self.lines, |i| shapes.contains(&Shape::Line(i)));
+        keep(&mut self.arcs, |i| shapes.contains(&Shape::Arc(i)));
+        self.near = Near::new(&self.work);
+        self.index_lines();
+    }
+
     /// The box of a small filled shape.
     pub fn blot(&self, i: usize) -> Area {
         self.blot_boxes[i]
@@ -271,6 +288,10 @@ impl Ground {
                 }
             }
         }
+        self.index_lines();
+    }
+
+    fn index_lines(&mut self) {
         for (i, l) in self.lines.iter().enumerate() {
             self.near.add(Shape::Line(i), box_of(&l.ends));
         }

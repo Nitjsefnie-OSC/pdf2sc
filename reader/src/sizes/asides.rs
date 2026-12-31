@@ -4,6 +4,7 @@
 
 use super::areas::Why;
 use super::idle::is_idle;
+use super::inspected::told;
 use super::left_out::of_picture;
 use super::letters::tidy;
 use super::not_read::not_read;
@@ -354,12 +355,10 @@ pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
     // Numbers that point into the views are no inspection plan.
     let points = |s: &Sign| matches!(s, Sign::Circles(_));
     let plan = sizes.plan.filter(|_| !sizes.assembly.iter().any(points));
-    let plan = plan.map(|n| Aside {
+    let plan = told(plan, &sizes.numbered).map(|[text, short]| Aside {
         topic: Topic::Plan,
-        text: format!(
-            "The numbers 1 to {n} stand in circles, each once, and were taken as those of an inspection plan."
-        ),
-        each: plain(vec![n.to_string()]),
+        text,
+        each: plain(vec![short]),
     });
     let (general, bare) = (general(sizes), no_number(sizes));
     let all = [

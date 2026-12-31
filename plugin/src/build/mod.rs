@@ -36,6 +36,7 @@ mod diagonal;
 pub mod diameters;
 pub mod divided;
 pub mod drawn_holes;
+mod drawn_turns;
 pub mod ends;
 pub mod enlarged;
 pub mod equal;
@@ -58,8 +59,10 @@ mod in_pieces;
 mod inside;
 pub mod known;
 pub mod lack;
+pub mod left_lines;
 mod lengths;
 pub mod letters;
+pub mod levels;
 pub mod look;
 pub mod look_ask;
 mod look_bend;
@@ -77,6 +80,7 @@ mod no_drill;
 mod no_flat_side;
 pub mod no_round;
 pub mod not_to_scale;
+mod noted_turns;
 pub mod num;
 pub mod of_a_size;
 mod one_plate;
@@ -95,7 +99,9 @@ mod plan_told;
 mod plate_side;
 pub mod prism;
 pub mod readings;
+mod ready;
 pub mod reference;
+mod round_edges;
 pub mod round_sizes;
 pub mod rounded;
 mod rounding;
@@ -119,6 +125,7 @@ pub mod thread_groups;
 pub mod thread_table;
 pub mod threads;
 pub mod tolerances;
+mod too_full;
 pub mod true_scale;
 pub mod turned;
 pub mod turned_reading;
@@ -318,6 +325,8 @@ pub struct Draft {
     drilled: BTreeSet<usize>,
     /// The floors that a question names (sheet.rs).
     asked: Vec<(usize, f64)>,
+    /// Which other parts these views fit too (levels/).
+    levels: Option<levels::Fits>,
 }
 
 impl Draft {
@@ -338,6 +347,7 @@ impl Draft {
             bosses: 0,
             drilled: BTreeSet::new(),
             asked: Vec::new(),
+            levels: None,
         }
     }
 

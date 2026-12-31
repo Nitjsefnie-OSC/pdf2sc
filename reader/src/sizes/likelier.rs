@@ -68,6 +68,7 @@ mod tests {
             fits: None,
             reference: false,
             basic: false,
+            from_zero: false,
             doubts: Vec::new(),
             told: Vec::new(),
             alike: Vec::new(),

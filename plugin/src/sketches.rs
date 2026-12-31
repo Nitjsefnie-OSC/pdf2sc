@@ -13,6 +13,7 @@ use crate::file::{Drawing, File, Kind};
 use crate::unit::is_known;
 use crate::{CHECK, short};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// The first words of a design without a part.
 pub const NO_PART: &str = "NOT A FINISHED PART";
@@ -46,10 +47,31 @@ impl Drawn {
 /// The views of a drawing, to be written as sketches.
 pub struct Sketches {
     views: Vec<Drawn>,
+    /// All shapes with their numbers, also those that are taken for no view: left, upper, right and lower end.
+    shapes: Vec<(usize, [f64; 4])>,
     /// mm of the part for one unit of the page.
     pub by: f64,
     /// Left, upper, right and lower end of the page as it is turned.
     page: [f64; 4],
+}
+
+/// Where a circle with a number in it stands that can be a hole.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hole {
+    /// In the view of this number, or in a shape that was taken for no view: from its left side to the right one and from the lower one
+    /// to the upper one, as shares.
+    In(usize, P),
+    /// In no view that was found, but something around it can be an outline.
+    Unknown,
+}
+
+/// Can a circle that was taken as a number of an inspection be a hole of the part (#366)? This is the one judgement about that, for the
+/// importer and for the lines that the web page saves. `views`: found without these circles. `outside`: the reader saw that nothing can
+/// be an outline around it. That counts only in no view, because the reader does not know the views.
+pub fn can_be_hole(views: Option<&Sketches>, circle: P, outside: bool) -> Option<Hole> {
+    let found = views.and_then(|v| v.place_of(circle));
+    let found = found.map(|(number, at)| Hole::In(number, at));
+    found.or_else(|| (!outside).then_some(Hole::Unknown))
 }
 
 /// The name of a design without a part. `name`: that of the drawing's file.
@@ -172,6 +194,7 @@ impl Sketches {
         if !(0..shapes.len()).any(|i| is_view[i] && !gone.contains(&i)) {
             gone.clear();
         }
+        let every = (1..).zip(shapes.iter().map(|s| s.bounds)).collect();
         let views = shapes.into_iter().zip(sure).enumerate();
         let views: Vec<Drawn> = views
             .filter(|(i, _)| is_view[*i] && !gone.contains(i))
@@ -183,7 +206,12 @@ impl Sketches {
             })
             .filter(|v| v.many() <= MOST)
             .collect();
-        (!views.is_empty()).then_some(Sketches { views, by, page })
+        (!views.is_empty()).then_some(Sketches {
+            views,
+            shapes: every,
+            by,
+            page,
+        })
     }
 
     pub fn count(&self) -> usize {
@@ -192,11 +220,18 @@ impl Sketches {
 
     /// The number of the view at this place of the page as it is turned.
     pub fn number_at(&self, p: P) -> Option<usize> {
-        let holds = |b: &[f64; 4]| (0..2).all(|k| b[k] - 1.0 < p[k] && p[k] < b[k + 2] + 1.0);
-        let area = |b: &[f64; 4]| (b[2] - b[0]) * (b[3] - b[1]);
-        let all = self.views.iter().filter(|v| holds(&v.shape.bounds));
-        all.min_by(|a, b| area(&a.shape.bounds).total_cmp(&area(&b.shape.bounds)))
-            .map(|v| v.number)
+        let views = self.views.iter().map(|v| (v.number, v.shape.bounds));
+        smallest(views, p).map(|its| its.0)
+    }
+
+    /// The same, and where it is in that view: from its left side to the right one and from the lower one to the upper one, as shares.
+    /// In no view, it is looked for in the shapes that were taken for none.
+    fn place_of(&self, p: P) -> Option<(usize, P)> {
+        let views = self.views.iter().map(|v| (v.number, v.shape.bounds));
+        let (number, b) =
+            smallest(views, p).or_else(|| smallest(self.shapes.iter().copied(), p))?;
+        let share = |k: usize| ((p[k] - b[k]) / (b[k + 2] - b[k]).max(1e-9)).clamp(0.0, 1.0);
+        Some((number, [share(0), 1.0 - share(1)]))
     }
 
     /// How many views are marked, because nothing shows that their scale is right.
@@ -225,6 +260,7 @@ impl Sketches {
         let mut pen = Pen {
             all: self,
             spots: Vec::new(),
+            cells: BTreeMap::new(),
             curves: Vec::new(),
         };
         pen.draw(&v.shape.lines, &v.shape.arcs, false);
@@ -245,17 +281,32 @@ impl Sketches {
     }
 }
 
+/// The smallest one that holds this place.
+fn smallest(all: impl Iterator<Item = (usize, [f64; 4])>, p: P) -> Option<(usize, [f64; 4])> {
+    let holds = |b: &[f64; 4]| (0..2).all(|k| b[k] - 1.0 < p[k] && p[k] < b[k + 2] + 1.0);
+    let area = |b: &[f64; 4]| (b[2] - b[0]) * (b[3] - b[1]);
+    all.filter(|(_, b)| holds(b))
+        .min_by(|a, b| area(&a.1).total_cmp(&area(&b.1)))
+}
+
 struct Pen<'a> {
     all: &'a Sketches,
     spots: Vec<P>,
+    /// Which of them are in a square of the page as wide as `CORNER`.
+    cells: BTreeMap<[i64; 2], Vec<usize>>,
     curves: Vec<Value>,
 }
 
 impl Pen<'_> {
     /// The number of this place in the sketch. The first one is the origin.
     fn spot(&mut self, p: P) -> usize {
-        let there = self.spots.iter().position(|q| dist(*q, p) < CORNER);
-        there.unwrap_or_else(|| {
+        let [x, y] = p.map(|v| (v / CORNER).floor() as i64);
+        let near = |v: i64| [v.saturating_sub(1), v, v.saturating_add(1)];
+        let cells = near(x).into_iter().flat_map(|x| near(y).map(|y| [x, y]));
+        let here = cells.filter_map(|c| self.cells.get(&c)).flatten();
+        let there = here.filter(|i| dist(self.spots[**i], p) < CORNER).min();
+        there.copied().unwrap_or_else(|| {
+            self.cells.entry([x, y]).or_default().push(self.spots.len());
             self.spots.push(p);
             self.spots.len() - 1
         }) + 1

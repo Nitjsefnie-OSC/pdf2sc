@@ -11,15 +11,18 @@ use super::beyond::no_line_beyond;
 use super::chamfer_note::Said;
 use super::chamfers::chamfers;
 use super::diameters::threads_inside;
+use super::drawn_holes::late_holes;
 use super::flat::{is_flat, no_thickness};
 use super::flat_plan::flat_plan;
 use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::given::{Sizes, Turn, sizes_of};
 use super::lack::with_lack;
+use super::levels::{Fits, levels};
 use super::look_hidden::{ASSUMED, bare};
 use super::lost::no_shared_width;
 use super::mouths::restored;
 use super::not_to_scale::by_sizes_alone;
+use super::noted_turns::strange;
 use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
@@ -90,6 +93,9 @@ pub struct Plan {
     /// The sizes that differ from the sum of others as after rounding, and what is to say about each (rounding.rs).
     #[serde(skip)]
     pub rounded: Vec<(usize, String)>,
+    /// Which other parts these views fit too, when it was asked for one with places of different height (levels/).
+    #[serde(skip)]
+    pub levels: Option<Fits>,
 }
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
@@ -134,8 +140,9 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         }
     }
     if is_flat {
-        let per_mm = scale(d).map(|by| 1.0 / by);
-        return flat_plan(file, chosen, &all, per_mm);
+        let by = scale(d);
+        let strange = strange(&chosen.groups, &all.threads, by.or_else(|| all.scale()));
+        return flat_plan(file, chosen, &all, (by.map(|by| 1.0 / by), strange));
     }
     let other = chosen.reading.is_some();
     no_thickness(file, &chosen.groups, &all)
@@ -163,7 +170,8 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
 
 fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     let d = &file.drawing;
-    let mut groups = chosen.groups.as_slice();
+    let again = late_holes(chosen, &all.used);
+    let mut groups = again.as_deref().unwrap_or(&chosen.groups);
     let by = if chosen.by_person {
         all.scale()
     } else {
@@ -219,6 +227,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let is_section = |i: &usize| file.plate.is_none() && hatching(groups, &views[*i]) >= HATCH;
     let hatched = (0..views.len()).find(is_section);
     let by = by.or_else(|| all.scale());
+    left.strange = strange(groups, &all.threads, by);
     let drawn = views.clone();
     let edges = chamfers(file, &chosen.skip, &mut views, side, by)
         .map_err(|why| with_lack(why, file, turn, &views, &all, side))?;
@@ -255,7 +264,13 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             let thick = all.thick.as_ref();
             let on_page = (views.as_mut_slice(), groups);
             let known = (sizes.as_slice(), side_found.holes.as_slice(), &all.angles);
-            let made = prism(on_page, known, first, hatched, &edges, thick);
+            let made = match file.levels {
+                Some(nth) => {
+                    let made = levels(nth, on_page.0, known, first, hatched, &edges);
+                    made.map(|draft| (draft, None))
+                }
+                None => prism(on_page, known, first, hatched, &edges, thick),
+            };
             let made = made.map_err(|why| with_lack(hint(why), file, turn, &views, &all, None))?;
             restored(&mut views, &drawn, &edges.rims);
             made
@@ -303,7 +318,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     not.extend(draft.not);
     let marked: Vec<Given> = known.into_iter().chain(chosen.others.clone()).collect();
     let beside = beside_the_views(&left.loose, &marked, &views, &threads, page);
-    let framed = left.framed();
+    let (framed, strange) = (left.framed(), left.strange);
     let left = left.told(page).into_iter().chain(beside);
     not.extend(left.map(|text| on_part(&text, d)));
     let otherwise = by.map_or_else(Vec::new, |by| {
@@ -335,13 +350,14 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         not,
         texts,
         over,
-        can_be_edge: inside.can_be_edge,
+        can_be_edge: inside.can_be_edge || strange,
         otherwise: otherwise.into_iter().map(|o| o.size).collect(),
         assumed,
         taps: taps.collect(),
         chamfers: edges.said,
         ends: draft.ends,
         rounded: Vec::new(),
+        levels: draft.levels.map(|fits| fits.on_part(d)),
         sheet,
         kind: draft.kind.into(),
         will: draft.will,
@@ -378,17 +394,4 @@ fn new_plan(file: &File, which: Which) -> Res<Plan> {
         about: on_part(&why.about, &file.drawing),
         ..why
     })
-}
-
-impl Plan {
-    /// Remembers which tolerances of the `full` plan are not on the dimensions of this one.
-    pub fn leaves_off(&mut self, full: &Plan) {
-        let all = full.tolerated.iter().chain(&full.left_off).copied();
-        self.left_off = all.filter(|i| !self.tolerated.contains(i)).collect();
-    }
-
-    pub(super) fn same(&self, other: &Plan) -> bool {
-        let text = |p: &Plan| serde_json::to_string(p).ok();
-        text(self).is_some() && text(self) == text(other)
-    }
 }

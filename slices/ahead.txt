@@ -64,13 +64,15 @@ plugin/src/build/from_lines.rs plugin/src/build/about.rs 2
 plugin/src/build/from_lines.rs plugin/src/build/lack.rs 3
 plugin/src/build/in_line.rs plugin/src/build/scale.rs 1
 plugin/src/build/letters.rs plugin/src/build/turned.rs 1
+plugin/src/build/levels/grid.rs plugin/src/build/lost.rs 1  # the reason ONE_PLACE, which three slices give in the same words (#362)
+plugin/src/build/levels/mod.rs plugin/src/build/lost.rs 1  # two holes that would get one place are refused before a part is made, as prism.rs does it (#362)
 plugin/src/build/mouth_cuts.rs plugin/src/build/floors.rs 2
 plugin/src/build/no_drill.rs plugin/src/build/thread_depth.rs 2
 plugin/src/build/one_plate.rs plugin/src/build/over.rs 1
 plugin/src/build/outer.rs plugin/src/build/lost.rs 1
 plugin/src/build/pictures.rs plugin/src/build/scale.rs 1
 plugin/src/build/places.rs plugin/src/build/diagonal.rs 1
-plugin/src/build/places.rs plugin/src/build/lack.rs 2
+plugin/src/build/places.rs plugin/src/build/lack.rs 1
 plugin/src/build/places.rs plugin/src/build/side_drill.rs 1
 plugin/src/build/places.rs plugin/src/build/slots.rs 1
 plugin/src/build/plate_side.rs plugin/src/build/over.rs 2
@@ -80,19 +82,15 @@ plugin/src/build/prism.rs plugin/src/build/behind.rs 1
 plugin/src/build/prism.rs plugin/src/build/bites.rs 1
 plugin/src/build/prism.rs plugin/src/build/chamfers.rs 1
 plugin/src/build/prism.rs plugin/src/build/explain.rs 5
-plugin/src/build/prism.rs plugin/src/build/far_side.rs 1
 plugin/src/build/prism.rs plugin/src/build/floors.rs 3
-plugin/src/build/prism.rs plugin/src/build/follows.rs 1
 plugin/src/build/prism.rs plugin/src/build/lengths.rs 1
 plugin/src/build/prism.rs plugin/src/build/look_thread.rs 1
 plugin/src/build/prism.rs plugin/src/build/lost.rs 1
 plugin/src/build/prism.rs plugin/src/build/mouth_cuts.rs 2
-plugin/src/build/prism.rs plugin/src/build/no_round.rs 1
 plugin/src/build/prism.rs plugin/src/build/open_windows.rs 1
-plugin/src/build/prism.rs plugin/src/build/round_sizes.rs 1
+plugin/src/build/prism.rs plugin/src/build/ready.rs 2  # the start that prism.rs and levels/ share; the seven uses of slice 10 in it stood in prism.rs before (#362)
 plugin/src/build/prism.rs plugin/src/build/sheet.rs 1
-plugin/src/build/prism.rs plugin/src/build/side_drill.rs 3
-plugin/src/build/prism.rs plugin/src/build/slots.rs 1
+plugin/src/build/prism.rs plugin/src/build/side_drill.rs 2
 plugin/src/build/prism.rs plugin/src/build/unseen.rs 2
 plugin/src/build/prism.rs plugin/src/build/walls.rs 2
 plugin/src/build/prism.rs plugin/src/build/windows.rs 2
@@ -221,3 +219,5 @@ reader/src/sizes/unit_word.rs reader/src/sizes/scale.rs 1  # whether the lines a
 reader/src/sizes/unit_word.rs reader/src/sizes/unit.rs 2  # the one list of words that name a unit
 reader/src/sizes/unsaid.rs reader/src/sizes/join.rs 1
 reader/src/sizes/unsaid.rs reader/src/sizes/kinds.rs 1
+reader/src/sizes/zero_edge.rs reader/src/sizes/scale.rs 1  # whether a number fits its length is one rule for all sizes, and finish.rs takes it from there too
+reader/src/sizes/zero_meant.rs reader/src/sizes/scale.rs 1  # as zero_edge.rs: whether a number fits its length is one rule for all sizes

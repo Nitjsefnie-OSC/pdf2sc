@@ -7,7 +7,7 @@ use super::closed::closed_shapes;
 use super::frame::without_frame;
 use super::heads;
 use super::heaps::{Heap, heaps, line_up};
-use super::of_a_size::{drawn_for, goes_on};
+use super::of_a_size::{ARROW, drawn_for, goes_on};
 use super::page::{Arc, Bounds, Group, Line, MOST, P, bounds, near};
 use super::twice::apart;
 use crate::file::Kind;
@@ -50,6 +50,7 @@ pub fn loosen(groups: &mut [Group]) {
 /// Whether all whole lines are equally wide and some of them belong to the sizes. The round line of a marked angle is taken out of
 /// them first: it runs from edge to edge. When a line of a size closes no shape, all that closes none is taken out too, and the
 /// dashed lines count as thinner than the edges. The limit comes before all that compares lines with each other: a file can have many.
+/// It counts what is left without the crowds that have to do with no size.
 pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> Widths {
     let aside = |g: &Group| is_frame(g, page) || is_far(g, sizes);
     let mut whole = (0..groups.len()).filter(|i| !groups[*i].dash && !aside(&groups[*i]));
@@ -61,12 +62,12 @@ pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> Widths {
         let mut lengths = sizes.iter().filter(|s| s.kind == Kind::Length);
         lengths.any(|s| drawn_for(s, *l))
     };
-    let all = &groups[edges];
+    let (all, apart_from_sizes) = without_crowds(&groups[edges], groups, sizes, page);
     let is_equal = |lines: &[Line], then: Widths| {
         let equal = lines.iter().any(of_a_size);
         if equal { then } else { Widths::Differ }
     };
-    if all.lines.len() > MOST || all.arcs.len() > MOST / 4 {
+    if is_full(&all) {
         return is_equal(&all.lines, Widths::TooMany);
     }
     let of_an_angle =
@@ -75,7 +76,7 @@ pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> Widths {
     let mut rest = Group {
         lines: all.lines.clone(),
         arcs,
-        ..*all
+        ..all
     };
     let Some(heads) = heads::take(&mut rest) else {
         return is_equal(&all.lines, Widths::TooMany);
@@ -98,8 +99,8 @@ pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> Widths {
     taken.lines.extend(small_lines);
     taken.arcs.extend(small_arcs.into_iter().chain(angles));
     taken.width = LOOSE;
-    groups[edges].lines = lines;
-    groups[edges].arcs = arcs;
+    groups[edges].lines = [lines, apart_from_sizes.lines].concat();
+    groups[edges].arcs = [arcs, apart_from_sizes.arcs].concat();
     for group in groups.iter_mut().filter(|g| g.dash && g.width == width) {
         group.width = LOOSE;
     }
@@ -110,6 +111,47 @@ pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> Widths {
         }
     }
     Widths::Equal
+}
+
+fn is_full(group: &Group) -> bool {
+    group.lines.len() > MOST || group.arcs.len() > MOST / 4
+}
+
+/// A group with more lines than can be looked through, without what is sure to hold no line of a size, and what that is: first what
+/// hangs on the frame of the sheet, then the fullest shapes at which no size stands and that are in line with none that has one, such as
+/// a picture of the part or a logo, until it is not too full. They stay among the edges as they are: the builder sorts them out later. Other groups are not changed.
+fn without_crowds(all: &Group, groups: &[Group], sizes: &[Given], page: Bounds) -> (Group, Group) {
+    if !is_full(all) {
+        return (all.clone(), Group::default());
+    }
+    let (mut left, mut gone) = without_frame(all, groups, sizes, page);
+    if !is_full(&left) {
+        return (left, gone);
+    }
+    let has_size = |h: &Heap| {
+        let b = h.bounds;
+        let in_it = |p: &P| (0..2).all(|k| b[k] - ARROW < p[k] && p[k] < b[k + 2] + ARROW);
+        sizes.iter().any(|s| {
+            s.points.iter().any(in_it)
+                || h.lines.iter().any(|l| drawn_for(s, *l))
+                || h.arcs.iter().any(|c| goes_on(s, c))
+        })
+    };
+    // What is in line with a shape that has sizes can be another view of it.
+    let (sized, mut shapes): (Vec<Heap>, Vec<Heap>) = heaps(&left).into_iter().partition(has_size);
+    shapes.retain(|h| !sized.iter().any(|s| line_up(&s.bounds, &h.bounds)));
+    shapes.sort_by_key(|h| std::cmp::Reverse(h.many()));
+    for mut h in shapes {
+        if !is_full(&left) {
+            break;
+        }
+        // What is left keeps its order, which gives the holes their numbers.
+        left.lines.retain(|l| !h.lines.contains(l));
+        left.arcs.retain(|c| !h.arcs.contains(c));
+        gone.lines.append(&mut h.lines);
+        gone.arcs.append(&mut h.arcs);
+    }
+    (left, gone)
 }
 
 /// Whether a kind of line draws nothing but the frame of the sheet: a few lines, each along more than half of the page. Programs give the

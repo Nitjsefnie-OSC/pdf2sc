@@ -32,7 +32,7 @@ fn beside(d: &Pair, o: &Pair) -> Option<f64> {
 /// slashes: with them that place is not always found. Beside other arrows a number of a narrow place stands so too.
 fn is_next_door(d: &Pair, run: &Run, arrows: &[Arrow]) -> bool {
     let to = minus(run.middle(), d.p);
-    if !d.of.iter().all(|a| arrows[*a].slash) || cross(d.way, to).abs() > SLIP {
+    if d.row || !d.of.iter().all(|a| arrows[*a].slash) || cross(d.way, to).abs() > SLIP {
         return false;
     }
     let at = dot(d.way, to);

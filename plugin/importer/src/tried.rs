@@ -5,9 +5,11 @@
 //! Decision: docs/decisions/188-asked-in-solidcraft.md. Provenance: original code; what can be taken, only `plugin/src` says.
 
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
+use crate::circles::asked;
 use crate::compare::are_alike;
 use crate::guesses::{Guesses, misfit};
 use crate::hollow::lacks_its_bore;
+use crate::levels::levels;
 use crate::model::Extent;
 use crate::not_to_scale::part;
 use crate::one_plate::nor_a_plate;
@@ -182,6 +184,24 @@ pub fn tried(
             (rows, read.and_then(|read| made(read, asides)))
         })
     };
+    let heights = |why: &Why| {
+        let way = match typed.doubt {
+            Doubt::Build => Way::Views,
+            Doubt::Stop => Way::Ask,
+        };
+        levels(&read, why, typed.doubt, &|read| {
+            let (rows, read) = answered(read, typed.thickness, way, asides);
+            (rows, read.and_then(|read| made(read, asides)))
+        })
+    };
+    // Places of different height, when nothing else explains the lines of all views.
+    let found = first.as_ref().err();
+    let found = found.and_then(|why| heights(views.as_ref().unwrap_or(why)));
+    let first = match found {
+        Some(Ok((rows, made))) => return (rows, Ok(made)),
+        Some(Err(why)) => Err(why),
+        None => first,
+    };
     match (first, views) {
         (Ok(plate), Some(why)) if why.rule == NO_LINE_UP => {
             match or_the_plate(&plate, why, some()) {
@@ -262,6 +282,10 @@ fn by_all_shapes(
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
         let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
+        let made = made.and_then(|made| match &made.guesses.circles {
+            Some(circles) => Err(asked(circles)),
+            None => Ok(made),
+        });
         return (rows, made, None);
     }
     let views = |read| go(read, Way::Views);
@@ -294,12 +318,13 @@ fn by_all_shapes(
         // Only the thickness is missing in the plate: that is what the person can say.
         (Err(views), Err(plate)) if lacks_thickness(&plate) => {
             let is_one_view = lacks_thickness(&views);
+            let views_why = views.clone();
             let why = if is_one_view {
                 plate
             } else {
                 or_a_plate(&views, plate)
             };
-            (other_rows, Err(why), None)
+            (other_rows, Err(why), Some(views_why))
         }
         (Err(why), Err(plate)) => (rows, Err(nor_a_plate(why, &plate)), None),
     }

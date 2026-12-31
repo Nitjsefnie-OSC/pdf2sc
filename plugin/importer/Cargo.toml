@@ -22,5 +22,9 @@ serde_json = "1"
 png = "0.18"
 
 # wit-bindgen (Apache-2.0 or MIT) is what SolidCraft's plugin guide uses to speak its interface.
+# The tests go from the answer of the web page to the part.
+[dev-dependencies]
+pdf2sc-reader-page = { path = "../../reader/page" }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wit-bindgen = "0.64"

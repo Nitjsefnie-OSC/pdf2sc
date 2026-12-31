@@ -4,6 +4,7 @@
 use super::boxes::ring_of;
 use super::geometry::{around, to_segment};
 use super::ground::Ground;
+use super::inspection::tight;
 use super::run::Run;
 use crate::shapes::{Point, distance};
 use std::collections::HashSet;
@@ -24,13 +25,14 @@ pub fn is_number(text: &str) -> bool {
 
 pub fn circle_of(ground: &Ground, r: &Run) -> Option<(Point, f64, Vec<usize>)> {
     let (at, em) = (r.middle(), r.size);
+    let least = tight(r).min(0.6 * em);
     let arc = ground
         .arcs_in(around(at, 1.0))
         .into_iter()
         .map(|(_, a)| a)
         .filter(|a| {
             a.sweep > 6.0
-                && a.radius > 0.6 * em
+                && a.radius > least
                 && a.radius < 2.0 * em
                 && distance(a.centre, at) < 0.4 * em
         })
@@ -41,7 +43,7 @@ pub fn circle_of(ground: &Ground, r: &Run) -> Option<(Point, f64, Vec<usize>)> {
     let near = ground.lines_in(around(at, 2.5 * em));
     let strokes: Vec<[Point; 2]> = near.iter().map(|(_, ends)| *ends).collect();
     let ring = ring_of(&strokes, 3.0 * em)?;
-    if ring.radius > 0.6 * em && ring.radius < 2.0 * em && distance(ring.centre, at) < 0.4 * em {
+    if ring.radius > least && ring.radius < 2.0 * em && distance(ring.centre, at) < 0.4 * em {
         let lines = ring.own.into_iter().map(|i| near[i].0).collect();
         return Some((ring.centre, ring.radius, lines));
     }

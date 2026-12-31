@@ -5,6 +5,7 @@
 use super::areas::Why;
 use super::geometry::around;
 use super::ground::Ground;
+use super::inspected::Numbered;
 use super::letters::upper;
 use super::pattern::patterns;
 use super::run::Run;
@@ -20,9 +21,9 @@ patterns! {
     TITLE = new(r"^(SECTION|VIEW|DETAIL) ([A-Z])(?: ?- ?([A-Z]))?$");
     /// A number in a circle can also point to a note of this number: "1. DEBURR", "#1 GROUND", "ITEM 1", "SEE NOTE 1".
     NOTES = any_case(r"\b(?:NOTES?|REMARKS?|LEGENDE?|ANMERKUNG(?:EN)?|BEMERKUNG(?:EN)?|HINWEISE?)(?!\p{{L}})");
-    NAMED = any_case(r"\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT)(?!\p{{L}})[ .:#(]*(\d+)(?![\d/]|[.,]\d)");
+    NAMED = any_case(r"\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT)(?!\p{{L}})[ .:#(]*(?<![ (]\.)(\d+)(?![\d/]|[.,]\d)");
     /// Also "HARDEN AT 1", "SURFACE 2" and "KEY 1", but not AT 2 PLACES, ON 3 SIDES or AT 1 1/4 PCD.
-    PLACED = any_case(r#"\b(?:KEY|AT|SEE|PER|ON|SURFACES?|FACES?|EDGES?|HOLES?|POINTS?|SIEHE|BEI|FLÄCHEN?|KANTEN?)(?!\p{{L}})[ .:#(]*(\d+)(?![\d/]|[.,]\d| \d+/\d| ?(?:[X×°"']|MM|CM|IN|INCH|INCHES|DEG|OF|PL|PLCS?|PLACES?|SIDES?|ENDS?|HOLES?|EDGES?|CORNERS?|FACES?)(?!\p{{L}}))"#);
+    PLACED = any_case(r#"\b(?:KEY|AT|SEE|PER|ON|SURFACES?|FACES?|EDGES?|HOLES?|POINTS?|SIEHE|BEI|FLÄCHEN?|KANTEN?)(?!\p{{L}})[ .:#(]*(?<![ (]\.)(\d+)(?![\d/]|[.,]\d| \d+/\d| ?(?:[X×°"']|MM|CM|IN|INCH|INCHES|DEG|OF|PL|PLCS?|PLACES?|SIDES?|ENDS?|HOLES?|EDGES?|CORNERS?|FACES?)(?!\p{{L}}))"#);
     /// A letter that is no part of a word or a number.
     LONE = new(r"(?<![\p{{L}}\d])([A-Z])(?![\p{{L}}\d]|[-.]?\d| \d)");
     /// Behind these words a letter names the view or the cut itself: SEE VIEW C, SECTION A-A.
@@ -125,6 +126,51 @@ pub fn is_listed(runs: &[Run], others: &[Option<Why>], circled: &[usize], most: 
     })
 }
 
+/// Are these numbers in circles the signs of notes: does a text name one of them, or do they go no further than the notes that begin
+/// with a number?
+pub fn are_of_notes(runs: &[Run], circled: &[usize]) -> bool {
+    let is_there = |n: Option<String>| n.is_some_and(|n| circled.contains(&number(&n)));
+    let named = runs.iter().any(|r| {
+        let all = NAMED.all(&r.text).into_iter().chain(PLACED.all(&r.text));
+        all.into_iter().any(|m| is_there(m.group(1)))
+    });
+    let begins = runs.iter().filter_map(|r| {
+        let signed = SIGNED.find(&r.text).and_then(|m| m.group(1));
+        let alone = || {
+            let m = LABEL.find(&r.text)?;
+            let signs = m.group(1).unwrap_or_default() + &m.group(3).unwrap_or_default();
+            m.group(2).filter(|_| !signs.is_empty())
+        };
+        signed.or_else(alone).map(|n| number(&n))
+    });
+    let last = begins.max().unwrap_or(0).max(last_bare(runs));
+    named || !circled.is_empty() && circled.iter().all(|n| *n <= last)
+}
+
+/// How far the notes go that have a number without any sign, as "1 BREAK EDGES" and "2 SIZE AFTER PLATING", in one text or with the
+/// words behind it in its row. 4 HOLES begins with a count: only a list that begins with 1 and has each number is one.
+fn last_bare(runs: &[Run]) -> usize {
+    let is_before_words = |r: &Run| {
+        let in_row = |o: &&Run| {
+            (o.y - r.y).abs() < 0.3 * r.size && o.x0 > r.x1 - 0.3 * r.size && o.same_way(r)
+        };
+        let next = runs.iter().filter(in_row);
+        next.min_by(|a, b| a.x0.total_cmp(&b.x0))
+            .is_some_and(|o| WORDS.is(&o.text))
+    };
+    let bare = runs.iter().filter_map(|r| {
+        if DIGITS.is(&r.text) {
+            return is_before_words(r).then(|| number(&r.text));
+        }
+        if SHORT.is(&r.text) {
+            return Some(1);
+        }
+        NUMBERED.find(&r.text)?.group(2).map(|n| number(&n))
+    });
+    let bare: HashSet<usize> = bare.collect();
+    (1..).take_while(|n| bare.contains(n)).last().unwrap_or(0)
+}
+
 /// Do these two letters stand at the two ends of one straight line, drawn whole or only at its ends, as those of a cut do?
 fn at_cut(ground: &Ground, a: &Run, b: &Run) -> bool {
     let (p, q) = (a.middle(), b.middle());
@@ -213,9 +259,11 @@ fn zones(runs: &[Run], others: &[Option<Why>]) -> Vec<usize> {
     out
 }
 
-/// The texts of the sheet, and how many numbers of an inspection plan are among them.
+/// The texts of the sheet, and how many numbers of an inspection plan are among them. `taken`: those that were left out by their form
+/// (inspection.rs).
 pub fn of_sheet(
     runs: &[Run],
+    taken: &[Numbered],
     others: &[Option<Why>],
     ground: &Ground,
 ) -> (HashSet<usize>, Option<usize>) {
@@ -261,10 +309,12 @@ pub fn of_sheet(
         .filter(|i| alone(i) && DIGITS.is(&runs[*i].text))
         .collect();
     let mut row: Vec<usize> = numbers.iter().map(|i| number(&runs[*i].text)).collect();
+    row.extend(taken.iter().map(|n| number(&n.number)));
     row.sort_unstable();
     let circles: Option<Vec<f64>> = numbers
         .iter()
         .map(|i| circle_of(ground, &runs[*i]))
+        .chain(taken.iter().map(|n| Some(n.radius)))
         .collect();
     let is_plan = row.len() >= 3
         && row.iter().enumerate().all(|(i, n)| *n == i + 1)

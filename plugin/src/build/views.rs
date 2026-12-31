@@ -7,7 +7,7 @@ use super::given::Turn;
 pub use super::given::marks;
 use super::heaps::{Heap, heaps, line_up, numbered};
 use super::one_width::Widths;
-use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines, way_of};
+use super::page::{Arc, Group, Line, P, bounds, dist, near, outlines, way_of};
 use super::settled::settled;
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind};
@@ -44,6 +44,8 @@ pub struct Chosen {
     pub(super) reading: Option<usize>,
     /// The width of a line does not say what is an edge (one_width.rs).
     pub(super) widths: Widths,
+    /// A shape was too full to look for holes in it.
+    pub(super) is_passed: bool,
 }
 
 /// Whether two views may be of one part. A round end lies on the middle of its part, however small it is.
@@ -171,18 +173,18 @@ fn without(groups: &[Group], out: &[&Heap], kept: &[&Heap]) -> Vec<Group> {
     let left = |g: &Group| Group {
         lines: g.lines.iter().filter(line).copied().collect(),
         arcs: g.arcs.iter().filter(arc).copied().collect(),
+        threads: g.threads.clone(),
         ..*g
     };
     groups.iter().map(left).collect()
 }
 
-/// The shapes on the sheet that may be views. None when the sizes point at no outlines, or at too many.
+/// The shapes on the sheet that may be views. None when the sizes point at no outlines. Their lines are not counted here: what is no
+/// view goes first (#367), and a file has at most 8000 (rules.rs).
 pub(super) fn shapes(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Vec<Heap> {
     match outlines(groups, sizes) {
-        Ok(o) if o.lines.len() <= MOST && o.arcs.len() <= MOST / 4 => {
-            numbered(heaps(&without_frame(o, groups, sizes, page).0), page)
-        }
-        _ => Vec::new(),
+        Ok(o) => numbered(heaps(&without_frame(o, groups, sizes, page).0), page),
+        Err(_) => Vec::new(),
     }
 }
 
@@ -196,7 +198,7 @@ impl Chosen {
         let d = &file.drawing;
         let page = bounds(&[[0.0, 0.0], turn.at([d.page.width, d.page.height])]);
         let sizes = marks(file, turn);
-        let (groups, widths) = settled(file, turn, &sizes, page);
+        let (groups, widths, is_passed) = settled(file, turn, &sizes, page);
         let shapes = shapes(&groups, &sizes, page);
         let mut out = Chosen {
             groups,
@@ -208,6 +210,7 @@ impl Chosen {
             page,
             reading: None,
             widths,
+            is_passed,
         };
         let made = if let Some(at) = file.plate {
             out.plate(file, &sizes, turn.at(at))

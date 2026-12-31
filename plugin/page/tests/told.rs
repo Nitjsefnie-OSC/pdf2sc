@@ -30,9 +30,8 @@ fn steps(whole: f64) -> Drawing {
         .map(|(a, b)| [a[0], a[1], b[0], b[1]])
         .collect();
     solid.extend(box_of(520.0, 330.0, 580.0, 420.0));
-    let wide = |value, from: f64, to: f64| {
-        across(value, 100.0 + 4.0 * from, 100.0 + 4.0 * to, 320.0)
-    };
+    let wide =
+        |value, from: f64, to: f64| across(value, 100.0 + 4.0 * from, 100.0 + 4.0 * to, 320.0);
     let high = |value: f64| down(value, 300.0 - 4.0 * value, 300.0, 70.0);
     Drawing {
         solid,

@@ -55,6 +55,7 @@ impl Without {
         let unit = read.unit.clone();
         let unit = unit.or_else(|| (!is_known(&read.file)).then(|| not_said(&read.file)));
         let named = read.unit_named();
+        let circles = read.guesses.circles.clone();
         let reviewed = review(read).ok();
         let called = reviewed.as_ref().map(|(params, _)| Called {
             names: params.names.clone(),
@@ -68,6 +69,7 @@ impl Without {
                 unsure: sketches.as_ref().map_or(0, Sketches::unsure),
                 unit: unit.filter(|_| has_sizes),
                 unit_doubt,
+                circles,
                 ..Kept::default()
             },
             sketches,

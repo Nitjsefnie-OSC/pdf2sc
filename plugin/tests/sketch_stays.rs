@@ -17,7 +17,20 @@ struct Seen {
 
 /// All sizes are in Parameters.
 fn seen(sheet: &Drawing) -> Seen {
-    let file = read(sheet.file().to_string().as_bytes()).ok().unwrap();
+    let mut file = sheet.file();
+    // A large sheet when the views need one.
+    let far = |k: usize| {
+        sheet
+            .solid
+            .iter()
+            .map(|l| l[k].max(l[k + 2]))
+            .fold(0.0, f64::max)
+    };
+    for (k, side) in ["width", "height"].into_iter().enumerate() {
+        let is = file["drawing"]["page"][side].as_f64().unwrap();
+        file["drawing"]["page"][side] = is.max(far(k) + 100.0).into();
+    }
+    let file = read(file.to_string().as_bytes()).ok().unwrap();
     let names = (0..sheet.sizes.len()).map(|i| Some(format!("size_{i}")));
     let called = Called {
         names: names.collect(),
@@ -28,7 +41,11 @@ fn seen(sheet: &Drawing) -> Seen {
     let size = |i: usize| format!("{} mm", sheet.sizes[i].value);
     let told = all.told();
     Seen {
-        rows: [rows(&told, &size, false), go_on(&told).into_iter().collect()].concat(),
+        rows: [
+            rows(&told, &size, false),
+            go_on(&told).into_iter().collect(),
+        ]
+        .concat(),
         sketches: all.features(5).0,
     }
 }
@@ -132,7 +149,8 @@ fn web(lines: usize) -> Drawing {
         let (a, b) = (place(a), place(b));
         [a[0], a[1], b[0], b[1]]
     };
-    let end = |k: usize, far: fn(f64, f64) -> f64| (1..98).fold(place(0)[k], |m, i| far(m, place(i)[k]));
+    let end =
+        |k: usize, far: fn(f64, f64) -> f64| (1..98).fold(place(0)[k], |m, i| far(m, place(i)[k]));
     let [left, top] = [0, 1].map(|k| end(k, f64::min));
     let [right, low] = [0, 1].map(|k| end(k, f64::max));
     Drawing {
@@ -162,7 +180,10 @@ fn a_dense_view_ends_soon_and_says_that_it_stays() {
     assert!(web.says("View 1 stays as it is drawn"), "{:?}", web.rows);
     let mut rounds = plate(20);
     for i in 0..3000 {
-        let at = [150.0 + 40.0 * (i % 8) as f64, 230.0 + 40.0 * (i / 8 % 4) as f64];
+        let at = [
+            150.0 + 40.0 * (i % 8) as f64,
+            230.0 + 40.0 * (i / 8 % 4) as f64,
+        ];
         let r = 2.0 + 0.004 * i as f64;
         rounds.arcs.push([at[0], at[1], r, 0.0, TAU]);
     }
@@ -174,9 +195,14 @@ fn a_dense_view_ends_soon_and_says_that_it_stays() {
 fn many_full_views_end_soon_too() {
     let mut sheet = two_views(false);
     for i in 0..24 {
-        let at = [100.0 + 500.0 * f64::from(i % 5), 700.0 + 400.0 * f64::from(i / 5)];
+        let at = [
+            100.0 + 500.0 * f64::from(i % 5),
+            700.0 + 400.0 * f64::from(i / 5),
+        ];
         sheet.solid.extend(comb(at, 23));
-        sheet.sizes.push(across(100.0, at[0], at[0] + 400.0, at[1] - 20.0));
+        sheet
+            .sizes
+            .push(across(100.0, at[0], at[0] + 400.0, at[1] - 20.0));
     }
     let seen = is_soon("combs", &sheet, 26);
     assert!(seen.says("the outline follows"), "{:?}", seen.rows);

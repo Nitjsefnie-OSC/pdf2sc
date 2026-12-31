@@ -25,6 +25,8 @@ pub struct Kept {
     pub drawn: Option<String>,
     /// The rows about the dimensions in the sketches (plugin/src/sketches/said.rs).
     pub dimensions: Vec<[String; 2]>,
+    /// Circles that the sketches lack because they were taken as numbers of an inspection: the row, and what stands behind it.
+    pub circles: Option<[String; 2]>,
 }
 
 /// The page reads the drawing again, not the file.
@@ -96,6 +98,9 @@ impl Kept {
         let mut add = |code, row, more: &'a str| out.push((code, row, more));
         if let Some([row, more]) = &self.unit {
             add("unit", row.clone(), more);
+        }
+        if let Some([row, more]) = &self.circles {
+            add("about", row.clone(), more);
         }
         let more = "Compare one length of each with the drawing before you use it.";
         match (self.unsure, self.views) {

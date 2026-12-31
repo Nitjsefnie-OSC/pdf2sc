@@ -58,7 +58,9 @@ pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[Str
     }
     if !told.still.is_empty() {
         let row = match told.still.as_slice() {
-            [one] => format!("View {one} stays as it is drawn: a change of a size does not move it"),
+            [one] => {
+                format!("View {one} stays as it is drawn: a change of a size does not move it")
+            }
             all => format!(
                 "{} views stay as they are drawn: a change of a size moves none",
                 all.len()

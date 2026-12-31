@@ -337,7 +337,8 @@ pub fn look(bytes: &[u8]) -> Value {
         }
         Err(mut said) => {
             if let Some(w) = instead(bytes, &said) {
-                said["instead"] = json!({"views": w.views, "unsure": w.unsure, "sizes": w.sizes, "told": w.told});
+                said["instead"] =
+                    json!({"views": w.views, "unsure": w.unsure, "sizes": w.sizes, "told": w.told});
                 said["mark"] = json!({"words": mark::words(false), "color": mark::COLOR});
             }
             said

@@ -57,7 +57,7 @@
 
 12 plugin/importer/src: ask.rs design.rs doubts.rs features.rs formula.rs guesses.rs holes.rs hollow.rs kept.rs mark.rs measured.rs model.rs nothing.rs one_plate.rs pages.rs points.rs reasons.txt report.rs rows.rs sha256.rs stands.rs texts.rs thoughts.rs unread.rs without.rs words.rs
 
-road plugin/importer/src: all_outputs.rs component.rs lib.rs one_size.rs opened.rs part.rs saved.rs sheet.rs sizes.rs some_views.rs tried.rs want.rs
+road plugin/importer/src: all_outputs.rs component.rs either_way.rs lib.rs one_size.rs opened.rs part.rs saved.rs sheet.rs sizes.rs some_views.rs tried.rs want.rs
 road plugin/src/build: given.rs known.rs mod.rs num.rs plan.rs plan_told.rs work.rs
 road reader/src: page_sizes.rs
 road reader/src/scan: mod.rs

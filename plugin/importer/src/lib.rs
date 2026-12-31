@@ -40,6 +40,7 @@ mod doubts;
 #[cfg(test)]
 mod drawn_tests;
 mod edges;
+mod either_way;
 mod features;
 #[cfg(test)]
 mod form_tests;

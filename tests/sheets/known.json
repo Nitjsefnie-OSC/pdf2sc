@@ -75,7 +75,7 @@
  "slotted/*": {"is": "marked", "why": "It asks which of two lines a size belongs to, or to look at one that stands at the slot"},
  "flange/pictures": {"is": "question", "why": "No part: a round was not found where its size is marked. It is the bolt circle, which stands there as a centre line"},
  "flange/count": {"is": "question", "why": "No part: a round was not found where its size is marked. It is the bolt circle, which stands there as a centre line"},
- "flange/angle": {"is": "question", "why": "No part: it does not say if it is first or third angle projection, and nothing else tells it"},
+ "flange/angle": {"is": "marked", "why": "It does not say if it is first or third angle projection, and is the same part either way. It asks if 68 is the circle through the holes"},
  "slotted/pictures": {"is": "right", "why": "Nothing asks: the part is right"},
  "slotted/colour": {"is": "right", "why": "Nothing asks: the part is right"},
  "slotted/no-table": {"is": "question", "why": "No part: it has text, but none of it was understood as a size"},

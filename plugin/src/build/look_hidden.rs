@@ -41,15 +41,26 @@ pub fn left_off(sheet: &Sheet, shots: &[Value]) -> Vec<String> {
     if bare(sheet) {
         return Vec::new();
     }
-    let is_cut = |i: usize| sheet.section.is_some_and(|s| s.view == i);
-    let alone = built.iter().enumerate().filter(|(i, part)| {
-        !is_cut(*i) && !has_hidden(sheet, *i) && !part.hidden.all_on(&[&part.seen])
-    });
-    let told = |(_, part): (usize, &Built)| {
+    let told = |part: &Built| {
         let view = part.view.called();
         format!("{view} is drawn without its hidden lines")
     };
-    alone.map(told).collect()
+    without_theirs(sheet, &built).map(told).collect()
+}
+
+/// The views without any hidden line, where the part has some. Not a section.
+fn without_theirs<'a>(sheet: &'a Sheet, built: &'a [Built]) -> impl Iterator<Item = &'a Built> {
+    let is_cut = |i: usize| sheet.section.is_some_and(|s| s.view == i);
+    let alone = built.iter().enumerate().filter(move |(i, part)| {
+        !is_cut(*i) && !has_hidden(sheet, *i) && !part.hidden.all_on(&[&part.seen])
+    });
+    alone.map(|(_, part)| part)
+}
+
+/// Whether the part has hidden lines that the sheet leaves out, in one view or in all. Then the lines of the sheet fit it, but they do
+/// not prove it (#375).
+pub fn some_left_out(sheet: &Sheet, shots: &[Value]) -> bool {
+    built(sheet, shots).is_ok_and(|(_, built)| without_theirs(sheet, &built).next().is_some())
 }
 
 /// Whether both sides of a round of a view are lines of another one, `lines`, that run side by side towards the eye of the first one.

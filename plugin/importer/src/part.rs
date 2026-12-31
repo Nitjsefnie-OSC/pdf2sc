@@ -11,7 +11,7 @@ use crate::solid::{P3, Solid};
 use crate::stands::{stood, upright};
 use pdf2sc_plugin::build::advice::advice;
 use pdf2sc_plugin::build::all_through::{Note, note};
-use pdf2sc_plugin::build::look_hidden::left_off;
+use pdf2sc_plugin::build::look_hidden::{left_off, some_left_out};
 use pdf2sc_plugin::build::look_odd::{Odd, agree};
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::page::Line;
@@ -48,6 +48,8 @@ pub const OFF_ITS_LINE: &str = "does not fit the length of its line";
 
 /// The reason of the importer itself (reasons.txt), and a question: a yes builds the part all the same.
 pub const ODD: &str = "one line that does not fit the others";
+/// The reason when the part and the drawing differ.
+pub const UNLIKE: &str = "what its sizes make does not look like the drawing";
 
 impl Why {
     pub fn new(rule: impl Into<String>) -> Self {
@@ -102,6 +104,8 @@ pub struct Built {
     pub body: String,
     /// What the drawing does not say and was taken as it usually is.
     pub assumed: Vec<String>,
+    /// Whether the part has hidden lines that the sheet leaves out.
+    pub left_out: bool,
     /// What stands on the drawing and is not in the part.
     pub not: Vec<String>,
     /// One of these is a line inside of a view that can be an edge.
@@ -329,7 +333,7 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
     let unlike = |(why, odd): (String, Option<Odd>)| match odd {
         None => Why {
             about: format!("{}.", told(&why, &rows)),
-            ..Why::new("what its sizes make does not look like the drawing")
+            ..Why::new(UNLIKE)
         },
         Some(odd) => Why {
             about: format!("{}.", text(&odd)),
@@ -368,6 +372,7 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
     Ok(Built {
         body: body_name(&kept, &[]),
         assumed: all(&[assumed, left_off(&plan.sheet, &shots)].concat()),
+        left_out: some_left_out(&plan.sheet, &shots),
         not: all(&[plan.not.as_slice(), &plan.over].concat()),
         can_be_edge: plan.can_be_edge,
         texts: plan.texts.clone(),

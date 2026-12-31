@@ -20,7 +20,9 @@ from test_styles import WORKERS, one, ready  # noqa: E402
 
 SEEDS = 2
 # File in tests/sheets: so many of its sheets become the right part.
-LEAST = {"meeting": 60, "leftout": 20}
+LEAST = {"meeting": 60, "leftout": 20, "eitherway": 11}
+# How the report asks for the projection. A file with `asks` says of which sheets it may.
+PROJECTION = "first or third angle projection"
 
 
 def main():
@@ -52,7 +54,8 @@ def main():
     wrong = []
     for (file, name, seed), (now, why) in results.items():
         print(f"{file} {name} {seed}: {now}. {why}")
-        if now.startswith("wrong"):
+        asks = getattr(sys.modules[file], "asks", lambda name: True)
+        if now.startswith("wrong") or PROJECTION in why and not asks(name):
             wrong.append(f"{file} {name} {seed}: {now}. {why}")
     for file in files:
         got = sum(now in ("right", "marked") for (f, *_), (now, _) in results.items() if f == file)

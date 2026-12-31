@@ -2,6 +2,7 @@
 //! Provenance: port of `web/page/read-unit.js`, of this repository. What does not agree is no answer.
 
 use super::Unit;
+use super::amounts::{is_bought, is_of_amount};
 use super::join::Item;
 use super::kinds::is_torn;
 use super::letters::{tidy, upper};
@@ -101,18 +102,6 @@ fn says(texts: &[String], words: &[&str]) -> bool {
                 })
         })
     })
-}
-
-/// Is the unit in `text[from..to]` the one of an amount or of a thing that is bought: 0.005 MILLIMETERS, POUND-INCHES, INCHES PIPE?
-fn is_of_amount(text: &str, (from, to): (usize, usize)) -> bool {
-    let before = text[..from].split(' ').rfind(|w| !w.is_empty());
-    let is_number = before.is_some_and(|w| {
-        w.contains(|c: char| c.is_ascii_digit())
-            && w.chars()
-                .all(|c| c.is_ascii_digit() || "±+-.,/⁄(".contains(c))
-    });
-    let behind = text[to..].strip_prefix(' ').unwrap_or_default();
-    is_number || text[..from].ends_with('-') || behind.split(' ').next().is_some_and(is_bought)
 }
 
 fn has(texts: &[String], words: &[&str]) -> bool {
@@ -224,20 +213,6 @@ fn measures(text: &str) -> bool {
         let before = &text[..at];
         let cuts = before.match_indices(['X', '×', ',']).map(|(i, _)| i);
         before.ends_with(' ') && cuts.chain([at]).any(|i| ends_in_number(&before[..i]))
-    })
-}
-
-/// A thread or a pipe has inches on a drawing in millimeters too.
-pub fn is_bought(text: &str) -> bool {
-    const WHOLE: [&str; 17] = [
-        "NC", "NF", "NS", "PIPE", "TUBE", "THREAD", "THREADS", "THD", "THDS", "TAP", "TAPPED",
-        "BOLT", "BOLTS", "SCREW", "SCREWS", "NPT", "BSP",
-    ];
-    text.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| {
-        WHOLE.contains(&w)
-            || ["UN", "NPT", "BSP"]
-                .iter()
-                .any(|start| w.starts_with(start))
     })
 }
 
@@ -355,11 +330,34 @@ mod tests {
             "TIGHTEN SCREWS TO 25 POUND-INCHES.",
             "2 INCHES PIPE",
             "FOR INCHES PIPE",
+            "FOR INCHES UNC-2A",
+            "FINISH 125 MICRO-INCHES",
+            "AREA 4 SQUARE INCHES",
+            // The unit of the general tolerance is a sign, and no name (unit_signs.rs).
+            "TOLERANCES ±0.005 INCHES",
         ] {
             assert_eq!(named(text), [], "{text}");
         }
-        for text in ["INCHES", "ASME Y14.5-2009 INCHES", "VALUES - INCHES"] {
+        for text in [
+            "INCHES",
+            "INCHES UNLESS OTHERWISE SPECIFIED",
+            "INCHES UNITS",
+            "1. INCHES",
+            "NOTES: 1. INCHES UNLESS NOTED",
+            "ASME Y14.5-2009 INCHES",
+            "ASME Y14.5 - 2009 INCHES",
+            "ANSI Y14.5M 1982 INCHES",
+            "VALUES - INCHES",
+            "VALUES-INCHES",
+        ] {
             assert_eq!(named(text), [Unit::Inch], "{text}");
+        }
+        for text in [
+            "MILLIMETERS UNLESS OTHERWISE NOTED",
+            "2. MILLIMETERS, UNLESS NOTED",
+            "ISO 2768 MILLIMETERS",
+        ] {
+            assert_eq!(named(text), [Unit::Mm], "{text}");
         }
         assert_eq!(named("DIMENSIONS ±0.1 MILLIMETERS"), [Unit::Mm]);
         // Said twice, once for an amount.

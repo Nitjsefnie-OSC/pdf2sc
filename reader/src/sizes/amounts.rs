@@ -1,0 +1,63 @@
+//! Where a unit belongs to an amount or to a thing that is bought, and not to the drawing: 0.005 MILLIMETERS, 1/2" PIPE.
+//! Provenance: `is_bought` is from the port of `web/page/read-unit.js`, of this repository; the rest is original code (#46).
+
+use super::pattern::patterns;
+
+patterns! {
+    /// A number before the unit that is no amount: the one of a note, 1. INCHES, and the one or the year of a standard,
+    /// ASME Y14.5 - 2009 INCHES.
+    NO_AMOUNT = new(r"(?:^|\bNOTES?[:.]? ?)\d{{1,2}}\. ?$|\b(?:ASME|ANSI|ISO|DIN|ASTM|BS|EN|JIS|MIL)\b(?: ?[-:]| ?[A-Z]*\d[\dA-Z.-]*)* \d{{4}}(?:-\d+)?[.,]? ?$");
+    /// 25 POUND-INCHES is a torque, 4 SQUARE INCHES an area.
+    MEASURE = new(r"\b(?:MICRO|POUNDS?|LBF?S?|OUNCES?|OZF?|NEWTONS?|KGF|SQUARE|SQ|CUBIC|CU)\.?[ -]{{0,3}}$");
+}
+
+/// Is the unit in `text[from..to]` the one of an amount or of a thing that is bought: 0.005 MILLIMETERS, POUND-INCHES, INCHES PIPE?
+pub fn is_of_amount(text: &str, (from, to): (usize, usize)) -> bool {
+    let before = &text[..from];
+    let number = before.split(' ').rfind(|w| !w.is_empty());
+    let is_number = number.is_some_and(|w| {
+        w.contains(|c: char| c.is_ascii_digit())
+            && w.chars()
+                .all(|c| c.is_ascii_digit() || "±+-.,/⁄(".contains(c))
+    });
+    let is_amount = is_number && !NO_AMOUNT.is(before);
+    let behind = text[to..].strip_prefix(' ').unwrap_or_default();
+    is_amount || MEASURE.is(before) || behind.split(' ').next().is_some_and(is_bought)
+}
+
+/// A thread or a pipe has inches on a drawing in millimeters too.
+pub fn is_bought(text: &str) -> bool {
+    const WHOLE: [&str; 17] = [
+        "NC", "NF", "NS", "PIPE", "TUBE", "THREAD", "THREADS", "THD", "THDS", "TAP", "TAPPED",
+        "BOLT", "BOLTS", "SCREW", "SCREWS", "NPT", "BSP",
+    ];
+    // UNC, UNF-2A and UNEF2B, and not UNLESS or UNITS.
+    const UNIFIED: [&str; 14] = [
+        "", "C", "F", "EF", "S", "M", "J", "JC", "JF", "JEF", "R", "RC", "RF", "REF",
+    ];
+    let is_unified = |w: &str| {
+        let series = w.strip_prefix("UN");
+        let series = series.and_then(|s| s.split(|c: char| c.is_ascii_digit()).next());
+        series.is_some_and(|s| UNIFIED.contains(&s))
+    };
+    text.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| {
+        WHOLE.contains(&w)
+            || is_unified(w)
+            || ["NPT", "BSP"].iter().any(|start| w.starts_with(start))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_bought;
+
+    #[test]
+    fn a_word_that_begins_as_a_thread_does_is_none() {
+        for text in ["1/4-20 UNC", "UNF-2A", "UNEF2B", "8 UN", "NPTF", "BSPP"] {
+            assert!(is_bought(text), "{text}");
+        }
+        for text in ["UNLESS", "UNITS", "UNDER", "UNTOLERANCED", "UNKNOWN"] {
+            assert!(!is_bought(text), "{text}");
+        }
+    }
+}

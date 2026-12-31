@@ -3,6 +3,7 @@
 //! when its line says so, or when it is a fraction on a sheet in mm, and then with a mark.
 //! Provenance: original code; the rules are in docs/decisions/301-unit-kinds.md. That one inch is 25.4 mm is all it knows.
 
+use super::amounts::is_bought;
 use super::assign::Got;
 use super::convert::INCH;
 use super::doubt::{Doubt, short};
@@ -11,7 +12,6 @@ use super::pattern::patterns;
 use super::reading::{About, Reading, Sort};
 use super::run::over;
 use super::scale::is_off;
-use super::unit::is_bought;
 use super::words::read_drawn;
 use super::{Kind, Note, Size, Unit};
 

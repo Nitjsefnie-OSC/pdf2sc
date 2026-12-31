@@ -67,11 +67,12 @@ fn said(words: &str) -> Option<Said> {
             "BOLT" => bolt = true,
             "CIRCLE" if bolt => out.circle = true,
             number => {
-                // HOLES 6 EQ SP B.C.: a number alone can be how many there are.
+                // HOLES 6 EQ SP B.C.: a number alone can be how many there are. In DIA 6 HOLES the DIA is that of the hole.
                 let before = i.checked_sub(1).map_or("", |i| all[i].as_str());
                 let after = all.get(i + 1).map_or("", String::as_str);
                 let is_wide = number.starts_with('Ø')
                     || ["ON", "A", "DIA", "Ø"].contains(&before)
+                        && !["HOLE", "HOLES"].contains(&after)
                     || ["DIA", "Ø"].contains(&after);
                 let number = number.trim_start_matches('Ø');
                 decimal_of(number).filter(|_| is_wide)?;
@@ -367,7 +368,7 @@ mod tests {
             text.extend(s.wide);
             assert_eq!(text.join(" "), right, "{words}");
         }
-        for words in "EQ; SPACED; ON Ø68; BOLT; EQ SP ON Ø68; Ø68 Ø70 B.C.; EQ SP ON 1,250 B.C.; NOT EQ SP; HOLES 6 EQ SP B.C.; 6 HOLES EQ SP B.C.; EQ SP 68 B.C.; HOLES 6 EQ SP ON Ø68 B.C.; C'BORE EQ SP; REF".split("; ") {
+        for words in "EQ; SPACED; ON Ø68; BOLT; EQ SP ON Ø68; Ø68 Ø70 B.C.; EQ SP ON 1,250 B.C.; NOT EQ SP; HOLES 6 EQ SP B.C.; 6 HOLES EQ SP B.C.; DIA 6 HOLES EQ SP B.C.; DIA ... 6 HOLES EQ SP B.C.; ON 6 HOLES EQ SP B.C.; ON A 1 HOLE B.C.; EQ SP 68 B.C.; HOLES 6 EQ SP ON Ø68 B.C.; C'BORE EQ SP; REF".split("; ") {
             assert_eq!(said(words), None, "{words}");
         }
     }

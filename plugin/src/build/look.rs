@@ -335,7 +335,7 @@ pub fn looked(sheet: &Sheet, shots: &[Value]) -> Result<Option<Looked>, String> 
         };
         let seen = moved(&on.seen, [&part.seen, &part.smooth]);
         let hidden = moved(&on.hidden, [&part.hidden, &part.smooth_hidden]);
-        let bent = curves(part, &seen, true);
+        let mut bent = curves(part, &seen, true);
         if !seen.all_on(&[&part.seen, &part.smooth, &bent]) {
             return wrong("has a line that the part lacks");
         }
@@ -379,6 +379,10 @@ pub fn looked(sheet: &Sheet, shots: &[Value]) -> Result<Option<Looked>, String> 
         }) || !middles.arcs.iter().all(|c| pitch(part, c))
         {
             return wrong("has a middle line where the part has no round");
+        }
+        for (all, smooth) in [(&mut bent, &part.smooth), (&mut more, &part.smooth_hidden)] {
+            all.lines.extend(&smooth.lines);
+            all.arcs.extend(smooth.arcs.iter().cloned());
         }
         beside.push(Beside {
             mouths,

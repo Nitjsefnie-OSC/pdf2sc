@@ -145,6 +145,9 @@ pub fn look_has(look: &Look, stroke: &Stroke) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::again_tests::tried_from;
+    use crate::answers_tests::common::sheet::{Drawing, across, box_of, down};
+    use crate::tried::Doubt;
 
     #[test]
     fn only_the_piece_on_the_other_line_goes() {
@@ -172,5 +175,41 @@ mod tests {
         assert!(!only_beside(&short, true, [&whole, &short], &drawn(false)));
         assert!(only_beside(&short, true, [&whole, &short], &drawn(true)));
         assert!(!only_beside(&whole, true, [&whole, &short], &drawn(true)));
+    }
+
+    /// A block of 100 x 60 x 30 mm, 3 points for a mm, whose top falls from 60 mm on. The edge there is drawn from above.
+    #[test]
+    fn the_edge_of_a_slope_is_no_difference_however_slight_it_is() {
+        for falls in [4.0, 9.0, 14.0, 20.0] {
+            let mut d = Drawing::new();
+            let (left, right, bottom) = (100.0, 400.0, 490.0);
+            let (edge, top, low) = (left + 180.0, bottom - 90.0, bottom - 90.0 + 3.0 * falls);
+            let front = [
+                [left, bottom],
+                [right, bottom],
+                [right, low],
+                [edge, top],
+                [left, top],
+            ];
+            d.solid.extend((0..5).map(|i| {
+                let (a, b) = (front[i], front[(i + 1) % 5]);
+                [a[0], a[1], b[0], b[1]]
+            }));
+            d.solid.extend(box_of(left, 100.0, right, 280.0));
+            d.solid.push([edge, 100.0, edge, 280.0]);
+            d.sizes.extend([
+                across(100.0, left, right, 530.0),
+                across(60.0, left, edge, 370.0),
+                down(30.0, top, bottom, 60.0),
+                down(30.0 - falls, low, bottom, 440.0),
+                down(60.0, 100.0, 280.0, 60.0),
+            ]);
+            let made = tried_from(d.file(), None, Doubt::Stop).expect("a part");
+            assert!(made.built.again.is_some() && made.guesses.differs.is_empty());
+            // Another place of that edge is a difference.
+            let end = d.solid.len() - 1;
+            d.solid[end] = [edge + 30.0, 100.0, edge + 30.0, 280.0];
+            assert!(tried_from(d.file(), None, Doubt::Stop).is_err());
+        }
     }
 }

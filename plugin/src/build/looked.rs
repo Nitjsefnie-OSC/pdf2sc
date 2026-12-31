@@ -14,7 +14,7 @@ pub struct Looked {
 pub struct Beside {
     /// The walls of a hole drawn on through its mouth (look_mouth.rs).
     pub mouths: Lines,
-    /// In full lines the curves where a hole ends in another face (look_curve.rs).
+    /// In full lines the curves where a hole ends in another face (look_curve.rs), and edges with no bend or a slight one (look_bend.rs).
     pub seen: Lines,
     /// Dashed: these too, and the outside of a thread around its hole that is seen (look_thread.rs).
     pub hidden: Lines,

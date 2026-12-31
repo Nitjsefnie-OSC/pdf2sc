@@ -121,10 +121,37 @@ const RING: usize = 32;
 static PLACES: LazyLock<[(f64, f64); RING]> = LazyLock::new(|| {
     std::array::from_fn(|i| {
         // Not along a face that stands square or at 45 degrees to the axes.
-        let a = 0.1234 + i as f64 * FULL / RING as f64;
+        let a = place(i as f64);
         (a.cos(), a.sin())
     })
 });
+
+/// Radians along the ring.
+fn place(i: f64) -> f64 {
+    0.1234 + i * FULL / RING as f64
+}
+
+/// Degrees: an edge with a bend of less is not in SolidCraft's picture of a part (look_bend.rs of the builder), and a sheet may leave it out.
+const SLIGHT: f64 = 10.0;
+
+/// How much the face bends that goes through the middle of a ring, where the ring changes twice: in degrees, 0 for a flat one.
+fn bend(filled: &[bool; RING], ask: impl Fn(f64) -> bool) -> f64 {
+    let changes = (0..RING).filter(|&i| filled[i] != filled[(i + 1) % RING]);
+    let ends = changes.map(|i| {
+        let (mut low, mut high) = (i as f64, i as f64 + 1.0);
+        for _ in 0..6 {
+            let m = (low + high) / 2.0;
+            if ask(place(m)) == filled[i] {
+                low = m;
+            } else {
+                high = m;
+            }
+        }
+        place((low + high) / 2.0)
+    });
+    let apart = ends.fold(0.0, |gone, a| a - gone);
+    (apart - FULL / 2.0).abs().to_degrees()
+}
 
 /// What the part has at a point of a curve: nothing, or a line that is seen (true) or hidden.
 fn look(
@@ -157,7 +184,11 @@ fn look(
     let changes = (0..RING)
         .filter(|&i| filled[i] != filled[(i + 1) % RING])
         .count();
-    if !turn && changes == 2 && count.abs_diff(RING / 2) <= 1 {
+    let ask = |a: f64| {
+        let way = add(times(u, a.cos()), times(v, a.sin()));
+        few.inside(add(p, times(way, near)))
+    };
+    if !turn && changes == 2 && count.abs_diff(RING / 2) <= 1 && bend(&filled, ask) < SLIGHT {
         return None; // a face, flat or round, goes through here: no edge
     }
     Some((0..RING).any(|i| {

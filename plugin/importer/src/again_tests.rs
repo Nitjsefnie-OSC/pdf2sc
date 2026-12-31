@@ -20,7 +20,7 @@ use pdf2sc_plugin::number;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn tried_from(mut file: Value, thickness: Option<f64>, doubt: Doubt) -> Result<Tried, String> {
+pub fn tried_from(mut file: Value, thickness: Option<f64>, doubt: Doubt) -> Result<Tried, String> {
     for size in file["dimensions"].as_array_mut().expect("sizes") {
         size["confirmed"] = true.into();
     }

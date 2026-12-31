@@ -255,3 +255,25 @@ fn a_hole_across_a_round_bar_is_refused() {
         .cannot
     );
 }
+
+/// SolidCraft's picture of a part leaves out an edge with a bend of less than 10 degrees, and the look of the builder goes by it.
+#[test]
+fn an_edge_with_a_slight_bend_is_left_out_and_any_other_is_drawn() {
+    for tenths in 5..300 {
+        let bend = f64::from(tenths) / 10.0;
+        if (bend - 10.0).abs() < 0.5 {
+            continue;
+        }
+        let low = 30.0 - 40.0 * bend.to_radians().tan();
+        let corners = [
+            (0.0, 0.0),
+            (100.0, 0.0),
+            (100.0, low),
+            (60.0, 30.0),
+            (0.0, 30.0),
+        ];
+        let body = pushed(1, &corners.map(|(a, b)| (a, b, 0.0)), 0.0, 50.0, false);
+        let seen = count(&view(vec![body], Frame::ABOVE)).0;
+        assert_eq!(seen, if bend < 10.0 { 4 } else { 5 }, "{bend} degrees");
+    }
+}

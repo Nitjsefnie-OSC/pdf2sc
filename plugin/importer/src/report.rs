@@ -344,7 +344,10 @@ impl Report {
             // A row is a sentence of its own.
             let is_row = why.starts_with(char::is_uppercase);
             let line = |why| format!("The part is built, but check it{why}.");
-            let long = line(format!("{} {why}", if is_row { "." } else { ":" }));
+            let long = match why.starts_with("Check ") {
+                true => format!("The part is built. {why}."),
+                false => line(format!("{} {why}", if is_row { "." } else { ":" })),
+            };
             if long.chars().count() < room {
                 long
             } else {

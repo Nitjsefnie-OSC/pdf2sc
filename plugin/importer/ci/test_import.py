@@ -183,12 +183,14 @@ def says_what_is_not_used(host, scratch):
     for i, (code, words, in_review, data) in enumerate(with_more()):
         path = scratch / f"more-{i}.pdf"
         path.write_bytes(data)
-        for then, bodies, _ in ways if in_review else ways[:1]:
+        for then, bodies, next_step in ways if in_review else ways[:1]:
             reply, (measured,) = host.open(path, MEASURE, then=then)
             report = reply["loss_report"]
             assert len(measured["bodies"]) == bodies, (path.name, then, report)
             assert any(i["code"] == code and words in i["title"] + i["message"] for i in report["items"]), (path.name, then, report)
-            assert "Next: check the points below " in report["summary"], (path.name, then, report)
+            # With notes only and no doubt, the line says where the drawing is, and no row has to (#358).
+            quiet = then == ways[0][0] and not any(i["severity"] == "dropped" or i["code"] == "drawing" for i in report["items"])
+            assert f"Next: {next_step if quiet else 'check the points below '}" in report["summary"], (path.name, then, report)
         print(f"the plate with more on it, {code}: said", flush=True)
 
 

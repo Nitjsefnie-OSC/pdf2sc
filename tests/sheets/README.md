@@ -106,6 +106,21 @@ python3 -I tests/sheets/causes.py detail --seed 3          # detail-3.pdf and it
 
 [test_causes.py](../../plugin/importer/ci/test_causes.py) opens four of each with SolidCraft.
 
+## Parts whose places have different heights
+
+[levels.py](levels.py) makes sheets of steps, pads, rims and pockets ([#362](https://github.com/mkinney/pdf2sc/issues/362)), with the same three files:
+
+```sh
+python3 -I tests/sheets/levels.py --list                   # the parts, and what has to come out
+python3 -I tests/sheets/levels.py rim --seed 3             # rim-3.pdf and its two files, in target/sheets
+python3 -I tests/sheets/levels.py rim --lost 2             # the same without its third size
+python3 -I tests/sheets/levels.py --luck 7 --voxels --two  # a part by chance, which can be hollow, in two views
+python3 -I tests/sheets/levels.py --luck 7 --slanted front-side  # a part by chance with one slanted edge, in these views
+python3 -I tests/sheets/levels.py --edge 3 --slanted front-above --holes  # a block with this one of its 12 edges cut slanted
+```
+
+The parts are in [heights.py](heights.py). Of nine sheets nobody can know the solid, and for them no part may come without a mark: two hidden walls, a step along an edge or a slanted corner there, and a floor or a pad that no line shows. [slants.py](slants.py) cuts one edge slanted: each of the 12 edges of a block, in each pair of views with the front view and in all three, and one edge of the parts by chance. Such a part may be right, marked or a question, and never wrong without a mark. Four have a shape that the builder leaves out: a slanted floor, an undercut, a hole from the side that ends inside, and a rib with round roots. There a question has to come. [areas.py](areas.py) draws the views; it shares only the rays with `solid.py`, and `test_levels.py` compares the two. [test_levels.py](../../plugin/importer/ci/test_levels.py) of the importer opens them with SolidCraft.
+
 ## Blocks that look like a flat plate from above
 
 [plates.py](plates.py) makes blocks with a slope, a channel or a step that a view from above does not show, or only in dashed lines, and real plates beside them ([#382](https://github.com/mkinney/pdf2sc/issues/382)), with the same three files:
@@ -197,6 +212,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [heights.py](heights.py), [areas.py](areas.py), [slants.py](slants.py), [levels.py](levels.py), [test_levels.py](test_levels.py) | parts whose places have different heights, or one slanted edge, how they look from a side, their sheets, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

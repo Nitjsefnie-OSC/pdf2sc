@@ -109,6 +109,9 @@ pub struct File {
     /// All whole lines are equally wide on the sheet, and the importer has made some thinner for their color alone. Never in a file.
     #[serde(skip)]
     pub by_color: bool,
+    /// Which part of those with places of different height is asked for, from 0 (build/levels/). Never in a file.
+    #[serde(skip)]
+    pub levels: Option<usize>,
 }
 
 #[derive(Clone, Deserialize, PartialEq)]

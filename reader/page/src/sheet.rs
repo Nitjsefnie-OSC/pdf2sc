@@ -4,6 +4,7 @@
 use crate::assumed;
 use pdf2sc_reader::sizes::{
     Aside, Common, Field, For, General, Holes, Open, Scale, Sizes, State, Title, Topic, Why,
+    are_several,
 };
 use pdf2sc_reader::{LineKind, Page};
 use serde_json::{Value, json};
@@ -202,9 +203,20 @@ fn off(h: &Holes) -> impl Iterator<Item = String> {
     })
 }
 
+/// One sentence for each sign that the sheet shows several parts (#293): their sizes are all in one list here.
+fn several(sizes: &Sizes) -> impl Iterator<Item = String> {
+    let how = match are_several(&sizes.assembly) {
+        true => "shows several parts, not one",
+        false => "may show several parts",
+    };
+    let signs = sizes.assembly.iter();
+    signs.map(move |sign| format!("The sheet {how}: {sign}."))
+}
+
 /// What was not read, or is not sure, and is in no list of the page. `picture`: the page is read as a picture too.
 pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
     let mut out = of_file(page);
+    out.extend(several(sizes));
     let is_told = |a: &Aside| match a.topic {
         Topic::NoNumber
         | Topic::Unseen

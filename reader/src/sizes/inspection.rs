@@ -311,6 +311,7 @@ pub(super) fn take(found: &[Found], ground: &mut Ground) -> Vec<Numbered> {
         centre: f.ring.centre,
         radius: f.ring.radius,
         beside: None,
+        outside: false,
     });
     numbered.collect()
 }

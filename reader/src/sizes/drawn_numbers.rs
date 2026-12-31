@@ -1,14 +1,15 @@
 //! Circles for an inspection whose digits are drawn as lines (#366). Nobody reads the digits here. That they are digits is seen by this:
-//! each stands beside a size, there are three or more, and no two have the same strokes in them, as the heads of screws or marked holes
-//! would. One or two stay on the page, and their sizes ask: a letter in a circle, as M or L, changes what its size means.
+//! each stands beside a size, there are three or more, and no two have the same strokes in them, as the heads of screws, marked holes or
+//! the same letter at two sizes would. One or two stay on the page, and their sizes ask: a letter in a circle, as M or L, changes what
+//! its size means. Three different letters look the same as three numbers, so who builds a part marks it.
 //! Provenance: original code.
 
-use super::geometry::{around, box_of, grown, middle};
+use super::geometry::{around, box_of, grown, holds, middle};
 use super::ground::{Ground, Shape};
 use super::inspection::{Found, Ring, is_free};
 use super::run::Run;
 use crate::shapes::{Point, distance};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{HashMap, HashSet};
 
 /// By the size of the letters beside it: how large such a circle is, and how far away it stands.
 const WIDE: std::ops::RangeInclusive<f64> = 0.4..=1.3;
@@ -17,9 +18,20 @@ const AWAY: f64 = 1.2;
 const LEAST: usize = 3;
 /// Strokes of two digits.
 const MOST: usize = 60;
+/// More circles than an inspection has numbers of two digits.
+const MOST_SIGNS: usize = 99;
+/// By the radius: ends of strokes that are so near to each other are one place.
+const NEAR: f64 = 0.08;
 
-/// The ends of the strokes in a circle, by its radius and its middle, in steps of a tenth.
-type Form = BTreeSet<[i64; 2]>;
+/// The ends of the strokes in a circle, from their middle.
+type Form = Vec<Point>;
+
+struct Sign {
+    ring: Ring,
+    form: Form,
+    /// The directions of the sizes beside it.
+    along: Vec<Point>,
+}
 
 /// What is drawn in this circle, when it can be one or two digits.
 fn inner(ground: &Ground, ring: &Ring) -> Option<(HashSet<Shape>, Form)> {
@@ -44,42 +56,77 @@ fn inner(ground: &Ground, ring: &Ring) -> Option<(HashSet<Shape>, Form)> {
     if !(0.7 * r..=1.7 * r).contains(&long) || distance(at, c) > 0.35 * r {
         return None;
     }
-    let step = |v: f64| (10.0 * v / r).round() as i64;
-    let form = points
-        .iter()
-        .map(|p| [step(p[0] - at[0]), step(p[1] - at[1])]);
+    let form = points.iter().map(|p| [p[0] - at[0], p[1] - at[1]]);
     Some((own, form.collect()))
+}
+
+/// As it stands in the direction of this text, and with the circle as large as 1 when `by` is its radius.
+fn turned(form: &Form, [cos, sin]: Point, by: f64) -> Form {
+    let one = |[x, y]: &Point| [(x * cos + y * sin) / by, (y * cos - x * sin) / by];
+    form.iter().map(one).collect()
+}
+
+fn is_same(a: &Form, b: &Form, near: f64) -> bool {
+    let all_in = |a: &Form, b: &Form| a.iter().all(|p| b.iter().any(|q| distance(*p, *q) < near));
+    all_in(a, b) && all_in(b, a)
+}
+
+/// Do they have the same strokes in them: as they lie on the page or each as its size does, and as large as each other or each as large
+/// as its circle?
+fn are_alike(a: &Sign, b: &Sign) -> bool {
+    let near = NEAR * a.ring.radius.min(b.ring.radius);
+    let level = [[1.0, 0.0]; 2];
+    let own = |a: &Sign, b: &Sign| -> Vec<[Point; 2]> {
+        let all = a.along.iter();
+        all.flat_map(|u| b.along.iter().map(|v| [*u, *v])).collect()
+    };
+    let mut ways = own(a, b);
+    ways.push(level);
+    ways.into_iter().any(|[u, v]| {
+        let as_large = is_same(&turned(&a.form, u, 1.0), &turned(&b.form, v, 1.0), near);
+        let [p, q] = [(a, u), (b, v)].map(|(s, way)| turned(&s.form, way, s.ring.radius));
+        as_large || is_same(&p, &q, NEAR)
+    })
 }
 
 /// `sizes`: the texts with a digit that are no such number themselves.
 pub fn drawn_numbers(ground: &Ground, sizes: &[Run]) -> Vec<Found> {
-    let mut seen = HashSet::new();
-    let mut all: Vec<(Ring, Form)> = Vec::new();
+    let mut seen: HashMap<usize, Option<usize>> = HashMap::new();
+    let mut all: Vec<Sign> = Vec::new();
     for r in sizes {
         let reach = grown(box_of(&r.corners(0.0)), AWAY * r.size);
         for (i, a) in ground.arcs_in(reach) {
-            let near = |p: Point| super::geometry::holds(reach, p, a.radius);
             let is_round = a.sweep > 6.0 && WIDE.contains(&(a.radius / r.size));
-            if !is_round || !near(a.centre) || !seen.insert(i) {
+            if !is_round || !holds(reach, a.centre, a.radius) {
                 continue;
             }
-            let ring = Ring {
-                centre: a.centre,
-                radius: a.radius,
-                own: HashSet::from([Shape::Arc(i)]),
-            };
-            let Some((own, form)) = inner(ground, &ring) else {
-                continue;
-            };
-            if is_free(ground, &ring, &own) {
-                let own = ring.own.union(&own).copied().collect();
-                all.push((Ring { own, ..ring }, form));
+            let its = *seen.entry(i).or_insert_with(|| {
+                let ring = Ring {
+                    centre: a.centre,
+                    radius: a.radius,
+                    own: HashSet::from([Shape::Arc(i)]),
+                };
+                let (own, form) = inner(ground, &ring)?;
+                is_free(ground, &ring, &own).then(|| {
+                    let own = ring.own.union(&own).copied().collect();
+                    all.push(Sign {
+                        ring: Ring { own, ..ring },
+                        form,
+                        along: Vec::new(),
+                    });
+                    all.len() - 1
+                })
+            });
+            if let Some(sign) = its.map(|k| &mut all[k])
+                && !sign.along.contains(&r.along)
+            {
+                sign.along.push(r.along);
             }
         }
     }
-    let differ = (0..all.len()).all(|i| all[..i].iter().all(|o| o.1 != all[i].1));
-    if differ && all.len() >= LEAST {
-        all.into_iter().map(|o| Found::drawn(o.0)).collect()
+    let differ = || (0..all.len()).all(|i| all[..i].iter().all(|o| !are_alike(o, &all[i])));
+    if (LEAST..=MOST_SIGNS).contains(&all.len()) && differ() {
+        all.into_iter().map(|s| Found::drawn(s.ring)).collect()
     } else {
         Vec::new()
     }

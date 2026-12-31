@@ -143,10 +143,32 @@ pub fn are_of_notes(runs: &[Run], circled: &[usize]) -> bool {
         };
         signed.or_else(alone).map(|n| number(&n))
     });
-    named
-        || begins
-            .max()
-            .is_some_and(|last| circled.iter().all(|n| *n <= last) && !circled.is_empty())
+    let last = begins.max().unwrap_or(0).max(last_bare(runs));
+    named || !circled.is_empty() && circled.iter().all(|n| *n <= last)
+}
+
+/// How far the notes go that have a number without any sign, as "1 BREAK EDGES" and "2 SIZE AFTER PLATING", in one text or with the
+/// words behind it in its row. 4 HOLES begins with a count: only a list that begins with 1 and has each number is one.
+fn last_bare(runs: &[Run]) -> usize {
+    let is_before_words = |r: &Run| {
+        let in_row = |o: &&Run| {
+            (o.y - r.y).abs() < 0.3 * r.size && o.x0 > r.x1 - 0.3 * r.size && o.same_way(r)
+        };
+        let next = runs.iter().filter(in_row);
+        next.min_by(|a, b| a.x0.total_cmp(&b.x0))
+            .is_some_and(|o| WORDS.is(&o.text))
+    };
+    let bare = runs.iter().filter_map(|r| {
+        if DIGITS.is(&r.text) {
+            return is_before_words(r).then(|| number(&r.text));
+        }
+        if SHORT.is(&r.text) {
+            return Some(1);
+        }
+        NUMBERED.find(&r.text)?.group(2).map(|n| number(&n))
+    });
+    let bare: HashSet<usize> = bare.collect();
+    (1..).take_while(|n| bare.contains(n)).last().unwrap_or(0)
 }
 
 /// Do these two letters stand at the two ends of one straight line, drawn whole or only at its ends, as those of a cut do?

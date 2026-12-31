@@ -5,7 +5,7 @@ mod common;
 
 use common::drawn::{leader, length, round, sizes_of, strokes, two};
 use common::{text, with};
-use pdf2sc_reader::sizes::{Kind, Sizes, Why};
+use pdf2sc_reader::sizes::{Kind, LeaveOut, Sizes, Why};
 use std::f64::consts::TAU;
 
 /// How the circle is drawn.
@@ -383,7 +383,7 @@ fn the_circles_are_no_lines_of_a_view() {
         let count = |content: &str| {
             let mut page = with(content).read().unwrap();
             let sizes = page.sizes().unwrap();
-            page.without_numbers(&sizes);
+            page.without_numbers(&sizes, LeaveOut::Outside);
             (page.lines.len(), page.arcs.len())
         };
         let marks = mark("7", 113.0, 226.5, how) + &mark("8", 380.0, 212.0, how);

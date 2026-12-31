@@ -261,6 +261,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
     inspected::pair(&mut numbered, &sizes, &notes);
+    inspected::set_outside(&mut numbered, &sizes, &ground);
     let general = general_of(&runs, &ground, &sheet.others, &units, &sizes, &notes);
     let title = title_of(&runs, &sheet, &ground);
     let used: HashSet<usize> = general.from.iter().chain(&title.from).copied().collect();

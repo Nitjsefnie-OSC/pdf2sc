@@ -36,12 +36,14 @@ pub mod compare;
 mod component;
 #[cfg(test)]
 mod count_tests;
+mod curves;
 mod cutters;
 mod design;
 mod doubts;
 #[cfg(test)]
 mod drawn_tests;
 mod edges;
+mod either_way;
 mod features;
 #[cfg(test)]
 mod form_tests;
@@ -101,6 +103,8 @@ mod path;
 #[cfg(test)]
 mod pictured_tests;
 #[cfg(test)]
+mod pitches_tests;
+#[cfg(test)]
 mod plain_report_tests;
 #[cfg(test)]
 mod plain_tests;
@@ -139,6 +143,8 @@ mod stands;
 #[cfg(test)]
 mod stands_tests;
 mod surfaces;
+#[cfg(test)]
+mod tapped_tests;
 #[cfg(test)]
 mod tests;
 mod texts;

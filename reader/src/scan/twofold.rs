@@ -175,6 +175,7 @@ impl Said {
             sign,
             other: None,
             lost: false,
+            second: false,
         });
     }
 }

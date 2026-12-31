@@ -10,6 +10,7 @@ mod blunt;
 mod closed;
 mod continued;
 mod crowd;
+mod cut;
 mod dots;
 mod fit;
 mod floors;
@@ -39,6 +40,7 @@ mod profile;
 mod rejoined;
 mod round_arrows;
 mod rounds;
+mod second;
 mod shade;
 mod sharp;
 mod sheet;
@@ -131,7 +133,7 @@ impl Shot {
             if k > ENLARGED {
                 larger(pic, k, paper, &mut spent.of_first_look())?
             } else {
-                traced(pic, seen, paper)?.page()
+                traced(pic, seen, paper, (pic, 1.0))?.page()
             }
         } else if by(first) > ENLARGED {
             drop(inked);
@@ -141,15 +143,16 @@ impl Shot {
                     let inked = specks::inked(pic, paper, REACH).ok_or(Refusal::TooMuch)?;
                     spent.lines += ANEW * pic.g.len() / PIXELS;
                     let seen = letters::lettered(pic, inked, paper, &mut spent)?;
-                    traced(pic, seen, paper)?.page()
+                    traced(pic, seen, paper, (pic, 1.0))?.page()
                 }
                 page => page?,
             }
         } else {
             let seen = letters::lettered(pic, inked, paper, &mut spent)?;
-            traced(pic, seen, paper)?.page()
+            traced(pic, seen, paper, (pic, 1.0))?.page()
         };
         page.washed = washed.is_some();
+        page.pixel = Some(page.width / pic.w as f64);
         if page.lines.is_empty() && page.arcs.is_empty() {
             let shaded = page.images > 0;
             return Err(if shaded {
@@ -168,7 +171,7 @@ fn larger(pic: &Grey, k: f64, paper: u8, spent: &mut Spent) -> Result<Page, Refu
     let reach = (REACH as f64 * k).round() as usize;
     let inked = specks::inked(&large, paper, reach).ok_or(Refusal::TooMuch)?;
     let seen = letters::lettered(&large, inked, paper, spent)?;
-    Ok(traced(&large, seen, paper)?.page())
+    Ok(traced(&large, seen, paper, (pic, k))?.page())
 }
 
 /// The ink of a picture in pieces, how high its letters are, and the most common one of these heights.
@@ -200,7 +203,13 @@ impl<'a> Look<'a> {
     }
 }
 
-fn traced(pic: &Grey, seen: Lettered, paper: u8) -> Result<sheet::Trace, Refusal> {
+/// `first`: the picture as it came, but without its watermark, and how many times as large `pic` is.
+fn traced(
+    pic: &Grey,
+    seen: Lettered,
+    paper: u8,
+    first: (&Grey, f64),
+) -> Result<sheet::Trace, Refusal> {
     let Lettered {
         ink,
         lines,
@@ -210,10 +219,17 @@ fn traced(pic: &Grey, seen: Lettered, paper: u8) -> Result<sheet::Trace, Refusal
         cap,
         shaded,
         lies,
-        unread,
+        mut unread,
         frame,
+        has_time,
     } = seen;
     lies.upright()?;
+    // Behind all that says what is a letter and what is a line: a number from here changes nothing of the drawing.
+    if has_time {
+        let more = second::rows(first, &said, paper);
+        second::added(&mut said, &more, first.1);
+        unread.retain(|place| !second::has_read(&said, place));
+    }
     let is_line = |i: usize| lines[i] != 0;
     let look = Look {
         pic,

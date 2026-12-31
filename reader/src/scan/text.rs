@@ -88,6 +88,7 @@ impl Said {
             sign,
             other: None,
             lost: false,
+            second: false,
         });
     }
 }
@@ -318,6 +319,7 @@ fn said(signs: &[Sign], row: &Row) -> Option<Said> {
                 sign: c,
                 other: s.other,
                 lost: false,
+                second: false,
             });
         }
         before = Some(s);

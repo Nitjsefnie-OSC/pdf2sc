@@ -4,7 +4,7 @@
 
 use super::fit::Circle;
 use super::grey::{Piece, Pieces};
-use super::spent::{Spent, too_much};
+use super::spent::{Spent, leaves_time, too_much};
 use super::thin::Chain;
 use crate::shapes::Point;
 use std::collections::{HashMap, HashSet};
@@ -88,6 +88,11 @@ impl Load {
     /// their own.
     pub fn is_too_much(&self) -> bool {
         too_much(self.lines, self.spent)
+    }
+
+    /// Is there time for a second reader too?
+    pub fn leaves_time(&self) -> bool {
+        leaves_time(self.lines, self.spent)
     }
 }
 
@@ -293,6 +298,17 @@ mod tests {
         };
         load.lines_after_all([7, 8].into_iter());
         assert!(load.is_too_much());
+    }
+
+    #[test]
+    fn a_full_picture_leaves_no_time_for_a_second_reader() {
+        let leaves = |lines: usize, letters: usize| {
+            let of = HashMap::new();
+            let spent = Spent::default().and(letters);
+            Load { lines, of, spent }.leaves_time()
+        };
+        assert!(leaves(9_000, 300) && leaves(100, 1_400));
+        assert!(!leaves(6_000, 1_300) && !leaves(18_000, 0));
     }
 
     #[test]

@@ -224,7 +224,7 @@ impl Ground {
             fills,
             bare: page.bare.clone(),
             opaque: page.opaque.0.clone(),
-            pictured: page.scanned.is_some(),
+            pictured: page.scanned,
             texts,
             on_page,
             near: Near::new(&work),
@@ -346,6 +346,7 @@ fn once(texts: Vec<(usize, &Text)>, work: &Work) -> (Vec<Text>, Vec<Vec<usize>>)
             .find(|i: &usize| out[*i].text == t.text && distance(out[*i].at, t.at) < 0.9);
         if let Some(i) = twin {
             out[i].unsure |= t.unsure;
+            out[i].unclear.extend(t.unclear.iter().cloned());
             numbers[i].push(number);
         } else {
             places.at(out.len(), t.at);

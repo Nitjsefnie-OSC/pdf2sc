@@ -3,12 +3,13 @@
 //! `@body` for the name of the part.
 //! Provenance: original code against SolidCraft's commands (docs/commands, v0.68.0).
 
-use super::Given;
 use super::corners::{Side, Spot, on_axis};
 use super::num::{Num, named};
 use super::page::Role;
+use super::places::NO_SIZE;
 use super::sides::toward;
 use super::tolerances::{CURVE, DIMENSION, Held, Owned, Owns, TOLERANCE, tolerance};
+use super::{Given, Res};
 use crate::file::Kind;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -30,6 +31,13 @@ pub enum Cut {
         depth: Num,
         sign: f64,
         end: Num,
+    },
+    /// From the floor `top` of a hole so deep, down to nothing: the point of a drill. `angle`: the size that says how wide open it is.
+    Tip {
+        top: Num,
+        long: Num,
+        angle: usize,
+        sign: f64,
     },
     /// From the face `top` so deep, and narrower by as much on each side: the chamfer around the mouth of a hole.
     Mouth {
@@ -209,6 +217,19 @@ impl Script {
                 }
                 (top, args)
             }
+            Cut::Tip {
+                top,
+                long,
+                angle,
+                sign,
+            } => {
+                let away = if *sign > 0.0 { "negative" } else { "positive" };
+                let taper = format!("-({{{angle}}} / 2)");
+                (
+                    top,
+                    json!({"distance": long.text(), "direction": away, "taper": taper}),
+                )
+            }
             Cut::Mouth { top, leg, sign } => {
                 let away = if *sign > 0.0 { "negative" } else { "positive" };
                 (
@@ -304,5 +325,14 @@ pub fn filled(args: &Value, name: &dyn Fn(usize) -> String, made: &Made) -> Valu
             .collect::<serde_json::Map<_, _>>()
             .into(),
         other => other.clone(),
+    }
+}
+
+/// A hole from end to end of the part. It goes through wherever it begins, such as in a slanted face, whose height there no size
+/// gives (#373). Another reason why it is not known where that is stays one.
+pub fn from_anywhere(face: Res<[Num; 2]>, ends: [Num; 2]) -> Res<Cut> {
+    match face {
+        Err(why) if why.rule != NO_SIZE => Err(why),
+        _ => Ok(Cut::Through(ends)),
     }
 }

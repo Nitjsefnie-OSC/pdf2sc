@@ -163,6 +163,114 @@ python3 -I tests/sheets/plates.py side-slope-odd --seed 2  # side-slope-odd-2.pd
 
 An even seed is in mm, an odd one in inch, and two of four seeds have no hidden lines. No sheet forbids to scale it. The forms that end with `-tall` are as high as they are deep, so that the view from the front is as large as the one from above. The importer tries a flat plate only when the views make no part, so each block is there four times: with all its sizes, without one (`-unsaid`), with one that contradicts the others (`-odd`), and with a letter for one (`-letter`). The truth has the volume of the wrong part too, as `flat_plate_mm3`. [test_plates.py](../../plugin/importer/ci/test_plates.py) opens four of each with SolidCraft, those with a trouble once more with a typed thickness. It is red when a block comes as a flat plate, also as one with a mark, and when a real plate does not come.
 
+## Sheets with a tapped hole from the side
+
+[tapped.py](tapped.py) makes a turned part and a block, in mm and in inches, with one tapped hole that a view shows from the side ([#371](https://github.com/mkinney/pdf2sc/issues/371)). `python3 -I tests/sheets/tapped.py --list` names the 64 forms. Each has the same three files.
+
+| Form | What it shows | What has to come out |
+|---|---|---|
+| `through-even`, `through-short`, `through-run-out` | the thread as long as the drill, shorter, or shorter with a run-out | the part |
+| `blind-even`, `blind-short`, `blind-run-out` | the same in a blind hole with a flat end; the note says how deep the thread goes | the part, marked |
+| the same with `-point` | the drill ends in a point | the part, marked |
+| `sized`, `sized-point` | a size says how deep the drill goes | the part; the point marked |
+| `said`, `said-through` | the note says it | the part |
+| `behind` | the thread stands behind a real wider bore | the part |
+| `stepped` | a real stepped hole without a thread | the part |
+| `alike` | a real bore that is as wide as the thread behind it | the part with a mark, or a question |
+
+[test_tapped.py](../../plugin/importer/ci/test_tapped.py) builds two of each with SolidCraft and names the forms that give a question today.
+
+## Sheets with a thread in other words
+
+[worded.py](worded.py) makes a block with one or two tapped holes whose note says the usual thing in other words ([#372](https://github.com/mkinney/pdf2sc/issues/372)), in mm and in inches. `python3 -I tests/sheets/worded.py --list` names the 68 forms.
+
+| Form | The note | What has to come out |
+|---|---|---|
+| `usual` | `1/4-20 UNC-2B`, `M10X1.5` | the part |
+| `bare`, `glued`, `limit`, `said` | `1/4-20`, `UNC2B`, `(H3 TAP)`, `Tapped Hole` | the same part |
+| `loose`, `loose-words` | all texts of the sheet in a font that is set loosely | the same part |
+| the same with `-deep`, `-twice` | a depth in place of THRU; `2X` and two holes, with two sizes side by side | the part; a depth marked |
+| `said-open` | no word says how deep, and the lines show a floor | the part, marked |
+| `said-open-thru` | no word says how deep, and the lines go from face to face | the part |
+| `places-behind`, `times-behind` | `TAP THRU M10X1.5 (2 places)`, `M10X1.5 tap thru (x2)` | the same part as from `2X M10X1.5 THRU` |
+| `no-pitch` | a pitch that no table has | the part with the hole as it is drawn, marked |
+| `no-class`, `outside`, `other-word`, `bottom` | `UNC9B`, `UNC2A` at a hole, `(H3 PIN)`, `BOTTOM TAP` without a depth | a question |
+
+[test_worded.py](../../plugin/importer/ci/test_worded.py) builds two of each with SolidCraft.
+
+## Sheets whose note settles how deep a thread goes
+
+[settled.py](settled.py) makes a turned part, an angle and a block in two or three views with one tapped hole whose note says how deep it goes ([#371](https://github.com/mkinney/pdf2sc/issues/371)). The forms with `-off` have one size with two limits, one over the other, whose line is not as long as they say. `python3 -I tests/sheets/settled.py --list` names the 178 forms.
+
+| Form | What it shows | What has to come out |
+|---|---|---|
+| `once`, `twice`, `apart`, `below` | `THRU ALL`, and the thread said once more under it, away from it or over it | the part |
+| `drill-thru` | a depth of the thread, and `DRILL THRU` | the part |
+| the same with `-dashes`, `-pieces`, `-stop` | each dash is a line of its own, the line of the far face is in pieces, the lines of the hole end a little before it | the same part |
+| the same with `-floor`, `-point` | the lines show a floor, or the point of a drill, that the note does not know | the part with the hole through, marked |
+| `both`, `both-point` | a depth of the thread and one of the drill | the part; the point marked |
+| `one-depth` | one depth, and the drill goes deeper | the part, marked; a question when the sheet is not in scale |
+
+[test_settled.py](../../plugin/importer/ci/test_settled.py) builds one of each with SolidCraft and names the forms that give a question today.
+
+## Sheets whose holes end in a curve
+
+[meeting.py](meeting.py) makes sheets of blocks with a hole through a slanted face (`slant`), a row of holes over a V groove (`groove`), a blind hole that ends in a cross hole (`into`), and two holes that cross, one wider (`across`) or both equal (`alike`), in mm and in inch ([#373](https://github.com/mkinney/pdf2sc/issues/373)). Even seeds are in third angle, odd ones in first:
+
+```sh
+python3 -I tests/sheets/meeting.py --list                  # the sheets, and what has to come out
+python3 -I tests/sheets/meeting.py slant-mm-drawn          # meeting-slant-mm-drawn-0.pdf and its two files, in target/sheets
+```
+
+| How | The curve at which the hole ends | What has to come out |
+|---|---|---|
+| `drawn` | is drawn as it is, as curves of the PDF or as many short lines | the part |
+| `simple` | is a straight line, or a part of a circle | the part |
+| `none` | is left out | the part |
+| `lacks` | is left out, and one straight edge of the hole too | a question |
+| `wrong` | is drawn, and one straight edge stands at another place | a question |
+| `slot` | is left out, and a narrow slot without a size is drawn between the walls of the hole. The sheet is not to scale, so nobody compares the part with its lines (only `slant`) | a question |
+
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
+
+## Sheets that leave hidden lines out
+
+[leftout.py](leftout.py) makes sheets of a turned part with a blind bore from the back (`shaft`) and of a plate with a blind threaded hole, whose outside is a dashed circle (`plate`), in mm and in inch ([#374](https://github.com/mkinney/pdf2sc/issues/374)):
+
+```sh
+python3 -I tests/sheets/leftout.py --list                  # the sheets, and what has to come out
+python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-none-0.pdf and its two files, in target/sheets
+```
+
+| How | The hidden lines | What has to come out |
+|---|---|---|
+| `all` | all are there | the part |
+| `view` | one view has none, and another one shows the same place | the part, and which view has none |
+| `none` | no view has any, and the note at the thread says how wide and how deep its hole is (only `plate`) | the part |
+| `line` | a single one is missing in a view that has others | a question |
+
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
+
+## Sheets that do not name their projection
+
+[eitherway.py](eitherway.py) makes sheets without a word or a sign for first or third angle, in mm and in inch ([#375](https://github.com/mkinney/pdf2sc/issues/375)): a block with a groove on one side (`groove`), one with a slanted end (`slanted`), one that is the same from both sides (`even`), one whose two readings are mirror images (`mirrored`), one with two holes that cross in its middle (`middle`) or 0.04 mm beside it (`beside`), and two whose view from the side is a section: one that is the same from above and from below (`cut`), and one whose mirror image is another part (`saddle`). Even seeds are drawn in third angle, odd ones in first:
+
+```sh
+python3 -I tests/sheets/eitherway.py --list                # the sheets, and what has to come out
+python3 -I tests/sheets/eitherway.py groove-mm-fits        # eitherway-groove-mm-fits-0.pdf and its two files, in target/sheets
+```
+
+| How | The sheet | What has to come out |
+|---|---|---|
+| `fits` | as it is drawn | the part; of `mirrored`, `beside`, `cut` and `saddle` the question about the projection |
+| `neither` | one line of the view from the side is wrong, so neither projection fits | a question that says what does not fit |
+| `unsized` | the hole has no size | a question about the hole |
+| `behind` | the section does not show the step behind the cut (only `cut`) | the question about the projection |
+| `half-…`, `larger-…`, `double-…` | the section is 0.5, 1.5 or 2 times as large as the other views (only `saddle`). It stands `beside` the front view, `elsewhere` in line with nothing, or there with a size (`sized`); with `-bare` no view has hidden lines | a question, as if the section were a view |
+| `uncut` | the section is not there (only `saddle`) | the part: so it is the section that keeps the question |
+
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft, and looks that `mirrored`, `beside`, `cut` and `saddle` are asked about their projection, and no other one. Where the section in another scale has a size, or is in line with a view by chance, the question can be about the views. One sheet of `slanted` is a question because the reader does not use its 12.
+
 ## Sheets whose note is easily misread
 
 [notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
@@ -175,6 +283,17 @@ python3 -I tests/sheets/notes.py two-mouths --seed 3       # note-two-mouths-3.p
 Two counterbores in one note, `1-1/2 DEEP`, `↧3/8` on a sheet in mm, `CS` and `C/BORE`, `ALL HOLES THRU EXCEPT Ø8`, two sizes at one round, and more. [unsigned.py](unsigned.py) has the same notes without the sign for diameter (`.25 DRILL C'BORE .5 X .2 DEEP`), at one hole and with `4X` at four, the words in other orders, and notes for all holes of one size (`ALL .281 HOLES THRU`). A note is one label with all its rows. A note for all holes is among the `sizes` too, with `holds`: `each`, and measures nothing. In the truth, `asks` says whether only the depth is not sure, `threads_mm` has the outsides of the threads, and a countersink is a cone: it is in the volume and not among the holes.
 
 The judge of [slices 10 and 10b](../../slices/10b-depth/README.md) counts them. The importer is not tried with them yet.
+
+## Sheets whose note has mm and inches
+
+[dual.py](dual.py) makes the same block with a note in which each size stands in both units, `Ø.35[9] THRU` over `⌴Ø.55[14] ↧.24[6]` ([#418](https://github.com/mkinney/pdf2sc/issues/418)): a hole, a depth, a counterbore and a countersink, by sign and by word, on a sheet in mm and in inches, with either number first, in square and in round brackets, in one line and in two, at one hole and with `4X`. What has a second part is there without THRU too. Each is there in one unit, to compare with; with two numbers that do not agree, where the reader has to ask; and with one number only at one size, that of the other unit, where it has to ask at this size and not at another one.
+
+```sh
+python3 -I tests/sheets/dual.py --list                                                       # the forms, and what has to come out
+python3 -I tests/sheets/score_dual.py target/release/examples/sizes --seeds 3 --list         # what the reader makes of the notes
+```
+
+[score_dual.py](score_dual.py) compares what the reader says at the hole with what a person reads there. In CI it is red when a note is wrong without a mark, or does worse than the same note in one unit.
 
 ## What the importer makes of them
 
@@ -244,8 +363,15 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [eitherway.py](eitherway.py), [test_eitherway.py](test_eitherway.py) | the sheets that do not name their projection, and their test |
+| [leftout.py](leftout.py), [test_leftout.py](test_leftout.py) | the sheets that leave hidden lines out, and their test |
+| [laid.py](laid.py), [meeting.py](meeting.py), [test_meeting.py](test_meeting.py) | how a sheet with views of its own is laid out; the sheets whose holes end in a curve, and their test |
 | [heights.py](heights.py), [areas.py](areas.py), [slants.py](slants.py), [levels.py](levels.py), [test_levels.py](test_levels.py) | parts whose places have different heights, or one slanted edge, how they look from a side, their sheets, and their test |
+| [tapped.py](tapped.py), [test_tapped.py](test_tapped.py) | the sheets with a tapped hole from the side, and their test |
+| [worded.py](worded.py), [test_worded.py](test_worded.py) | the sheets with a thread in other words, and their test |
+| [settled.py](settled.py), [test_settled.py](test_settled.py) | the sheets whose note settles how deep a thread goes, and their test |
 | [crowded.py](crowded.py), [test_crowded.py](test_crowded.py) | the sheets with far more lines than their part has, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
+| [dual.py](dual.py), [score_dual.py](score_dual.py), [test_dual.py](test_dual.py) | the sheets whose note has mm and inches, what the reader makes of them, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

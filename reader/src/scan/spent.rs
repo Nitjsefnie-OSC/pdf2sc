@@ -56,6 +56,12 @@ pub fn too_much(lines: usize, spent: Spent) -> bool {
     4 * lines > 5 * MOST && lines + spent.work() > WORK
 }
 
+/// Is there time for a second reader too (second.rs)? In the plugin it took up to 8 seconds, so it is not asked on a picture that needs
+/// a third of the time without it.
+pub fn leaves_time(lines: usize, spent: Spent) -> bool {
+    3 * (lines + spent.work()) < WORK
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

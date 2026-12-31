@@ -91,6 +91,7 @@ mod tests {
             unsure: false,
             parts: Vec::new(),
             by_shape: Vec::new(),
+            unclear: Vec::new(),
         });
         page.unread = vec![
             [130.0, 92.0, 140.0, 100.0],

@@ -45,6 +45,7 @@ impl Row<'_> {
             sign: '.',
             other: None,
             lost: true,
+            second: false,
         }
     }
 }

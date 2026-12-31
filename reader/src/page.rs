@@ -64,8 +64,10 @@ pub struct Page {
     pub font_missing: bool,
     /// The PDF is damaged at one place, or a piece of it is lost: something is missing, here and in the picture.
     pub damaged: bool,
-    /// The page is a picture that was read, and these signs of its texts are not sure. `None`: it is a page of a PDF.
-    pub scanned: Option<Vec<crate::scan::Doubtful>>,
+    /// The page is a picture that was read, and no page of a PDF. Which signs were not clear stands at its texts.
+    pub scanned: bool,
+    /// How many points a pixel of that picture is, as it was before it was made larger.
+    pub pixel: Option<f64>,
     /// A picture with too many pieces of lines: so many short ones were left out.
     pub lines_left: usize,
     /// Such a picture had a watermark, or wide faces in one pale grey, which were taken out before it was read (scan/wash.rs).

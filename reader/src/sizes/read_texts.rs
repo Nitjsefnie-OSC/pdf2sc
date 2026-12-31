@@ -88,6 +88,8 @@ pub struct Try {
     pub unit: Option<Unit>,
     /// Without the only word that names a unit (unit_word.rs).
     pub is_deaf: bool,
+    /// The unit of the general tolerance, when the words name the other one.
+    pub against: Option<Unit>,
 }
 
 pub(super) fn statements_as(texts: Texts<'_>, chosen: Option<Unit>, tried: Try) -> Statements<'_> {
@@ -104,7 +106,7 @@ pub(super) fn statements_as(texts: Texts<'_>, chosen: Option<Unit>, tried: Try) 
         &views,
         &tables,
         &seen.ground,
-        tried.is_deaf,
+        tried,
     );
     if let Some(unit) = tried.unit {
         named.unit.get_or_insert((unit, By::Sizes));

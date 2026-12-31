@@ -38,7 +38,7 @@
 
 8 plugin/importer/src: choice.rs mixed.rs not_to_scale.rs unit.rs
 8 plugin/src/build: not_to_scale.rs rounding.rs sane.rs scale.rs straight.rs sure_scale.rs true_scale.rs which_end.rs which_side.rs
-8 reader/src/sizes: convert.rs dual.rs dual_text.rs kinds.rs main_unit.rs named.rs said.rs scale.rs tries.rs unit.rs unit_scale.rs words_of.rs
+8 reader/src/sizes: amounts.rs convert.rs dual.rs dual_text.rs kinds.rs main_unit.rs named.rs said.rs scale.rs tries.rs unit.rs unit_scale.rs words_of.rs
 8 reader/tests: said.rs
 
 9 plugin/src/build: bent.rs corners.rs diameters.rs ends.rs flat.rs flat_plan.rs from_lines.rs net.rs one_plate.rs plate_side.rs prism.rs steps.rs turned.rs turned_reading.rs

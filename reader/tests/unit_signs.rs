@@ -75,6 +75,7 @@ fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
     for notes in [
         [GENERAL, FILM],
         [GENERAL, "ALL DIMENSIONS IN MM"],
+        ["TOLERANCES \\2610.005 IN", FILM],
         ["PLATING THICKNESS 0.0002 INCHES", FILM],
         ["TIGHTEN SCREWS TO 25 POUND-INCHES", FILM],
         ["FOR 2 INCHES PIPE", FILM],
@@ -88,6 +89,7 @@ fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
         ["ALL DIMENSIONS IN INCHES", "PLATING 0.005 MILLIMETERS"],
         ["INCHES UNLESS NOTED", "PLATING 0.005 MILLIMETERS"],
         ["ALL DIMENSIONS IN INCHES", GENERAL],
+        ["DIMENSIONS ARE IN INCHES", "TOLERANCES \\2610.1 MM"],
     ] {
         let (units, sure, _) = unit(&notes);
         assert_eq!((units, sure), (vec![Unit::Inch], Sure::Sure), "{notes:?}");

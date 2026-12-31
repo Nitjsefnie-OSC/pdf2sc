@@ -38,7 +38,8 @@ pub fn is_bought(text: &str) -> bool {
     let is_unified = |w: &str| {
         let series = w.strip_prefix("UN");
         let series = series.and_then(|s| s.split(|c: char| c.is_ascii_digit()).next());
-        series.is_some_and(|s| UNIFIED.contains(&s))
+        // UNCX.75: the depth stands right behind it.
+        series.is_some_and(|s| UNIFIED.contains(&s.strip_suffix('X').unwrap_or(s)))
     };
     text.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| {
         WHOLE.contains(&w)
@@ -50,6 +51,57 @@ pub fn is_bought(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::is_bought;
+    use crate::sizes::Unit;
+    use crate::sizes::letters::upper;
+    use crate::sizes::unit::units_of;
+
+    fn named(text: &str) -> Vec<Unit> {
+        units_of(&[upper(text)])
+    }
+
+    /// #46: the unit of an amount, of a pipe or of a torque.
+    #[test]
+    fn a_long_word_at_an_amount_names_no_unit() {
+        for text in [
+            "PLATING THICKNESS 0.005 MILLIMETERS MINIMUM.",
+            "0.5 MILLIMETERS",
+            "FILM 1/2 INCHES",
+            "TIGHTEN SCREWS TO 25 POUND-INCHES.",
+            "2 INCHES PIPE",
+            "FOR INCHES PIPE",
+            "FOR INCHES UNC-2A",
+            "FINISH 125 MICRO-INCHES",
+            "AREA 4 SQUARE INCHES",
+            // The unit of the general tolerance is a sign, and no name (unit_signs.rs).
+            "TOLERANCES ±0.005 INCHES",
+        ] {
+            assert_eq!(named(text), [], "{text}");
+        }
+        for text in [
+            "INCHES",
+            "INCHES UNLESS OTHERWISE SPECIFIED",
+            "INCHES UNITS",
+            "1. INCHES",
+            "NOTES: 1. INCHES UNLESS NOTED",
+            "ASME Y14.5-2009 INCHES",
+            "ASME Y14.5 - 2009 INCHES",
+            "ANSI Y14.5M 1982 INCHES",
+            "VALUES - INCHES",
+            "VALUES-INCHES",
+        ] {
+            assert_eq!(named(text), [Unit::Inch], "{text}");
+        }
+        for text in [
+            "MILLIMETERS UNLESS OTHERWISE NOTED",
+            "2. MILLIMETERS, UNLESS NOTED",
+            "ISO 2768 MILLIMETERS",
+        ] {
+            assert_eq!(named(text), [Unit::Mm], "{text}");
+        }
+        assert_eq!(named("DIMENSIONS ±0.1 MILLIMETERS"), [Unit::Mm]);
+        // Said twice, once for an amount.
+        assert_eq!(named("PIPE 2 INCHES, VALUES INCHES"), [Unit::Inch]);
+    }
 
     #[test]
     fn a_word_that_begins_as_a_thread_does_is_none() {

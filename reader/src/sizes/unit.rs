@@ -75,8 +75,17 @@ pub const NAMES_ELSEWHERE: [&str; 18] = [
     "JEDNOSTKA",
 ];
 
+/// The words that name a unit wherever they stand.
+const LONG_MM: [&str; 2] = ["MILLIMETERS", "MILLIMETRES"];
+const LONG_INCH: [&str; 1] = ["INCHES"];
+
 /// Do these texts say one of these words as the unit: DIMENSIONS IN INCHES, ALL MM, (MM)?
 fn says(texts: &[String], words: &[&str]) -> bool {
+    says_by(texts, words, &["ALL ", "IN "])
+}
+
+/// `leads`: what is enough before the word.
+fn says_by(texts: &[String], words: &[&str], leads: &[&str]) -> bool {
     texts.iter().any(|text| {
         let inner = text.strip_prefix('(').unwrap_or(text);
         let inner = inner.strip_suffix(')').unwrap_or(inner);
@@ -89,7 +98,7 @@ fn says(texts: &[String], words: &[&str]) -> bool {
                         ends.into_iter()
                             .any(|end| before[end..].chars().count() <= 40)
                     };
-                    let all = ["ALL ", "IN "].iter().any(|w| {
+                    let all = leads.iter().any(|w| {
                         let rest = before.strip_suffix(w);
                         rest.is_some_and(|r| !r.ends_with(|c: char| c.is_ascii_alphanumeric()))
                     });
@@ -104,8 +113,8 @@ fn says(texts: &[String], words: &[&str]) -> bool {
     })
 }
 
-fn has(texts: &[String], words: &[&str]) -> bool {
-    let is_there = |t: &str, w: &str| places(t, w).into_iter().any(|at| !is_of_amount(t, at));
+fn has(texts: &[String], words: &[&str], is: impl Fn(&str, (usize, usize)) -> bool) -> bool {
+    let is_there = |t: &str, w: &str| places(t, w).into_iter().any(|at| is(t, at));
     texts.iter().any(|t| words.iter().any(|w| is_there(t, w)))
 }
 
@@ -126,18 +135,54 @@ pub fn says_both(text: &str) -> bool {
     found.is_some_and(|f| f.group(1).as_deref() == Some("HYBRID"))
 }
 
+fn long_words(unit: Unit) -> &'static [&'static str] {
+    if unit == Unit::Mm {
+        &LONG_MM
+    } else {
+        &LONG_INCH
+    }
+}
+
+/// Is the word for this unit there at all, also at an amount?
+fn has_long(texts: &[String], unit: Unit) -> bool {
+    has(texts, long_words(unit), |_, _| true)
+}
+
+fn is_system(texts: &[String], word: &str) -> bool {
+    let mut found = texts.iter().filter_map(|t| SYSTEM.find(t.trim()));
+    found.any(|f| f.group(1).as_deref() == Some(word))
+}
+
+/// Does only IN stand before each word that names this unit? FILM THICKNESS IN MM can speak of the film alone (#46).
+fn is_weak(texts: &[String], unit: Unit) -> bool {
+    let (short, is_said): (&[&str], bool) = match unit {
+        Unit::Mm => (&MM, is_system(texts, "METRIC")),
+        Unit::Inch => (&INCH, texts.iter().any(|t| IN.is(t))),
+    };
+    let is_own = |t: &str, at: (usize, usize)| !is_of_amount(t, at) && !t[..at.0].ends_with("IN ");
+    !is_said && !says_by(texts, short, &["ALL "]) && !has(texts, long_words(unit), is_own)
+}
+
+/// Does the only unit that the words name leave room for `other`, the one of the general tolerance? DIMENSIONS ARE IN INCHES
+/// holds beside ±0.1 MM, and not beside the long word, ±0.1 MILLIMETERS.
+pub fn gives_way(texts: &[String], named: Unit, other: Unit) -> bool {
+    let texts: Vec<String> = texts.iter().map(|t| first(t)).collect();
+    named != other && (has_long(&texts, other) || is_weak(&texts, named))
+}
+
 /// The units that the words of a drawing name: none, one, or both. `texts`: in capital letters.
 pub fn units_of(texts: &[String]) -> Vec<Unit> {
     let texts: Vec<String> = texts.iter().map(|t| first(t)).collect();
-    let system = |word: &str| {
-        let found = texts.iter().filter_map(|t| SYSTEM.find(t.trim()));
-        found
-            .into_iter()
-            .any(|f| f.group(1).as_deref() == Some(word))
-    };
-    let (metric, hybrid) = (system("METRIC"), system("HYBRID"));
-    let mm = says(&texts, &MM) || has(&texts, &["MILLIMETERS", "MILLIMETRES"]) || metric;
-    let inch = says(&texts, &INCH) || has(&texts, &["INCHES"]) || texts.iter().any(|t| IN.is(t));
+    let (metric, hybrid) = (is_system(&texts, "METRIC"), is_system(&texts, "HYBRID"));
+    let is_free = |t: &str, at| !is_of_amount(t, at);
+    let mm = says(&texts, &MM) || has(&texts, &LONG_MM, is_free) || metric;
+    let inch =
+        says(&texts, &INCH) || has(&texts, &LONG_INCH, is_free) || texts.iter().any(|t| IN.is(t));
+    // Beside a weak name, a word for the other unit counts at an amount too.
+    let is_weak_mm = mm && is_weak(&texts, Unit::Mm);
+    let is_weak_inch = inch && is_weak(&texts, Unit::Inch);
+    let mm = mm || (is_weak_inch && has_long(&texts, Unit::Mm));
+    let inch = inch || (is_weak_mm && has_long(&texts, Unit::Inch));
     // HYBRID says less than words that name the units: INCH [mm] beside it says which one is first.
     let (mm, inch) = if hybrid && !mm && !inch {
         (true, true)
@@ -318,50 +363,6 @@ mod tests {
         for text in ["ISO METRIC THREAD M9", "METRIC COARSE", "HYBRID BEARING"] {
             assert_eq!(named(text), [], "{text}");
         }
-    }
-
-    /// #46: the unit of an amount, of a pipe or of a torque.
-    #[test]
-    fn a_long_word_at_an_amount_names_no_unit() {
-        for text in [
-            "PLATING THICKNESS 0.005 MILLIMETERS MINIMUM.",
-            "0.5 MILLIMETERS",
-            "FILM 1/2 INCHES",
-            "TIGHTEN SCREWS TO 25 POUND-INCHES.",
-            "2 INCHES PIPE",
-            "FOR INCHES PIPE",
-            "FOR INCHES UNC-2A",
-            "FINISH 125 MICRO-INCHES",
-            "AREA 4 SQUARE INCHES",
-            // The unit of the general tolerance is a sign, and no name (unit_signs.rs).
-            "TOLERANCES ±0.005 INCHES",
-        ] {
-            assert_eq!(named(text), [], "{text}");
-        }
-        for text in [
-            "INCHES",
-            "INCHES UNLESS OTHERWISE SPECIFIED",
-            "INCHES UNITS",
-            "1. INCHES",
-            "NOTES: 1. INCHES UNLESS NOTED",
-            "ASME Y14.5-2009 INCHES",
-            "ASME Y14.5 - 2009 INCHES",
-            "ANSI Y14.5M 1982 INCHES",
-            "VALUES - INCHES",
-            "VALUES-INCHES",
-        ] {
-            assert_eq!(named(text), [Unit::Inch], "{text}");
-        }
-        for text in [
-            "MILLIMETERS UNLESS OTHERWISE NOTED",
-            "2. MILLIMETERS, UNLESS NOTED",
-            "ISO 2768 MILLIMETERS",
-        ] {
-            assert_eq!(named(text), [Unit::Mm], "{text}");
-        }
-        assert_eq!(named("DIMENSIONS ±0.1 MILLIMETERS"), [Unit::Mm]);
-        // Said twice, once for an amount.
-        assert_eq!(named("PIPE 2 INCHES, VALUES INCHES"), [Unit::Inch]);
     }
 
     /// An office, a number of pieces, one size: the unit of something else.

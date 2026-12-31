@@ -7,7 +7,7 @@ use super::dual::Dual;
 use super::ground::Ground;
 use super::letters::{tidy, upper};
 use super::main_unit::Sign;
-use super::read_texts::take;
+use super::read_texts::{Try, take};
 use super::run::Run;
 use super::second::second_units;
 use super::unit_word::{UnitWord, alone};
@@ -26,14 +26,14 @@ pub struct Named {
     pub dual: Dual,
 }
 
-/// `views`, `tables`: see `Dual::of`. `is_deaf`: as if the sheet had no such word.
+/// `views`, `tables`: see `Dual::of`. `tried`: what is taken when the sheet is read once more.
 pub fn named(
     runs: &[Run],
     others: &[Option<Why>],
     views: &[usize],
     tables: &HashSet<usize>,
     ground: &Ground,
-    is_deaf: bool,
+    tried: Try,
 ) -> Named {
     let texts: Vec<(usize, String)> = runs
         .iter()
@@ -45,11 +45,18 @@ pub fn named(
     // The sizes say their unit too. They are asked on a copy: the pieces of a callout are put together for good only when the
     // unit is known, because a size of the other one has no value.
     let mut in_words = unit::units_of(&sayings);
+    let gives_way = |one: Unit| {
+        let other = tried.against;
+        other.is_some_and(|other| unit::gives_way(&sayings, one, other))
+    };
+    if matches!(in_words[..], [one] if gives_way(one)) {
+        in_words = vec![Unit::Mm, Unit::Inch];
+    }
     let word = match in_words[..] {
         [one] => alone(runs, &texts, one),
         _ => None,
     };
-    let is_deaf = is_deaf && word.is_some();
+    let is_deaf = tried.is_deaf && word.is_some();
     if is_deaf {
         in_words.clear();
     }

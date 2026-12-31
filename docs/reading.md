@@ -136,6 +136,7 @@ How often that happens on crowded made-up sheets: [tests/sure](../tests/sure/REA
 - Each view can have its own zero, and a row across from it, or in the next view, can go on from the same one. A number goes to the zero of its own row that it fits, by the scale of the sheet. When it only fits the zero of another row though its own has one, it asks for a look.
 - A number that fits no zero stays at its place and says that it does not fit. The others stay as they are.
 - When no line is found at the zero, three numbers or more that agree say where it is, and each asks for a look. When nothing on the sheet proves the scale, each asks too.
+- On a picture a `0` that stands alone is not read, because a small hole looks like one. A row of three numbers or more is found there as if the zero had no line, and each asks for a look; a shorter row is left out, and the list of texts has it.
 - `2X 40` is two places at 40, and not two lengths of 40. A tolerance, a box and brackets mean what they mean elsewhere.
 - No row: a table, a scale bar (short even marks with even numbers), a `0` in a note or a tolerance, and numbers at lines with arrows, which stay as they were. A line shorter than a letter counts only when its number fits.
 

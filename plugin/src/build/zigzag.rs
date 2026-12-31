@@ -281,3 +281,7 @@ pub fn whole(file: &File) -> Option<(File, String)> {
     }
     None
 }
+
+#[cfg(test)]
+#[path = "zigzag_tests.rs"]
+mod tests;

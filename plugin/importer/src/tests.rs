@@ -69,7 +69,7 @@ impl StandIn {
     pub fn new(solid: &Solid) -> Self {
         let skin = Skin::new(solid);
         let ends = skin.ends().expect("a box");
-        let pieces = skin.edges().expect("edges");
+        let pieces = skin.edges();
         let edges: Vec<Value> = pieces
             .iter()
             .map(|p| json!({"mid": p.path.at((p.from + p.to) / 2.0), "length": p.long()}))
@@ -215,6 +215,12 @@ pub fn only_views(design: &Value) -> usize {
             .all(|id| id.as_u64() < design["next_id"].as_u64())
     );
     views.count()
+}
+
+/// How many sizes of the drawing are in Parameters. The dimensions of the sketches have parameters of their own beside them.
+pub fn sizes_there(design: &Value) -> usize {
+    let all = design["params"].as_array().map_or(&[][..], Vec::as_slice);
+    all.iter().filter(|p| p["model"] != true).count()
 }
 
 /// What SolidCraft makes of the design is another part: only its views and sizes are there, and one line says why.

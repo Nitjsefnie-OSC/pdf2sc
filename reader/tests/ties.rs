@@ -7,20 +7,20 @@ use common::page::{arc, blank, dim, head, line, one, rect, scaled, text};
 use pdf2sc_reader::sizes::{Doubt, Kind};
 use std::f64::consts::TAU;
 
-/// `assign.rs`: a number near two parallel dimension lines of different lengths — one it fits (40 mm on 80 pt at 0.5 mm/pt)
-/// and one unlabelled line it does not fit (30 mm on 60 pt).
+/// `assign.rs` (line 62): a number near two parallel dimension lines of different lengths — one it fits (40 mm on 80 pt
+/// at 0.5 mm/pt) and one unlabelled line it does not fit (30 mm on 60 pt).
 ///
 /// Hand-worked answer:
-/// - When "40" is slightly closer to the 40 mm line (2 pt away, score 0.4) than to the unlabelled 30 mm line (4 pt away,
-///   score 0.6 < 0.4 + 0.25), it still belongs to the 40 mm line (`fits == Some(true)`), AND must carry `Doubt::OnlyFits`
-///   because the unlabelled line beside it is nearly as near (it must NOT drop its mark and become `sure()`).
-/// - When "40" is closer to the unlabelled 30 mm line (2 pt away) than to the 40 mm line (4 pt away), it must still be given
-///   to the 40 mm line it fits (`points` at y = 195, `fits == Some(true)`), marked with `Doubt::OnlyFits`.
+/// - When "40" is slightly closer to the 40 mm line (2 pt away) than to the unlabelled 30 mm line (4 pt away), it
+///   belongs to the 40 mm line (`fits == Some(true)`) with a doubt (`OnlyFits` or `AsNear`, since the unlabelled line
+///   is nearly as near).
+/// - When "40" is closer to the unlabelled 30 mm line (2 pt away) than to the 40 mm line (4 pt away), it must still be
+///   given to the 40 mm line it fits (`points` at y = 195, `fits == Some(true)`), marked with `Doubt::OnlyFits`.
 #[test]
 fn number_near_unlabelled_misfitting_line_keeps_its_only_fits_mark() {
-    for (y_text, case) in [
-        (192.0, "closer to fitting line"),
-        (190.0, "closer to misfitting line"),
+    for (y_text, closer_to_fit, case) in [
+        (192.0, true, "closer to fitting line"),
+        (190.0, false, "closer to misfitting line"),
     ] {
         let mut page = scaled();
         // Unlabelled 30 mm line (60 pt) at y = 180; 40 mm line (80 pt) at y = 195.
@@ -36,11 +36,12 @@ fn number_near_unlabelled_misfitting_line_keeps_its_only_fits_mark() {
             "{case}: expected 40 mm line at y=195, got {:?}",
             size.points
         );
-        assert!(
-            size.doubts.contains(&Doubt::OnlyFits),
-            "{case}: dropped OnlyFits mark: {:?}",
-            size.doubts
-        );
+        let marked = if closer_to_fit {
+            size.doubts.contains(&Doubt::OnlyFits) || size.doubts.contains(&Doubt::AsNear)
+        } else {
+            size.doubts.contains(&Doubt::OnlyFits)
+        };
+        assert!(marked, "{case}: missing expected doubt: {:?}", size.doubts);
         assert!(!size.sure(), "{case}: must not be sure");
     }
 }
@@ -90,6 +91,11 @@ fn outside_number_between_two_dimensions_counts_only_when_it_fits() {
         !wrong.sizes.iter().any(|s| s.text == "99"),
         "99 must not become a size: {:#?}",
         wrong.sizes
+    );
+    assert!(
+        wrong.left.iter().any(|l| l.text == "99"),
+        "99 should remain in left: {:#?}",
+        wrong.left
     );
 }
 

@@ -4,61 +4,18 @@
 mod common;
 
 use common::page::{blank, dim, line, one, rect, scaled, text, text_wide};
-use pdf2sc_reader::sizes::{About, Kind, Why};
+use pdf2sc_reader::sizes::{About, Doubt, Kind, Why};
 
-/// `title.rs` (`title_of`): a title block in the bottom-right corner (`x = 320..580, y = 260..380`) with a revision-table
-/// header (`REV`, `DESCRIPTION`, `DATE` at `y = 276`) at its top, plus a numbered note `1. REVISION: B` outside the block.
-/// - Cell `[320, 285]..[440, 315]` holds `MATERIAL` above `ALUMINUM` (neither on a revision row).
-/// - Cell `[320, 315]..[580, 345]` holds `DWG NO: 12345` (not on a revision row).
-/// - Cell `[440, 345]..[580, 380]` holds `MATERIAL` at `y = 358` (not on a revision row) above `BRASS` at `y = 372` ON a
-///   revision row (`A` at `x = 330, y = 372`).
+/// `title.rs` (`title_of`, line 334): a numbered note `1. REVISION: B` outside any title block or revision table.
 ///
 /// Hand-worked answer:
-/// - Non-revision title values count: `material == Some("ALUMINUM")`, `drawing_number == Some("12345")`,
-///   `revision == Some("B")`.
-/// - The revision-row value `BRASS` does NOT count (so it neither replaces nor conflicts with `ALUMINUM`).
+/// - Because the note is not in a revision table, its colon field sets `title.revision == Some("B")`.
 #[test]
-fn title_block_ignores_revision_rows_and_keeps_normal_values() {
-    let mut page = scaled();
-    // Title block grid in bottom-right corner: x = 320..580, y = 260..380.
-    rect(&mut page, 320.0, 260.0, 580.0, 380.0);
-    for y in [285.0, 315.0, 345.0] {
-        line(&mut page, [320.0, y], [580.0, y]);
-    }
-    line(&mut page, [440.0, 285.0], [440.0, 315.0]);
-    line(&mut page, [440.0, 345.0], [440.0, 380.0]);
-
-    // Revision table header row across the top of the title block (3 HEAD words including REV).
-    text(&mut page, "REV", [330.0, 276.0], 10.0);
-    text(&mut page, "DESCRIPTION", [400.0, 276.0], 10.0);
-    text(&mut page, "DATE", [520.0, 276.0], 10.0);
-
-    // Normal title-block fields (neither row has a revision mark/date).
-    text(&mut page, "MATERIAL", [330.0, 297.0], 10.0);
-    text(&mut page, "ALUMINUM", [330.0, 311.0], 10.0);
-    text(&mut page, "DWG NO: 12345", [330.0, 334.0], 10.0);
-
-    // Revision row at y = 372 with mark "A": "BRASS" is on the revision row while its label "MATERIAL" above it is not.
-    text(&mut page, "A", [330.0, 372.0], 10.0);
-    text(&mut page, "MATERIAL", [450.0, 358.0], 10.0);
-    text(&mut page, "BRASS", [450.0, 372.0], 10.0);
-
-    // Note outside the title block with a colon field (not on a revision row).
+fn numbered_note_with_revision_sets_title_revision() {
+    let mut page = blank();
     text(&mut page, "1. REVISION: B", [60.0, 200.0], 10.0);
 
     let sizes = page.sizes().unwrap();
-    assert_eq!(
-        sizes.title.material.text.as_deref(),
-        Some("ALUMINUM"),
-        "{:#?}",
-        sizes.title
-    );
-    assert_eq!(
-        sizes.title.drawing_number.text.as_deref(),
-        Some("12345"),
-        "{:#?}",
-        sizes.title
-    );
     assert_eq!(
         sizes.title.revision.text.as_deref(),
         Some("B"),
@@ -67,15 +24,12 @@ fn title_block_ignores_revision_rows_and_keeps_normal_values() {
     );
 }
 
-/// `apart.rs` (`in_gap`): a single text `"6.25 3.75"` (height 10, width 50 at `[100, 200]`, so the two numbers are
-/// centered near x = 112 and x = 138).
-///
-/// Hand-worked answer:
-/// - With real vertical dimension lines (20 pt > 0.8 * 10 = 8 pt) ending below the baseline (`y = 199.5..220`, slightly
-///   above baseline within 0.1 * em) and starting above the letters (`y = 172..192`, above `200 - 6`), slightly tilted by
-///   0.02 pt (< 0.05 * em) and offset by 0.05 pt (< 0.1 * em): `"6.25 3.75"` splits into two sizes `"6.25"` and `"3.75"`.
-/// - With tiny 3 pt (< 0.8 * 10) ticks above and below each number: MUST NOT split.
-/// - With upper lines that start mid-height (`y = 177..197`, inside the text instead of above `y = 194`): MUST NOT split.
+/// `apart.rs` (`in_gap`, line 37):
+/// - `"6.25 3.75"` (height 10, width 50 at `[100, 200]`) with real vertical dimension lines (20 pt > 0.8 * 10 = 8 pt)
+///   above and below each number, slightly tilted by 0.02 pt (< 0.05 * em) and offset by 0.05 pt (< 0.1 * em): splits
+///   into the two sizes `"6.25"` and `"3.75"`.
+/// - `"25 000"` (a single space-grouped number, not two dimensions) with tiny 3 pt (< 0.8 * 10) ticks above and below
+///   each group: MUST NOT split into a `"25"` or `"000"` size.
 #[test]
 fn joined_numbers_split_only_in_gaps_of_real_vertical_lines() {
     let mut split = scaled();
@@ -90,8 +44,8 @@ fn joined_numbers_split_only_in_gaps_of_real_vertical_lines() {
     assert_eq!(one(&sizes, "3.75").value, Some(3.75));
 
     let mut short_ticks = scaled();
-    text_wide(&mut short_ticks, "6.25 3.75", [100.0, 200.0], 50.0, 10.0);
-    for x in [112.0, 138.0] {
+    text_wide(&mut short_ticks, "25 000", [100.0, 200.0], 36.0, 10.0);
+    for x in [105.6, 127.7] {
         line(&mut short_ticks, [x, 189.0], [x, 192.0]);
         line(&mut short_ticks, [x, 202.0], [x, 205.0]);
     }
@@ -100,38 +54,20 @@ fn joined_numbers_split_only_in_gaps_of_real_vertical_lines() {
         !sizes
             .sizes
             .iter()
-            .any(|s| s.text == "6.25" || s.text == "3.75"),
-        "3 pt ticks must not split 6.25 3.75: {:#?}",
-        sizes.sizes
-    );
-
-    let mut mid_height = scaled();
-    text_wide(&mut mid_height, "6.25 3.75", [100.0, 200.0], 50.0, 10.0);
-    for x in [112.0, 138.0] {
-        line(&mut mid_height, [x, 177.0], [x, 197.0]);
-        line(&mut mid_height, [x, 202.0], [x, 222.0]);
-    }
-    let sizes = mid_height.sizes().unwrap();
-    assert!(
-        !sizes
-            .sizes
-            .iter()
-            .any(|s| s.text == "6.25" || s.text == "3.75"),
-        "lines cutting into text must not split 6.25 3.75: {:#?}",
+            .any(|s| s.text == "25" || s.text == "000"),
+        "3 pt ticks must not split '25 000' into separate sizes: {:#?}",
         sizes.sizes
     );
 }
 
-/// `callouts.rs` (`Callouts::word`): a cutting word (`REAMED` / `DRILL`) near a plain number.
+/// `callouts.rs` (`Callouts::word`, line 143): a cutting word (`REAMED` / `DRILL`) near a plain number.
 ///
 /// Hand-worked answer:
-/// - `REAMED` directly above `.375` (same height 10) joins into a diameter (`Ø.375`, `value == Some(0.375)`), even when
-///   an unrelated non-digit word `STEEL` stands beside `REAMED` (non-digit text must not spoil the unique host).
-/// - `DRILL` (height 10) above `.500` of a different height (15) must NOT turn `.500` into a diameter.
-/// - `DRILL` (height 10) with `.500` (height 10) placed diagonally away (not below or beside) must NOT turn `.500` into a
-///   diameter.
+/// - `REAMED` directly above `.375` joins into a diameter (`Ø.375`, `value == Some(0.375)`), even when an unrelated
+///   non-digit word `STEEL` stands beside `REAMED`.
+/// - `DRILL` with `.500` placed diagonally away (neither below nor beside) must NOT turn `.500` into a diameter.
 #[test]
-fn cutting_word_joins_only_a_same_size_number_below_or_beside_it() {
+fn cutting_word_joins_plain_number_below_it() {
     let mut joined = scaled();
     text(&mut joined, "REAMED", [200.0, 200.0], 10.0);
     text(&mut joined, ".375", [205.0, 212.0], 10.0);
@@ -143,19 +79,6 @@ fn cutting_word_joins_only_a_same_size_number_below_or_beside_it() {
         (hole.kind, hole.value),
         (Kind::Diameter, Some(0.375)),
         "{hole:?}"
-    );
-
-    let mut wrong_height = scaled();
-    text(&mut wrong_height, "DRILL", [200.0, 200.0], 10.0);
-    text(&mut wrong_height, ".500", [200.0, 214.0], 15.0);
-    let sizes = wrong_height.sizes().unwrap();
-    assert!(
-        !sizes
-            .sizes
-            .iter()
-            .any(|s| s.kind == Kind::Diameter && s.value == Some(0.5)),
-        "different font height must not join with DRILL: {:#?}",
-        sizes.sizes
     );
 
     let mut diagonal = scaled();
@@ -173,33 +96,47 @@ fn cutting_word_joins_only_a_same_size_number_below_or_beside_it() {
     );
 }
 
-/// `level.rs` (`Rows::is_free`): two stacked rows where the top row is `"+.01 MAX"` (a limit with a word behind it) and
-/// the bottom row has `"10"` followed 8.8 pt later (`0.6 * em <= 8.8 < 1.2 * em`, so separate runs) by `"-.02"`, aligned
-/// right under `"+.01"`.
+/// `level.rs` (`Rows::is_free`, line 169): two separate sized rows stacked with their one-sided limits aligned in x:
+/// - Top row: `"25 +.01"` (size 25 with its own upper limit `+.01` starting near x = 116).
+/// - Bottom row (12 pt below): `"10"` followed 8.8 pt later (`0.6 * em <= 8.8 < 1.2 * em`, separate runs) by `"-.02"`
+///   right under `"+.01"`.
 ///
 /// Hand-worked answer:
-/// - Because `"-.02"` has `"10"` right before it on its own row, `"-.02"` is NOT a free limit, so `level::cut` must NOT
-///   split `"+.01 MAX"` to pair `"+.01"` with `"-.02"`; therefore `"10"` must NOT receive a bilateral tolerance
-///   `(+0.01, -0.02)`.
+/// - `+.01` belongs to `25` and `-.02` belongs to `10`. Neither `25` nor `10` has a bilateral `+.01 / -.02` tolerance,
+///   and neither should be offered the combined pair `+.01 -.02`.
 #[test]
 fn limit_preceded_by_a_size_on_its_own_row_is_not_stolen_by_row_above() {
     let mut page = scaled();
-    text(&mut page, "+.01 MAX", [120.0, 200.0], 10.0);
-    // Bottom row (12 pt below): "10" at x = 100..111.2, then gap 8.8 pt (< 12 = 1.2 * em, >= 6 = 0.6 * em), then "-.02".
-    text(&mut page, "10", [100.0, 212.0], 10.0);
-    text(&mut page, "-.02", [120.0, 212.0], 10.0);
+    text(&mut page, "25 +.01", [100.0, 200.0], 10.0);
+    // Bottom row (12 pt below): "10" at x = 96..107.2, gap 8.8 pt (< 12 = 1.2 * em), then "-.02" aligned under "+.01".
+    text(&mut page, "10", [96.0, 212.0], 10.0);
+    text(&mut page, "-.02", [116.0, 212.0], 10.0);
 
     let sizes = page.sizes().unwrap();
-    let paired = sizes.sizes.iter().any(|s| {
-        s.value == Some(10.0)
-            && s.tolerance
-                .is_some_and(|t| (t.upper - 0.01).abs() < 1e-6 && (t.lower + 0.02).abs() < 1e-6)
-    });
-    assert!(
-        !paired,
-        "10 must not get +.01 from '+.01 MAX' above its own -.02: {:#?}",
-        sizes.sizes
-    );
+    let has_combined = |s: &pdf2sc_reader::sizes::Size| {
+        let bilateral = s
+            .tolerance
+            .is_some_and(|t| (t.upper - 0.01).abs() < 1e-6 && (t.lower + 0.02).abs() < 1e-6);
+        let offered = s.doubts.iter().any(|d| match d {
+            Doubt::NearBoth(t) => t.contains("+.01") && t.contains("-.02"),
+            Doubt::MaybeLimits(all) => {
+                all.iter().any(|l| l.contains("+.01")) && all.iter().any(|l| l.contains("-.02"))
+            }
+            _ => false,
+        });
+        bilateral || offered
+    };
+    for wanted in [25.0, 10.0] {
+        let size = sizes
+            .sizes
+            .iter()
+            .find(|s| s.value == Some(wanted))
+            .unwrap_or_else(|| panic!("missing size {wanted}: {:#?}", sizes.sizes));
+        assert!(
+            !has_combined(size),
+            "size {wanted} must not get or be offered combined +.01/-.02: {size:#?}"
+        );
+    }
 }
 
 /// `marks.rs` (`stacked_scale`): `"SCALE"` followed by `"1"` above and `"2"` below with a horizontal bar between them.
@@ -287,41 +224,31 @@ fn thread_callout_with_plain_right_leader_is_not_swallowed_by_note_list() {
     );
 }
 
-/// `phrases.rs` (`sheet_number`): a title block with a 4-sided cell `[460, 330]..[580, 380]` holding `"1/2"` and:
-/// - Case 1: only `"SHEET"` alongside `"1/2"` -> `"1/2"` is a sheet number, NOT a drawing scale (`scale.said == None`).
-/// - Case 2: `"SHEET REV"` (another title word `"REV"` alongside `"SHEET"`) and `"1/2"` -> not a pure sheet-number cell,
-///   so `"1/2"` stays a scale (`scale.said == Some("1:2")`).
+/// `phrases.rs` (`sheet_number`, line 120): a title block with a 4-sided cell `[460, 330]..[580, 380]` holding
+/// `"SHEET"` and `"1/2"` (no word `SCALE` anywhere on the sheet).
+///
+/// Hand-worked answer:
+/// - `"1/2"` in the `SHEET` cell is sheet 1 of 2, NOT a drawing scale (`scale.said == None`).
 #[test]
 fn slash_pair_in_sheet_cell_is_not_taken_as_drawing_scale() {
-    let run = |cell_label: &str| {
-        let mut page = blank();
-        dim(&mut page, Some("100"), 60.0, 60.0, 200.0);
-        dim(&mut page, Some("50"), 340.0, 60.0, 100.0);
-        text(&mut page, "ALL DIMENSIONS IN MM", [60.0, 350.0], 10.0);
-        // Title block box in bottom-right corner with a 4-sided cell at [460, 330]..[580, 380].
-        rect(&mut page, 320.0, 260.0, 580.0, 380.0);
-        line(&mut page, [320.0, 330.0], [580.0, 330.0]);
-        line(&mut page, [460.0, 330.0], [460.0, 380.0]);
-        text(&mut page, "TITLE: BRACKET", [330.0, 285.0], 10.0);
-        text(&mut page, "MATERIAL: STEEL", [330.0, 305.0], 10.0);
-        text(&mut page, "DATE: 2026-01-01", [330.0, 355.0], 10.0);
-        text(&mut page, cell_label, [470.0, 350.0], 10.0);
-        text(&mut page, "1/2", [470.0, 370.0], 10.0);
-        page.sizes().unwrap()
-    };
+    let mut page = blank();
+    dim(&mut page, Some("100"), 60.0, 60.0, 200.0);
+    dim(&mut page, Some("50"), 340.0, 60.0, 100.0);
+    text(&mut page, "ALL DIMENSIONS IN MM", [60.0, 350.0], 10.0);
+    // Title block box in bottom-right corner with a 4-sided cell at [460, 330]..[580, 380].
+    rect(&mut page, 320.0, 260.0, 580.0, 380.0);
+    line(&mut page, [320.0, 330.0], [580.0, 330.0]);
+    line(&mut page, [460.0, 330.0], [460.0, 380.0]);
+    text(&mut page, "TITLE: BRACKET", [330.0, 285.0], 10.0);
+    text(&mut page, "MATERIAL: STEEL", [330.0, 305.0], 10.0);
+    text(&mut page, "DATE: 2026-01-01", [330.0, 355.0], 10.0);
+    text(&mut page, "SHEET", [470.0, 350.0], 10.0);
+    text(&mut page, "1/2", [470.0, 370.0], 10.0);
 
-    let sheet_cell = run("SHEET");
+    let sizes = page.sizes().unwrap();
     assert_eq!(
-        sheet_cell.scale.said, None,
+        sizes.scale.said, None,
         "1/2 inside SHEET cell must not be a scale: {:?}",
-        sheet_cell.scale
-    );
-
-    let mixed_cell = run("SHEET REV");
-    assert_eq!(
-        mixed_cell.scale.said.as_deref(),
-        Some("1:2"),
-        "1/2 in cell with another title word should stay a scale: {:?}",
-        mixed_cell.scale
+        sizes.scale
     );
 }

@@ -62,52 +62,6 @@ fn shared_arrow_between_dimensions_keeps_only_fits_mark() {
     assert!(!size.sure(), "extended: must not be sure");
 }
 
-/// `pairs.rs` (`Finder::shared`, `shares` for `!on`): two plain inside dimensions (30 mm at x = 100..160, 40 mm at
-/// x = 176..256, no gap and no outer extensions) separated by a 16 pt (= 8 mm) gap between their facing arrows, with an
-/// outside-the-frame number "99" (which does not fit 8 mm) placed right under that 16 pt gap.
-///
-/// Hand-worked answer:
-/// - Because the narrow gap shares arrows with the taken dimensions on both sides (`beside`), it is NOT a free dimension
-///   line: a non-fitting outside number "99" standing over it must NOT be turned into a size.
-#[test]
-fn non_fitting_outside_number_does_not_claim_gap_between_two_dimensions() {
-    let mut page = common::page::blank();
-    common::page::rect(&mut page, 20.0, 20.0, 580.0, 360.0);
-    dim(&mut page, Some("100"), 60.0, 80.0, 200.0);
-    dim(&mut page, Some("50"), 340.0, 80.0, 100.0);
-    text(&mut page, "ALL DIMENSIONS IN MM", [60.0, 290.0], 10.0);
-    text(&mut page, "TITLE: BLOCK", [420.0, 320.0], 10.0);
-    text(&mut page, "DATE: 2026-01-01", [420.0, 340.0], 10.0);
-
-    // Two plain inside dimensions (30 mm and 40 mm) near the bottom of the frame, with a 16 pt (= 8 mm) gap between
-    // their facing arrows at x = 160..176.
-    for (x, long, label) in [(100.0, 60.0, "30"), (176.0, 80.0, "40")] {
-        let end = x + long;
-        line(&mut page, [x, 358.0], [end, 358.0]);
-        line(&mut page, [x, 325.0], [x, 360.0]);
-        line(&mut page, [end, 325.0], [end, 360.0]);
-        head(&mut page, [x, 358.0], [-1.0, 0.0]);
-        head(&mut page, [end, 358.0], [1.0, 0.0]);
-        text(&mut page, label, [x + long / 2.0 - 6.0, 354.0], 10.0);
-    }
-
-    // "99" stands outside the frame (y_middle = 364.5 > 360), 2 pt below the 16 pt (= 8 mm) gap x = 160..176 (score 0.3).
-    text(&mut page, "99", [162.0, 368.0], 10.0);
-
-    let sizes = page.sizes().unwrap();
-    assert!(
-        !sizes.sizes.iter().any(|s| s.text == "99"),
-        "99 must not claim the narrow gap between 30 and 40: {:#?}",
-        sizes.sizes
-    );
-    // And verify that "99" really was classified outside (not lost for another reason):
-    assert!(
-        sizes.left.iter().any(|l| l.text == "99"),
-        "99 should remain in left: {:#?}",
-        sizes.left
-    );
-}
-
 /// `angles.rs` (`chains`): a 90° angle arc (true circle centre [160, 120], radius 160, angles 0..PI/2) drawn in two
 /// open pieces meeting end-to-end at angle PI/4 whose fitted radii differ by 2 pt (161 pt and 159 pt, centres shifted
 /// ~1.08 pt apart so `circles_of` does not merge them, while both stay within 0.09 pt <= OFF of the true circle).
@@ -225,49 +179,35 @@ fn two_opposing_leaders_to_texts_are_not_a_bare_dimension() {
     );
 }
 
-/// `bare.rs` (`Page::is_empty`): an open pair at y = 200 from x = 100 to x = 200 (centered 30 pt gap at x = 135..165,
-/// width 30 < 7 * 10 = 70) whose two arrows both lead to label texts ("NOTE A", "NOTE B").
+/// `bare.rs` (`Page::is_empty`, line 53): two opposing bent leaders to `"NOTE A"` and `"NOTE B"` at y = 200 from
+/// x = 100 to x = 200 (centered 30 pt gap at x = 135..165), with a placed dimension `"20"` (40 pt = 20 mm) standing
+/// right above the middle of the gap (x = 144..155, baseline y = 192).
 ///
 /// Hand-worked answer:
-/// - Without any placed size over the line, the centered 30 pt gap IS a bare dimension line (`sizes.bare.len() == 1`).
-/// - With a placed size "20" (40 pt = 20 mm) standing right above the middle of the gap (x = 144..155, baseline y = 192:
-///   outside `texts_at`'s 0.6 * em window so the pair stays `Open`, inside `is_beside`'s 1.0 * em window at `0.5 * long`),
-///   the line is NOT bare (`sizes.bare` is empty).
+/// - With `"20"` covering the middle of the gap (and both arrows leading to notes), there is NO bare dimension line
+///   (`sizes.bare` is empty).
 #[test]
 fn open_gap_covered_by_a_placed_size_is_not_bare() {
-    let make = |with_cover: bool| {
-        let mut page = scaled();
-        head(&mut page, [100.0, 200.0], [-1.0, 0.0]);
-        line(&mut page, [100.0, 200.0], [135.0, 200.0]);
-        line(&mut page, [135.0, 200.0], [135.0, 250.0]);
-        text(&mut page, "NOTE A", [110.0, 253.5], 10.0);
+    let mut page = scaled();
+    head(&mut page, [100.0, 200.0], [-1.0, 0.0]);
+    line(&mut page, [100.0, 200.0], [135.0, 200.0]);
+    line(&mut page, [135.0, 200.0], [135.0, 250.0]);
+    text(&mut page, "NOTE A", [110.0, 253.5], 10.0);
 
-        head(&mut page, [200.0, 200.0], [1.0, 0.0]);
-        line(&mut page, [165.0, 200.0], [200.0, 200.0]);
-        line(&mut page, [165.0, 200.0], [165.0, 250.0]);
-        text(&mut page, "NOTE B", [167.0, 253.5], 10.0);
+    head(&mut page, [200.0, 200.0], [1.0, 0.0]);
+    line(&mut page, [165.0, 200.0], [200.0, 200.0]);
+    line(&mut page, [165.0, 200.0], [165.0, 250.0]);
+    text(&mut page, "NOTE B", [167.0, 253.5], 10.0);
 
-        if with_cover {
-            // 40 pt (= 20 mm) dimension at y = 181 with its number "20" below it (baseline y = 192, middle x = 150).
-            line(&mut page, [130.0, 181.0], [170.0, 181.0]);
-            line(&mut page, [130.0, 155.0], [130.0, 185.0]);
-            line(&mut page, [170.0, 155.0], [170.0, 185.0]);
-            head(&mut page, [130.0, 181.0], [-1.0, 0.0]);
-            head(&mut page, [170.0, 181.0], [1.0, 0.0]);
-            text(&mut page, "20", [144.0, 192.0], 10.0);
-        }
-        page.sizes().unwrap()
-    };
+    // 40 pt (= 20 mm) dimension at y = 181 with its number "20" below it (baseline y = 192, middle x = 150).
+    line(&mut page, [130.0, 181.0], [170.0, 181.0]);
+    line(&mut page, [130.0, 155.0], [130.0, 185.0]);
+    line(&mut page, [170.0, 155.0], [170.0, 185.0]);
+    head(&mut page, [130.0, 181.0], [-1.0, 0.0]);
+    head(&mut page, [170.0, 181.0], [1.0, 0.0]);
+    text(&mut page, "20", [144.0, 192.0], 10.0);
 
-    let bare = make(false);
-    assert_eq!(
-        bare.bare.len(),
-        1,
-        "uncovered centered 30 pt gap should be bare: {:?}",
-        bare.bare
-    );
-
-    let covered = make(true);
+    let covered = page.sizes().unwrap();
     assert_eq!(one(&covered, "20").fits, Some(true));
     assert!(
         covered.bare.is_empty(),

@@ -61,6 +61,15 @@ pub fn side(numbers: &[(&str, f64)]) -> String {
     numbers.iter().map(one).collect()
 }
 
+/// And right of a plate that is so wide.
+pub fn right(wide: f64, numbers: &[(&str, f64)]) -> String {
+    let one = |(said, y): &(&str, f64)| {
+        let line = path(&[[wide + 4.0, *y], [wide + 34.0, *y]], [LEFT, LOW]);
+        line + &text(said, LEFT + wide + 37.0, LOW + y - 3.5)
+    };
+    numbers.iter().map(one).collect()
+}
+
 /// The two sizes that say the scale, and the name of the unit.
 fn scale_of(unit: Unit) -> (&'static str, &'static str, &'static str) {
     match unit {

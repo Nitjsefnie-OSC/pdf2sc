@@ -116,6 +116,22 @@ fn a_worn_head_is_found_by_the_clear_one_and_said() {
     }
 }
 
+/// `python3 -I tests/sheets/make.py shaft watermark --seed 2`: the sizes are twice as high as the letters of the title block, so each 1
+/// of them is as long as a line and is lost before the letters are read. Ø1.500 was Ø.500 without a word.
+#[test]
+fn a_one_that_was_taken_for_a_line_leaves_a_doubt() {
+    let page = read(&file("made-pictures/shaft-watermark-2.png"));
+    let sizes = page.sizes_in(Some(Unit::Inch)).unwrap().sizes;
+    let right = [0.875, 1.25, 1.125, 4.5, 1.5, 0.75];
+    let is_right = |s: &&Size| s.value.is_some_and(|v| right.contains(&v));
+    let wrong: Vec<&Size> = sizes.iter().filter(|s| !is_right(s)).collect();
+    for size in &wrong {
+        let own = size.doubts.iter().filter(|d| **d != Doubt::Picture);
+        assert!(own.count() > 0, "{size:?}");
+    }
+    assert!(sizes.len() - wrong.len() >= 3, "{sizes:?}");
+}
+
 /// A picture in grey of these pixels.
 fn png(w: usize, h: usize, pixels: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();

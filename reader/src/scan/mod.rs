@@ -155,7 +155,8 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
     let frame = crowd::frame(&all, [pic.w, pic.h]);
     let tones = tones::Tones::of(pic, &ink, paper, cap);
-    let (mut all, mut dropped) = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
+    let gone = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
+    let (mut all, mut dropped, erased) = gone;
     if let Some(t) = &tones {
         dropped.extend(t.without_mixed(&mut all));
     }
@@ -193,7 +194,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         said.extend(own);
     }
     twofold::told(&mut said, &all.list, &mut words.taken);
-    beside::doubted(&mut said, &all.list, &dropped);
+    beside::doubted(&mut said, &[&all.list[..], &erased].concat(), &dropped);
     let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
     let is_line = |i: usize| !words.taken.contains(&all.id[i]);
     let look = Look {
@@ -273,8 +274,13 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
 
 /// The pieces that can be letters. A number that touches its line stands free when the long lines are out; of what is cut so, only
 /// pieces as large as a letter are taken, as the rest are ends of lines. Behind them those that are as large as a letter and were
-/// taken for the barb of an arrow or the edge of a line: one of them can be a digit all the same (beside.rs).
-fn letters(ink: &Ink, whole: Pieces, cap: f64) -> Option<(Pieces, Vec<grey::Piece>)> {
+/// taken for the barb of an arrow or the edge of a line: one of them can be a digit all the same (beside.rs). And so can one that went
+/// whole as a line: where the title block has small letters, a 1 of a size is as long as a line. These have no number of their own, 0.
+fn letters(
+    ink: &Ink,
+    whole: Pieces,
+    cap: f64,
+) -> Option<(Pieces, Vec<grey::Piece>, Vec<grey::Piece>)> {
     let mut cut = ink.without_lines((LINE * cap) as usize).pieces()?;
     let mut from = vec![0_u16; cut.list.len() + 1];
     for (own, old) in cut.id.iter().zip(&whole.id) {
@@ -307,7 +313,11 @@ fn letters(ink: &Ink, whole: Pieces, cap: f64) -> Option<(Pieces, Vec<grey::Piec
         }
         large && !barb
     });
-    Some((cut, barbs))
+    let left = cut.list.iter().map(|p| from[usize::from(p.id)]);
+    let left: std::collections::HashSet<u16> = left.collect();
+    let erased = whole.list.iter().filter(|p| !left.contains(&p.id));
+    let erased = erased.map(|p| grey::Piece { id: 0, ..*p }).collect();
+    Some((cut, barbs, erased))
 }
 
 /// Higher than a capital, slim, and not one plain stroke.

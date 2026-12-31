@@ -128,6 +128,22 @@ mod tests {
         }
     }
 
+    /// In 1.500 the 1 was taken for a line: .500 is not the size.
+    #[test]
+    fn a_number_that_begins_with_its_point_can_lack_a_digit() {
+        let own = piece(1, [100, 140], [180, 199]);
+        for (x, asks) in [([90, 93], true), ([60, 63], false)] {
+            let mut said = [Said {
+                text: ".500".into(),
+                long: 40.0,
+                ends: vec![4.0, 16.0, 28.0, 40.0],
+                ..six(LEVEL)
+            }];
+            doubted(&mut said, &[own, piece(2, x, [180, 199])], &[]);
+            assert_eq!(!said[0].unsure.is_empty(), asks, "{x:?}");
+        }
+    }
+
     /// In 60 an edge of the part runs through the 0: it has two tones and was thrown away as no sign. So was a 1 that looks like
     /// the edge of a line. The 6 is not the size then either. A barb far from the number says nothing.
     #[test]

@@ -115,13 +115,12 @@ FORMS = forms()
 class Hole:
     """The hole of a form as numbers along its axis, from its mouth inwards."""
 
-    def __init__(self, form):
-        s = self.sizes = SIZES[form.unit]
+    def __init__(self, form, sizes=None, at=None):
+        s = self.sizes = sizes or SIZES[form.unit]
         self.form = form
         turned = form.body == "turned"
         self.axis, whole = (0, sum(long for _, long in s.turned)) if turned else (2, s.block[2])
-        r = s.turned[0][0] / 2
-        self.at, self.mouth = (r, r) if turned else s.at, whole
+        self.at, self.mouth = (s.turned[0][0] / 2,) * 2 if turned else at or s.at, whole
         self.drilled = whole if form.through else s.threaded if form.end == "even" else s.drilled
         self.bore = {"": (0, 0), "wider": s.wide, "as wide": (s.outside, s.wide[1])}[form.wide]
         self.threaded = self.drilled if form.end == "even" else self.bore[1] + s.threaded
@@ -203,20 +202,30 @@ class Tapped(View):
 
     def __init__(self, s, part, name, asked, k, form):
         super().__init__(s, part, name, asked, k)
-        self.hole, self.form = Hole(form), form
+        self.form = form
+
+    def holes(self):
+        return [Hole(self.form)]
 
     def draw(self):
         super().draw()
-        s, look, hole = self.s, self.look, self.hole
+        s, look, drawn = self.s, self.look, set()
         s.ink(look["ink_hidden"])
+        for hole in self.holes():
+            self.thread(s, look, hole, drawn)
+        s.ink((0, 0, 0))
+
+    def thread(self, s, look, hole, drawn):
+        """`drawn`: the lines that another hole behind this one has already."""
         if (self.name == "above") == (hole.axis == 2) and (self.name == "right") == (hole.axis == 0):
             if self.form.end != "none":  # inch sheets have a dashed round, mm sheets three quarters of a thin one
                 dash, turns = (look["dash"], ()) if self.form.unit == "inch" else ("", (-75, 195))
                 s.ring(*self.flat(hole.along(0)), hole.sizes.outside / 2 * self.k, look["thin"], dash, *turns)
         elif not (self.name == "above" or self.name == "right" and hole.axis == 0):
-            for p, q in hole.lines():
-                s.line(*self.flat(p), *self.flat(q), look["thin"], look["dash"])
-        s.ink((0, 0, 0))
+            for ends in [(*self.flat(p), *self.flat(q)) for p, q in hole.lines()]:
+                if (place := tuple(round(n, 3) for n in ends)) not in drawn:
+                    drawn.add(place)
+                    s.line(*ends, look["thin"], look["dash"])
 
     def round(self, one, rows, nth):
         (Noted.round if isinstance(one, Note) else View.round)(self, one, rows, nth)
@@ -227,11 +236,11 @@ def views_of(s, part, k, form):
     return {n: Tapped(s, part, n, [one for one in part.sizes if one.view == v], k, form) for n, v in zip(names, part.views)}
 
 
-def laid(form, made, part, luck, make=views_of):
+def laid(form, made, part, luck, make=views_of, paper=Paper):
     """The sheet with these views, in the middle of the paper."""
     look = looks("tidy", luck)
     k = {"mm": pen.MM, "inch": pen.INCH}[part.unit]
-    scratch, s, reach = Paper(*PAPER, look), Paper(*PAPER, look), {}
+    scratch, s, reach = paper(*PAPER, look), paper(*PAPER, look), {}
     for n, one in make(scratch, part, k, form).items():
         scratch.measure()
         one.draw()

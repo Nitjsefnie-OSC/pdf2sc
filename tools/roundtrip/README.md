@@ -43,6 +43,47 @@ If the part is not the same, it is built once more from the sizes as they were s
 
 "Not compared" means that SolidCraft could not measure what only one of the two bodies has. Such a part is neither the same nor another one, and stands in a column of its own.
 
+## A second look, from any STEP file
+
+`sheet.py` lets SolidCraft draw, for simple parts. `step_sheets.py` draws by itself ([#415](https://github.com/mkinney/pdf2sc/issues/415)), from any STEP file of one body, also with slopes, fillets, counterbores and holes on a circle:
+
+```sh
+python3 -m venv target/step-venv && target/step-venv/bin/pip install build123d==0.15.0
+target/step-venv/bin/python tools/roundtrip/step_sheets.py part.step --out target/step-sheets --style plain --style first
+python3 tools/roundtrip/step_judge.py <package folder pdf2sc-open> target/step-sheets part.step
+```
+
+build123d is Apache-2.0; the geometry kernel that comes with it, Open CASCADE, is LGPL-2.1 with an exception. Both are only tools of this test program: nothing of them is in this repository or in what people install.
+
+The first program prints a line for each part: the views, how many sizes, the scale, or why the part gets no drawing. The second one opens each sheet with the importer, as SolidCraft does, and compares what comes with the STEP file.
+
+| Style | What is different |
+|---|---|
+| `plain` | the tidy style of the [made-up sheets](../../tests/sheets/README.md), third angle |
+| `first` | first angle |
+| `dual` | the other unit in [ ] behind each length and diameter |
+| `colour` | coloured sizes |
+| `lean` | the extension lines of the outer sizes lean by 20 degrees |
+| `picture` | a shaded picture of the part beside the views |
+| `middle` | lines of symmetry: what lies on one side of them has no size on the other |
+
+The unit is the one in which most places of the part are round numbers, or `--unit`. `--seed` gives another look of the same style: other arrows, title block, rows, notes.
+
+| Step | File | What it does |
+|---|---|---|
+| look | `step_part.py`, `step_rounds.py` | the faces with their unknowns (a place, a radius, a slope), and what touches smoothly; the holes as a shop names them |
+| views | `step_views.py` | seen and hidden lines by the kernel of build123d; each line once |
+| plan | `step_plan.py`, `step_slopes.py`, `step_space.py` | the outside, the notes, the places, the slopes; a size only when it says something new, until nothing is free |
+| draw | `step_sheet.py`, `step_draw.py`, `step_notes.py` | scale, paper, views, rows of sizes, notes at leaders, title block; no two numbers on each other |
+| check | `step_check.py` | the volume from the numbers on the finished sheet alone. If one face stays free, a count is wrong or the volume is more than 0.1 % off, there is no sheet |
+| judge | `step_judge.py` | right, right with marks, asked, no part, wrong with marks, wrong without a mark |
+
+**No drawing** gets a part with free forms, with a hole or a rounding that runs aslant, with roundings of several sizes that no view shows as an arc, or with more than 60 sizes. Sections, threads and tolerances of single sizes are never drawn.
+
+**What the check does not see:** it knows which faces the part has, and asks only whether the numbers fix them. Whether a person understands each line of the views, it cannot say.
+
+`test_step_sheets.py` makes 28 sheets of four parts of our own, and takes away each size of each sheet, one at a time: every time the sheet is refused.
+
 ## The same way with the plugin
 
 `pagefile.mjs` writes for each sheet the file that the page saves when a person has confirmed all that fits. `by_plugin.py` lets the [plugin](../../docs/plugin.md) build from it, compares the part with its STEP file as `bodies.py` does, and changes one size to see whether the part follows. `test_drawings.py` does it with the 14 [test drawings](../../tests/README.md). `test_models.py` goes the whole way with the [models of other people](../../tests/README.md#models-that-are-not-ours): each has its outcome of today and an issue in the test, and any other outcome makes it fail.

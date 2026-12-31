@@ -8,7 +8,7 @@ import re
 
 import numpy as np
 from step_part import SAME, plus
-from step_views import RIGHT, UP, VIEWS, View, axis_in
+from step_views import RIGHT, UP, View, axis_in
 
 INCH = 25.4
 SHARE = 1e-3  # of the volume: what rounded numbers may change
@@ -40,7 +40,7 @@ class Check:
         for f in part.faces:
             if f.kind == "cylinder" and f.axis is not None:
                 self.tubes.setdefault((f.axis, f.own["r"]), []).append(f)
-        self.counted, self.more = {}, 0
+        self.note, self.note_at, self.more = [], None, 0  # the rounds of the note that was read last, and where it points
         for axis in labels.get("middle_lines", []):
             self._middle_line(axis)
         for f in part.faces:
@@ -157,10 +157,12 @@ class Check:
         alike = [t for t in self.tubes.values() if t[0].axis == axis and t[0].out == first[0].out and abs(t[0].r - first[0].r) < SAME]
         kind = one["kind"]
         if kind in ("diameter", "radius"):
-            self.note = self._same(first, alike, view, one["count"])
+            self.note, self.note_at = self._same(first, alike, view, one["count"]), (view, x, y, one["count"])
             for t in self.note:
                 self._say({t[0].own["r"]: 2.0 if kind == "diameter" else 1.0}, mm, t[0].r * (2 if kind == "diameter" else 1))
             return
+        if self.note_at != (view, x, y, one["count"]):
+            raise NotEnough("a piece of a note without its diameter")
         for t in self.note:
             f = t[0]
             low, high = min(g.low_high(axis)[0] for g in t), max(g.low_high(axis)[1] for g in t)
@@ -314,4 +316,4 @@ def enough(part, labels):
     return volume
 
 
-__all__ = ["VIEWS", "Check", "NotEnough", "enough"]
+__all__ = ["Check", "NotEnough", "enough"]

@@ -5,62 +5,18 @@ part is free any more. Rules of our own. Original code."""
 import math
 
 import numpy as np
-from step_part import ROUND, SAME, LeftOut, plus
+from step_part import SAME, LeftOut, plus
 from step_rounds import DRILL, on_a_circle, rounds_of, words_of
-from step_views import EYE, NEAR, RIGHT, UP, VIEWS, View, axis_in
+from step_slopes import Slopes
+from step_space import Space
+from step_views import COST, EYE, NEAR, RIGHT, UP, VIEWS, View, axis_in
 
-COST = {"front": 0, "above": 1, "right": 1, "left": 1.5, "below": 1.5, "back": 6}
 HIDDEN = 5  # at a hidden line only when no view shows the same open
 ANOTHER = 3  # one more view for one size
 MOST = 60  # sizes and notes: a shop gives a part with more of them a model, or several sheets
-BEVEL = 0.12  # of the longest side: a shorter slope of 45 degrees is a chamfer
-SCALE = 10.0  # mm: a slope and a place are of one size with it
 
 
-class Space:
-    """What some rows say together: is one more row new, or does it follow?"""
-
-    def __init__(self, names):
-        self.at = {name: i for i, name in enumerate(names)}
-        self.basis = np.zeros((0, len(names)))
-        self.scale = np.array([1 / SCALE if name[0].startswith(("slope", "axis tilt")) else 1.0 for name in names])
-
-    def line(self, row):
-        out = np.zeros(len(self.at))
-        for name, n in row.items():
-            out[self.at[name]] += n
-        return out * self.scale
-
-    def fill(self, rows):
-        if rows:
-            _, s, v = np.linalg.svd(np.array([self.line(r) for r in rows]), full_matrices=False)
-            self.basis = v[s > 1e-5 * max(1.0, s[0])]
-
-    def rest(self, row):
-        line = self.line(row)
-        long = np.linalg.norm(line)
-        for _ in (0, 1):  # twice, for the rounding
-            line = line - self.basis.T @ (self.basis @ line)
-        return line, long
-
-    def says(self, row):
-        """Does it follow from what is known?"""
-        line, long = self.rest(row)
-        return np.linalg.norm(line) < 1e-4 * max(long, 1e-9)
-
-    def add(self, row):
-        line, long = self.rest(row)
-        n = np.linalg.norm(line)
-        if n < 1e-4 * max(long, 1e-9):
-            return False
-        self.basis = np.vstack([self.basis, line / n])
-        return True
-
-    def is_full(self):
-        return len(self.basis) == len(self.at)
-
-
-class Plan:
+class Plan(Slopes):
     """`lengths`, `notes`, `angles`, `general`: what the sheet says. `views`: the ones that it needs."""
 
     def __init__(self, part, turned, from_middle=False):
@@ -298,117 +254,6 @@ class Plan:
             found[1]["faces"] = [r]
             found[1]["span"] = (r.low, r.high)
 
-    # --- slopes and roundings
-
-    def _slopes(self):
-        """A slope with a plain angle gets the angle, once for each; its place and all other slopes follow from corners."""
-        self._chamfers()
-        for f in self.part.faces:
-            if f.kind != "plane" or f.axis is not None or len(f.flat) != 1 or self.space.says({f.own["rot0"]: 1.0}):
-                continue
-            eye = f.flat[0]
-            turn = math.degrees(math.acos(min(1.0, abs(f.along[[a for a in range(3) if a != eye][0]]))))
-            if abs(turn * 2 - round(turn * 2)) > 0.002 or not self._slope_line(f):
-                continue
-            b = [a for a in range(3) if a != eye][0]
-            sine = math.sqrt(1 - f.along[b] ** 2)
-            sign = math.copysign(1, f.along[b])
-            row = {f.own["rot0"]: math.degrees(sign * f.ways[0][b] / sine)}
-            view, line = self._slope_line(f)
-            if self.space.add(row):
-                self.angles.append({"view": view, "line": line, "value": round(turn * 2) / 2, "row": row, "axis": b, "face": f})
-        for f in sorted(self.part.faces, key=lambda f: -f.area):
-            if f.own and (f.kind == "cone" or f.kind == "plane" and f.axis is None):
-                for p in [p for p, faces in self.part.corners.items() if f in faces]:
-                    for axis in range(3):
-                        if self.space.says({f.own["off" if f.kind == "plane" else "high"]: 1.0}) and self.space.says({f.own["rot0" if f.kind == "plane" else "tan"]: 1.0}):
-                            break
-                        row = self.part.corner(p, axis)
-                        if row:
-                            self._place(axis, p[axis], row)
-
-    def _chamfers(self):
-        """Short slopes of 45 degrees: one note such as "4X .05 X 45" for all of one length in one view."""
-        groups = {}
-        for f in self.part.faces:
-            if f.kind != "plane" or f.axis is not None or len(f.flat) != 1 or abs(abs(f.along).max() - math.sqrt(0.5)) > 1e-5:
-                continue
-            found = self._slope_line(f)
-            if not found or abs(found[1][0][0] - found[1][1][0]) > BEVEL * max(self.part.box):
-                continue
-            view, (a, b) = found
-            axis = axis_in(view, RIGHT)[0]
-            rows = [self.part.corner(p, axis) for spot in (a, b) for p in [next((p for p, faces in self.part.corners.items() if f in faces and math.dist(self.spot(view, p), spot) < NEAR), None)] if p]
-            if len(rows) == 2 and None not in rows:
-                sign = math.copysign(1, (b[0] - a[0]) * axis_in(view, RIGHT)[1])
-                leg = abs(a[0] - b[0])
-                key = next((k for k in groups if k[0] == view and abs(k[1] - leg) < SAME), (view, leg))
-                groups.setdefault(key, []).append((f, (a, b), plus((sign, rows[1]), (-sign, rows[0]))))
-        for (view, leg), some in groups.items():
-            fresh = False
-            for f, _, row in some:
-                fresh |= self.space.add({f.own["rot0"]: 1.0})
-                fresh |= self.space.add(row)
-            if fresh:
-                self.bevels.append({"view": view, "value": leg, "lines": [line for _, line, _ in some]})
-
-    def _slope_line(self, f):
-        """The view that shows a slope as a line, and the line."""
-        for name in sorted(VIEWS, key=lambda n: (n not in self.views, COST[n])):
-            if axis_in(name, EYE)[0] != f.flat[0]:
-                continue
-            n = np.array(self.spot(name, f.along))
-            off = float(np.dot(n, self.spot(name, f.at)))
-            for a, b, seen, _ in self.view(name).lines:
-                if seen and abs(np.dot(n, a) - off) < NEAR and abs(np.dot(n, b) - off) < NEAR and math.dist(a, b) > 0.5:
-                    return name, (a, b)
-        return None
-
-    def _roundings(self):
-        """The roundings that no view shows as an arc get one note, when they have one size."""
-        for out, words in ((-1, "ALL FILLETS"), (1, "ALL ROUNDS")):
-            left = [f for f in self.part.faces if f.kind in ("ring", "cylinder", "sphere") and f.out == out and not self.space.says({f.own["r"]: 1.0})]
-            left = [f for f in left if f.kind != "cylinder" or f.turn < 3.3]
-            joined = {f.index for a, b, _ in self.part.joints for f in (a, b)}
-            if any(f.kind == "cylinder" and f.axis is None and (f.index not in joined or sum(g.turn for g in left if g.own["r"] == f.own["r"]) > ROUND) for f in left):
-                raise LeftOut("a hole or a round cut that runs aslant")
-            if len({round(f.r, 2) for f in left}) > 1:
-                self._ring_notes(left)
-                left = [f for f in left if not self.space.says({f.own["r"]: 1.0})]
-            sizes = {round(f.r, 2) for f in left}
-            if not left:
-                continue
-            if len(sizes) > 1:
-                raise LeftOut("roundings of several sizes that no view shows as an arc")
-            for f in left:
-                self.space.add({f.own["r"]: 1.0})
-            self.general.append({"words": words, "value": left[0].r, "out": out, "names": sorted({f.own["r"] for f in left}, key=str)})
-
-    def _ring_notes(self, faces):
-        """A fillet round a boss is an arc in a view from the side: there its radius stands."""
-        for r in sorted({round(f.r, 2) for f in faces if f.kind == "ring" and f.axis is not None}):
-            mine = [f for f in faces if f.kind == "ring" and f.axis is not None and abs(f.r - r) < 0.01]
-            best = None
-            for f in mine:
-                for name in self.views:
-                    found = self.ring_arc(name, f)
-                    if found and (best is None or COST[name] < best[0]):
-                        best = COST[name], name, found
-            if best:
-                for f in mine:
-                    self.space.add({f.own["r"]: 1.0})
-                self.rings.append({"view": best[1], "arc": best[2], "value": mine[0].r, "count": len({f.own["r"] for f in mine})})
-
-    def ring_arc(self, name, f):
-        """The open arc that a ring shows in a view from its side, or None."""
-        if axis_in(name, EYE)[0] == f.axis:
-            return None
-        spot, i = self.spot(name, f.at), 0 if axis_in(name, UP)[0] == f.axis else 1
-        for arc in self.view(name).arcs:
-            if arc[4] and abs(arc[1] - f.r) < 0.01 and abs(arc[0][1 - i] - spot[1 - i]) < 0.01 and abs(abs(arc[0][i] - spot[i]) - f.R) < 0.01:
-                return arc
-        return None
-
     def _why(self):
         """What is still free, in words."""
         kinds = {}
@@ -444,6 +289,3 @@ def circle_rows(hub, some, far, name, b, c):
             row = plus((1, {r.faces[0].own[f"c{a}"]: 1.0}), (-1, {hub.faces[0].own[f"c{a}"]: 1.0}), (-w, {name: 1.0}))
             rows.append(row)
     return rows
-
-
-__all__ = ["Plan", "Space", "circle_rows"]

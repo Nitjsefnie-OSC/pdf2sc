@@ -20,7 +20,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / "plugin/importer/ci")]
 from cad import run  # noqa: E402
-from free_sheets import LENGTH, SHARE, WAYS, is_near, is_same_hole, lying  # noqa: E402
+from free_sheets import SHARE, WAYS, is_near, is_same_hole, lying  # noqa: E402
 
 STATES = ("right", "marked", "asked", "no part", "wrong marked", "WRONG")
 
@@ -72,17 +72,19 @@ def judge(bodies, holes, model, report, errors=False):
 
 def opened(host, pdf, model):
     """One sheet through the importer: a row for the table."""
-    from test_import import HOLES, MEASURE
+    from test_import import HOLES, LIST, MEASURE
 
-    replies, error = host.run(("file.import", {"path": str(pdf)}), MEASURE, HOLES)
+    replies, error = host.run(("file.import", {"path": str(pdf)}), MEASURE, HOLES, LIST)
     if error:
         said = json.loads(error[: error.rindex("}") + 1])["error"] if error.startswith("{") else error
         if "pdf2sc does not support" not in said:
             raise RuntimeError(f"{pdf.name}: {said}")
-        return {"is": "no part", "why": said, "report": {}}
-    first, measured, holes = replies
+        return {"is": "no part", "why": said, "doubts": [], "report": {}}
+    first, measured, holes, listed = replies
     now, why = judge(measured["bodies"], holes["holes"], model, first["loss_report"], first.get("errors"))
-    return {"is": now, "why": why, "report": first["loss_report"]}
+    # The question about each size that is not sure stands in its comment, also when there is no part.
+    doubts = [p["comment"] for p in listed["parameters"] if p["comment"].startswith("??")]
+    return {"is": now, "why": why, "doubts": doubts, "report": first["loss_report"]}
 
 
 def main():

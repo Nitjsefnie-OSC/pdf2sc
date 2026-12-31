@@ -6,9 +6,9 @@ import types
 
 import numpy as np
 from asides import free
-from letters import DIA
 from paper import Paper, apart, around
-from step_draw import INCH, Drawn, said, value_of
+from step_draw import Drawn
+from step_notes import INCH, said, value_of
 from step_part import LeftOut
 from styles import Luck, looks
 from title import MARGIN, NOTES, Title, fields, frame, note_lines, notes
@@ -200,4 +200,4 @@ def sheet(plan, look, unit, title):
     raise LeftOut("numbers would lie on each other")
 
 
-__all__ = ["DIA", "STYLES", "look_of", "native_unit", "sheet"]
+__all__ = ["STYLES", "look_of", "native_unit", "sheet"]

@@ -4,39 +4,16 @@ Distances and forms are those of the styles there. Original code."""
 
 import math
 
-from paper import CAP, CBORE, DEEP, DIA, apart
 from letters import DEG
-from step_part import ROUND
-from step_views import EYE, RIGHT, UP, axis_in, on_arc
+from paper import CAP, DIA, apart
+from step_notes import Notes, said, value_of
+from step_views import EYE, RIGHT, UP, axis_in
 
-INCH = 25.4
 MOST_ROWS = 7  # then the other side of the view takes some
 LEAN = math.tan(math.radians(20))
 
 
-def number(value, unit, look):
-    """A length in mm as a sheet of this unit has it: 12.5, .375 or 0.375."""
-    if unit == "mm":
-        return f"{value_of(value, unit):g}"
-    words = f"{value_of(value, unit):.4f}"
-    words = words[:-1] if words.endswith("0") else words
-    return words[1:] if words.startswith("0.") and look["lead"] == "." else words
-
-
-def said(value, unit, look):
-    """The number, and the one in the other unit behind it on a sheet with two."""
-    other = "inch" if unit == "mm" else "mm"
-    return number(value, unit, look) + (f" [{number(value, other, {'lead': '0.'})}]" if look.get("dual") else "")
-
-
-def value_of(value, unit):
-    """What the number on the sheet says."""
-    exact, usual = (value, 2) if unit == "mm" else (value / INCH, 3)
-    # One digit more where the usual number is not the size: .4375, 1.588.
-    return round(exact + 1e-9, usual + (abs(round(exact, usual) - exact) > 0.15 * 10**-usual))
-
-
-class Drawn:
+class Drawn(Notes):
     """`x`, `y`: where the lower left corner of the view is on the page; `k`: points for one mm of the part."""
 
     def __init__(self, s, plan, name, k, unit):
@@ -238,100 +215,6 @@ class Drawn:
         s.is_size(words, value_of(one["value"], self.unit), "diameter" if one["round"] else "length", put,
                   {"points": [s.shown(*p), s.shown(*q)], "along": "across" if level else "up"}, [turned(a, at), turned(b, at)], turn=turn)
 
-    # --- notes
-
-    def _lines_of(self, one):
-        """The lines of a note: [[(words, value, kind, row index), ...], ...]"""
-        first, many = one["words"][0], len(one["rounds"])
-        r, unit, look = one["rounds"][0], self.unit, self.look
-        by = {w.form: w for w in first}
-        val = lambda w: value_of(w.value, unit)
-        head = by.get("diameter") or by["radius"]
-        count = f"{many}X " if many > 1 else ""
-        words = ("R" if head.form == "radius" else DIA) + said(head.value, unit, look)
-        if r.hole and r.full and r.through and "depth" not in by:
-            words += f" {look['through']}"
-        lines = [[(count + words, val(head), head.form)]]
-        if "depth" in by:
-            lines[0].append((f"{DEEP} {said(by['depth'].value, unit, look)}", val(by["depth"]), "depth"))
-        if "point" in by:
-            lines[0].append((f"{by['point'].value:.4g}{DEG} POINT", round(by["point"].value, 2), "angle"))
-        if "wide" in by:
-            lines.append([(f"{CBORE} {DIA}{said(by['wide'].value, unit, look)}", val(by["wide"]), "wide")])
-        if "deep" in by:
-            lines[-1].append((f"{DEEP} {said(by['deep'].value, unit, look)}", val(by["deep"]), "deep"))
-        if "sink" in by:
-            lines.append([(f"CSK {DIA}{said(by['sink'].value, unit, look)} X {by['angle'].value:.4g}{DEG}", val(by["sink"]), "sink")])
-        if one["circle"]:
-            lines.append([(f"EQ SP ON {DIA}{said(2 * one['circle']['far'], unit, look)} B.C.", value_of(2 * one["circle"]["far"], unit), "bolt circle")])
-        return lines
-
-    def _arc_of(self, r):
-        """The arc of the view that shows this round, seen before hidden."""
-        spot = self.plan.spot(self.name, r.at)
-        mine = [a for a in self.view.arcs if math.dist(a[0], spot) < 0.01 and abs(a[1] - r.r) < 0.01]
-        return max(mine, key=lambda a: (a[4], a[3]))
-
-    def _notes(self):
-        """All notes stand in a column to the right of the view, in the order of what they point at, so that few leaders cross."""
-        s, look, size = self.s, self.look, self.look["size"]
-        every = []
-        for one in self.notes:
-            arcs = [self._arc_of(r) for r in one["rounds"]]
-            arc = max(arcs, key=lambda a: a[0][0] + (a[1] * math.cos(a[2] + a[3] / 2) if a[3] < 6 else 0))
-            every.append((self.on(arc[0]), arc, self._lines_of(one), {"count": len(one["rounds"])}))
-        for one in self.rings:
-            arc, many = one["arc"], f"{one['count']}X " if one["count"] > 1 else ""
-            every.append((self.on(arc[0]), arc, [[(f"{many}R{said(one['value'], self.unit, look)}", value_of(one["value"], self.unit), "radius")]], {"count": one["count"]}))
-        for one in self.bevels:
-            a, b = max(one["lines"], key=lambda line: line[0][0] + line[1][0])
-            m = self.on(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-            many = f"{len(one['lines'])}X " if len(one["lines"]) > 1 else ""
-            every.append((m, None, [[(f"{many}{said(one['value'], self.unit, look)} X 45{DEG}", value_of(one["value"], self.unit), "chamfer")]], {"count": len(one["lines"]), "line": (a, b)}))
-        if not every:
-            return
-        every.sort(key=lambda e: -e[0][1])
-        left, low, right, high = self.box()
-        reach = right + (self._row_at("right", self.rows["right"] - 1) + 14 + (self.widest["right"] if look["upright"] else size) if self.rows.get("right") else 0)
-        wide = self.size[0] * self.k
-        beyond = max([self._span(o)[4] - wide for o in self.lengths if o["across"]] + [0.0])  # a number behind the arrow of a short size
-        column = max(reach, right + beyond) + look["first"] * 0.8
-        tall = [1.5 * size * len(lines) for _, _, lines, _ in every]
-        whole = sum(tall) + 0.7 * size * (len(every) - 1)
-        tops, at = [], max(high, (high + low) / 2 + whole / 2)
-        for (target, *_), h in zip(every, tall):
-            at = min(at, target[1] + h * 0.5 + 0.35 * (high - low))
-            tops.append(at)
-            at -= h + 0.7 * size
-        for (target, arc, lines, more), top in zip(every, tops):
-            y = top - 0.75 * size
-            elbow = column - look["shoulder"] * 0.6, y
-            tip, way = self._tip(target, arc, elbow, more.get("line"))
-            s.line(*tip, *elbow, look["thin"])
-            s.line(*elbow, column, y, look["thin"])
-            s.tip(*tip, way, None if look["arrows"] == "open" else "fill")
-            circle = {"circle": [*s.shown(*self.on(arc[0])), round(arc[1] * self.k, 2)]} if arc else {"slope": [s.shown(*self.on(p)) for p in more["line"]]}
-            for i, line in enumerate(lines):
-                u = column + 3
-                for words, value, kind in line:
-                    put = s.put(u, y - CAP / 2 * size - i * 1.5 * size, words)
-                    self.taken.append(put)
-                    s.is_size(words, value, kind, put, circle, count=more["count"])
-                    u += s.wide(words) + 0.5 * size
-
-    def _tip(self, target, arc, elbow, line):
-        """Where the leader touches the round, and its direction in degrees."""
-        if arc is None:
-            return target, math.degrees(math.atan2(target[1] - elbow[1], target[0] - elbow[0]))
-        x, y = target
-        r, turn = arc[1] * self.k, math.atan2(elbow[1] - y, elbow[0] - x)
-        if arc[3] < ROUND:
-            off = (turn - arc[2]) % (2 * math.pi)
-            if off > arc[3]:  # the nearest place of the arc, a little inside of its end
-                turn = arc[2] + (arc[3] * 0.85 if off - arc[3] < 2 * math.pi - off else arc[3] * 0.15)
-        tip = x + r * math.cos(turn), y + r * math.sin(turn)
-        return tip, math.degrees(math.atan2(tip[1] - elbow[1], tip[0] - elbow[0]))
-
     # --- angles
 
     def _angle(self, one):
@@ -362,6 +245,3 @@ class Drawn:
         put = s.put(x + far * math.cos(m) - s.wide(words) / 2, y + far * math.sin(m) - CAP / 2 * look["size"], words)
         self.taken.append(put)
         s.is_size(words, one["value"], "angle", put, {"slope": [s.shown(*self.on(p)) for p in one["line"]]})
-
-
-__all__ = ["Drawn", "number", "said", "value_of", "on_arc"]

@@ -1,4 +1,4 @@
-"""The second maker of drawings (#415) on three made-up parts of our own: python3 tools/roundtrip/test_step_sheets.py
+"""The second maker of drawings (#415) on four made-up parts of our own: python3 tools/roundtrip/test_step_sheets.py
 
 Each part goes through a STEP file into each style that fits it. The sizes of the sheet have to give the volume of school arithmetic; without
 any one of its sizes, or with one wrong number, the sheet has to be refused. A bore from both sides is not THRU, a form that no size can
@@ -13,7 +13,7 @@ import tempfile
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "tests/sheets")]
-from build123d import Axis, Box, Cone, Cylinder, Ellipse, Plane, Pos, Rot, chamfer, export_step, extrude, fillet  # noqa: E402
+from build123d import Axis, Box, Cone, Cylinder, Ellipse, GeomType, Plane, Pos, Rot, chamfer, export_step, extrude, fillet  # noqa: E402
 from step_check import NotEnough, enough  # noqa: E402
 from step_part import LeftOut, load  # noqa: E402
 from step_sheet import STYLES  # noqa: E402
@@ -49,7 +49,19 @@ def bearing():
     return part, 60 * 40 * 40 - PI * (10**2 * 36 + 14**2 * 24)
 
 
-PARTS = {"bracket": bracket, "pin": pin, "bearing": bearing}
+def flange():
+    """A turned flange with six holes on a circle, a bore, and a fillet at the foot of its neck."""
+    part = Pos(0, 0, 5) * Cylinder(30, 10) + Pos(0, 0, 20) * Cylinder(15, 20)
+    foot = part.edges().filter_by(GeomType.CIRCLE).filter_by(lambda e: abs(e.radius - 15) < 1e-6 and abs(e.center().Z - 10) < 1e-6)
+    part = fillet(foot, 3) - Pos(0, 0, 15) * Cylinder(6, 30)
+    for k in range(6):
+        part -= Pos(23 * math.cos(k * PI / 3), 23 * math.sin(k * PI / 3), 5) * Cylinder(2.5, 10)
+    # Pappus: the square at the foot less the quarter of a circle, each times the way of its middle.
+    ring = 2 * PI * (9 * 16.5 - PI * 9 / 4 * (18 - 4 / PI))
+    return part, PI * (30**2 * 10 + 15**2 * 20 - 6**2 * 30 - 6 * 2.5**2 * 10) + ring
+
+
+PARTS = {"bracket": bracket, "pin": pin, "bearing": bearing, "flange": flange}
 
 
 def refused(part, labels, said):
@@ -95,6 +107,7 @@ def main():
         assert any(text.startswith("4X \u00d86 ") for text in said["bracket"]), said["bracket"]
         (wide,) = [text for text in said["bearing"] if "\u00d828" in text]
         assert "THRU" not in wide and any("\u00d820" in text and "THRU" in text for text in said["bearing"]), said["bearing"]
+        assert any("EQ SP ON \u00d846 B.C." in text for text in said["flange"]) and any(text.startswith("ALL FILLETS R3") for text in said["flange"]), said["flange"]
         bent = folder / "bent.step"
         export_step(extrude(Plane.XY * Ellipse(20, 12), 10), str(bent))
         try:

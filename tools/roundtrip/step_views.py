@@ -22,6 +22,8 @@ VIEWS = {
     "below": ((0, 0, -1), (1, 0, 0), (0, -1, 0)),
     "back": ((0, 1, 0), (-1, 0, 0), (0, 0, 1)),
 }
+# How gladly a shop takes a view for one more size.
+COST = {"front": 0, "above": 1, "right": 1, "left": 1.5, "below": 1.5, "back": 6}
 NEAR = 4e-3  # mm: two lines of a view nearer than this are one
 EYE, RIGHT, UP = range(3)
 

@@ -32,7 +32,10 @@ def main(package, scratch, cli="solidcraft-cli"):
         path = write(scratch / "sheets", *job)
         host, began = hosts.get(), time.monotonic()
         try:
-            return *one(host, path, True), time.monotonic() - began
+            now, why = one(host, path, True)
+            seconds = time.monotonic() - began
+            print(f"{' '.join(map(str, job))}: {now}, {seconds:.1f} s. {why}", flush=True)
+            return now, why, seconds
         finally:
             hosts.put(host)
 
@@ -40,7 +43,6 @@ def main(package, scratch, cli="solidcraft-cli"):
         results = dict(zip(jobs, pool.map(tried, jobs)))
     wrong = []
     for (crowd, part, seed), (now, why, seconds) in results.items():
-        print(f"{crowd} {part} {seed}: {now}, {seconds:.1f} s. {why}")
         comes = CROWDS[crowd][2]
         if comes == "part" and now not in ("right", "marked") or comes == "question" and not (now == "question" and why.startswith(TOO_FULL)):
             wrong.append(f"{crowd} {part} --seed {seed}: {now}, and it has to be a {comes}. {why}")

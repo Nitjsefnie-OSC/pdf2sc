@@ -55,23 +55,26 @@ struct Side {
 impl Break {
     /// The pieces of the first line that hang together with `start`, each with its double.
     fn new(all: &[Flat], start: &Flat, k: usize, by: f64) -> Self {
-        let twice: Vec<Flat> = all
-            .iter()
-            .filter(|l| all.iter().any(|o| is_one(&along(l, k, by), o)))
-            .copied()
-            .collect();
+        let is_twice = |l: &Flat| {
+            let double = along(l, k, by);
+            all.iter().any(|o| is_one(&double, o))
+        };
         let touches = |a: &Flat, b: &Flat| {
             let [p, q] = [ends(a), ends(b)];
             p.iter().any(|p| q.iter().any(|q| dist(*p, *q) < SAME))
         };
         let mut first = vec![*start];
-        while let Some(next) = twice.iter().find(|l| {
-            // An edge of the part itself runs along the way, and is no piece of a break line.
-            !near(l[1 - k], l[3 - k], SAME)
-                && !first.iter().any(|f| is_one(f, l))
-                && first.iter().any(|f| touches(f, l))
-        }) {
-            first.push(*next);
+        let mut done = 0;
+        // Only what touches a piece is asked for its double: to ask each line of a full sheet takes minutes.
+        while let Some(piece) = first.get(done).copied() {
+            done += 1;
+            for l in all.iter().filter(|l| touches(&piece, l)) {
+                // An edge of the part itself runs along the way, and is no piece of a break line.
+                let is_edge = near(l[1 - k], l[3 - k], SAME);
+                if !is_edge && !first.iter().any(|f| is_one(f, l)) && is_twice(l) {
+                    first.push(*l);
+                }
+            }
         }
         let second = first.iter().map(|l| along(l, k, by)).collect();
         Break { k, first, second }

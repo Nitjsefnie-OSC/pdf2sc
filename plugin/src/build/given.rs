@@ -170,6 +170,16 @@ impl Turn {
     }
 }
 
+impl Given {
+    pub(super) fn what(&self) -> &'static str {
+        if self.kind == Kind::Radius {
+            "radius"
+        } else {
+            "diameter"
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct Sizes {
     /// What the builder may use: all of them are confirmed and have a number. Only a round may have no place.

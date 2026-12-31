@@ -8,8 +8,8 @@ use super::fit::Boxes;
 use super::grid::{Mark, Net};
 use super::slice::{Bits, Cut, Skin};
 
-/// More than this is not tried, and more ways to fill a slice are not told apart: then it counts as one that could be slanted.
-const TRIES: usize = 100_000;
+/// More than this, about half a second, is not tried, and more ways to fill a slice are not told apart: then it counts as one that could be slanted.
+const TRIES: usize = 2_000_000;
 const SLICES: usize = 200;
 /// So many slanted faces are enough for the report.
 const ENOUGH: usize = 4;

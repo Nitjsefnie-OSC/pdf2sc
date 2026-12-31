@@ -2,6 +2,7 @@
 //! bit-for-bit on thousands of fixed-seed random line pictures and border cases.
 //! Provenance: original code.
 
+use super::super::frame::from_line;
 use super::*;
 
 fn old_is_one(a: &Flat, b: &Flat) -> bool {
@@ -62,7 +63,7 @@ fn old_sides(one: &Break, all: &[Flat]) -> Vec<Side> {
         .collect()
 }
 
-fn old_breaks(all: &[Flat]) -> Vec<(Break, Vec<Side>)> {
+pub(super) fn old_breaks(all: &[Flat]) -> Vec<(Break, Vec<Side>)> {
     let aslant = |l: &&Flat| {
         let [p, q] = ends(l);
         !near(p[0], q[0], 0.5) && !near(p[1], q[1], 0.5) && dist(p, q) < LONG
@@ -105,7 +106,7 @@ fn flat_bits(l: &Flat) -> Bits {
     ]
 }
 
-fn snap(found: &[(Break, Vec<Side>)]) -> Snap {
+pub(super) fn snap(found: &[(Break, Vec<Side>)]) -> Snap {
     found
         .iter()
         .map(|(b, sides)| {

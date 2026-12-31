@@ -1,8 +1,9 @@
 //! A long part that is drawn broken (#301): its middle is left out between two equal break lines, and a size across the break is larger
 //! than it is drawn. The sheet is pulled apart there, as far as that size says, and the edges are joined. So the two pieces are one view.
-//! Provenance: original code; plane geometry, and the usual way to draw a long part in every book of drawing: the zigzag line of a break.
+//! Provenance: original code; plane geometry, the usual zigzag line of a break, and `NearLines` from `in_pieces.rs` (#328).
 
-use super::frame::from_line;
+mod index;
+
 use super::page::{P, TOUCH, circle, dist, near};
 use crate::file::{Dash, Dimension, File, Kind, LineKind};
 use crate::measure::tidy;
@@ -78,58 +79,8 @@ struct Side {
 }
 
 impl Break {
-    /// The pieces of the first line that hang together with `start`, each with its double.
-    fn new(all: &[Flat], start: &Flat, k: usize, by: f64) -> Self {
-        let twice: Vec<Flat> = all
-            .iter()
-            .filter(|l| all.iter().any(|o| is_one(&along(l, k, by), o)))
-            .copied()
-            .collect();
-        let mut first = vec![*start];
-        while let Some(next) = twice.iter().find(|l| {
-            // An edge of the part itself runs along the way, and is no piece of a break line.
-            !near(l[1 - k], l[3 - k], SAME)
-                && !first.iter().any(|f| is_one(f, l))
-                && first.iter().any(|f| touches(f, l))
-        }) {
-            first.push(*next);
-        }
-        let second = first.iter().map(|l| along(l, k, by)).collect();
-        Break { k, first, second }
-    }
-
     fn holds(&self, l: &Flat) -> bool {
         self.first.iter().chain(&self.second).any(|b| is_one(b, l))
-    }
-
-    /// The edges along the way that this breaks.
-    fn sides(&self, all: &[Flat]) -> Vec<Side> {
-        let k = self.k;
-        let level: Vec<&Flat> = all
-            .iter()
-            .filter(|l| near(l[1 - k], l[3 - k], SAME) && !near(l[k], l[k + 2], TOUCH))
-            .collect();
-        let on = |p: P, line: &[Flat]| {
-            let near_it = |l: &Flat| from_line(p, (ends(l)[0], ends(l)[1])) < TOUCH;
-            line.iter().any(near_it)
-        };
-        // Those that come from before to the first line, and those that go on from the second.
-        let sorted = |l: &Flat| {
-            let [p, q] = ends(l);
-            if p[k] < q[k] { [p, q] } else { [q, p] }
-        };
-        let before = level.iter().filter(|l| on(sorted(l)[1], &self.first));
-        before
-            .filter_map(|a| {
-                let same =
-                    |b: &&&Flat| near(a[1 - k], b[1 - k], SAME) && on(sorted(b)[0], &self.second);
-                let b = level.iter().find(same)?;
-                Some(Side {
-                    before: **a,
-                    behind: **b,
-                })
-            })
-            .collect()
     }
 
     /// Where the sheet is cut: in the middle between the ends of the edges.
@@ -160,6 +111,7 @@ fn breaks(all: &[Flat]) -> Vec<(Break, Vec<Side>)> {
     if some.len() > ASLANT {
         return out;
     }
+    let mut index: Option<index::Index<'_>> = None;
     for a in &some {
         for (k, b) in (0..2).flat_map(|k| some.iter().map(move |b| (k, b))) {
             let by = b[k].min(b[k + 2]) - a[k].min(a[k + 2]);
@@ -169,8 +121,9 @@ fn breaks(all: &[Flat]) -> Vec<(Break, Vec<Side>)> {
             if out.iter().any(|(known, _)| known.holds(a)) {
                 continue;
             }
-            let one = Break::new(all, a, k, by);
-            let sides = one.sides(all);
+            let idx = index.get_or_insert_with(|| index::Index::new(all));
+            let one = idx.build_break(a, k, by);
+            let sides = idx.sides(&one);
             let mut at: Vec<f64> = sides.iter().map(|s| s.before[1 - k]).collect();
             at.sort_by(f64::total_cmp);
             // The break goes from one side of the part to the other.

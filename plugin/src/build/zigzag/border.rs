@@ -104,3 +104,98 @@ fn is_one_matches_hypot_at_border_lines() {
         }
     }
 }
+
+#[test]
+fn six_thousand_short_lines_with_zigzags_finds_break() {
+    let mut lines = Vec::with_capacity(6100);
+    for r in 0..60 {
+        let y = 100.0 + r as f64 * 4.5;
+        for c in 0..50 {
+            let x = 50.0 + c as f64 * 9.0;
+            lines.push([x, y, x + 4.0, y]);
+            lines.push([x + 4.0, y, x + 4.0, y + 2.0]);
+        }
+    }
+    // Real zigzag break at x = 600 and x = 615 with top/bottom edges.
+    for y in [100.0, 220.0] {
+        lines.push([540.0, y, 600.0, y]);
+        lines.push([615.0, y, 700.0, y]);
+    }
+    for x in [600.0, 615.0] {
+        let pts = [
+            [x, 94.0],
+            [x, 150.0],
+            [x - 4.0, 155.0],
+            [x + 4.0, 165.0],
+            [x, 170.0],
+            [x, 226.0],
+        ];
+        lines.extend(pts.windows(2).map(|w| [w[0][0], w[0][1], w[1][0], w[1][1]]));
+    }
+    // Extra repeated zigzags (48 slanted segments, 72 shifted pairs) without sides.
+    for row in 0..3 {
+        let zy = 110.0 + row as f64 * 95.0;
+        for rep in 0..4 {
+            let zx = 720.0 + rep as f64 * 20.0;
+            let pts = [
+                [zx, zy],
+                [zx + 3.0, zy + 4.0],
+                [zx - 3.0, zy + 10.0],
+                [zx + 3.0, zy + 16.0],
+                [zx, zy + 20.0],
+            ];
+            lines.extend(pts.windows(2).map(|w| [w[0][0], w[0][1], w[1][0], w[1][1]]));
+        }
+    }
+    let found = breaks(&lines);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0.k, 0);
+    assert_eq!(found[0].0.first.len(), 5);
+    assert_eq!(found[0].1.len(), 2);
+}
+
+#[test]
+fn many_sides_and_grid_boundary_match_old() {
+    // 45 edges hitting a 40-tooth break exercises SeenFirst (>32), NearLines in sides (>32), and by_perp (>32).
+    let mut lines = Vec::new();
+    let by = 12.0;
+    let mut pts = vec![[100.0, 0.0], [100.0, 210.0]];
+    let mut y = 210.0;
+    for i in 0..40 {
+        y += 5.0;
+        pts.push([100.0 + if i % 2 == 0 { 3.0 } else { -3.0 }, y]);
+    }
+    y += 5.0;
+    pts.push([100.0, y]);
+    pts.push([100.0, y + 10.0]);
+    for w in pts.windows(2) {
+        lines.push([w[0][0], w[0][1], w[1][0], w[1][1]]);
+        lines.push([w[0][0] + by, w[0][1], w[1][0] + by, w[1][1]]);
+    }
+    for i in 0..45 {
+        let sy = 5.0 + i as f64 * 4.5;
+        lines.push([60.0, sy, 100.0, sy]);
+        // Duplicate behind edge at slight y-offset within SAME to test minimum-index order in by_perp.
+        lines.push([100.0 + by, sy + 0.04, 150.0 + by, sy + 0.04]);
+        lines.push([100.0 + by, sy - 0.02, 155.0 + by, sy - 0.02]);
+    }
+    // Second break straddling NearLines' grid limit (1e9 * 0.3 = 3e8).
+    let bx = 3e8 - 0.05;
+    for dx in [0.0, 10.0] {
+        let x = bx + dx;
+        let bpts = [[x, 0.0], [x, 10.0], [x + 3.0, 15.0], [x, 20.0], [x, 30.0]];
+        lines.extend(
+            bpts.windows(2)
+                .map(|w| [w[0][0], w[0][1], w[1][0], w[1][1]]),
+        );
+    }
+    for sy in [5.0, 25.0] {
+        lines.push([bx - 20.0, sy, bx, sy]);
+        lines.push([bx + 10.0, sy, bx + 30.0, sy]);
+    }
+    let old = super::tests::old_breaks(&lines);
+    let new = breaks(&lines);
+    assert_eq!(super::tests::snap(&new), super::tests::snap(&old));
+    assert_eq!(new.len(), 2);
+    assert!(new[0].0.first.len() > 32 && new[0].1.len() >= 45);
+}

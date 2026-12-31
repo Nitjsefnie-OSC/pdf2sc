@@ -7,6 +7,9 @@ mod png;
 mod zip;
 
 // The importer's own modules, unchanged. They stand in its folder until both share a crate (docs/decisions/189-page-saves-sc.md).
+#[allow(dead_code)] // `middle` is for two ways through a drawing, which only the importer has
+#[path = "../../importer/src/curves.rs"]
+mod curves;
 #[path = "../../importer/src/cutters.rs"]
 mod cutters;
 #[path = "../../importer/src/edges.rs"]
@@ -83,7 +86,7 @@ use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::alike::ONE_MIDDLE;
 use pdf2sc_plugin::build::bites::AS_THE_EDGE;
 use pdf2sc_plugin::build::chamfer_note::TWO_SIZES;
-use pdf2sc_plugin::build::frame::of_the_sheet;
+use pdf2sc_plugin::build::left_lines::of_the_sheet;
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::over_round::OVER_ROUND;
 use pdf2sc_plugin::build::page::Line;

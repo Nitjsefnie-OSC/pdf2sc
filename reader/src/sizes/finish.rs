@@ -17,6 +17,7 @@ use super::scale::is_off;
 use super::sound;
 use super::times::Counts;
 use super::underline::is_underlined;
+use super::zero_edge::as_places;
 use super::{Kind, Size};
 use crate::Page;
 use crate::shapes::{Point, distance};
@@ -263,6 +264,10 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     if !r.vague.is_empty() {
         main.doubt(Doubt::MaybeLimits(r.vague.clone()));
     }
+    let from_zero = got.is_some_and(|g| whole.drawn.is_from_zero(&g.place));
+    if from_zero {
+        as_places(&mut main);
+    }
     let size = Size {
         kind,
         text: main.text,
@@ -276,6 +281,7 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
         fits,
         reference: main.reference,
         basic: r.frame.as_ref().is_some_and(|f| f.cells() == 1),
+        from_zero,
         doubts: main.doubts,
         told: main.told,
         alike: Vec::new(),

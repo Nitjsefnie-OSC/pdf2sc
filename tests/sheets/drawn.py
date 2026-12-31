@@ -6,6 +6,7 @@ sees on the published sheets in tests/public. Original code, no packages.
 import math
 
 import wording
+import zero_edge
 from byhand import Handwork
 from paper import CAP, CBORE, DEEP, DIA
 from parts import Long
@@ -81,8 +82,14 @@ class View(Handwork):
         s.ink(look["ink_centre"])
         self.centres()
         s.ink(look["ink_sizes"])
-        rows = {}
-        for one in self.asked:
+        rows, asked = {}, self.asked
+        for side in ("below", "above", "left", "right") if look["zero_edge"] else ():
+            its = [one for one in asked if isinstance(one, Long) and one.side == side]
+            if its and not any(one.round for one in its):  # a diameter keeps its arrows, and what stands beside it
+                far = zero_edge.row(self, side, its, lambda n: number(n, self.part.unit, look))
+                rows[side] = math.ceil((far - look["first"]) / look["step"])
+                asked = [one for one in asked if one not in its]
+        for one in asked:
             if isinstance(one, Long):
                 self.long(one)
                 rows[one.side] = max(rows.get(one.side, -1), one.row)

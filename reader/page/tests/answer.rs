@@ -6,7 +6,9 @@ mod common;
 
 use common::drawn::{length, round, two};
 use common::holes::{HEADS, ROWS, sheet};
+use common::zero::{LEFT, LOW, plate, row, sheet_in};
 use common::{Sheet, text, with};
+use pdf2sc_reader::sizes::Unit;
 use pdf2sc_reader_page::answer::answer;
 use serde_json::{Value, json};
 
@@ -222,4 +224,19 @@ fn a_sheet_with_several_parts_says_each_sign() {
         ]
     );
     assert_eq!(told(&named).len(), 1, "two names with how many of each");
+}
+
+/// The page hands it to the same builder as the plugin does, which takes a count for equal lengths (#370).
+#[test]
+fn a_count_in_a_row_from_a_zero_is_no_count_of_lengths() {
+    let numbers = [("0", 0.0), ("2X 40", 80.0), ("100", 200.0)];
+    let more = plate(LEFT, LOW, 200.0, 100.0) + &row(&numbers);
+    let all = answer(sheet_in(Unit::Mm, &more).bytes(), 0);
+    let twice = size(&all, "40");
+    assert_eq!(
+        [&twice["value"], &twice["count"], &twice["counted"]],
+        [&json!(40.0), &json!(1), &json!(false)]
+    );
+    assert_eq!(twice["words"], "2 places from the zero");
+    assert_eq!(twice["look"], false, "{twice}");
 }

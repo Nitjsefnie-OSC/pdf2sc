@@ -38,8 +38,8 @@ pub enum Thread {
     Hole(Tap),
     /// The same, but neither the note nor the table says the drill: it has no text and no number yet (no_drill.rs).
     NoDrill(Tap),
-    /// A thread outside, as on a screw: it has no hole.
-    Outside,
+    /// A thread outside, as on a screw: it has no hole. The diameters of its core and its outside in mm.
+    Outside([f64; 2]),
     /// The rule that stops the builder when it needs this hole, and the word that it is about.
     Open(&'static str, String),
 }
@@ -157,7 +157,8 @@ pub fn thread(note: &str, unit: Unit) -> Thread {
     while let Some(word) = words.next() {
         if let Some(inside) = class(word) {
             if !inside {
-                return Thread::Outside;
+                let core = its.core.unwrap_or(DEEPEST * its.major);
+                return Thread::Outside([core, its.major]);
             }
             continue;
         }
@@ -380,7 +381,10 @@ mod tests {
             );
         }
         for note in ["M20 x 1.5 - 6g", "1/4-20 UNC-2A"] {
-            assert_eq!(thread(note, Unit::Mm), Thread::Outside, "{note}");
+            assert!(
+                matches!(thread(note, Unit::Mm), Thread::Outside(_)),
+                "{note}"
+            );
         }
     }
 }

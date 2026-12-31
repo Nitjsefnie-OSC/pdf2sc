@@ -22,6 +22,8 @@ A picture gives an edge and its extension line as one line when no gap shows bet
 
 **Parts from a picture.** The rule for a sheet in one width whose sizes have a color ([#188](../../reader/src/by_color.rs), [#277](https://github.com/mkinney/pdf2sc/pull/277)) knew colors only from a PDF. It hears those of a picture now, as strictly as before. The digits are read from the grey picture as before.
 
+**Nothing is too small to be named.** A hole of half a millimeter can be drawn in another pen or color than the edges. So each line and round that only its pen or color leaves out of a view stands in the report, however short it is, and the row marks the part ([small_lines.rs](../../plugin/src/build/small_lines.rs)). It is left out of the report only when it is proven to be something else: the same edge once more, a piece of an arrow head, of a dimension line, of a leader, of a middle line or of hatching. On a picture in color the reader also lists the ink that no line, round, arrow, dot or letter explains ([leftover.rs](../../reader/src/scan/leftover.rs)), and the report says how many such marks lie in or at a view. Small open shapes that touch a view have a row too; they were counted as marks of the sheet before, and those are not shown.
+
 **What can go wrong.** An edge with a loose end that an arrow points at is left out. The row in the report says how many lines went and where they are.
 
 **Not covered.** A picture is not read a second time as a PDF is (#312): tried on the made-up pictures in color, it gave no part more, and each picture without a part took longer.

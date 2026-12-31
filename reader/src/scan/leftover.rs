@@ -3,7 +3,9 @@
 //! picture has to say that something is there.
 //! Provenance: original code.
 
+use super::dots::Dot;
 use super::grey::Ink;
+use super::pens::Drawn;
 use super::sheet::Trace;
 use crate::shapes::{Point, distance};
 
@@ -11,7 +13,7 @@ use crate::shapes::{Point, distance};
 const RIM: f64 = 1.1;
 /// Pixels as they came: with fewer a speck is a grain of the paper, and at a line it is the knot where it meets another one.
 const LONE: f64 = 2.0;
-const AT_LINE: f64 = 2.4;
+const AT_LINE: f64 = 2.0;
 /// Pixels as they came: specks so near to each other are pieces of one mark.
 const APART: f64 = 1.5;
 /// More marks than this are dust.
@@ -82,13 +84,29 @@ impl Rest {
                 }
             }
             let long = (b[2] - b[0]).max(b[3] - b[1]) as f64 + 1.0;
-            let is_mark = n as f64 >= LONE * k * k && (!at_line || long >= AT_LINE * k);
+            let is_mark = if at_line {
+                n as f64 >= k * k && long >= AT_LINE * k
+            } else {
+                n as f64 >= LONE * k * k
+            };
             if is_mark && out.len() < MOST {
                 out.push(b.map(|v| v as f64));
             }
         }
         out
     }
+}
+
+/// Whether a dimension line ends in this dot, at a line that runs through it. A lump on an edge can be a small step or notch of it.
+fn ends_a_size(dot: &Dot, lines: &[Drawn]) -> bool {
+    let reach = dot.wide / 2.0 + 1.5;
+    let to_ends = |l: &Drawn| l.ends.map(|e| distance(e, dot.centre));
+    let ends = |l: &Drawn| to_ends(l).iter().any(|d| *d < reach);
+    let runs_through = |l: &Drawn| {
+        let [a, b] = to_ends(l);
+        a >= reach && b >= reach && a + b < distance(l.ends[0], l.ends[1]) + 1.0
+    };
+    lines.iter().any(ends) && lines.iter().any(runs_through)
 }
 
 /// `is_letter`: is this pixel of a letter that was read? `k`: how much larger the traced picture is than the one that came.
@@ -123,7 +141,7 @@ pub fn leftover(
             rest.explain(at, a.wide / 2.0 * t + rim);
         }
     }
-    for d in &trace.dots {
+    for d in trace.dots.iter().filter(|d| ends_a_size(d, &trace.lines)) {
         rest.explain(d.centre, d.wide / 2.0 + rim);
     }
     for r in &trace.slanted {
@@ -166,5 +184,23 @@ mod tests {
     fn a_speck_is_a_mark_and_a_single_pixel_is_none() {
         assert_eq!(rest(&[(8, 8), (9, 8)]).marks(1.0), [[8.0, 8.0, 9.0, 8.0]]);
         assert!(rest(&[(8, 8)]).marks(1.0).is_empty());
+    }
+
+    #[test]
+    fn a_dot_ends_a_size_only_at_a_line_that_runs_through() {
+        let line = |a: Point, b: Point| Drawn {
+            ends: [a, b],
+            width: 1.0,
+            dash: "",
+        };
+        let dot = Dot {
+            centre: [20.0, 10.0],
+            wide: 4.0,
+        };
+        let across = || line([20.0, 0.0], [20.0, 19.0]);
+        let to_it = || line([5.0, 10.0], [20.0, 10.0]);
+        assert!(ends_a_size(&dot, &[across(), to_it()]));
+        assert!(!ends_a_size(&dot, &[across()]), "a lump on an edge");
+        assert!(!ends_a_size(&dot, &[to_it()]));
     }
 }

@@ -163,3 +163,67 @@ pub fn unread_marks(file: &File, turn: &Turn, views: &[View]) -> Vec<String> {
     };
     views.iter().filter_map(told).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How many of these small lines and rounds in a view of 200 x 100 can be edges. The view has a hole of 20 at [70, 30].
+    fn left(lines: &[Line], arcs: &[Arc], sizes: &[Given]) -> usize {
+        let p = [[0.0, 0.0], [200.0, 0.0], [200.0, 100.0], [0.0, 100.0]];
+        let sides = (0..4).map(|i| (p[i], p[(i + 1) % 4])).collect();
+        let view = View::new(sides, &[round([70.0, 30.0], 10.0)]);
+        let group = Group {
+            lines: lines.to_vec(),
+            arcs: arcs.to_vec(),
+            ..Group::default()
+        };
+        let of = Known {
+            arrows: &[],
+            view: &view,
+            turned: false,
+            lines,
+            arcs,
+        };
+        can_be_edges(&[&group], &of, sizes, &[], (6.0, false))
+    }
+
+    fn round(centre: P, radius: f64) -> Arc {
+        Arc {
+            centre,
+            radius,
+            from: 0.0,
+            sweep: std::f64::consts::TAU,
+            id: 0,
+            other: None,
+        }
+    }
+
+    fn square(s: f64) -> Vec<Line> {
+        let p = [[0.0, 0.0], [s, 0.0], [s, s], [0.0, s]].map(|[x, y]| [130.0 + x, 60.0 + y]);
+        (0..4).map(|i| (p[i], p[(i + 1) % 4])).collect()
+    }
+
+    #[test]
+    fn no_side_of_a_small_hole_is_too_short() {
+        for s in [0.2, 1.4, 4.4, 5.8] {
+            assert_eq!(left(&square(s), &[], &[]), 4, "{s}");
+        }
+        assert_eq!(left(&[], &[round([130.0, 60.0], 0.7)], &[]), 1);
+    }
+
+    #[test]
+    fn a_small_line_that_is_something_else_is_none() {
+        let again = ([20.0, 0.0], [24.0, 0.0]);
+        assert_eq!(left(&[again], &[], &[]), 0, "a piece of an edge once more");
+        let beside = ([220.0, 40.0], [224.0, 40.0]);
+        assert_eq!(left(&[beside], &[], &[]), 0, "outside of the view");
+        let width = Given {
+            points: vec![[0.0, 50.0], [200.0, 50.0]],
+            ..Given::new(0, Kind::Length)
+        };
+        let piece = ([100.0, 50.0], [104.0, 50.0]);
+        assert_eq!(left(&[piece], &[], &[width]), 0, "of a dimension line");
+        assert_eq!(left(&[piece], &[], &[]), 1, "without that size");
+    }
+}

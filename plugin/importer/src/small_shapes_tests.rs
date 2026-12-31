@@ -33,7 +33,16 @@ impl Plain {
             Ok(rows) => rows,
             Err(why) => return Is::NoPart(why),
         };
-        let new: Vec<String> = rows.into_iter().filter(|r| !plain.contains(r)).collect();
+        let is_new = |r: &&String| !plain.contains(r);
+        let mut new: Vec<String> = rows.iter().filter(is_new).cloned().collect();
+        if let Way::Painted(dots) = how
+            && new.is_empty()
+            && small.iter().all(|s| s.is_in_an_edge(dots))
+        {
+            // The row that each report about a picture has.
+            let says_so = |r: &&String| r.contains("of two pixels or less");
+            new = rows.iter().filter(says_so).cloned().collect();
+        }
         if new.is_empty() {
             Is::Silent
         } else {

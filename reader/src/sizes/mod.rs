@@ -358,6 +358,8 @@ pub struct Sizes {
     pub drawn: Vec<[f64; 4]>,
     /// The corners of each drawn sign that belongs to the sheet or to a text for sure, and to no view (sheet_signs.rs).
     pub signs: Vec<[Point; 4]>,
+    /// The middle of each sign of the projection.
+    pub projections: Vec<Point>,
     /// How many texts nobody sees, or that stand far outside of the page.
     pub unseen: usize,
     /// For who shows the page: the way in which most letters run, in degrees clockwise, the tolerance frames in words, and where the

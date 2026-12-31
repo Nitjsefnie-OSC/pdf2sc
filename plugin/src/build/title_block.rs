@@ -1,6 +1,6 @@
 //! Is a shape that touches the frame of the sheet nothing but the frame and its title block (#358)? A view that hangs on them is one
 //! shape with them. So each face between their lines has to be known: as a cell with a text that the reader found in a title block or a
-//! table, as an empty cell among such cells, as the margin of the sheet, or as the place where the views stand.
+//! table, or with the sign of the projection, as an empty cell among such cells, as the margin of the sheet, or as the place where the views stand.
 //! Provenance: original code; plane geometry.
 
 use super::Given;
@@ -149,7 +149,8 @@ fn is_measured(b: &Bounds, marks: &[&[P]]) -> bool {
 }
 
 impl Block {
-    /// `words`: the middles of the texts that the reader found in the title block, in a table and at the edge of the sheet.
+    /// `words`: the middles of the texts that the reader found in the title block, in a table and at the edge of the sheet, and of the
+    /// sign of the projection.
     pub fn is_sure(&self, words: &[P], views: &[View], sizes: [&[Given]; 2]) -> bool {
         let marks = sizes.into_iter().flatten().map(|s| s.points.as_slice());
         let marks: Vec<&[P]> = marks.collect();

@@ -171,6 +171,24 @@ fn a_view_that_hangs_on_the_title_block_stays_red() {
     assert!(both.is_empty(), "{both:#?}");
 }
 
+/// The cell of a title block in which only the sign of the projection stands is known by it, and the same cell without it is not.
+#[test]
+fn the_sign_of_the_projection_makes_a_cell_of_the_title_block() {
+    let cell = [
+        [950.0, 143.0],
+        [950.0, 185.0],
+        [1200.0, 185.0],
+        [1200.0, 143.0],
+    ];
+    let cell = path(&cell, "S");
+    assert_eq!(red(&cell), [VIEW]);
+    let to = |u: f64, v: f64| [1100.0 + u, 164.0 + v];
+    let cone = [to(16.0, -4.0), to(36.0, -8.0), to(36.0, 8.0), to(16.0, 4.0)];
+    let sign = ring(to(0.0, 0.0), 4.0) + &ring(to(0.0, 0.0), 8.0) + &path(&cone, "s");
+    let with = red(&(cell + &sign));
+    assert!(with.is_empty(), "{with:#?}");
+}
+
 /// The name of the part begins with CHECK, and the first line says why.
 #[test]
 fn the_first_line_says_why_the_name_says_check() {

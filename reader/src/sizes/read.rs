@@ -286,7 +286,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         return Err(Refusal::Crowded);
     }
     let arrows = drawn.arrows.before_tips();
-    let signs = sheet_signs(page, &ground, (&runs, &sheet), (&sizes, &arrows));
+    let (signs, projections) = sheet_signs(page, &ground, (&runs, &sheet), (&sizes, &arrows));
     let views = sheet.views.iter().map(|v| v.text.clone()).collect();
     let mut scale = weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref());
     scale.views = views;
@@ -319,6 +319,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         arrows,
         drawn: strokes,
         signs,
+        projections,
         unseen: page.unseen + ground.far,
         way: way_of(&ground),
         frames: frames(&ground, &runs, &sheet.others, &items),

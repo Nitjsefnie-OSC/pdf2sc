@@ -59,6 +59,12 @@ impl Shape {
         [low.map(|n| n - more), high.map(|n| n + more)]
     }
 
+    /// The middle of the box around both halves.
+    pub fn middle(&self) -> Point {
+        let [low, high] = self.around(0.0);
+        [0, 1].map(|k| (low[k] + high[k]) / 2.0)
+    }
+
     /// The box of the symbol, and each of its centre lines as a sign of its own, so that what stands beside them does not go with
     /// them. A line that goes on beyond the symbol for more than its larger circle is wide is none: nobody knows what it is.
     pub fn signs(&self, page: &Page) -> Vec<[Point; 4]> {

@@ -157,7 +157,7 @@ fn the_sign_of_the_projection_is_no_larger_than_it_is() {
 }
 
 #[test]
-fn a_datum_has_its_line_and_a_drawn_sign_its_gap() {
+fn a_datum_has_the_line_to_its_triangle() {
     let datum = text("A", 100.0, 100.0) + &boxed(96.0, 96.0, 110.0, 110.0);
     let stem = "103 96 m 103 86 l S 103 86 m 99 80 l 107 80 l f\n";
     let all = signs(&(datum.clone() + stem));

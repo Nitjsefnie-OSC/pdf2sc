@@ -36,6 +36,7 @@ mod diagonal;
 pub mod diameters;
 pub mod divided;
 pub mod drawn_holes;
+mod drawn_turns;
 mod drill_points;
 pub mod ends;
 pub mod enlarged;
@@ -59,6 +60,7 @@ mod in_pieces;
 mod inside;
 pub mod known;
 pub mod lack;
+pub mod left_lines;
 mod lengths;
 pub mod letters;
 pub mod levels;
@@ -79,6 +81,7 @@ mod no_drill;
 mod no_flat_side;
 pub mod no_round;
 pub mod not_to_scale;
+mod noted_turns;
 pub mod num;
 pub mod of_a_size;
 mod one_plate;
@@ -99,6 +102,7 @@ pub mod prism;
 pub mod readings;
 mod ready;
 pub mod reference;
+mod round_edges;
 pub mod round_sizes;
 pub mod rounded;
 mod rounding;
@@ -114,6 +118,7 @@ pub mod slots;
 pub mod small_sides;
 pub mod speaks;
 pub mod steps;
+mod stopped;
 mod straight;
 pub mod strokes;
 mod sure_scale;
@@ -127,6 +132,7 @@ pub mod thread_table;
 mod thread_words;
 pub mod threads;
 pub mod tolerances;
+mod too_full;
 pub mod true_scale;
 pub mod turned;
 pub mod turned_reading;
@@ -145,52 +151,9 @@ mod zigzag_index;
 
 use crate::file::Kind;
 use num::Num;
-use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-
-/// Why the part is not built.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Stop {
-    /// The rule, in the words of tools/roundtrip where that has it too.
-    pub rule: String,
-    /// Which size or place: `{3}` stands for size 3, `<12.5>` for so many points on the page.
-    pub about: String,
-    /// The one length that is missing here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gap: Option<Gap>,
-    /// What has no size here, for lack.rs, which says what can be taken there. Never in a file.
-    #[serde(skip)]
-    open: Option<Box<lack::Open>>,
-    #[serde(skip)]
-    pub lack: Option<Box<lack::Lack>>,
-}
-
-/// From an end of a view that has its place to a place that has none.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Gap {
-    /// Points of the page as it is turned.
-    pub from: page::P,
-    pub to: page::P,
-    /// Such as "the left edge of the front view".
-    pub end: String,
-}
-
-pub type Res<T> = Result<T, Stop>;
-
-pub fn stop(rule: &str, about: &str) -> Stop {
-    Stop {
-        rule: rule.into(),
-        about: about.into(),
-        gap: None,
-        open: None,
-        lack: None,
-    }
-}
-
-/// So long on the page: what that is on the part is said later, where the scale is known.
-fn measured(points: f64) -> String {
-    format!("<{points:.2}>")
-}
+use stopped::measured;
+pub use stopped::{Gap, Res, Stop, stop};
 
 /// How deep a hole is.
 #[derive(Clone, Debug, PartialEq)]

@@ -53,15 +53,20 @@ fn goes_on_behind(steps: &mut Steps, (middle, (flat, turn)): &(P, Oval)) -> bool
         let (x, y) = (p[0] - middle[0], p[1] - middle[1]);
         [x * c + y * s, (y * c - x * s) / flat]
     };
-    // How far around it these places go, when they lie on one round, and the longest step of it.
-    let round = |all: &[P]| -> Option<(P, f64, f64, f64)> {
+    // The round on which all these places lie.
+    let on_one = |all: &[P]| -> Option<(P, f64)> {
         let (first, last) = (*all.first()?, *all.last()?);
         let (at, r) = circle(&[first, all[all.len() / 2], last])?;
         let slack = BESIDE.0 + BESIDE.1 * r;
         let on = all.iter().all(|p| (dist(*p, at) - r).abs() < slack);
+        on.then_some((at, r))
+    };
+    // How far around it they go too, and the longest step of it.
+    let round = |all: &[P]| -> Option<(P, f64, f64, f64)> {
+        let (at, r) = on_one(all)?;
         let around = |w: &[P]| 2.0 * (dist(w[0], w[1]) / (2.0 * r)).min(1.0).asin();
         let each = || all.windows(2).map(around);
-        on.then(|| (at, r, each().sum(), each().fold(0.0, f64::max)))
+        Some((at, r, each().sum(), each().fold(0.0, f64::max)))
     };
     for i in 0..steps.all.len() {
         let (a, mut at) = steps.all[i];
@@ -71,18 +76,25 @@ fn goes_on_behind(steps: &mut Steps, (middle, (flat, turn)): &(P, Oval)) -> bool
             let Some(near) = steps.near(at) else {
                 return false;
             };
+            // The place stays in `plane` when it lies on the round of the others.
             let on = |k: &usize| {
                 let (a, b) = steps.all[*k];
                 let far = if dist(a, at) < JOINT { b } else { a };
-                let more = [plane.as_slice(), &[stretched(far)]].concat();
-                (!way.contains(k) && round(&more).is_some()).then_some((*k, far))
+                if way.contains(k) {
+                    return None;
+                }
+                plane.push(stretched(far));
+                if on_one(&plane).is_none() {
+                    plane.pop();
+                    return None;
+                }
+                Some((*k, far))
             };
             let Some((k, far)) = near.iter().find_map(on) else {
                 break;
             };
             way.push(k);
             paper.push(far);
-            plane.push(stretched(far));
             at = far;
         }
         let Some((other, r, seen, longest)) = round(&plane) else {

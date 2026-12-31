@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::f64::consts::{PI, TAU};
 
 /// One piece ends where the next one begins.
-const MEET: f64 = 0.05;
+pub(super) const MEET: f64 = 0.05;
 /// How far a place may be from the circle: places that are rounded to a grid of up to 0.12, and the curve between them.
 const OFF: f64 = 0.11;
 /// The same as a share of the radius, for very small rounds.
@@ -49,13 +49,13 @@ impl Piece {
 
 /// Places that are one get one number.
 #[derive(Default)]
-struct Nodes {
+pub(super) struct Nodes {
     cells: BTreeMap<(i64, i64), Vec<usize>>,
-    at: Vec<P>,
+    pub(super) at: Vec<P>,
 }
 
 impl Nodes {
-    fn number(&mut self, p: P) -> usize {
+    pub(super) fn number(&mut self, p: P) -> usize {
         let cell = p.map(|v| (v / MEET).floor() as i64);
         for x in cell[0] - 1..=cell[0] + 1 {
             for y in cell[1] - 1..=cell[1] + 1 {

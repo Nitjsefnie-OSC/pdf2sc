@@ -19,7 +19,7 @@ const DASH: f64 = 3.0;
 fn tap_of(note: &Note) -> Option<&Tap> {
     match &note.thread {
         Thread::Hole(tap) | Thread::NoDrill(tap) => Some(tap),
-        Thread::Outside | Thread::Open(..) => None,
+        Thread::Outside(_) | Thread::Open(..) => None,
     }
 }
 

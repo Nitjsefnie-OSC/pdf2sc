@@ -12,7 +12,7 @@ import functools
 import math
 import pathlib
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 sys.dont_write_bytecode = True
@@ -144,10 +144,11 @@ def into(unit):
                "a blind hole that ends in a cross hole", drilled=(other, Rod(2, (x, y), d, z, high)))
 
 
-def across(unit, same=False):
-    """A block with a hole from side to side and one from above to below, which meet in the middle of both. `same`: equally wide."""
-    wide, deep, high, x, y, z, d, cross = {"mm": (64, 40, 34, 26, 18, 16, 9, 14), "inch": (2.5, 1.75, 1.375, 1, 0.75, 0.625, 0.375, 0.625)}[unit]
-    cross = d if same else cross
+def across(unit, same=False, y=None):
+    """A block with a hole from side to side and one from above to below, which meet in the middle of both. `same`: equally wide. `y`: how far
+    they are from the front."""
+    wide, deep, high, x, usual, z, d, cross = {"mm": (64, 40, 34, 26, 18, 16, 9, 14), "inch": (2.5, 1.75, 1.375, 1, 0.75, 0.625, 0.375, 0.625)}[unit]
+    y, cross = usual if y is None else y, d if same else cross
     other = Rod(0, (y, z), cross, 0, wide)
     half = lambda v: math.sqrt(max(cross**2 / 4 - v * v, 0.0))
     upper = Reaching((x, y), d, z, high, lambda u, v: z + half(v), high)
@@ -168,8 +169,9 @@ HOWS = {
     "none": ("the curve is left out", "part"),
     "lacks": ("the curve is left out, and a straight edge too", "question"),
     "wrong": ("the curve is drawn, and one straight edge stands at another place", "question"),
+    "slot": ("a narrow slot without a size is drawn over the hole, and the sheet is not to scale", "question"),
 }
-SHEETS = {f"{shape}-{unit}-{how}": (shape, unit, how) for shape in SHAPES for unit in ("mm", "inch") for how in HOWS}
+SHEETS = {f"{shape}-{unit}-{how}": (shape, unit, how) for shape in SHAPES for unit in ("mm", "inch") for how in HOWS if how != "slot" or shape == "slant"}
 
 
 def about(name):
@@ -185,11 +187,12 @@ class Meets(View):
         super().__init__(s, part, name, asked, k)
         self.runs, self.as_arc = [], luck.pick([True, False])
         self.bent = luck.pick([True, False])  # as curves of the PDF, or as many short lines
+        self.slot = how == "slot" and name == "front"
         for hole in (c for c in part.cuts if isinstance(c, Reaching)):
             self.runs += self.curve(hole)
         if how == "simple":
             self.runs = [self.simple(run, looks_so) for run, looks_so in self.runs]
-        elif how in ("none", "lacks"):
+        elif how in ("none", "lacks", "slot"):
             self.runs = []
         if name != "above" and how in ("lacks", "wrong"):
             self.spoil(how)
@@ -272,7 +275,19 @@ class Meets(View):
                 s.reaches(*points)
             else:
                 s.path(points, width, dash=dash)
+        if self.slot:
+            self.narrow(next(c for c in self.part.cuts if isinstance(c, Reaching)))
         s.ink((0, 0, 0))
+
+    def narrow(self, hole):
+        """A slot with round ends between the walls of the hole: two lines and two halves of a circle, each run into the next one."""
+        s, wide, x, r = self.s, self.look["thick"], hole.at[0], 0.15 * hole.d
+        s.ink(self.look["ink"])
+        low, high = 0.35 * hole.d, 0.95 * hole.d
+        for side in (-r, r):
+            s.line(*self.on((x + side, low)), *self.on((x + side, high)), wide)
+        for z, start in ((low, 180), (high, 0)):
+            s.ring(*self.on((x, z)), r * self.k, wide, "", start, start + 180)
 
 
 def bezier(points):
@@ -304,8 +319,10 @@ def sheet(name, seed=0):
     luck = Luck(f"meeting/{name}/{seed}")
     look, part = looks("tidy", luck), SHAPES[shape](unit)
     look["angle"] = ("third", "first")[seed % 2]
+    if how == "slot":  # its depth is another one than its line says
+        part = replace(part, sizes=tuple(replace(one, said=1.25 * one.b[1]) if one.view == "side" else one for one in part.sizes))
     s = laid.sheet(part, look, luck, {"meeting": name, "seed": seed, "comes": HOWS[how][1]},
-                   lambda on, n, asked, k: Meets(on, part, n, asked, k, how, Luck(f"meeting/{name}/{seed}/{n}")))
+                   lambda on, n, asked, k: Meets(on, part, n, asked, k, how, Luck(f"meeting/{name}/{seed}/{n}")), "NTS" if how == "slot" else "1:1")
     truth = part.truth()
     if HOWS[how][1] == "question":
         truth["must_ask"] = HOWS[how][0]

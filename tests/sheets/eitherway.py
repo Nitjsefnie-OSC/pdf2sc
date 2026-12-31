@@ -12,7 +12,9 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import laid  # noqa: E402
+from cuts import Cut, plane  # noqa: E402
 from drawn import View  # noqa: E402
+from meeting import Meets, across  # noqa: E402
 from parts import Bar, Long, Part, Rod, Round  # noqa: E402
 from styles import Luck, looks  # noqa: E402
 
@@ -62,19 +64,47 @@ def mirrored(unit):
         Round("above", hole, "right", through=True)), "a block that both projections make, each in another hand")
 
 
-SHAPES = {"groove": groove, "slanted": slanted, "even": even, "mirrored": mirrored}
+def beside(unit):
+    """A block with two through holes that cross just beside its middle: the two readings are two parts that differ by less than 0.1 mm."""
+    return across(unit, y={"mm": 20.04, "inch": 0.876}[unit])
+
+
+def middle(unit):
+    """The same with its holes in the middle: both readings are one part."""
+    return across(unit, y={"mm": 20, "inch": 0.875}[unit])
+
+
+def cut(unit):
+    """A block that is low in its middle and has a step on the right only, the same from above and from below. The view from the side is cut
+    through a hole beside the middle. In the other projection the other half lies behind the cut, and that one has no step."""
+    wide, left, right, step, high, low, up, deep, x, y, d = {"mm": (70, 14, 40, 52, 48, 14, 7, 40, 27, 15, 10), "inch": (2.75, 0.5, 1.625, 2.125, 1.75, 0.5, 0.25, 1.5, 1, 0.625, 0.375)}[unit]
+    half = (left, 0), (left, low), (right, low), (right, up), (step, up), (step, 0)
+    corners = (0, 0), *half, (wide, 0), (wide, high), *((a, high - b) for a, b in reversed(half)), (0, high)
+    hole = Rod(2, (x, y), d, low, high - low)
+    return Part("SADDLE BLOCK", unit, "STEEL", ("front", "side", "above"), (Bar(corners, deep),), (hole,), (
+        *(Long("front", (0, 0, 0), (a, 0, 0), "below", row) for row, a in enumerate((left, right, step, wide))), Long("front", (0, 0, 0), (0, 0, high), "left"),
+        *(Long("front", (wide, 0, 0), (right, 0, b), "right", row) for row, b in enumerate((up, low, high - low, high - up))),
+        Long("above", (0, 0, 0), (x, y, 0), "below"), Long("above", (0, 0, 0), (x, y, 0), "left"), Long("above", (0, 0, 0), (0, deep, 0), "left", 1),
+        Round("above", hole, "right", through=True)), "a block whose view from the side is a section", ("side", x))
+
+
+SHAPES = {"groove": groove, "slanted": slanted, "even": even, "mirrored": mirrored, "beside": beside, "middle": middle, "cut": cut}
+# Of these the report has to ask for the projection. Of a sheet with a section that is a rule: docs/decisions/201-always-a-file.md.
+ASKED = "mirrored", "beside", "cut"
 # What the sheet does, and what has to come out.
 HOWS = {
     "fits": ("as it is drawn", "part"),
     "neither": ("one line of the view from the side is wrong, so that neither projection fits", "question"),
     "unsized": ("the hole has no size, so that there is no part in either projection", "question"),
+    "behind": ("the section does not show the step behind the cut", "question"),
 }
-SHEETS = {f"{shape}-{unit}-{how}": (shape, unit, how) for shape in SHAPES for unit in ("mm", "inch") for how in HOWS if how == "fits" or shape in ("groove", "slanted")}
+ONLY = {"neither": ("groove", "slanted"), "unsized": ("groove", "slanted"), "behind": ("cut",)}
+SHEETS = {f"{shape}-{unit}-{how}": (shape, unit, how) for shape in SHAPES for unit in ("mm", "inch") for how in HOWS if shape in ONLY.get(how, SHAPES)}
 
 
 def comes(name):
     shape, _, how = SHEETS[name]
-    return "question" if shape == "mirrored" else HOWS[how][1]
+    return "question" if shape in ASKED else HOWS[how][1]
 
 
 def about(name):
@@ -84,7 +114,7 @@ def about(name):
 
 def asks(name):
     """Whether the question is the one about the projection. Of any other sheet the report has to name something else."""
-    return SHEETS[name][0] == "mirrored"
+    return SHEETS[name][0] in ASKED
 
 
 class Spoiled(View):
@@ -103,6 +133,17 @@ class Spoiled(View):
             self.lines.append((*level[0][:2], not level[0][2]))
 
 
+class Behind(Cut):
+    """A section. `shows`: also the step that lies behind the cut, where there is one."""
+
+    def __init__(self, s, part, name, asked, k, shows):
+        super().__init__(s, part, name, asked, k, plane(part, name), "A")
+        high, up = part.box()[1][2], part.adds[0].corners[4][1]
+        self.step = [one for one in self.lines if abs(one[0][1] - one[1][1]) < 1e-6 and min(abs(one[0][1] - n) for n in (up, high - up)) < 1e-6]
+        if not shows:
+            self.lines = [one for one in self.lines if one not in self.step]
+
+
 def sheet(name, seed=0):
     """(the sheet, the truth of its part)"""
     shape, unit, how = SHEETS[name]
@@ -111,8 +152,15 @@ def sheet(name, seed=0):
     look |= {"angle": ("third", "first")[seed % 2], "names_angle": False, "angle_symbol": False}
     if how == "unsized":
         part = Part(**{**vars(part), "sizes": tuple(one for one in part.sizes if isinstance(one, Long))})
-    s = laid.sheet(part, look, luck, {"eitherway": name, "seed": seed, "comes": comes(name)},
-                   lambda on, n, asked, k: Spoiled(on, part, n, asked, k, how == "neither" and n in ("left", "right")))
+
+    def view(on, n, asked, k):
+        if plane(part, n) is not None:
+            return Behind(on, part, n, asked, k, how != "behind")
+        if shape in ("beside", "middle"):
+            return Meets(on, part, n, asked, k, "none", Luck(f"eitherway/{name}/{seed}/{n}"))  # without the curve where they meet
+        return Spoiled(on, part, n, asked, k, how == "neither" and n in ("left", "right"))
+
+    s = laid.sheet(part, look, luck, {"eitherway": name, "seed": seed, "comes": comes(name)}, view)
     s.labels["projection"] = None
     truth = part.truth()
     if comes(name) == "question":

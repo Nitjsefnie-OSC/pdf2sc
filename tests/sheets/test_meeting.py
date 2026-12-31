@@ -51,7 +51,7 @@ class Meeting(unittest.TestCase):
                 boxes = [v["box"] for v in s.labels["views"]]
                 self.assertEqual(len(boxes), 3, name)
                 self.assertTrue(all(apart(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:]), name)
-                self.assertEqual("must_ask" in truth, name.endswith(("lacks", "wrong")), name)
+                self.assertEqual("must_ask" in truth, name.endswith(("lacks", "wrong", "slot")), name)
 
     def test_the_same_seed_gives_the_same_bytes_and_each_way_another_sheet(self):
         for shape in SHAPES:

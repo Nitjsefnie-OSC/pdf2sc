@@ -26,6 +26,8 @@ pub struct Kept {
     pub other_unit: bool,
     /// Of a file in which a view was set in line: all views as they are drawn, with the numbers to choose them by.
     pub drawn: Option<String>,
+    /// The rows about the dimensions in the sketches (plugin/src/sketches/said.rs).
+    pub dimensions: Vec<[String; 2]>,
     /// Circles that the sketches lack because they were taken as numbers of an inspection: the row, and what stands behind it.
     pub circles: Option<[String; 2]>,
 }
@@ -130,6 +132,9 @@ impl Kept {
             let row = format!("Not in the sketches: {} of sizes", many(left_out, "line"));
             let more = "They have an arrow, end at a text, or lead to such a line. The sketch \"Original drawing\" has them all. If an edge is missing, copy it from there.";
             add("size_lines", row, more);
+        }
+        for [row, more] in &self.dimensions {
+            add("about", row.clone(), more);
         }
         if self.doubtful > 0 && !self.unit_doubt {
             let is = if self.doubtful == 1 { "is" } else { "are" };

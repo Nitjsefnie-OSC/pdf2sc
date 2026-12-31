@@ -92,7 +92,7 @@ pub fn again(
         .chain(plan.sheet.threads.iter().map(|t| &t.size));
     let threads: BTreeSet<usize> = threads.copied().collect();
     let mut without = BTreeSet::new();
-    let strokes = strokes(file, &plan.sheet, plan.stands);
+    let strokes = strokes(file, plan);
     // From lengths and angles alone the builder draws a view of its own, which is not on the page: that is no witness.
     if !views.iter().all(|v| strokes.iter().any(|s| look_has(v, s))) {
         return Err(Unchecked::NoInput);

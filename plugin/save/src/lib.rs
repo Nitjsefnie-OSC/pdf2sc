@@ -2,6 +2,7 @@
 //! it before anything is written, are those of the plugin and of the importer: their code is used here, not repeated.
 //! Provenance: original code; the file is that of SolidCraft v0.75.0 (design.rs, zip.rs).
 
+mod again;
 mod design;
 mod png;
 mod zip;
@@ -71,32 +72,7 @@ mod ask {
     }
 }
 
-/// The check of slice 11 runs in the importer, and not here yet (docs/decisions/319-check-slice.md): it has nothing to say.
-mod again {
-    use crate::model::Feature;
-    use crate::solid::Solid;
-    use pdf2sc_plugin::build::looked::Looked;
-    use pdf2sc_plugin::build::plan::Plan;
-    use pdf2sc_plugin::file::File;
-    use pdf2sc_plugin::row::Row;
-    use std::collections::BTreeSet;
-
-    pub struct Again;
-
-    #[derive(Clone, Copy)]
-    pub struct Unchecked;
-
-    pub fn again(
-        _: &File,
-        _: &Plan,
-        _: (&[Feature], &Solid, &Looked),
-        _: &BTreeSet<usize>,
-        _: (&[f64], &[Row]),
-    ) -> Result<Again, Unchecked> {
-        Err(Unchecked)
-    }
-}
-
+/// As `again`: the page has no marks of the check.
 mod again_marks {
     use crate::{again::Again, ask::Question};
     use std::collections::BTreeMap;
@@ -135,7 +111,7 @@ use pdf2sc_plugin::build::turned_reading::{NO_SIGN, Round};
 use pdf2sc_plugin::build::unseen::ONLY_END;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::measure::tidy;
-use pdf2sc_plugin::sketches::{Sketches, title};
+use pdf2sc_plugin::sketches::{Called, Sketches, above, as_written, rows, title};
 use pdf2sc_plugin::unit_named::Named;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -190,6 +166,10 @@ pub struct Without {
     pub views: usize,
     pub sizes: usize,
     pub unsure: usize,
+    /// Which sizes and places of the sketches do not move or do not agree: each row, and what stands behind it.
+    pub told: Vec<[String; 2]>,
+    /// The words above them: whether a size moves anything at all.
+    pub above: &'static str,
 }
 
 type Doubts = BTreeMap<usize, Vec<String>>;
@@ -238,15 +218,31 @@ pub fn without(mut file: File, mut doubts: Doubts, against: bool) -> Option<With
     let sheet = design::Paper::new(&file);
     let title = title(file.drawing.file_name.as_deref());
     let unit = unit_named(&file, against);
-    let mut params = part::review(read(file, &doubts)).ok().map(|r| r.0);
+    let mut params = part::review(read(file.clone(), &doubts)).ok().map(|r| r.0);
+    let mut called = Called::default();
     if let Some(params) = &mut params {
         unchecked(params, &open);
+        (called.names, called.asked) = (params.names.clone(), params.asked.clone());
+        for i in open {
+            let why = || vec!["Nobody has checked this size yet.".to_string()];
+            called.asked.entry(i).or_insert_with(why);
+        }
     }
+    let sketches = sketches.map(|s| s.with_sizes(&file, called));
+    let inch = file.drawing.unit == Some(Unit::Inch);
+    let told = sketches.as_ref().zip(params.as_ref()).map(|(s, p)| {
+        let size = |i: usize| as_written(&p.names, &p.all, i);
+        let told = s.told();
+        (rows(&told, &size, inch), above(&told))
+    });
+    let (told, above) = told.unwrap_or_default();
     let params = params.map_or(Vec::new(), |p| p.all);
     let out = Without {
         views: sketches.as_ref().map_or(0, Sketches::count),
         unsure: sketches.as_ref().map_or(0, Sketches::unsure),
         sizes: params.len(),
+        told,
+        above,
         title,
         sketches,
         params,

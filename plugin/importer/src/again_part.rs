@@ -179,7 +179,15 @@ impl Reader<'_> {
     /// The bodies of an extrusion. The loops inside of the outer one are holes in a body that is added or kept.
     fn pushed(&self, feature: &Feature, made: &[Body]) -> Option<Vec<Body>> {
         let ends = self.ends(feature)?;
-        let far = matches!(feature.extent, Extent::Far { narrower: true, .. });
+        let lean = match &feature.extent {
+            Extent::Far { lean, .. } => lean.as_ref(),
+            _ => None,
+        };
+        // Around a mouth it leans by half a right angle. How long the point of a drill is goes by a tangent, and is no sum of sizes.
+        if lean.is_some_and(|by| (by.value + 45.0).abs() > SAME) {
+            return None;
+        }
+        let far = lean.is_some();
         let mut loops = self.loops(feature)?;
         loops.sort_by(|a, b| self.wide(b).total_cmp(&self.wide(a)));
         let shapes = loops.into_iter().enumerate();

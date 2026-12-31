@@ -188,11 +188,12 @@ fn traced(
     }
     twofold::told(&mut said, &all.list, &mut words.taken);
     beside::doubted(&mut said, &all.list, &dropped);
+    let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
+    // Behind all that says what is a letter and what is a line: a number from here changes nothing of the drawing.
     if load.leaves_time() {
         let more = second::rows(first, &said, paper);
-        second::added(&mut said, &more, first.1, &all.list, &mut words.taken);
+        second::added(&mut said, &more, first.1);
     }
-    let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
     let is_line = |i: usize| !words.taken.contains(&all.id[i]);
     let look = Look {
         pic,

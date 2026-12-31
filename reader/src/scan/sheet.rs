@@ -45,9 +45,10 @@ pub struct Trace {
     pub left: usize,
 }
 
-/// The part of a line that lies in a row of letters is a stroke of one: an underline does not go through them.
+/// The part of a line that lies in a row of letters is a stroke of one: an underline does not go through them. A row that took no ink
+/// (second.rs) has no strokes: what lies in it stays a line.
 fn in_word(l: &Drawn, said: &[Said]) -> bool {
-    said.iter().any(|w| {
+    said.iter().filter(|w| !w.ids.is_empty()).any(|w| {
         let [a, b] = w.way.map(|n| n as f64);
         let inside = |p: &Point| {
             let [x, y] = minus(*p, w.at);

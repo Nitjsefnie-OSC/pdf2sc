@@ -1,16 +1,16 @@
 //! The rows of a picture where the reader of this folder says nothing, as the letters slice (`slices/02-letters`) reads them. What
 //! stands already is not touched. Only one of the two readers sees such a row, so each number of it has a doubt, also where the
-//! slice is sure.
+//! slice is sure. And none of them takes ink out of the drawing: a small hole beside a number looks like its 0, and two edges like
+//! an 11, so what a row was read from is still followed as a line or a round.
 //! Provenance: original code; the counts behind it are in docs/decisions/309-letters-slice.md, of this repository.
 
-use super::grey::{Grey, Piece};
+use super::grey::Grey;
 use super::net::NONE;
 use super::sheet::Doubtful;
 use super::signs::{DOWN, LEVEL, UP, Way};
 use super::text::Said;
 use pdf2sc_letters::doubt::{Doubt, named};
 use pdf2sc_letters::{Found, Page, Picture, Reader};
-use std::collections::HashSet;
 
 /// Points for one pixel: a picture does not say how fine it is, and 200 pixels to the inch are usual.
 const STEP: f64 = 72.0 / 200.0;
@@ -86,6 +86,17 @@ fn says_a_number(letters: &[char], alts: &[(usize, char)], sure: bool) -> bool {
         && !bars
 }
 
+/// What a row says from its other end, sign by sign: 66 can be 99 as well.
+fn on_its_head(letters: &[char], other: &str) -> Vec<(usize, char)> {
+    let other: Vec<char> = other.chars().collect();
+    if other.len() != letters.len() {
+        return Vec::new();
+    }
+    let both = letters.iter().zip(other).enumerate();
+    let differ = both.filter(|(_, (a, b))| a.is_ascii_digit() && b.is_ascii_digit() && *a != b);
+    differ.map(|(at, (_, b))| (at, b)).collect()
+}
+
 fn row(found: &Found) -> Option<Row> {
     let text = found.claim.value();
     let letters: Vec<char> = text.letters.chars().collect();
@@ -93,6 +104,11 @@ fn row(found: &Found) -> Option<Row> {
     let alts: Vec<(usize, char)> = text.alts.iter().map(|a| (a.at, a.letter)).collect();
     if has(Doubt::Bare) || !says_a_number(&letters, &alts, found.claim.is_sure()) {
         return None;
+    }
+    let mut alts = alts;
+    // The other end is the first of the others.
+    if let Some(other) = found.claim.others().first().filter(|_| has(Doubt::Turned)) {
+        alts.splice(0..0, on_its_head(&letters, &other.letters));
     }
     let a = text.area;
     Some(Row {
@@ -154,7 +170,7 @@ fn touch(a: &[f64; 4], b: &[f64; 4], room: f64) -> bool {
 
 impl Row {
     /// As the reader of this folder says it, on a picture that is `k` times as large.
-    fn said(&self, k: f64, list: &[Piece]) -> Said {
+    fn said(&self, k: f64) -> Said {
         // The middle of a pixel is its place there.
         let own = self.sides.map(|n| n * k - 0.5);
         let [x0, y0, x1, y1] = own;
@@ -175,11 +191,6 @@ impl Row {
             let (u, v) = ((n as f64 + 0.5) * each, -cap / 2.0);
             [at[0] + a * u - b * v, at[1] + b * u + a * v]
         };
-        let inside = |p: &&Piece| {
-            let (x, y) = ((p.x0 + p.x1) as f64 / 2.0, (p.y0 + p.y1) as f64 / 2.0);
-            let small = p.wide().max(p.high()) as f64 <= long.max(cap) + 2.0;
-            small && x > x0 && x < x1 && y > y0 && y < y1
-        };
         let doubtful = self.unsure.iter().map(|(n, sign, other)| Doubtful {
             at: place(*n),
             sign: *sign,
@@ -192,20 +203,19 @@ impl Row {
             at,
             long,
             cap,
-            ids: list.iter().filter(inside).map(|p| p.id).collect(),
+            // It takes no ink.
+            ids: Vec::new(),
             ends: (1..=self.letters.len()).map(|n| n as f64 * each).collect(),
         }
     }
 }
 
-/// Puts the rows where nothing was read to those that were. `k`: so many times as large the picture is now. `taken`: the pieces of
-/// ink that are letters.
-pub fn added(said: &mut Vec<Said>, rows: &[Row], k: f64, list: &[Piece], taken: &mut HashSet<u16>) {
+/// Puts the rows where nothing was read to those that were. `k`: so many times as large the picture is now.
+pub fn added(said: &mut Vec<Said>, rows: &[Row], k: f64) {
     let there: Vec<([f64; 4], f64)> = said.iter().map(|s| (sides(s), NEAR * s.cap)).collect();
     for row in rows {
-        let own = row.said(k, list);
+        let own = row.said(k);
         if !there.iter().any(|(s, room)| touch(s, &sides(&own), *room)) {
-            taken.extend(&own.ids);
             said.push(own);
         }
     }
@@ -247,20 +257,30 @@ mod tests {
     }
 
     #[test]
+    fn a_number_that_reads_from_its_other_end_names_both() {
+        let head = |text: &str, other: &str| on_its_head(&text.chars().collect::<Vec<_>>(), other);
+        assert_eq!(head("66", "99"), [(0, '9'), (1, '9')]);
+        assert_eq!(head("86", "98"), [(0, '9'), (1, '8')]);
+        assert!(head("8", "8").is_empty() && head("66", "9.9").is_empty());
+        let signs = unsure(&['6', '6'], &head("66", "99"), false);
+        assert_eq!(signs, [(0, '6', Some('9')), (1, '6', Some('9'))]);
+    }
+
+    #[test]
     fn a_row_is_added_only_where_nothing_was_read() {
-        let mut said = vec![row("12", LEVEL, [10.0, 10.0, 30.0, 24.0]).said(1.0, &[])];
+        let mut said = vec![row("12", LEVEL, [10.0, 10.0, 30.0, 24.0]).said(1.0)];
         let rows = [
             // Over it, right beside it, and far from it.
             row("72", LEVEL, [11.0, 10.0, 30.0, 24.0]),
             row("5", LEVEL, [33.0, 10.0, 40.0, 24.0]),
             row("60", LEVEL, [90.0, 10.0, 110.0, 24.0]),
         ];
-        added(&mut said, &rows, 1.0, &[], &mut HashSet::new());
+        added(&mut said, &rows, 1.0);
         let texts: Vec<&str> = said.iter().map(|s| s.text.as_str()).collect();
         assert_eq!(texts, ["12", "60"]);
     }
 
-    /// The box is the same whichever way the row goes, its ink is no line, and its doubt lies in it.
+    /// The box is the same whichever way the row goes, it takes no ink, and its doubt lies in it.
     #[test]
     fn a_row_keeps_its_place_in_a_larger_picture() {
         for (way, sides_of) in [
@@ -269,26 +289,11 @@ mod tests {
             (DOWN, [40.0, 10.0, 54.0, 50.0]),
         ] {
             let [x0, y0, x1, y1] = sides_of.map(|n| 2.0 * n);
-            let piece = |id, x: f64, y: f64| Piece {
-                id,
-                x0: x as usize,
-                x1: x as usize + 8,
-                y0: y as usize,
-                y1: y as usize + 8,
-                n: 40,
-            };
-            let list = [piece(3, x0 + 4.0, y0 + 4.0), piece(4, x1 + 9.0, y0)];
-            let (mut said, mut taken) = (Vec::new(), HashSet::new());
-            added(
-                &mut said,
-                &[row("25", way, sides_of)],
-                2.0,
-                &list,
-                &mut taken,
-            );
+            let mut said = Vec::new();
+            added(&mut said, &[row("25", way, sides_of)], 2.0);
             let one = &said[0];
             assert_eq!(sides(one), [x0, y0, x1, y1].map(|n| n - 0.5), "{way:?}");
-            assert_eq!(taken, HashSet::from([3]));
+            assert!(one.ids.is_empty(), "it takes no ink");
             let at = one.unsure[0].at;
             assert!(at[0] > x0 && at[0] < x1 && at[1] > y0 && at[1] < y1);
         }
@@ -301,7 +306,7 @@ mod tests {
             h: 10,
             g: vec![9; 200],
         };
-        let read = |sides| [row("8", LEVEL, sides).said(2.0, &[])];
+        let read = |sides| [row("8", LEVEL, sides).said(2.0)];
         let left = rest(&pic, 2.0, &read([2.0, 3.0, 5.0, 7.0]), 250);
         let white = |x: usize, y: usize| left[20 * y + x] == 250;
         assert!(white(2, 3) && white(5, 7) && !white(1, 5) && !white(7, 5) && !white(3, 2));

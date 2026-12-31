@@ -8,6 +8,7 @@ use crate::answers::{BELOW, BEYOND, NOTHING, answered};
 use crate::compare::are_alike;
 use crate::guesses::{Guesses, misfit};
 use crate::hollow::lacks_its_bore;
+use crate::levels::levels;
 use crate::model::Extent;
 use crate::not_to_scale::part;
 use crate::part::{Built, Why};
@@ -181,6 +182,24 @@ pub fn tried(
             (rows, read.and_then(|read| made(read, asides)))
         })
     };
+    let heights = |why: &Why| {
+        let way = match typed.doubt {
+            Doubt::Build => Way::Views,
+            Doubt::Stop => Way::Ask,
+        };
+        levels(&read, why, typed.doubt, &|read| {
+            let (rows, read) = answered(read, typed.thickness, way, asides);
+            (rows, read.and_then(|read| made(read, asides)))
+        })
+    };
+    // Places of different height, when nothing else explains the lines of all views.
+    let found = first.as_ref().err();
+    let found = found.and_then(|why| heights(views.as_ref().unwrap_or(why)));
+    let first = match found {
+        Some(Ok((rows, made))) => return (rows, Ok(made)),
+        Some(Err(why)) => Err(why),
+        None => first,
+    };
     match (first, views) {
         (Ok(plate), Some(why)) if why.rule == NO_LINE_UP => {
             match or_the_plate(&plate, why, some()) {
@@ -293,12 +312,13 @@ fn by_all_shapes(
         // Only the thickness is missing in the plate: that is what the person can say.
         (Err(views), Err(plate)) if lacks_thickness(&plate) => {
             let is_one_view = lacks_thickness(&views);
+            let views_why = views.clone();
             let why = if is_one_view {
                 plate
             } else {
                 or_a_plate(&views, plate)
             };
-            (other_rows, Err(why), None)
+            (other_rows, Err(why), Some(views_why))
         }
         (Err(why), Err(_)) => (rows, Err(why), None),
     }

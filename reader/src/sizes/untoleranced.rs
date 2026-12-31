@@ -11,7 +11,7 @@ use super::ground::Ground;
 use super::letters::tidy;
 use super::limited::{Around, is_of_a_kind};
 use super::pattern::patterns;
-use super::rows::Changes;
+use super::rows::{Changes, goes_on};
 use super::run::Run;
 use super::statement::{LONG, statement};
 use super::understood::is_understood;
@@ -225,7 +225,8 @@ impl<'a> Lines<'a> {
                 continue;
             };
             let after = said.get(n + 1).cloned().or_else(|| behind(b));
-            let goes_on = after.is_some_and(|t| GOES_ON.is(&t));
+            // EXCEPT HOLES can also stand below it in larger letters.
+            let goes_on = after.is_some_and(|t| GOES_ON.is(&t)) || goes_on(all[b], &self.runs);
             let over = (n == 0 && a > 0).then(|| self.text(all[a - 1]));
             let before = n.checked_sub(1).and_then(|k| said.get(k));
             let is_limited = goes_on

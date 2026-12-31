@@ -11,6 +11,7 @@ use super::limited::{Around, is_of_a_kind};
 use super::rows::Changes;
 use super::run::Run;
 use super::statement::{For, LONG, Rule, Statement, statement};
+use super::unowned::unowned;
 use super::untoleranced::note_of;
 use super::{Note, Size, Unit};
 use std::collections::HashSet;
@@ -256,13 +257,22 @@ fn stated(
     let is_length =
         |u: &&&Used| u.s.standard.is_some() || u.s.rules.iter().any(|r| r.of != For::Angles);
     let has_length = sure.iter().any(|u| is_length(&u));
-    if noted && !has_length {
-        let asked = asked(&finder.questions);
-        for i in for_some.iter().filter(|i| !asked.contains(i)) {
-            finder.ask(*i, Open::Limited);
+    if noted {
+        let mut known = asked(&finder.questions);
+        if !has_length {
+            let new = for_some.iter().filter(|i| !known.contains(i)).copied();
+            let new: Vec<usize> = new.collect();
+            new.iter().for_each(|i| finder.ask(*i, Open::Limited));
+            for i in std::mem::take(&mut finder.nameless) {
+                finder.ask(i, Open::Alone);
+            }
+            known = asked(&finder.questions);
         }
-        for i in std::mem::take(&mut finder.nameless) {
-            finder.ask(i, Open::Alone);
+        known.extend(used.iter().chain(&weak).flat_map(Used::ids));
+        known.extend(&finder.angles);
+        for i in unowned(runs, others, sizes, &known) {
+            let is_old = changes.has(runs, i);
+            finder.ask(i, if is_old { Open::Changes } else { Open::Limited });
         }
     }
     // With such a note only some of them stay, so none is left out here (called_basic.rs).

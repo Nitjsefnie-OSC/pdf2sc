@@ -75,7 +75,7 @@ pub fn settled(mut g: General, note: Note) -> General {
 }
 
 /// Is it a plain size, without limits of its own and not only for reference?
-fn is_plain(s: &Size) -> bool {
+pub(super) fn is_plain(s: &Size) -> bool {
     let has_limits = |d: &Doubt| {
         matches!(
             d,

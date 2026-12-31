@@ -226,6 +226,9 @@ fn a_line_below_the_note_that_is_not_understood_is_asked() {
         is_asked(&(far + &below(176.0)));
         is_asked(&put(&format!("{NOTE}. {by}"), 200.0, 8.0));
     }
+    for high in [8.0, 12.0, 14.0] {
+        is_asked(&(put(NOTE, 200.0, 8.0) + &put("EXCEPT HOLES", 186.0, high)));
+    }
     let two = put("UNTOLERANCED DIMENSIONS", 200.0, 8.0) + &put("ARE BASIC", 188.0, 8.0);
     is_asked(&(two + &put("HOLES ONLY", 176.0, 8.0)));
 }

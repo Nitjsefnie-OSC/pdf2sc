@@ -8,6 +8,7 @@ use crate::part::{Built, Why};
 use crate::points::ROW;
 use crate::said_tests::{onto, text};
 use crate::tests::{MODEL, StandIn, read_from, sheet};
+use pdf2sc_plugin::build::not_to_scale::only_it;
 use serde_json::Value;
 
 /// The number stands upright on the page. A line below it.
@@ -71,6 +72,18 @@ fn nts_beside_a_size_gives_a_part_with_a_mark() {
     for y in [466.5, 472.0] {
         is_built_with_a_mark(&behind("NTS", y));
     }
+}
+
+#[test]
+fn nts_beside_a_size_leaves_the_one_for_the_whole_sheet() {
+    let many = |more: &str| {
+        let texts = read_from(other_hole(more)).file.texts;
+        texts.iter().filter(|t| only_it(t)).count()
+    };
+    let (one, all) = (behind("NTS", 466.5), text("NTS", 0));
+    assert_eq!(many(&one), 0);
+    assert_eq!(many(&all), 1);
+    assert_eq!(many(&format!("{one}{all}")), 1);
 }
 
 /// The report says that nobody compared the part with the lines.

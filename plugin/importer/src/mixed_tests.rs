@@ -183,3 +183,44 @@ fn a_fraction_gets_its_unit_and_a_mark_in_the_file() {
         assert!(!read.doubts[&at].is_empty());
     }
 }
+
+/// METRIC alone over numbers of inches: the sheet is taken in inches, as a guess, and 20 mm stay 20 mm. The lines are not to scale, so
+/// that they say no unit.
+#[test]
+fn a_size_with_its_own_unit_keeps_it_when_the_unit_of_the_sheet_is_a_guess() {
+    let sizes = [
+        (".875", 30.0),
+        ("1.125", 70.0),
+        ("2.375", 50.0),
+        ("3.625", 95.0),
+        ("20 mm", 41.0),
+    ];
+    let page = Drawing::open(sheet(&sizes, "METRIC")).expect("a PDF");
+    let page = page.read(0).expect("a page");
+    let source = Source {
+        name: "x.pdf",
+        sha256: &"a".repeat(64),
+        pages: 1,
+        kind: "pdf",
+    };
+    let sizes = page.sizes().map_err(|e| e.to_string()).expect("sizes");
+    assert_eq!(sizes.unit, None);
+    let read = read(&page, &sizes, &source, None, Doubt::Build);
+    let read = read.unwrap_or_else(|w| panic!("{}: {}", w.rule, w.about));
+    let values = |text: &str| -> Vec<f64> {
+        let its = read.file.dimensions.iter();
+        let its = its.filter(|d| d.text.as_deref().is_some_and(|t| t.starts_with(text)));
+        its.map(|d| d.value.expect("a value")).collect()
+    };
+    let [own] = values("20")[..] else {
+        panic!("{:?}", values("20"));
+    };
+    assert!((own - 20.0).abs() < 1e-6, "{own}");
+    let [inches] = values(".875")[..] else {
+        panic!("{:?}", values(".875"));
+    };
+    assert!((inches - 22.225).abs() < 1e-6, "{inches}");
+    let [row, more] = read.unit.expect("a row");
+    assert!(row.starts_with("Guess: the unit is inches"), "{row}");
+    assert!(more.contains("By the unit at the number: 20 mm."), "{more}");
+}

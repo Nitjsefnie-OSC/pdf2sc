@@ -103,6 +103,29 @@ python3 -I tests/sheets/causes.py detail --seed 3          # detail-3.pdf and it
 
 [test_causes.py](../../plugin/importer/ci/test_causes.py) opens four of each with SolidCraft.
 
+## Sheets with far more lines than the part has
+
+[crowded.py](crowded.py) makes sheets of a turned part and of a plate, each with one crowd of lines that are no edges ([#367](https://github.com/mkinney/pdf2sc/issues/367)), with the same three files:
+
+```sh
+python3 -I tests/sheets/crowded.py --list                      # the crowds, and what has to come out
+python3 -I tests/sheets/crowded.py turns sleeve --seed 3       # crowd-turns-sleeve-3.pdf and its two files, in target/sheets
+```
+
+| Crowd | What it is | What has to come out |
+|---|---|---|
+| `plain` | nothing but the views and their sizes | the part |
+| `hatch` | a view is cut, with close hatching | the part |
+| `turns` | the turns of a thread, drawn one by one | the part |
+| `picture` | a picture of the part at an angle, its curves in fine steps | the part |
+| `logo` | a logo of many short strokes at the title block | the part |
+| `frame` | a rule along the frame, marks of its zones, a table of changes | the part |
+| `steps` | each edge is written as many short pieces | the part |
+| `all` | all of these on one sheet | the part |
+| `too-full` | a view full of strokes | a question that says what the lines are |
+
+The pictures and the logo are made from our own parts. [test_crowded.py](../../plugin/importer/ci/test_crowded.py) opens two of each with SolidCraft.
+
 ## Sheets whose note is easily misread
 
 [notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
@@ -183,6 +206,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [crowded.py](crowded.py), [test_crowded.py](test_crowded.py) | the sheets with far more lines than their part has, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

@@ -1,6 +1,6 @@
 # 319: The check draws the part again, and counts what the sizes fix
 
-**Status: proposed** on the branch that adds this file. Nothing here is decided by the owner. Slice 11 of [#301](https://github.com/mkinney/pdf2sc/issues/301), with the idea of [#323](https://github.com/mkinney/pdf2sc/issues/323). The code is the crate [slices/11-check](../../slices/11-check/README.md); nobody uses it yet.
+**Status: accepted**, with one change, in [this comment of #319](https://github.com/mkinney/pdf2sc/issues/319#issuecomment-8224434023); the change is worked in under [The verdict](#the-verdict). What is marked "open" below is not decided. Slice 11 of [#301](https://github.com/mkinney/pdf2sc/issues/301), with the idea of [#323](https://github.com/mkinney/pdf2sc/issues/323). The code is the crate [slices/11-check](../../slices/11-check/README.md); the importer runs it beside `look.rs` ([how](#in-the-importer)).
 
 ## The idea
 
@@ -22,7 +22,29 @@ A third, small one: **has each number a second witness?** The sheet says how exa
 
 ## The verdict
 
-Fits, marked, or asked. **Asked** (no part): a seen line differs, sizes contradict, the part does not go by a size. **Marked** (the part, with a mark at the size or the place): something is not fixed by a size, a size does nothing or moves the wrong thing, a number does not fit its line, hidden lines could not be compared, the sheet is too coarse for a last digit, a number has no second witness. A doubt that comes in is closed only with a named reason, and only where other sizes say the same in another way, the part drawn from it shows the sheet and nothing is marked at it; all others go on, and `sheet::lost` holds that none is gone.
+Fits, marked, or asked. **Asked**: a seen line differs, sizes contradict, the part does not go by a size. **Marked** (the part, with a mark at the size or the place): something is not fixed by a size, a size does nothing or moves the wrong thing, a number does not fit its line, hidden lines could not be compared, the sheet is too coarse for a last digit, a number has no second witness. A doubt that comes in is closed only with a named reason, and only where other sizes say the same in another way, the part drawn from it shows the sheet and nothing is marked at it; all others go on, and `sheet::lost` holds that none is gone.
+
+What follows from it depends on what the person chose ([accepted](https://github.com/mkinney/pdf2sc/issues/319#issuecomment-8224434023)):
+
+| Verdict | "Build it" (the default) | "Stop and tell me" |
+|---|---|---|
+| Fits | built, no mark | the same |
+| Marked | built, each mark at its size or place, `CHECK:` in the name | the same |
+| Asked: sizes contradict, or the part does not go by a size | built by the sizes that agree, the odd one left out and named first in the report, `CHECK:` in the name | stops and asks |
+| Asked: a seen line differs | built, the view and the line named first in the report, `CHECK:` in the name | stops and asks |
+
+There is no part in both when no solid can be made, or when nothing says which of the readings is the likelier one.
+
+## In the importer
+
+`plugin/importer/src/again*.rs` make the input of the check from the plan of the builder and the page, after `look.rs` has passed the part. Each adds its marks; none of `look.rs` went. "Fits" takes no mark away: a sheet on which a size is missing fits too, when that size was measured from the same lines.
+
+- **What it closes.** Only the question whether a number is right (it does not fit its line, the sheet has no scale, a narrow reading, a sign), only where other sizes say the number, and only when nobody doubts those. The report then says which sizes answered it. A hole without a depth keeps its "check this" ([decided](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8157722411)).
+- **Which size is left out.** The builder has chosen that before the check runs. The check names the sizes that differ, first; it does not build the part again without one.
+- **Not all is compared.** A part or a sheet that the check has no input for gets no verdict, and nothing is closed there. A thread has no word in it (`Place::NoWord`).
+- **The web page** compiles the same `part.rs`, and does not run the check yet.
+
+**Open: "too coarse for a last digit".** The text above makes it a mark. The importer does not put it at the size as a new question: it is so on most right sheets with rounded sizes, and each of them would be marked. It still keeps a doubt from being closed. **Open: closing.** On all sheets that were counted no doubted size is said by other sizes, so this rule takes no mark away. Whether another reason may close one is not decided.
 
 ## Dropped
 
@@ -41,4 +63,4 @@ Fits, marked, or asked. **Asked** (no part): a seen line differs, sizes contradi
 - What is equal along an axis counts as meant to be equal (one middle line, a hole through a plate). A wrong part that is equal there by chance, and fits every line, passes.
 - Tolerances, threads, chamfers that are not drawn, texts: no part of it.
 
-**How it is measured**, and the numbers: the [README of the slice](../../slices/11-check/README.md). **Cost to change:** small; new files, no user. The verdict becomes a type of `sheet` when slice 12 takes it, and from then on its change is a decision.
+**How it is measured**, and the numbers: the [README of the slice](../../slices/11-check/README.md). **Cost to change:** small: the importer is the one user, through `again.rs` and `again_marks.rs`. The verdict becomes a type of `sheet` when slice 12 takes it over the seam, and from then on its change is a decision.

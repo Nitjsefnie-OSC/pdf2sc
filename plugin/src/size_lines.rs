@@ -1,0 +1,100 @@
+//! The lines of the sizes in a sketch of a view (#361): they are no real lines of it, also when nobody could read their numbers.
+//! What is sure to belong to a size is left out, what is doubtful goes in for construction, and both are counted. Which lines
+//! these are is known from their form (`reader/src/size_lines.rs`).
+//! Provenance: original code; plane geometry.
+
+use crate::build::frame::from_line;
+use crate::build::given::Turn;
+use crate::build::heaps::Heap;
+use crate::build::page::{Arc, Line, dist, near};
+
+/// Points: places are rounded on their way here.
+const SAME: f64 = 0.1;
+
+/// The lines and arcs of the sizes in the pen of the edges, as the file has its lines, and whether each is sure to be one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SizeLines {
+    pub lines: Vec<([f64; 4], bool)>,
+    pub arcs: Vec<([f64; 5], bool)>,
+}
+
+/// How many of them a sketch would have had as edges.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counted {
+    pub left_out: usize,
+    pub doubtful: usize,
+}
+
+impl Counted {
+    fn count(&mut self, sure: bool) {
+        self.left_out += usize::from(sure);
+        self.doubtful += usize::from(!sure);
+    }
+}
+
+/// The same on the page as it is turned.
+pub struct Placed {
+    lines: Vec<(Line, bool)>,
+    arcs: Vec<(Arc, bool)>,
+}
+
+impl SizeLines {
+    pub fn placed(&self, turn: &Turn) -> Placed {
+        let line = |([a, b, c, d], sure): &([f64; 4], bool)| {
+            ((turn.at([*a, *b]), turn.at([*c, *d])), *sure)
+        };
+        let arc = |([x, y, radius, from, sweep], sure): &([f64; 5], bool)| {
+            let arc = Arc {
+                centre: turn.at([*x, *y]),
+                radius: *radius,
+                from: from + turn.by,
+                sweep: *sweep,
+                id: 0,
+                other: None,
+            };
+            (arc, *sure)
+        };
+        Placed {
+            lines: self.lines.iter().map(line).collect(),
+            arcs: self.arcs.iter().map(arc).collect(),
+        }
+    }
+}
+
+impl Placed {
+    /// Of a line that lies on one of them: whether that one is sure.
+    fn line(&self, (a, b): &Line) -> Option<bool> {
+        let on = |l: &Line| from_line(*a, *l).max(from_line(*b, *l)) < SAME;
+        self.lines.iter().find(|(l, _)| on(l)).map(|l| l.1)
+    }
+
+    fn arc(&self, c: &Arc) -> Option<bool> {
+        let on = |o: &Arc| {
+            dist(o.centre, c.centre) < SAME
+                && near(o.radius, c.radius, SAME)
+                && [0.0, 0.5, 1.0].iter().all(|t| o.carries(c.at(t * c.sweep)))
+        };
+        self.arcs.iter().find(|(o, _)| on(o)).map(|o| o.1)
+    }
+
+    /// Takes them out of a view, counts them, and gives those that are doubtful.
+    pub fn taken_out(&self, shape: &mut Heap, counted: &mut Counted) -> (Vec<Line>, Vec<Arc>) {
+        let mut doubtful = (Vec::new(), Vec::new());
+        if self.lines.is_empty() && self.arcs.is_empty() {
+            return doubtful;
+        }
+        shape.lines.retain(|l| {
+            let its = self.line(l);
+            its.iter().for_each(|sure| counted.count(*sure));
+            doubtful.0.extend((its == Some(false)).then_some(*l));
+            its.is_none()
+        });
+        shape.arcs.retain(|c| {
+            let its = self.arc(c);
+            its.iter().for_each(|sure| counted.count(*sure));
+            doubtful.1.extend((its == Some(false)).then_some(*c));
+            its.is_none()
+        });
+        doubtful
+    }
+}

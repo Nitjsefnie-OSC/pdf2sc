@@ -45,7 +45,7 @@ When the plugin does not understand a drawing, it is meant to say why and build 
 
 ## If you are learning CAD
 
-Draw the part yourself first. Then let pdf2sc read the same drawing, and compare its part with yours: where the two differ, one of you read the drawing wrong. Finding out which one teaches you more than a finished file does. pdf2sc is made for the other case: you have an old drawing or a PDF, and you need the model that nobody has.
+Draw the part yourself first. Then let pdf2sc read the same drawing, and compare its part with yours. Where the two differ, go back to the drawing and find out why: one of you may have read it wrong, or it is something that pdf2sc [does not do yet](#does-not-work-yet), such as cutting a thread. That teaches you more than a finished file does. pdf2sc is made for the other case: you have an old drawing or a PDF, and you need the model that nobody has.
 
 ## How you can help
 

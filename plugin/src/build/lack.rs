@@ -12,7 +12,7 @@ use super::given::{Sizes, Turn};
 use super::page::{Arc, P, View, circle, dist, near};
 use super::places::Solver;
 use super::sides::{page_at, place_on, runs};
-use super::sure_scale::{Scale, scale_with, stated};
+use super::sure_scale::{Scale, can_be_stretched, scale_with, stated};
 use super::true_scale::{against, mm_per_point};
 use super::unplaced::own;
 use super::{Given, Stop};
@@ -216,9 +216,9 @@ impl Sheet<'_> {
         };
         let v = &self.views[*view];
         let scale = self.scale(*view);
-        // What looks even or equal there proves nothing. An angle has no scale.
+        // What looks even or equal there proves nothing. An angle has no scale, but it is another one when the view is stretched one way.
         if let Scale::Wrong(why) = &scale
-            && !matches!(open, Open::Point { .. })
+            && (!matches!(open, Open::Point { .. }) || self.by_sizes(*view, can_be_stretched))
         {
             return Err(why.clone());
         }
@@ -281,12 +281,17 @@ impl Sheet<'_> {
 
     /// The scale of a view. In the view of a turned part from its side the diameters run from edge to edge, up and down only.
     pub fn scale(&self, view: usize) -> Scale {
+        self.by_sizes(view, |v, sizes| scale_with(v, sizes, stated(self.file)))
+    }
+
+    /// Asks the sizes that can say the scale of this view.
+    fn by_sizes<T>(&self, view: usize, ask: impl FnOnce(&View, &[&Given]) -> T) -> T {
         let side = self.side.filter(|side| *side == view);
         let across = side.map_or_else(Vec::new, |at| {
             from_edge_to_edge(self.views, at, &self.sizes)
         });
         let sizes: Vec<&Given> = self.sizes.iter().copied().chain(&across).collect();
-        scale_with(&self.views[view], &sizes, stated(self.file))
+        ask(&self.views[view], &sizes)
     }
 
     /// The axis of this place in each view that shows it: depth runs up and down in one view, and from left to right in another.

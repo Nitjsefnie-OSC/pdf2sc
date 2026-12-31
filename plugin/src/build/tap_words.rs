@@ -113,13 +113,13 @@ pub fn drawn_through(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::tap_lines::tests::{BY, HOLE, found, side};
     use super::super::threads::thread;
     use super::*;
     use crate::file::Unit;
 
-    fn note(text: &str) -> Note {
+    pub fn note(text: &str) -> Note {
         Note {
             size: 0,
             count: 1,

@@ -102,11 +102,15 @@ fn open(rule: &str, note: &Note, tap: &Tap, open: Open) -> Stop {
 }
 
 /// Gives the note the depth of its drill and the angle of its point, or says which of them is missing.
-fn complete(note: &mut Note, tap: &Tap, one: &Shown, sizes: &[Given]) -> Res<()> {
+/// `holes`: the hole in each view that shows it from the side. They are alike, and its size can stand in any of them.
+fn complete(note: &mut Note, tap: &Tap, holes: &[Shown], sizes: &[Given]) -> Res<()> {
+    let Some(one) = holes.first() else {
+        return Ok(());
+    };
     let of_drill = tap.deep.as_ref().is_some_and(|d| d.of_drill);
     let is_said = of_drill || one.is_even() && note.depth.is_some();
     if !is_said && note.drill.is_none() {
-        note.drill = sized(one, sizes);
+        note.drill = holes.iter().find_map(|o| sized(o, sizes));
         if let (Some(drill), Some(thread)) = (&note.drill, &note.depth)
             && drill.value < thread.value - 1e-6
         {
@@ -210,7 +214,7 @@ pub fn tapped_holes(
         };
         let one = &holes[0];
         if !one.through {
-            let made = complete(note, &tap, one, &all.used);
+            let made = complete(note, &tap, &holes, &all.used);
             made.map_err(|why| with_lack(why, file, turn, &clean, all, side))?;
             note.drilled = Some(Drilled {
                 view: one.view,
@@ -256,5 +260,73 @@ impl super::lack::Sheet<'_> {
             way: format!("in {}", view.called()),
         };
         Ok(Lack::Point(note, lines))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::page::P;
+    use super::super::tap_lines::tests::{BY, HOLE, found, side};
+    use super::super::tap_words::tests::note;
+    use super::*;
+
+    /// The hole of `side`: 20 deep, its thread 14, from the right end at 60. All in mm.
+    fn shown() -> Shown {
+        let holes = found(&side(&HOLE[..4]), &[]).expect("a tapped hole");
+        holes[0].clone()
+    }
+
+    /// A length of the drawing between two places in mm.
+    fn length(value: f64, ends: [P; 2]) -> Given {
+        let mut size = Given::new(1, Kind::Length);
+        size.value = value;
+        size.points = ends.map(|p| p.map(|n| n / BY)).to_vec();
+        size
+    }
+
+    /// What the note `M10X1.5 14 DEEP` gets from the sizes at a hole that these views show.
+    fn told(holes: &[Shown], sizes: &[Given]) -> Res<Option<f64>> {
+        let mut note = note("M10X1.5 14 DEEP");
+        note.depth = Some(Depth {
+            size: 0,
+            value: 14.0,
+        });
+        let Thread::Hole(tap) = note.thread.clone() else {
+            panic!("{:?}", note.thread);
+        };
+        complete(&mut note, &tap, holes, sizes)?;
+        Ok(note.drill.map(|d| d.value))
+    }
+
+    #[test]
+    fn a_drill_that_is_less_deep_than_its_thread_is_a_question() {
+        let at = [[40.0, 25.0], [60.0, 25.0]];
+        for deep in [20.0, 14.0] {
+            assert_eq!(told(&[shown()], &[length(deep, at)]).ok(), Some(Some(deep)));
+        }
+        for deep in [13.99, 13.0] {
+            let why = told(&[shown()], &[length(deep, at)]).expect_err("a question");
+            assert_eq!((why.rule.as_ref(), why.open.is_none()), (UNCLEAR, true));
+        }
+    }
+
+    #[test]
+    fn the_size_of_the_drill_can_stand_in_another_view() {
+        // The second view shows the hole upright, from its mouth at 200 down to its floor at 180.
+        let [mouth, end] = [200.0, 180.0].map(|n| n / BY);
+        let other = Shown {
+            view: 1,
+            along: 1,
+            mouth,
+            end,
+            ..shown()
+        };
+        let there = length(20.0, [[90.0, 200.0], [90.0, 180.0]]);
+        let holes = [shown(), other];
+        assert_eq!(told(&holes, &[there]).ok(), Some(Some(20.0)));
+        // One that ends at another place is not that of the drill: its depth has to be measured.
+        let beside = length(20.0, [[90.0, 200.0], [90.0, 170.0]]);
+        let why = told(&holes, &[beside]).expect_err("a question");
+        assert_eq!(why.rule, DEEPER);
     }
 }

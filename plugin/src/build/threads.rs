@@ -8,7 +8,7 @@ use super::num::plain;
 use super::thread_depth::{Deep, told};
 use super::thread_note::UNCLEAR;
 use super::thread_table::{DEEPEST, INCH, METRIC, between, core, outside};
-use super::thread_words::{is_inch_class, usual};
+use super::thread_words::{is_inch_class, moved_cross, usual};
 use crate::file::Unit;
 use crate::measure::tidy;
 use crate::number::decimal_of;
@@ -144,6 +144,9 @@ pub fn thread(note: &str, unit: Unit) -> Thread {
         return Thread::Open(UNCLEAR, about(note.into()));
     };
     let (mut rest, deep) = (without_count(depths.rest.trim()), depths.deep);
+    if let Some(cross) = moved_cross(&text, rest) {
+        return Thread::Open(WORD, about(cross));
+    }
     let mut through = depths.through;
     // TAP 1/4-20, DRILL AND TAP M6, TAPPED THRU 8-32.
     while let Some((word, more)) = rest.split_once(' ') {

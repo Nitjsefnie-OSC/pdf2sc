@@ -4,15 +4,17 @@
 //! en.wikipedia.org/wiki/Unified_Thread_Standard.
 
 use super::pattern::patterns;
+use super::pitches::has_pitch;
 
 patterns! {
     /// Only a class of a hole that exists: UNC9B stays as it is, and is no thread. So does UNC2A, which is a screw.
     GLUED = new(r"(?<![A-Z])(?<series>UN(?:C|F|EF|S)?|N[CF])(?<class>[1-3]B)(?![A-Z\d])");
     /// The limit number of a tap changes no shape.
     LIMIT = new(r" ?\( ?H\d{{1,2}} TAP ?\)");
-    /// How many, in brackets at the end. M12 (X2) and M12 TAP (X2) can be its pitch: so only behind a word that no pitch follows, or
-    /// when the pitch stands there already.
-    TIMES_BEHIND = new(r#"^(?<note>.*(?:\b(?:THRU|THROUGH|ALL|DEEP|DP|HOLES?)\.?|\d"? ?[-X×] ?\d.*)) ?\( ?[X×] ?(?<count>\d{{1,3}}) ?\)$"#);
+    /// How many, in brackets at the end.
+    TIMES_BEHIND = new(r"^(?<note>.*[^ ]) ?\( ?[X×] ?(?<count>\d{{1,3}}) ?\)$");
+    /// No pitch follows one of these words.
+    ENDS = new(r"\b(?:THRU|THROUGH|ALL|DEEP|DP|HOLES?)\.?$");
 }
 
 /// `up`: a text in capital letters.
@@ -23,7 +25,14 @@ pub fn usual(up: &str) -> String {
     });
     let own = LIMIT.replaced(&apart, |_| String::new());
     let turned = TIMES_BEHIND.replaced(own.trim(), |f| {
-        format!("{} ({}X)", named(f, "note").trim_end(), named(f, "count"))
+        // The 2 of M12 (X2), M12 TAP (X2) and M12-6H (X2) can be the pitch. It is a count only behind a word that no pitch follows, or
+        // when a pitch that a thread of this size has stands there already. 6H is a class.
+        let note = named(f, "note");
+        if ENDS.is(&note) || has_pitch(&note) {
+            format!("{note} ({}X)", named(f, "count"))
+        } else {
+            f.all()
+        }
     });
     turned.to_string()
 }
@@ -53,6 +62,17 @@ mod tests {
             // It can be the pitch, it is not all in brackets, or more stands behind it.
             ("M12 (X2)", "M12 (X2)"),
             ("M12 TAP (X2)", "M12 TAP (X2)"),
+            // A class, a depth, a length and a grade are no pitch.
+            ("M10X1.5-6H (X2)", "M10X1.5-6H (2X)"),
+            ("M10X1,5-6H (X2)", "M10X1,5-6H (2X)"),
+            ("M10-6H (X1)", "M10-6H (X1)"),
+            ("M14-6H (X2)", "M14-6H (X2)"),
+            ("M10-6G (X1)", "M10-6G (X1)"),
+            ("M10-4H5H LH (X1)", "M10-4H5H LH (X1)"),
+            ("M10X20 (X1)", "M10X20 (X1)"),
+            ("M10X12,5 (X1)", "M10X12,5 (X1)"),
+            ("M14X2 LG (X1)", "M14X2 LG (X1)"),
+            ("M10-8.8 (X1)", "M10-8.8 (X1)"),
             ("M12 THRU (X1.5)", "M12 THRU (X1.5)"),
             ("M6 THRU X2", "M6 THRU X2"),
             ("M6 THRU (X2) B", "M6 THRU (X2) B"),
@@ -92,6 +112,9 @@ mod tests {
         for text in [
             "4X M6 TAP THRU (X2)",
             "M12 TAP (X2)",
+            "M10-6H (X1)",
+            "M14-6H (X2)",
+            "M10X20 (X1)",
             "M6 THRU X2",
             "M6 BOTTOM TAP",
         ] {

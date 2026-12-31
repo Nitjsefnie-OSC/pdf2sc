@@ -149,3 +149,34 @@ fn a_table_of_holes_says_what_was_assumed() {
     );
     assert_eq!(off[0]["box"][0][1], 152.0, "the third line of the table");
 }
+
+/// #327: SolidCraft says it, and the page has to say it too.
+#[test]
+fn a_sheet_with_several_parts_says_each_sign() {
+    let told = |more: &str| -> Vec<String> {
+        let all = answer(with(&(two() + more)).bytes(), 0);
+        let of = |key: &str| -> Vec<String> {
+            let texts = all[key].as_array().expect("sentences").iter();
+            let texts = texts.filter_map(|t| t.as_str().map(str::to_owned));
+            texts.filter(|t| t.contains("several parts")).collect()
+        };
+        assert_eq!(of("tell"), of("lost"));
+        of("lost")
+    };
+    let listed = text("AS LISTED", 60.0, 120.0);
+    let exploded = text("EXPLODED VIEW", 300.0, 120.0);
+    let named = text("ITEM 1 - 1 REQD", 60.0, 200.0) + &text("ITEM 2 - 4 REQD", 300.0, 200.0);
+    assert!(told("").is_empty());
+    assert_eq!(
+        told(&listed),
+        ["The sheet may show several parts: it says \"AS LISTED\"."]
+    );
+    assert_eq!(
+        told(&(listed + &exploded)),
+        [
+            "The sheet shows several parts, not one: it says \"AS LISTED\".",
+            "The sheet shows several parts, not one: it says \"EXPLODED VIEW\"."
+        ]
+    );
+    assert_eq!(told(&named).len(), 1, "two names with how many of each");
+}

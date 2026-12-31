@@ -3,7 +3,6 @@
 
 use crate::part::Params;
 use crate::points::ROW;
-use crate::thick::is_thickness;
 use crate::thoughts::large;
 use pdf2sc_plugin::build::alike::ONE_MIDDLE;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
@@ -33,6 +32,10 @@ pub fn behind(topic: Topic) -> (&'static str, &'static str) {
         Topic::Unseen => (
             "unseen",
             "They are invisible, very small, very large, cut away or far outside of the page.",
+        ),
+        Topic::Unread => (
+            "unread_ink",
+            "Something as large as letters is there. Look on the drawing whether it is a size.",
         ),
         Topic::Hidden => ("hidden", "The PDF has it as a text that may be hidden."),
         Topic::Comments => ("comments", "Comments, stamps and form fields are not read."),
@@ -67,6 +70,13 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
                 1 => "A size may be missing: 1 dimension line has no number".into(),
                 n => format!("A size may be missing: {n} dimension lines have no number"),
             }];
+        }
+        Topic::Unread => {
+            let all: Vec<&str> = aside.each.iter().map(|e| e[0].as_str()).collect();
+            return vec![format!(
+                "A size may be missing, not read {}",
+                all.join("; ")
+            )];
         }
         Topic::Scales => {
             let all: Vec<&str> = aside.each.iter().map(|e| e[0].as_str()).collect();
@@ -114,9 +124,12 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
             )
         }
         // They stand in one row behind all others (texts.rs).
-        Topic::Scales | Topic::Notes | Topic::Marks | Topic::Works | Topic::TitleBlock => {
-            String::new()
-        }
+        Topic::Unread
+        | Topic::Scales
+        | Topic::Notes
+        | Topic::Marks
+        | Topic::Works
+        | Topic::TitleBlock => String::new(),
     };
     aside.each.iter().map(row).collect()
 }
@@ -132,39 +145,6 @@ pub fn and_drawn(line: String, rows: &[Value], room: usize) -> String {
     let with = long.map(|told| line.replacen(next, &format!("{told} were not read.{next}"), 1));
     let fits = with.into_iter().find(|l| l.chars().count() <= room);
     fits.unwrap_or(line)
-}
-
-/// Texts that are in no size, and can be the one that a part lacks: a number with a letter in the place of a digit (5.0O0), or how
-/// thick it is. The number of a note (2.), a date and a plain number of a table are none.
-pub fn unread(asides: &[Aside]) -> Vec<String> {
-    let mut out = Vec::new();
-    for a in asides {
-        let is_note = a.topic == Topic::Notes;
-        if !is_note && a.topic != Topic::Marks {
-            continue;
-        }
-        let texts = a.each.iter().map(|e| &e[0]);
-        let texts = texts.filter(|t| is_thickness(t) || is_like_a_number(t, is_note));
-        out.extend(texts.cloned());
-    }
-    out
-}
-
-/// `plain`: also one without a wrong letter.
-fn is_like_a_number(text: &str, plain: bool) -> bool {
-    const WRONG: &str = "OQILSBZ?";
-    let text = text.trim().to_uppercase();
-    let number = text.trim_end_matches(['.', ')']);
-    let is_listed = number.len() < text.len() && number.chars().all(|c| c.is_ascii_digit());
-    let is_date = text.matches('/').count() > 1;
-    let is_known = |c: char| {
-        c.is_ascii_digit() || WRONG.contains(c) || "R\u{d8}.,/+-\u{b1}\u{b0}\"' ()".contains(c)
-    };
-    text.contains(|c: char| c.is_ascii_digit())
-        && text.chars().all(is_known)
-        && !is_listed
-        && !is_date
-        && (plain || text.contains(|c| WRONG.contains(c)))
 }
 
 /// What the other views show and a flat plate does not have: a row for each view, and one for their sizes.
@@ -302,43 +282,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_number_that_was_not_read_as_a_size_is_found() {
-        let of = |topic, text: &str| {
-            unread(&[Aside {
-                topic,
-                text: String::new(),
-                each: vec![[text.into(), String::new()]],
-            }])
-        };
-        for text in [
-            "5.0O0",
-            "1O",
-            "8?",
-            "\u{d8}1O",
-            "3 I/2",
-            "8 THK",
-            ".25 THICK",
-        ] {
-            assert_eq!(of(Topic::Notes, text), [text]);
-            assert_eq!(of(Topic::Marks, text), [text]);
-        }
-        assert_eq!(of(Topic::Notes, "12"), ["12"]);
-        assert!(of(Topic::Marks, "12").is_empty(), "a table has many");
-        for text in [
-            "2.",
-            "10.",
-            "3)",
-            "2/28/2013",
-            "DOD-STD-00100D(AR)",
-            "BREAK SHARP EDGES 0.5 MAX",
-            "SOS",
-            "THICK COAT",
-        ] {
-            assert!(of(Topic::Notes, text).is_empty(), "{text}");
-        }
-    }
-
-    #[test]
     fn a_size_that_is_drawn_in_another_one_fits_into_a_row() {
         let one = "\u{d8}5 mm is drawn 5.4 mm wide";
         let whole = format!("{one}, and its number counts");
@@ -392,5 +335,17 @@ mod tests {
             "1 closed shape beside the views: is it a view of the part?"
         );
         assert_eq!(says("the note \"2 X 45°\""), "The note \"2 X 45°\"");
+    }
+
+    #[test]
+    fn ink_that_nobody_read_is_one_row_with_its_places() {
+        let each = ["beside \"62.5\"", "at the top left"].map(|p| [p.to_string(), String::new()]);
+        let aside = Aside {
+            topic: Topic::Unread,
+            text: String::new(),
+            each: each.to_vec(),
+        };
+        let want = "A size may be missing, not read beside \"62.5\"; at the top left";
+        assert_eq!(of_topic(&aside), [want]);
     }
 }

@@ -166,7 +166,7 @@ fn level_dashes_make_a_level_line() {
 fn letters_and_barbs(all: &[(Shape, f64)]) -> (Vec<[usize; 2]>, usize) {
     let ink: Ink = painted(all).ink(255, 3);
     let whole = ink.pieces().unwrap();
-    let (pieces, barbs) = super::letters(&ink, whole, CAP).unwrap();
+    let (pieces, barbs) = super::letters::letters(&ink, &whole, CAP).unwrap();
     let mut out: Vec<[usize; 2]> = pieces.list.iter().map(|p| [p.wide(), p.high()]).collect();
     out.sort_unstable();
     (out, barbs.len())
@@ -331,8 +331,13 @@ fn a_picture_with_a_thin_line_along_an_edge_has_it_as_an_arc() {
     }
     let pic = painted(&all);
     let ink = pic.ink(255, 3);
-    let pieces = ink.pieces().unwrap();
-    let trace = super::traced(&pic, ink, pieces, 255).unwrap();
+    let inked = super::specks::Inked {
+        all: ink.pieces().unwrap(),
+        ink,
+        specked: false,
+    };
+    let seen = super::letters::lettered(&pic, inked, 255, 0).unwrap();
+    let trace = super::traced(&pic, seen, 255).unwrap();
     let is_thin = |b: &&Bow| b.weight.is_none_or(|w| w < 3.0) && (b.sweep - 0.3).abs() < 0.02;
     assert_eq!(trace.bows.iter().filter(is_thin).count(), 1);
 }

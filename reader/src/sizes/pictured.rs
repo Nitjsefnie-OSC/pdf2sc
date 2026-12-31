@@ -12,13 +12,20 @@ use crate::shapes::{Point, distance};
 
 /// So many signs of one text are named.
 const MOST: usize = 3;
+/// Points: so near a place is the same one.
+const SAME: f64 = 1.0;
 
 /// The signs of the text of a size or a note that were not clear.
 fn unclear(doubts: &mut Vec<Doubt>, text: &str, corners: &[Point; 4], signs: &[Doubtful]) {
     let [x0, y0, x1, y1] = box_of(corners);
     let on = |d: &&Doubtful| (x0..=x1).contains(&d.at[0]) && (y0..=y1).contains(&d.at[1]);
     let all = signs.iter().filter(on);
-    let mut out: Vec<Doubt> = all.map(|d| Doubt::Sign(d.sign, d.other)).collect();
+    let mut out: Vec<Doubt> = all
+        .map(|d| match d.lost {
+            true => Doubt::LostPoint,
+            false => Doubt::Sign(d.sign, d.other),
+        })
+        .collect();
     out.dedup();
     doubts.extend(out.into_iter().take(MOST));
     if is_lost_space(text) {
@@ -104,6 +111,12 @@ pub fn from_picture(sizes: &mut [Size], notes: &mut [Note], page: &Page, lines: 
     if (lines.is_none() && with_line().count() >= 2) || with_line().any(kept_point) {
         let all = sizes.iter_mut().filter(|s| has_line(s));
         all.for_each(|s| s.doubts.push(Doubt::NoScale));
+    }
+    for size in sizes.iter_mut() {
+        let is_end = |p: &Point| size.points.iter().any(|q| distance(*p, *q) < SAME);
+        if page.bare.iter().any(|ends| ends.iter().any(is_end)) {
+            size.doubts.push(Doubt::NoArrows);
+        }
     }
     for note in notes.iter_mut() {
         unclear(&mut note.doubts, &note.text, &note.corners, signs);

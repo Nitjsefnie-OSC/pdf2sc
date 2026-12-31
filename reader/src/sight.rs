@@ -294,3 +294,8 @@ fn is_twin(a: &Text, b: &Text) -> bool {
         && a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.99
         && a.text == b.text
 }
+
+/// Nobody sees what is painted with a color that lets all through.
+pub fn is_clear(paint: &hayro_interpret::Paint<'_>) -> bool {
+    matches!(paint, hayro_interpret::Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
+}

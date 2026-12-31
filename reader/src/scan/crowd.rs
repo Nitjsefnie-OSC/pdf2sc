@@ -37,6 +37,18 @@ impl Run for (Circle, Vec<Point>) {
     }
 }
 
+/// One height of letters that is looked at, on a picture that is `w` pixels wide.
+pub struct Pass<'a> {
+    pub w: usize,
+    /// 0 where a letter was read before.
+    pub left: &'a [u16],
+    /// Which piece of ink each pixel belongs to.
+    pub id: &'a [u16],
+    /// The pieces that can be letters, and those that can be letters of a height that comes later.
+    pub taken: &'a HashSet<u16>,
+    pub later: &'a HashSet<u16>,
+}
+
 /// Would this picture take too long? The plugin has 30 seconds, and most of them go to the letters: it is said before all of them
 /// are looked at.
 pub struct Load {
@@ -49,19 +61,24 @@ pub struct Load {
 }
 
 impl Load {
-    /// `chains`: of all ink. `id`: which piece of ink each pixel belongs to. `taken`: the pieces that can be letters.
-    pub fn of(chains: &[Chain], id: &[u16], w: usize, taken: &HashSet<u16>) -> Self {
+    /// `chains`: of all ink. `letters`: how many pieces were looked at, with these.
+    pub fn of(chains: &[Chain], pass: &Pass, letters: usize) -> Self {
         let mut out = Self {
             lines: 0,
             of: HashMap::new(),
-            letters: taken.len(),
+            letters,
         };
         for c in chains {
             let own = c.points.get(c.points.len() / 2);
-            let own = own.and_then(|[x, y]| id.get(*y as usize * w + *x as usize));
-            match own.filter(|i| taken.contains(i)) {
-                Some(i) => *out.of.entry(*i).or_default() += 1,
-                None => out.lines += 1,
+            let Some(at) = own.map(|[x, y]| *y as usize * pass.w + *x as usize) else {
+                continue;
+            };
+            let is_read = pass.left.get(at) == Some(&0);
+            match pass.id.get(at).filter(|i| **i != 0) {
+                _ if is_read => {}
+                Some(i) if pass.taken.contains(i) => *out.of.entry(*i).or_default() += 1,
+                Some(i) if pass.later.contains(i) => {}
+                _ => out.lines += 1,
             }
         }
         out
@@ -75,8 +92,13 @@ impl Load {
     /// Only a crowded picture is, one with clearly more pieces of lines than are followed. Many letters alone have a limit of
     /// their own.
     pub fn is_too_much(&self) -> bool {
-        4 * self.lines > 5 * MOST && self.lines + LETTER * self.letters > WORK
+        too_much(self.lines, self.letters)
     }
+}
+
+/// The same for so many pieces of lines and so many that can be letters.
+pub fn too_much(lines: usize, letters: usize) -> bool {
+    4 * lines > 5 * MOST && lines + LETTER * letters > WORK
 }
 
 /// Keeps the `most` longest, in their order, and says how many went.

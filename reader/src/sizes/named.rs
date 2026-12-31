@@ -26,7 +26,7 @@ pub struct Named {
     pub dual: Dual,
 }
 
-/// `views`, `tables`: see `Dual::of`. `is_deaf`: as if the sheet had no such word.
+/// `views`, `tables`: see `Dual::of`. `is_deaf`: as if the sheet had no such word. `is_picture`: its signs were recognized.
 pub fn named(
     runs: &[Run],
     others: &[Option<Why>],
@@ -34,6 +34,7 @@ pub fn named(
     tables: &HashSet<usize>,
     ground: &Ground,
     is_deaf: bool,
+    is_picture: bool,
 ) -> Named {
     let texts: Vec<(usize, String)> = runs
         .iter()
@@ -82,7 +83,7 @@ pub fn named(
     }
     let (unit, units) = unit::named(&in_words, marks);
     let foreign = if units.is_empty() && !is_deaf {
-        unit::foreign_of(&sayings, &asked)
+        unit::foreign_of(&sayings, &asked, is_picture)
     } else {
         None
     };

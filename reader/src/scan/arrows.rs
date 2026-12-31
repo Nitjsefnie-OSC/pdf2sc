@@ -9,7 +9,9 @@ use super::lines::{Bow, Sight, Stroke};
 use super::profile::{Profile, Ramp, profile, ramp};
 use super::slim::Weighed;
 use crate::shapes::{Point, distance};
-use std::f64::consts::TAU;
+
+/// The shortest head, in parts of how wide it is.
+const WIDEST: f64 = 0.45;
 
 #[derive(Clone, Debug)]
 pub struct Arrow {
@@ -90,13 +92,17 @@ impl Look<'_> {
             }
         }
         let size = (back - zero).abs();
-        if size < 0.35 * cap || size > 3.4 * cap || (most > 1.02 * cap && size < 0.75 * most) {
-            return;
-        }
         // The tip stands at the middle of the line that it touches.
         let near = self.crossings.iter().copied();
         let near = near.filter(|c| (c - zero).abs() < 0.36 * cap);
         let stop = near.min_by(|a, b| (a - zero).abs().total_cmp(&(b - zero).abs()));
+        // A head that is as wide as long or wider can be a corner of the part: it has to touch a line.
+        let least = if stop.is_some() { WIDEST } else { 0.75 };
+        if !(0.35 * cap..=3.4 * cap).contains(&size)
+            || size < least * most && (most > 1.02 * cap || r.slope.abs() > 1.6)
+        {
+            return;
+        }
         let s = stop.unwrap_or(zero) - self.p.over;
         let way = self.p.way;
         self.found.push(Arrow {
@@ -129,7 +135,7 @@ impl Look<'_> {
         // It must rise or fall, and lie near to a straight line.
         if let Some(r) = ramp(&self.p.out, i, j)
             && r.fit > 0.6
-            && (0.1..1.6).contains(&r.slope.abs())
+            && (0.1..1.0 / WIDEST).contains(&r.slope.abs())
         {
             let (back, front) = if r.slope > 0.0 { (j, i) } else { (i, j) };
             self.keep(&r, back, Some(front), most);
@@ -189,7 +195,7 @@ pub struct Layers<'a> {
 }
 
 /// The arrows of one line.
-fn on_line(Layers { sight, edges }: Layers, ends: [Point; 2]) -> Vec<Arrow> {
+pub(super) fn on_line(Layers { sight, edges }: Layers, ends: [Point; 2]) -> Vec<Arrow> {
     let (ink, cap) = (sight.ink, sight.cap);
     let p = profile(ink, ends, (0.3 * cap).round(), 1.65 * cap);
     let mut thin: Vec<f64> = p.out.iter().map(|v| v.abs()).collect();
@@ -306,42 +312,6 @@ pub fn arrows_on(layers: Layers, lines: &mut [Stroke], bows: &[Bow]) -> Vec<Arro
             {
                 line.b = a.tip;
             }
-            out.push(a);
-        }
-    }
-    out
-}
-
-/// The arrows at the ends of arcs: the round lines of angles. Near its end an arc is as good as straight.
-pub fn arrows_on_bows(layers: Layers, bows: &mut [Bow]) -> Vec<Arrow> {
-    let cap = layers.sight.cap;
-    let mut out = Vec::new();
-    for c in bows {
-        let r = c.circle.radius;
-        if c.is_whole() || r < 1.2 * cap || c.sweep * r < 1.6 * cap {
-            continue;
-        }
-        let back = (c.sweep / 2.0).min(1.5 * cap / r);
-        let (from, to) = (c.from, c.from + c.sweep);
-        for (end, sign) in [(from, 1.0), (to, -1.0)] {
-            let line = [c.circle.at(end), c.circle.at(end + sign * back)];
-            let long = distance(line[0], line[1]);
-            let away = minus(line[0], line[1]);
-            let all = on_line(layers, line).into_iter();
-            let mine = all.filter(|a| a.s < 0.6 * cap && dot(a.way, away) / long > 0.9);
-            let Some(mut a) = mine.max_by(|p, q| p.fit.total_cmp(&q.fit)) else {
-                continue;
-            };
-            // The arc goes exactly to its tips.
-            let angle = c.circle.angle(a.tip);
-            let near = angle + TAU * ((end - angle) / TAU).round();
-            let last = c.from + c.sweep;
-            if sign > 0.0 {
-                (c.from, c.sweep) = (near, last - near);
-            } else {
-                c.sweep = near - c.from;
-            }
-            a.tip = c.circle.at(near);
             out.push(a);
         }
     }

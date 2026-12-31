@@ -55,6 +55,7 @@ mod in_line_tests;
 mod kept;
 #[cfg(test)]
 mod let_pass_tests;
+mod like_numbers;
 mod mark;
 mod measured;
 #[cfg(test)]

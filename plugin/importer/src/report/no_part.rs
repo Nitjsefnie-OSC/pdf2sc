@@ -3,9 +3,9 @@
 
 use super::{From, Report, Said};
 use crate::kept::{self, Kept};
+use crate::like_numbers::unread;
 use crate::part::Why;
 use crate::points::{ABOUT, LEFT, LOOK, ROW};
-use crate::rows::unread;
 use crate::several;
 use crate::thick;
 use crate::thoughts::{behind_words, large, thoughts};
@@ -100,12 +100,14 @@ impl Report {
         // These can be the reason. The others are about a part that is there.
         self.aside(|topic| {
             use Topic::{
-                Comments, Crowded, Hidden, NoNumber, Pictorial, Pictures, Scales, Tables, Unseen,
+                Comments, Crowded, Hidden, NoNumber, Pictorial, Pictures, Scales, Tables, Unread,
+                Unseen,
             };
             matches!(
                 topic,
                 Crowded
                     | NoNumber
+                    | Unread
                     | Unseen
                     | Hidden
                     | Comments

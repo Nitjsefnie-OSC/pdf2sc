@@ -23,6 +23,8 @@ pub struct Doubtful {
     pub at: Point,
     pub sign: char,
     pub other: Option<char>,
+    /// It does not stand in the text: there is room for it, and it can be lost.
+    pub lost: bool,
 }
 
 /// All that was found on a picture, in its own pixels.
@@ -35,6 +37,8 @@ pub struct Trace {
     pub arrows: Vec<Arrow>,
     /// Small filled rounds on the lines: a dimension line can end in one.
     pub dots: Vec<Dot>,
+    /// The ends of dimension lines that have no arrows.
+    pub bare: Vec<[Point; 2]>,
     pub said: Vec<Said>,
     /// Those outside of the frame of a crowded sheet.
     pub outside: Vec<Said>,
@@ -43,6 +47,8 @@ pub struct Trace {
     pub shaded: Vec<[usize; 4]>,
     /// So many short pieces of lines were left out, as the sheet has too many.
     pub left: usize,
+    /// The boxes of what is as large as letters, and that nobody read.
+    pub unread: Vec<[f64; 4]>,
 }
 
 /// The part of a line that lies in a row of letters is a stroke of one: an underline does not go through them.
@@ -120,6 +126,7 @@ impl Trace {
         };
         page.texts.extend(self.said.iter().map(text));
         page.outside = self.outside.iter().map(text).collect();
+        page.bare = self.bare.iter().map(|ends| ends.map(to)).collect();
         let doubtful = self.said.iter().flat_map(|s| &s.unsure);
         page.scanned = Some(
             doubtful
@@ -138,6 +145,11 @@ impl Trace {
         page.lines_left = self.left;
         let weighed = self.arrows.iter().filter(|a| a.weighed);
         page.faint_heads = weighed.map(|a| to(a.tip)).collect();
+        let boxes = self.unread.iter().map(|[x0, y0, x1, y1]| {
+            let (a, b) = (to([x0 - 0.5, y0 - 0.5]), to([x1 - 0.5, y1 - 0.5]));
+            [a[0], a[1], b[0], b[1]]
+        });
+        page.unread = boxes.collect();
         page
     }
 }

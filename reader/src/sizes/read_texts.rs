@@ -105,6 +105,7 @@ pub(super) fn statements_as(texts: Texts<'_>, chosen: Option<Unit>, tried: Try) 
         &tables,
         &seen.ground,
         tried.is_deaf,
+        seen.page.scanned.is_some(),
     );
     if let Some(unit) = tried.unit {
         named.unit.get_or_insert((unit, By::Sizes));

@@ -9,14 +9,14 @@ use crate::opaque::Opaque;
 use crate::own_letters::OwnLetters;
 use crate::pen::Pen;
 use crate::shapes::{self, Arc, Found, Point, Run, distance};
-use crate::sight::{Letter, Rows, Sight, Text};
+use crate::sight::{Letter, Rows, Sight, Text, is_clear};
 use hayro_interpret::font::{Glyph, GlyphRun};
 use hayro_interpret::hayro_cmap::BfString;
 use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE};
 use hayro_interpret::hayro_syntax::object::{Dict, Name};
 use hayro_interpret::kurbo::{Affine, BezPath, Rect, Shape};
 use hayro_interpret::{
-    BlendMode, ClipPath, Device, DrawMode, DrawProps, Image, ImageDrawProps, Paint, SoftMask,
+    BlendMode, ClipPath, Device, DrawMode, DrawProps, Image, ImageDrawProps, SoftMask,
 };
 
 /// A page with more than this is no drawing of one part, or it is hostile (as MOST in content.js).
@@ -72,6 +72,10 @@ pub struct Page {
     pub outside: Vec<Text>,
     /// The tips of arrow heads of a picture that only its grey shows: too slim, small or blurred for the ink alone.
     pub faint_heads: Vec<Point>,
+    /// The boxes of what is as large as letters on a picture, and that nobody read.
+    pub unread: Vec<[f64; 4]>,
+    /// On a picture: the two ends of each dimension line that has a number and no arrows.
+    pub bare: Vec<[Point; 2]>,
     pub(crate) too_much: bool,
     /// Smooth staircases (`stairs.rs`), and a width for a thin box. The importer does without (#303).
     pub(crate) fine: bool,
@@ -88,11 +92,6 @@ pub struct Page {
     row: Option<(Run, Pen)>,
     /// Where the first letter of the last text that was filled stands, and how it is seen: its outline follows as a second text.
     filled: Option<(Affine, usize, Sight)>,
-}
-
-/// Nobody sees what is painted with a color that lets all through.
-fn is_clear(paint: &Paint<'_>) -> bool {
-    matches!(paint, Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
 }
 
 impl Page {

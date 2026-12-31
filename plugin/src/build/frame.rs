@@ -3,16 +3,9 @@
 //! Provenance: original code; plane geometry.
 
 use super::of_a_size::{drawn_for, goes_on};
-use super::page::{Arc, Group, Line, MOST, P, TOUCH, View, bounds, dist, near};
+use super::page::{Arc, Group, Line, MOST, P, TOUCH, View, bounds, circle, dist, near};
 use super::{Given, measured};
-
-const FRAME: &str = "of the sheet (its frame, what lies outside of it or touches it)";
-const MARKS: &str = "in small marks beside the views, such as the ends of a section line";
-
-/// Whether a text of what is not built is only about the frame of the sheet or its marks, which are never a part of the shape.
-pub fn of_the_sheet(text: &str) -> bool {
-    [FRAME, MARKS].iter().any(|what| text.ends_with(what))
-}
+use crate::file::Kind;
 
 /// How far from the edge of the page the frame is, and how much of its side a line of it covers, as shares.
 const EDGE: f64 = 0.15;
@@ -24,76 +17,6 @@ const PIECES: f64 = 0.3;
 const WIDE: f64 = 0.9;
 /// Points: marks of a section line and the like are smaller. So can a view be.
 pub const SMALL: f64 = 20.0;
-
-/// How many lines and arcs are taken for no part of a view.
-#[derive(Default)]
-pub struct Left {
-    pub frame: usize,
-    pub single: usize,
-    pub small: usize,
-    /// Closed shapes in other kinds of lines, in line with no view, and the largest of those that go around no view.
-    pub shapes: usize,
-    pub largest: Option<[f64; 4]>,
-    /// One of these shapes is the frame of the sheet, with what stands on it.
-    pub has_frame: bool,
-    /// The lines in other kinds that close nothing.
-    pub loose: Group,
-}
-
-impl Left {
-    /// The only shape is the frame: that is said in its own words, because it is no part of anything that could be built.
-    pub fn framed(&self) -> bool {
-        self.has_frame && self.shapes == 1
-    }
-
-    pub fn count_shape(&mut self, b: [f64; 4], around_a_view: bool) {
-        self.shapes += 1;
-        let size = |b: &[f64; 4]| (b[2] - b[0]).max(b[3] - b[1]);
-        if !around_a_view && self.largest.is_none_or(|l| size(&l) < size(&b)) {
-            self.largest = Some(b);
-        }
-    }
-
-    /// In words, one text for each kind. `page`: its left, upper, right and lower end.
-    pub fn told(&self, page: [f64; 4]) -> Vec<String> {
-        let line = |n: usize| format!("{n} {}", if n == 1 { "line" } else { "lines" });
-        let mut out = Vec::new();
-        if self.frame > 0 {
-            out.push(format!("{} {FRAME}", line(self.frame)));
-        }
-        if self.single > 0 {
-            let what = "that enclose nothing, such as centering marks";
-            out.push(format!("{} {what}", line(self.single)));
-        }
-        if self.small > 0 {
-            out.push(format!("{} {MARKS}", line(self.small)));
-        }
-        if self.shapes > 0 && !self.framed() {
-            let (what, the) = match self.shapes {
-                1 => ("1 closed shape in another kind of line".into(), "it is"),
-                n => (
-                    format!("{n} closed shapes in other kinds of lines"),
-                    "the largest is",
-                ),
-            };
-            let (like, at) = match self.largest {
-                None => ("the frame of the sheet", String::new()),
-                Some(b) => {
-                    let small = (b[2] - b[0]).max(b[3] - b[1]) <= SMALL;
-                    let like = ["a table or a symbol", "the sign of the projection"];
-                    (
-                        like[usize::from(small)],
-                        format!("{the} {}; ", place(b, page)),
-                    )
-                }
-            };
-            out.push(format!(
-                "{what}, in line with no view, such as {like} ({at}if one is a view of the part, this is not the whole part)"
-            ));
-        }
-        out
-    }
-}
 
 /// The frame as [left, top, right, bottom], when lines run along all four edges of the page. `edge`, `long`: as EDGE and LONG.
 fn at_the_edges(groups: &[Group], page: [f64; 4], [edge, long]: [f64; 2]) -> Option<[f64; 4]> {
@@ -154,12 +77,17 @@ fn wide_box(groups: &[Group], page: [f64; 4]) -> Option<[f64; 4]> {
 }
 
 /// The frame of the sheet, and whether it is a wide box, with room for something else beside it. Every mark of a size is inside
-/// of it: a part that fills its sheet has its sizes outside.
+/// of it: a part that fills its sheet has its sizes outside. Of a round it is enough that its middle is, or all of its marks: a diameter
+/// that is measured from the side has three marks on a circle that nobody drew, and a flat bow has its middle anywhere.
 fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<([f64; 4], bool)> {
-    let marks = || sizes.iter().flat_map(|s| &s.points);
-    let holds =
-        |f: &[f64; 4]| marks().all(|p| (0..2).all(|k| f[k] + 1.0 < p[k] && p[k] < f[k + 2] - 1.0));
-    let marked = marks().next().is_some();
+    let round = |s: &Given| matches!(s.kind, Kind::Diameter | Kind::Radius);
+    let middle = |s: &Given| circle(&s.points).filter(|_| round(s)).map(|c| c.0);
+    let holds = |f: &[f64; 4]| {
+        let has = |p: &P| (0..2).all(|k| f[k] + 1.0 < p[k] && p[k] < f[k + 2] - 1.0);
+        let is_in = |s: &Given| middle(s).as_ref().is_some_and(has) || s.points.iter().all(has);
+        sizes.iter().all(is_in)
+    };
+    let marked = sizes.iter().any(|s| !s.points.is_empty());
     let wide = || wide_box(groups, page).filter(|_| marked);
     let pieces = || at_the_edges(groups, page, [CLOSE, PIECES]).filter(|_| marked);
     at_the_edges(groups, page, [EDGE, LONG])
@@ -242,6 +170,7 @@ pub fn hangs_on_frame(
     let free = Group {
         lines: free,
         arcs: round,
+        threads: Vec::new(),
         ..*loose
     };
     let (mut stays, gone) = apart(&free, frame);
@@ -259,6 +188,7 @@ fn apart(outline: &Group, frame: [f64; 4]) -> (Group, Group) {
         Group {
             lines: lines.collect(),
             arcs: arcs.map(|i| outline.arcs[i]).collect(),
+            threads: Vec::new(),
             ..*outline
         }
     };
@@ -360,6 +290,23 @@ mod tests {
         let (left, gone) = without_frame(&all, std::slice::from_ref(&all), &[], PAGE);
         assert_eq!(gone.lines.len(), 10);
         assert_eq!(left.lines.len(), 2);
+    }
+
+    /// The marks of a flat bow are on the bow, and its middle can be off the page. Of a diameter that is measured from the side it is the
+    /// other way round. When neither its middle nor all of its marks are inside, it is no frame.
+    #[test]
+    fn a_round_is_inside_by_its_middle_or_by_its_marks() {
+        let all = sheet(&FRAME);
+        let found = |points: &[P]| {
+            let size = Given {
+                points: points.to_vec(),
+                ..Given::new(0, Kind::Radius)
+            };
+            frame(std::slice::from_ref(&all), &[size], PAGE).is_some()
+        };
+        assert!(found(&[[300.0, 301.25], [400.0, 300.0], [500.0, 301.25]]));
+        assert!(found(&[[100.0, 300.0], [50.0, 350.0], [0.0, 300.0]]));
+        assert!(!found(&[[10.0, 301.25], [110.0, 300.0], [210.0, 301.25]]));
     }
 
     #[test]

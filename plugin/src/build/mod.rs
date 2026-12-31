@@ -37,6 +37,7 @@ mod diagonal;
 pub mod diameters;
 pub mod divided;
 pub mod drawn_holes;
+mod drawn_turns;
 pub mod ends;
 pub mod enlarged;
 pub mod equal;
@@ -61,6 +62,7 @@ mod in_pieces;
 mod inside;
 pub mod known;
 pub mod lack;
+pub mod left_lines;
 mod lengths;
 pub mod letters;
 pub mod levels;
@@ -82,6 +84,7 @@ mod no_drill;
 mod no_flat_side;
 pub mod no_round;
 pub mod not_to_scale;
+mod noted_turns;
 pub mod num;
 pub mod of_a_size;
 mod one_plate;
@@ -102,6 +105,7 @@ pub mod prism;
 pub mod readings;
 mod ready;
 pub mod reference;
+mod round_edges;
 pub mod round_sizes;
 pub mod rounded;
 mod rounding;
@@ -125,6 +129,7 @@ pub mod thread_groups;
 pub mod thread_table;
 pub mod threads;
 pub mod tolerances;
+mod too_full;
 pub mod true_scale;
 pub mod turned;
 pub mod turned_reading;
@@ -274,23 +279,6 @@ impl Given {
     pub fn num(&self) -> Num {
         let own = || Num::size(self.size, self.value);
         self.shared.clone().unwrap_or_else(own)
-    }
-
-    /// Whether the sheet says that this hole goes through.
-    fn is_through(&self) -> bool {
-        self.through || self.noted
-    }
-
-    fn name(&self) -> String {
-        format!("{{{}}}", self.size)
-    }
-
-    fn what(&self) -> &'static str {
-        if self.kind == Kind::Radius {
-            "radius"
-        } else {
-            "diameter"
-        }
     }
 }
 

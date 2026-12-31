@@ -159,6 +159,25 @@ impl Turn {
     }
 }
 
+impl Given {
+    /// Whether the sheet says that this hole goes through.
+    pub(super) fn is_through(&self) -> bool {
+        self.through || self.noted
+    }
+
+    pub(super) fn name(&self) -> String {
+        format!("{{{}}}", self.size)
+    }
+
+    pub(super) fn what(&self) -> &'static str {
+        if self.kind == Kind::Radius {
+            "radius"
+        } else {
+            "diameter"
+        }
+    }
+}
+
 /// A note about a thread, before it is known whether it is one of a hole that the builder needs.
 #[derive(Clone)]
 pub struct Note {

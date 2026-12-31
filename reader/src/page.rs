@@ -9,14 +9,14 @@ use crate::opaque::Opaque;
 use crate::own_letters::OwnLetters;
 use crate::pen::Pen;
 use crate::shapes::{self, Arc, Found, Point, Run, distance};
-use crate::sight::{Letter, Rows, Sight, Text};
+use crate::sight::{Letter, Rows, Sight, Text, is_clear};
 use hayro_interpret::font::{Glyph, GlyphRun};
 use hayro_interpret::hayro_cmap::BfString;
 use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE};
 use hayro_interpret::hayro_syntax::object::{Dict, Name};
 use hayro_interpret::kurbo::{Affine, BezPath, Rect, Shape};
 use hayro_interpret::{
-    BlendMode, ClipPath, Device, DrawMode, DrawProps, Image, ImageDrawProps, Paint, SoftMask,
+    BlendMode, ClipPath, Device, DrawMode, DrawProps, Image, ImageDrawProps, SoftMask,
 };
 
 /// A page with more than this is no drawing of one part, or it is hostile (as MOST in content.js).
@@ -70,6 +70,8 @@ pub struct Page {
     pub quality: Option<crate::scan::Quality>,
     /// A picture with too many pieces of lines: so many short ones were left out.
     pub lines_left: usize,
+    /// Such a picture had a watermark, or wide faces in one pale grey, which were taken out before it was read (scan/wash.rs).
+    pub washed: bool,
     /// The texts of such a picture that lie outside of the frame of its sheet: no size is looked for in them.
     pub outside: Vec<Text>,
     /// The tips of arrow heads of a picture that only its grey shows: too slim, small or blurred for the ink alone.
@@ -90,11 +92,6 @@ pub struct Page {
     row: Option<(Run, Pen)>,
     /// Where the first letter of the last text that was filled stands, and how it is seen: its outline follows as a second text.
     filled: Option<(Affine, usize, Sight)>,
-}
-
-/// Nobody sees what is painted with a color that lets all through.
-fn is_clear(paint: &Paint<'_>) -> bool {
-    matches!(paint, Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
 }
 
 impl Page {

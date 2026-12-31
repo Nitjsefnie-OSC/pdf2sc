@@ -24,7 +24,7 @@
 5 reader/src: on_picture.rs
 5 reader/src/sizes: in_pictures.rs projection.rs symbol.rs symbol_alone.rs
 5 reader/src: by_color.rs linework.rs one_pen.rs one_pen_heads.rs
-5 reader/tests: by_color.rs one_pen.rs
+5 reader/tests: by_color.rs one_pen.rs symbol_pictures.rs
 5 plugin/importer/src: as_drawn.rs one_pen.rs several.rs
 
 6 reader/src/sizes: angles.rs arrows.rs bare.rs ends.rs half_heads.rs leaders.rs levels.rs none.rs pairs.rs stepped.rs strip.rs

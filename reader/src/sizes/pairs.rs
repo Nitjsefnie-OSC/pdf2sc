@@ -99,12 +99,15 @@ impl Finder<'_> {
     fn partners(&self, i: usize, side: f64, [least, most]: [f64; 2]) -> Vec<(usize, f64)> {
         let a = self.arrow(i);
         let end = along(a.tip, a.way, side * most);
+        // The way of an arrow on a picture is that of its own short piece of line.
+        let steep = if self.ground.pictured { 0.03 } else { 0.0 };
+        let off = |far: f64| (steep * far).clamp(0.7, 1.5);
         let mut out: Vec<(usize, f64)> = self
             .between(a.tip, end)
             .into_iter()
             .filter(|k| *k != i && dot(a.way, self.arrow(*k).way) < -0.995)
             .map(|k| (k, minus(self.arrow(k).tip, a.tip)))
-            .filter(|(_, d)| cross(a.way, *d).abs() < 0.7)
+            .filter(|(_, d)| cross(a.way, *d).abs() < off(dot(*d, a.way).abs()))
             .map(|(k, d)| (k, dot(d, a.way) * side))
             .filter(|(_, s)| *s > least)
             .collect();

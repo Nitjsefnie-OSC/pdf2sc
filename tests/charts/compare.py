@@ -51,7 +51,12 @@ def wrong_in(want, got):
         return f"value {got['value']}"
     if not any(same(got["value"], value) and all(same(a, b) for a, b in zip(limits(got["tolerance"]) or [0, 0], limits(t) or [0, 0])) for value, t in ways):
         return f"tolerance {got['tolerance']}"
-    if got["count"] != want.get("count", 1):
+    count = want.get("count", 1)
+    if want.get("ordinate") and count > 1:  # 2X in a row from a zero: two places, said in words, and no length that is there twice
+        words = got.get("words") or []
+        if got["count"] != 1 or not any(w.startswith(f"{count} places") for w in words):
+            return f"count {got['count']}, words {words}"
+    elif got["count"] != count:
         return f"count {got['count']}"
     for name in ("reference", "basic"):
         if bool(got[name]) != bool(want.get(name)):
@@ -78,6 +83,12 @@ def is_tied(want, got):
     if "circle" in measures:
         x, y, r = measures["circle"]
         return all(abs(math.dist(p, (x, y)) - r) <= 2 for p in points)
+    if (want.get("ordinate") or want.get("running")) and len(points) == 2:  # from a zero, a number stands at the end of a thin line: any two places on the two thin lines, at one level
+        (a, b), (p, q) = sorted(measures["points"]), sorted(points)
+        k = 0 if abs(b[0] - a[0]) > abs(b[1] - a[1]) else 1
+        if k:
+            (a, b), (p, q) = (sorted(some, key=lambda one: one[1]) for some in ((a, b), (p, q)))
+        return abs(p[k] - a[k]) <= 1 and abs(q[k] - b[k]) <= 1 and abs(p[1 - k] - q[1 - k]) <= 1
     return near(measures["points"]) or bool(want.get("line")) and near(want["line"])
 
 

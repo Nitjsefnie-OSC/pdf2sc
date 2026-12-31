@@ -32,6 +32,7 @@ mod pens;
 mod profile;
 mod rejoined;
 mod rounds;
+mod second;
 mod shade;
 mod sharp;
 mod sheet;
@@ -111,10 +112,10 @@ impl Shot {
             let large = pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            let trace = traced(&large, ink, all, paper, k, edge_blur)?;
+            let trace = traced(&large, ink, all, paper, (pic, k), edge_blur)?;
             trace.page(large, paper, no_grey)
         } else {
-            let trace = traced(pic, ink, all, paper, 1.0, edge_blur)?;
+            let trace = traced(pic, ink, all, paper, (pic, 1.0), edge_blur)?;
             trace.page(pic.clone(), paper, no_grey)
         };
         page.washed = washed.is_some();
@@ -159,12 +160,13 @@ impl<'a> Look<'a> {
     }
 }
 
+/// `first`: the picture as it came, but without its watermark, and how many times as large `pic` is.
 fn traced(
     pic: &Grey,
     mut ink: Ink,
     mut all: Pieces,
     paper: u8,
-    enlarged: f64,
+    first: (&Grey, f64),
     edge_blur: f64,
 ) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
@@ -212,6 +214,11 @@ fn traced(
     twofold::told(&mut said, &all.list, &mut words.taken);
     beside::doubted(&mut said, &[&all.list[..], &erased].concat(), &dropped);
     let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
+    // Behind all that says what is a letter and what is a line: a number from here changes nothing of the drawing.
+    if load.leaves_time() {
+        let more = second::rows(first, &said, paper);
+        second::added(&mut said, &more, first.1);
+    }
     let is_line = |i: usize| !words.taken.contains(&all.id[i]);
     let look = Look {
         pic,
@@ -277,7 +284,7 @@ fn traced(
     Ok(sheet::Trace {
         size: [pic.w, pic.h],
         cap,
-        enlarged,
+        enlarged: first.1,
         edge_blur,
         fit_px,
         skew,

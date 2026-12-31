@@ -174,6 +174,21 @@ fn stated(
     let is_far =
         |(i, s): &&Said| is_value(s) && is_of_a_kind(&runs[*i].text) && !changes.has(runs, *i);
     let for_some: Vec<usize> = list.iter().filter(is_far).map(|s| s.0).collect();
+    if noted {
+        // MACH ±1° BEND ±2° without the word angle: no angle is a basic one while that is not clear.
+        let of_angles = |(i, s): &&Said| {
+            s.unknown > 0
+                && !s.turns.is_empty()
+                && s.turns.iter().all(|turned| *turned)
+                && is_of_a_kind(&runs[*i].text)
+                && !changes.has(runs, *i)
+        };
+        let all = list.iter().filter(of_angles).map(|s| s.0);
+        let asked = asked(&finder.questions);
+        let new = all.filter(|i| !finder.angles.contains(i) && !asked.contains(i));
+        let new: Vec<usize> = new.collect();
+        finder.angles.extend(new);
+    }
     // ANGLES ±1° alone can speak of one place; near other words about tolerances it is general.
     let own = finder.used.iter().map(|u| (u.id, &u.s));
     let rest = finder.labels.iter().chain(&list).chain(&besides);

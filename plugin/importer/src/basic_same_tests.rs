@@ -66,6 +66,7 @@ fn put(page: &mut Page, text: &str) -> bool {
         unsure: false,
         parts: Vec::new(),
         by_shape: Vec::new(),
+        unclear: Vec::new(),
     });
     true
 }

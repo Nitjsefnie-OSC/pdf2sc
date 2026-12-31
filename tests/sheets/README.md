@@ -284,6 +284,17 @@ Two counterbores in one note, `1-1/2 DEEP`, `↧3/8` on a sheet in mm, `CS` and 
 
 The judge of [slices 10 and 10b](../../slices/10b-depth/README.md) counts them. The importer is not tried with them yet.
 
+## Sheets whose note has mm and inches
+
+[dual.py](dual.py) makes the same block with a note in which each size stands in both units, `Ø.35[9] THRU` over `⌴Ø.55[14] ↧.24[6]` ([#418](https://github.com/mkinney/pdf2sc/issues/418)): a hole, a depth, a counterbore and a countersink, by sign and by word, on a sheet in mm and in inches, with either number first, in square and in round brackets, in one line and in two, at one hole and with `4X`. What has a second part is there without THRU too. Each is there in one unit, to compare with; with two numbers that do not agree, where the reader has to ask; and with one number only at one size, that of the other unit, where it has to ask at this size and not at another one.
+
+```sh
+python3 -I tests/sheets/dual.py --list                                                       # the forms, and what has to come out
+python3 -I tests/sheets/score_dual.py target/release/examples/sizes --seeds 3 --list         # what the reader makes of the notes
+```
+
+[score_dual.py](score_dual.py) compares what the reader says at the hole with what a person reads there. In CI it is red when a note is wrong without a mark, or does worse than the same note in one unit.
+
 ## What the importer makes of them
 
 [test_styles.py](../../plugin/importer/ci/test_styles.py) opens the sheets with SolidCraft and judges what comes.
@@ -361,5 +372,6 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [settled.py](settled.py), [test_settled.py](test_settled.py) | the sheets whose note settles how deep a thread goes, and their test |
 | [crowded.py](crowded.py), [test_crowded.py](test_crowded.py) | the sheets with far more lines than their part has, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
+| [dual.py](dual.py), [score_dual.py](score_dual.py), [test_dual.py](test_dual.py) | the sheets whose note has mm and inches, what the reader makes of them, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

@@ -8,6 +8,7 @@ use super::gather::{Finder, LONE_X, NAMED, Said, TABLE, Used, is_strong, is_whol
 use super::ground::Ground;
 use super::letters::tidy;
 use super::limited::{Around, is_of_a_kind};
+use super::not_clear::ask_unclear;
 use super::rows::Changes;
 use super::run::Run;
 use super::statement::{For, LONG, Rule, Statement, statement};
@@ -38,6 +39,8 @@ pub enum Open {
     Limited,
     /// It names another unit than the rest of the sheet.
     Unit,
+    /// It was read from a picture, and a sign of it was not clear.
+    Unclear,
 }
 
 impl fmt::Display for Open {
@@ -51,6 +54,7 @@ impl fmt::Display for Open {
             Self::Two => "the sheet says more than one thing",
             Self::Limited => "these words can limit it to some sizes",
             Self::Unit => "the sheet names more than one unit",
+            Self::Unclear => "a sign of it was not clear on the picture",
         })
     }
 }
@@ -380,6 +384,7 @@ fn stated(
         None => questions.extend(finder.sides(&sure, !limits.is_empty())),
     }
     questions.append(&mut finder.questions);
+    ask_unclear(&finder, ground, &changes, &sure, &mut questions);
     questions.truncate(most);
     out.from.extend(asked(&questions));
     out.questions = questions;

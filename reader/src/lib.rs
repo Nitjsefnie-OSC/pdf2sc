@@ -11,6 +11,7 @@ mod enlarge;
 mod in_rows;
 mod line_colors;
 mod linework;
+mod loose;
 mod numbered;
 mod on_picture;
 mod one_pen;

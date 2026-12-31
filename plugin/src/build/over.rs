@@ -10,6 +10,7 @@ pub use super::of_a_size::{drawn_for, goes_on};
 use super::one_width::{COLORED, LOOSE};
 use super::page::{Arc, Group, Line, P, View, circle, dist, near, outlines};
 use super::small_lines;
+pub use super::small_lines::unread_marks;
 use super::turned::aslant;
 use super::{Given, Res};
 use crate::file::Kind;

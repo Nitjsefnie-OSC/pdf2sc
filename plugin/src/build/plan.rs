@@ -26,7 +26,7 @@ use super::lost::no_shared_width;
 use super::mouths::restored;
 use super::not_to_scale::by_sizes_alone;
 use super::noted_turns::strange;
-use super::over::{hidden_in_face, passed_over};
+use super::over::{hidden_in_face, passed_over, unread_marks};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
@@ -38,8 +38,8 @@ use super::sheet::{Marked, Section, Sheet};
 use super::side_drill::all_threads;
 use super::side_holes;
 use super::sides::toward;
-use super::small_lines::unread_marks;
 use super::steps::Step;
+use super::tap_drill::tapped_holes;
 use super::threads::Tap;
 use super::turned::{hatching, turned_roles, without_marks};
 use super::turned_reading::{NOT_SO, another_way, reading};
@@ -207,6 +207,13 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         assumed.extend(super::bolt_circle::ready(&views, groups, &mut all.used));
     }
     let mut sizes = all.used.clone();
+    let by = by.or_else(|| all.scale());
+    let (known, on_page) = ((file, turn), (views.as_slice(), groups));
+    let clean = tapped_holes(known, on_page, &mut all, (side, first, by))?;
+    if let Some(clean) = &clean {
+        (views, groups) = (clean.views.clone(), &clean.groups);
+        assumed.extend(clean.told.iter().cloned());
+    }
     // What is for reference only is not used, but it may be what the person looks for.
     let hint = |why: Stop| {
         // A length is no help at a round.
@@ -223,7 +230,6 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     // A plate that is cut right through has slanted edges, and no section.
     let is_section = |i: &usize| file.plate.is_none() && hatching(groups, &views[*i]) >= HATCH;
     let hatched = (0..views.len()).find(is_section);
-    let by = by.or_else(|| all.scale());
     left.strange = strange(groups, &all.threads, by);
     let drawn = views.clone();
     let edges = chamfers(file, &chosen.skip, &mut views, side, by)
@@ -296,8 +302,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let arrows: Vec<[P; 2]> = file.arrows.iter().map(|a| a.map(|p| turn.at(p))).collect();
     let inside = passed_over(groups, &known, &views, &threads, cut, (&arrows, side))?;
     over.extend(inside.told);
-    assumed.extend(inside.by_color);
-    assumed.extend(unread_marks(file, turn, &views));
+    assumed.extend([inside.by_color, unread_marks(file, turn, &views)].concat());
     if file.plate.is_some() {
         over.extend(views.iter().filter_map(|v| hidden_in_face(v, &threads)));
     }
@@ -365,11 +370,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         tolerated: draft.tolerated,
         left_off: Vec::new(),
         steps: draft.steps,
-        sizes: sizes
-            .iter()
-            .flat_map(|s| [Some(s.size), s.depth.as_ref().map(|d| d.size)])
-            .flatten()
-            .collect(),
+        sizes: sizes.iter().flat_map(Given::own_sizes).flatten().collect(),
     })
 }
 

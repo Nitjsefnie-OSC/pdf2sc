@@ -67,6 +67,15 @@ fn of_pdf(drawing: &Drawing, (page, turn): (Page, Option<Turn>)) -> Result<Seen,
     })
 }
 
+/// What came of one way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum End {
+    Part,
+    NoPart,
+    /// No part, and the colors said which lines are edges.
+    NotByColor,
+}
+
 /// A picture once more, without its colors (by_color.rs in the reader). None when it has none.
 pub fn without_colors(bytes: &[u8], name: &str) -> Option<Seen> {
     let (mut seen, _) = seen(bytes.to_vec(), name).ok()?;

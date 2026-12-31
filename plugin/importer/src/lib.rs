@@ -105,6 +105,8 @@ mod pictured_color_tests;
 #[cfg(test)]
 mod pictured_tests;
 #[cfg(test)]
+mod pitches_tests;
+#[cfg(test)]
 mod plain_report_tests;
 #[cfg(test)]
 mod plain_tests;
@@ -152,6 +154,8 @@ mod stands;
 mod stands_tests;
 mod surfaces;
 #[cfg(test)]
+mod tapped_tests;
+#[cfg(test)]
 mod tests;
 mod texts;
 mod thick;
@@ -177,7 +181,7 @@ use choice::{Choice, in_each_unit};
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
-use opened::{Seen, by_one_pen, seen, without_colors};
+use opened::{End, Seen, by_one_pen, seen, without_colors};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::{Refusal, scan::format_of};
@@ -254,15 +258,6 @@ pub fn open(
         Ok((second, End::Part)) => Ok(second),
         _ => Ok(first),
     }
-}
-
-/// What came of one way.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum End {
-    Part,
-    NoPart,
-    /// No part, and the colors said which lines are edges.
-    NotByColor,
 }
 
 /// One way through the page. `taken`: how many lines of one pen were told apart before, on the second way.

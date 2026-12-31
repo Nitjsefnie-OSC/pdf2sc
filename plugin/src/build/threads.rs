@@ -7,6 +7,7 @@ use super::counts::{hyphens, is_places, without_count};
 use super::num::plain;
 use super::thread_depth::{Deep, UNCLEAR, told};
 use super::thread_table::{DEEPEST, INCH, METRIC, between, core, outside};
+use super::thread_words::{is_inch_class, usual};
 use crate::file::Unit;
 use crate::measure::tidy;
 use crate::number::decimal_of;
@@ -122,15 +123,19 @@ fn class(word: &str) -> Option<bool> {
         .chars();
     let digits = word.len() - letters.as_str().len();
     match (digits, letters.next(), letters.next()) {
-        (1, Some('B' | 'G' | 'H'), None) => Some(true),
-        (1, Some('A' | 'g' | 'h'), None) => Some(false),
+        // Only a class that exists counts.
+        (1, Some(c @ ('A' | 'B' | 'a' | 'b')), None) => {
+            is_inch_class(&word.to_uppercase()).then_some(c.eq_ignore_ascii_case(&'B'))
+        }
+        (1, Some('G' | 'H'), None) => Some(true),
+        (1, Some('g' | 'h'), None) => Some(false),
         _ => None,
     }
 }
 
 /// Reads the note. `unit`: that of the drawing, for a drilled size that stands in the note.
 pub fn thread(note: &str, unit: Unit) -> Thread {
-    let text = hyphens(note).replace(['(', ')', ',', ';'], " ");
+    let text = usual(&hyphens(note)).replace(['(', ')', ',', ';'], " ");
     let text = text.replace('Ø', " Ø").replace("Ø ", "Ø");
     let short = |word: &str| plain(&crate::short(word, 40));
     let about = |word: String| format!("\"{}\"", short(&word));

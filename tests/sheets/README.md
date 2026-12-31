@@ -134,6 +134,22 @@ An even seed is in mm, an odd one in inch, and two of four seeds have no hidden 
 
 [test_tapped.py](../../plugin/importer/ci/test_tapped.py) builds two of each with SolidCraft and names the forms that give a question today.
 
+## Sheets with a thread in other words
+
+[worded.py](worded.py) makes a block with one or two tapped holes whose note says the usual thing in other words ([#372](https://github.com/mkinney/pdf2sc/issues/372)), in mm and in inches. `python3 -I tests/sheets/worded.py --list` names the 62 forms.
+
+| Form | The note | What has to come out |
+|---|---|---|
+| `usual` | `1/4-20 UNC-2B`, `M10X1.5` | the part |
+| `bare`, `glued`, `limit`, `said` | `1/4-20`, `UNC2B`, `(H3 TAP)`, `Tapped Hole` | the same part |
+| `loose`, `loose-words` | all texts of the sheet in a font that is set loosely | the same part |
+| the same with `-deep`, `-twice` | a depth in place of THRU; `2X` and two holes, with two sizes side by side | the part; a depth marked |
+| `said-open`, `said-open-thru` | no word says how deep | the part, marked |
+| `no-pitch` | a pitch that no table has | the part with the hole as it is drawn, marked |
+| `no-class`, `outside`, `other-word` | `UNC9B`, `UNC2A` at a hole, `(H3 PIN)` | a question |
+
+[test_worded.py](../../plugin/importer/ci/test_worded.py) builds two of each with SolidCraft.
+
 ## Sheets whose note is easily misread
 
 [notes.py](notes.py) makes sheets of one block whose note at the hole has one form each that was misread in silence ([#317](https://github.com/mkinney/pdf2sc/issues/317)), with the same three files:
@@ -215,6 +231,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [tapped.py](tapped.py), [test_tapped.py](test_tapped.py) | the sheets with a tapped hole from the side, and their test |
+| [worded.py](worded.py), [test_worded.py](test_worded.py) | the sheets with a thread in other words, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

@@ -38,6 +38,15 @@
 - **A stepped hole stays one:** its wide pair does not fit the thread. When it does fit, a size of that diameter, or a view that shows both circles in the lines of the outlines, says that it is a real bore. Then it is a question, or the part has the bore with a mark.
 - **It stays a question:** a note with the depth of its thread, without the word DRILL, at a drill that the lines show going through.
 
+### The usual note in other words
+
+**Proposed** in the pull request that adds this part ([#372](https://github.com/mkinney/pdf2sc/issues/372)).
+
+- **A fraction without the letters of its series,** `1/4-20 THRU`, is the thread of the table with this diameter and pitch. A pair that the table does not have gets no drill of ours.
+- **A class glued to its series,** `UNC2B`, is `UNC-2B`. Only `1B`, `2B` and `3B` count. `UNC9B` is a question, and so is `UNC2A` at a hole: that is the class of a screw.
+- **The limit number of a tap,** `(H3 TAP)`, changes no shape. The comment of the parameter keeps it. Another word in brackets is a question.
+- **`Tapped Hole`** in place of the series says that it is a thread. When neither THRU nor a depth stands there, the lines say how deep the hole goes: through when the walls run from face to face, else as deep as they are drawn, with a mark.
+
 ### A thread that no table has
 
 **Proposed** in [#248](https://github.com/mkinney/pdf2sc/pull/248). It replaces the first line under "Dropped" for these threads only. The owner has decided since that [a diameter may be measured when the scale is sure, always marked "check this"](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093). That this holds for the hole of a thread too is how this file reads it.

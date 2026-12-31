@@ -18,7 +18,7 @@ from test_styles import WORKERS, one, ready  # noqa: E402
 
 SEEDS = 2
 # The ends of the names of the forms that give no part today.
-QUESTIONS = ("block-inch-alike", "block-mm-alike", "mm-said", "mm-said-through")
+QUESTIONS = ("block-inch-alike", "block-mm-alike")
 
 
 def built(package, scratch, cli, some, seeds, write):

@@ -135,6 +135,7 @@ mod which_side;
 pub mod windows;
 pub mod work;
 mod zigzag;
+mod zigzag_index;
 
 use crate::file::Kind;
 use num::Num;

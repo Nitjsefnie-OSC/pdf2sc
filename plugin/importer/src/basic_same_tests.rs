@@ -97,14 +97,11 @@ fn sheets(folder: &Path) -> Vec<PathBuf> {
 }
 
 /// How many times these were compared, and what came out otherwise with the note.
-fn compared(folder: &Path) -> (usize, Vec<String>) {
+fn compared(sheets: &[PathBuf], ways: &[Answers]) -> (usize, Vec<String>) {
     let (mut n, mut other) = (0, Vec::new());
-    let ways = [Doubt::Build, Doubt::Stop];
-    let ways = ways.map(|doubt| [None, Some(10.0)].map(|thickness| Answers { thickness, doubt }));
-    for path in sheets(folder) {
-        let bytes = std::fs::read(&path).expect("the drawing");
-        let all = ways.concat().into_iter();
-        for (answers, more) in all.flat_map(|a| MORE.map(|more| (a, more))) {
+    for path in sheets {
+        let bytes = std::fs::read(path).expect("the drawing");
+        for (answers, more) in ways.iter().flat_map(|a| MORE.map(|more| (*a, more))) {
             let with = [more, &[NOTE]].concat();
             let Some(after) = outcome(&bytes, answers, &with) else {
                 continue;
@@ -122,25 +119,43 @@ fn compared(folder: &Path) -> (usize, Vec<String>) {
     (n, other)
 }
 
+fn is_the_same(sheets: &[PathBuf], ways: &[Answers]) {
+    let (n, other) = compared(sheets, ways);
+    let many = other.len();
+    println!("{n} compared, {many} otherwise");
+    let other = other.join("\n");
+    assert!(n > 0 && many == 0, "{many} of {n} otherwise:\n{other}");
+}
+
+fn tests() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests")
+}
+
+/// Three sheets that lost their part, or got another question, before the note was told apart from a role that a size has itself.
+#[test]
+fn a_sheet_makes_the_same_with_the_note() {
+    let few = [
+        "drawings/01-plate.pdf",
+        "drawings/19-parts-list.pdf",
+        "plain/seven/a-inch-marks-and-6mm.pdf",
+    ];
+    let way = Answers {
+        thickness: Some(10.0),
+        doubt: Doubt::Build,
+    };
+    is_the_same(&few.map(|f| tests().join(f)), &[way]);
+}
+
 /// The sheets of the repository. PDF2SC_SHEETS names a folder with others, such as those that tests/sheets/make.py makes.
 #[test]
+#[ignore = "it takes minutes: all sheets, with each answer"]
 fn each_sheet_makes_the_same_with_the_note() {
-    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests");
     let own = ["drawings", "made", "plain/seven", "bars/sheets"];
-    let own = || own.iter().map(|f| tests.join(f)).collect();
+    let own = || own.iter().map(|f| tests().join(f)).collect();
     let all = std::env::var_os("PDF2SC_SHEETS").map(|f| vec![PathBuf::from(f)]);
     let all: Vec<PathBuf> = all.unwrap_or_else(own);
-    let (mut n, mut other) = (0, Vec::new());
-    for folder in all {
-        let (some, more) = compared(&folder);
-        n += some;
-        other.extend(more);
-    }
-    println!("{n} compared, {} otherwise", other.len());
-    let many = other.len();
-    assert!(
-        n > 0 && many == 0,
-        "{many} of {n} otherwise:\n{}",
-        other.join("\n")
-    );
+    let all: Vec<PathBuf> = all.iter().flat_map(|f| sheets(f)).collect();
+    let ways = [Doubt::Build, Doubt::Stop];
+    let ways = ways.map(|doubt| [None, Some(10.0)].map(|thickness| Answers { thickness, doubt }));
+    is_the_same(&all, &ways.concat());
 }

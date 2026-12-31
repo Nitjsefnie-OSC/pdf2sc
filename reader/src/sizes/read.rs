@@ -22,7 +22,7 @@ use super::note::note;
 use super::notes::in_lists;
 use super::order::order;
 use super::own::of_sheet;
-use super::pictured::{by_words, from_picture, is_aside};
+use super::pictured::{by_words, from_picture, is_aside, note_of};
 use super::places::{Placed, place};
 use super::read_steps::{Joined, drawn_of, join};
 use super::read_texts::{Try, statements_as, texts_of};
@@ -34,6 +34,7 @@ use super::swapped::at_one_round;
 use super::synonyms::says_no_more;
 use super::times::Counts;
 use super::title::title_of;
+use super::unclear::{doubts_of, is_of_second};
 use super::unsaid::text_of;
 use super::zero_edge::says_places;
 use super::{By, Left, Size, Sizes, Unit};
@@ -47,7 +48,7 @@ pub fn places_of(said: Statements<'_>) -> Places<'_> {
         arrows,
         named,
         taken,
-        crowded,
+        late,
         is_of_sheet,
         is_text,
         items,
@@ -57,7 +58,7 @@ pub fn places_of(said: Statements<'_>) -> Places<'_> {
         seen,
         named,
         taken,
-        crowded,
+        late,
         is_of_sheet,
         is_text,
         items,
@@ -71,7 +72,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         mut seen,
         named,
         taken,
-        crowded,
+        late,
         is_of_sheet,
         is_text,
         mut items,
@@ -91,7 +92,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         lines,
     } = join(
         items,
-        &crowded,
+        &late,
         &seen.runs,
         &mut seen.sheet,
         &mut drawn,
@@ -110,13 +111,12 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         rings::share(&mut items, &mut got, &drawn, by_words)
     });
     if let Some(own) = taken.own {
-        let stated = (seen.sheet.scale.as_ref(), seen.sheet.unsure.clone());
         let before = kinds::Before {
             unit: own,
             by_words: named.unit.is_some_and(|by| by.1 == By::Words),
             is_chosen: taken.is_chosen,
             per_point,
-            per_words: weigh(stated.0, stated.1, unit, lines.as_ref()).per_words,
+            per_words: by_words(seen.page, seen.sheet.scale.as_ref(), unit),
         };
         kinds::fractions(&mut items, &got, &drawn, &before);
         kinds::by_lines(&mut items, &got, &drawn, &before);
@@ -219,14 +219,19 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     let mut pairs = Vec::new();
     for (i, (item, got)) in items.iter().zip(&got).enumerate() {
         let reads = [&item.main].into_iter().chain(&item.more);
-        notes.extend(reads.filter_map(|read| note(read, &item.run, &ground, &unknown)));
+        let mut signs = doubts_of(&item.run, &runs, &ground);
+        let its = reads.filter_map(|read| note(read, &item.run, &ground, &unknown));
+        notes.extend(its.map(|n| note_of(page, n, &signs)));
         if !item.main.is_size() {
             (taken.own.iter()).for_each(|own| said.take_depths(item, *own));
             continue;
         }
         let (mut size, round_at) = finish(item, got.as_ref(), &whole);
         doubt_file(page, &mut size);
-        if is_aside(page, &mut size) {
+        let twins = item.twin.iter().flat_map(|t| &ground.texts[*t].unclear);
+        let twins: Vec<_> = twins.collect();
+        signs.retain(|d| !twins.contains(d));
+        if is_aside(page, &mut size, &signs) {
             loose.push((item.id, size));
             continue;
         }
@@ -236,7 +241,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         {
             size.doubts.push(Doubt::Among(word.clone()));
         }
-        said.add(item, &size);
+        said.add(item, &size, is_of_second(&item.run, &ground));
         if let Some(own) = taken.own {
             said.take(item, &size, own);
             said.take_depths(item, own);
@@ -264,7 +269,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     inspected::pair(&mut numbered, &mut sizes, &mut notes);
     inspected::set_outside(&mut numbered, &sizes, &ground);
     let general = general_of(&runs, &ground, &sheet.others, &units, &sizes, &notes);
-    let title = title_of(&runs, &sheet, &ground);
+    let title = title_of(&runs, &sheet, &ground, page.scanned);
     let used: HashSet<usize> = general.from.iter().chain(&title.from).copied().collect();
     let left = runs.iter().zip(&sheet.others).enumerate();
     let left = left.filter_map(|(i, (r, why))| {

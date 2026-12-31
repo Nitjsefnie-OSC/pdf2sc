@@ -193,6 +193,8 @@ reader/src/sizes/second.rs reader/src/sizes/dual.rs 2
 reader/src/sizes/second.rs reader/src/sizes/join.rs 1
 reader/src/sizes/second.rs reader/src/sizes/levels.rs 1
 reader/src/sizes/second.rs reader/src/sizes/main_unit.rs 1
+reader/src/sizes/sheet_signs.rs reader/src/sizes/said.rs 1  # a box around the name of a view is no stamp; said.rs reads one text by itself
+reader/src/sizes/sheet_signs.rs reader/src/sizes/symbol.rs 1  # the drawn sign of the projection is one of the signs of the sheet, and one file alone knows it
 reader/src/sizes/sign.rs reader/src/sizes/boxes.rs 1
 reader/src/sizes/sign.rs reader/src/sizes/run.rs 1
 reader/src/sizes/sign_beside.rs reader/src/sizes/level.rs 1

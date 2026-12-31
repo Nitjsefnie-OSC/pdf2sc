@@ -59,7 +59,7 @@ pub struct Plan {
     pub can_be_edge: bool,
     /// The diameters that are drawn in another size than their number says.
     pub otherwise: Vec<usize>,
-    /// The one closed shape in other lines is the frame of the sheet.
+    /// A closed shape in other lines is the frame of the sheet or its title block.
     pub framed: bool,
     /// A turned part that the drawing shows standing. The steps have it lying.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -174,6 +174,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let aside = all.aside.iter().map(|s| &s.0).chain(&all.angles.all);
     let aside: Vec<Given> = aside.cloned().collect();
     let (views, mut left) = views_of(groups, [&all.used, &aside], page)?;
+    left.without_known(file, turn);
     let (mut views, marks): (Vec<_>, Vec<_>) = views.into_iter().map(without_marks).unzip();
     left.small += marks.iter().sum::<usize>();
     let read = chosen.reading;
@@ -302,8 +303,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     } = left_out(file, chosen, &sizes, aside, &draft.steps, &taken);
     not.extend(draft.not);
     let marked: Vec<Given> = known.into_iter().chain(chosen.others.clone()).collect();
-    let beside = beside_the_views(&left.loose, &marked, &views, &threads, page);
-    let framed = left.framed();
+    let larger = d.larger.unwrap_or(1.0);
+    let beside = beside_the_views(&left.loose, &marked, &views, &threads, (page, larger));
+    let framed = left.has_frame;
     let left = left.told(page).into_iter().chain(beside);
     not.extend(left.map(|text| on_part(&text, d)));
     let otherwise = by.map_or_else(Vec::new, |by| {

@@ -352,6 +352,7 @@ pub fn read_in(
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
     file.arrows.clone_from(&sizes.arrows);
+    file.signs.clone_from(&sizes.signs);
     file.by_color = page.by_color;
     file.drawing.general_open = general_open(sizes);
     // The depth in the note of a thread is as sure as the note, and as the unit.

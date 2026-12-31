@@ -3,15 +3,23 @@
 //! Provenance: original code; plane geometry.
 
 use super::of_a_size::{drawn_for, goes_on};
-use super::page::{Arc, Group, Line, MOST, P, TOUCH, View, bounds, dist, near};
+use super::page::{Arc, Group, Line, MOST, P, TOUCH, bounds, circle, dist, near};
 use super::{Given, measured};
+use crate::file::Kind;
 
 const FRAME: &str = "of the sheet (its frame, what lies outside of it or touches it)";
+const SIGNS: &str = "of the signs of the sheet and of its texts, such as a stamp, the sign of the projection or a drawn \u{d8}";
 const MARKS: &str = "in small marks beside the views, such as the ends of a section line";
 
-/// Whether a text of what is not built is only about the frame of the sheet or its marks, which are never a part of the shape.
+/// How the text ends about lines that are known for something else (inside.rs).
+pub const KNOWN: &str =
+    "that are no edges, such as a leader, a middle line or the hatching of a section";
+
+/// Whether a text of what is not built is only about the frame of the sheet, its signs or marks, or lines that are no edges, which are never a part of the shape.
 pub fn of_the_sheet(text: &str) -> bool {
-    [FRAME, MARKS].iter().any(|what| text.ends_with(what))
+    [FRAME, SIGNS, MARKS, KNOWN]
+        .iter()
+        .any(|what| text.ends_with(what))
 }
 
 /// How far from the edge of the page the frame is, and how much of its side a line of it covers, as shares.
@@ -25,35 +33,29 @@ const WIDE: f64 = 0.9;
 /// Points: marks of a section line and the like are smaller. So can a view be.
 pub const SMALL: f64 = 20.0;
 
+/// A closed shape in another kind of line than the outlines.
+pub struct Shape {
+    pub bounds: [f64; 4],
+    pub around_a_view: bool,
+}
+
 /// How many lines and arcs are taken for no part of a view.
 #[derive(Default)]
 pub struct Left {
     pub frame: usize,
     pub single: usize,
     pub small: usize,
-    /// Closed shapes in other kinds of lines, in line with no view, and the largest of those that go around no view.
-    pub shapes: usize,
-    pub largest: Option<[f64; 4]>,
-    /// One of these shapes is the frame of the sheet, with what stands on it.
+    /// Closed shapes and lines that are signs (signs.rs).
+    pub signs: usize,
+    /// Closed shapes in line with no view, without the frame and what stands on it.
+    pub shapes: Vec<Shape>,
+    /// One was the frame of the sheet, or its title block.
     pub has_frame: bool,
     /// The lines in other kinds that close nothing.
     pub loose: Group,
 }
 
 impl Left {
-    /// The only shape is the frame: that is said in its own words, because it is no part of anything that could be built.
-    pub fn framed(&self) -> bool {
-        self.has_frame && self.shapes == 1
-    }
-
-    pub fn count_shape(&mut self, b: [f64; 4], around_a_view: bool) {
-        self.shapes += 1;
-        let size = |b: &[f64; 4]| (b[2] - b[0]).max(b[3] - b[1]);
-        if !around_a_view && self.largest.is_none_or(|l| size(&l) < size(&b)) {
-            self.largest = Some(b);
-        }
-    }
-
     /// In words, one text for each kind. `page`: its left, upper, right and lower end.
     pub fn told(&self, page: [f64; 4]) -> Vec<String> {
         let line = |n: usize| format!("{n} {}", if n == 1 { "line" } else { "lines" });
@@ -62,24 +64,35 @@ impl Left {
             out.push(format!("{} {FRAME}", line(self.frame)));
         }
         if self.single > 0 {
-            let what = "that enclose nothing, such as centering marks";
+            let what = match self.single {
+                1 => "that encloses nothing, such as a centering mark",
+                _ => "that enclose nothing, such as centering marks",
+            };
             out.push(format!("{} {what}", line(self.single)));
         }
         if self.small > 0 {
             out.push(format!("{} {MARKS}", line(self.small)));
         }
-        if self.shapes > 0 && !self.framed() {
-            let (what, the) = match self.shapes {
+        if self.signs > 0 {
+            out.push(format!("{} {SIGNS}", line(self.signs)));
+        }
+        if !self.shapes.is_empty() {
+            let size = |b: &[f64; 4]| (b[2] - b[0]).max(b[3] - b[1]);
+            let free = self.shapes.iter().filter(|s| !s.around_a_view);
+            let largest = free
+                .map(|s| s.bounds)
+                .max_by(|a, b| size(a).total_cmp(&size(b)));
+            let (what, the) = match self.shapes.len() {
                 1 => ("1 closed shape in another kind of line".into(), "it is"),
                 n => (
                     format!("{n} closed shapes in other kinds of lines"),
                     "the largest is",
                 ),
             };
-            let (like, at) = match self.largest {
+            let (like, at) = match largest {
                 None => ("the frame of the sheet", String::new()),
                 Some(b) => {
-                    let small = (b[2] - b[0]).max(b[3] - b[1]) <= SMALL;
+                    let small = size(&b) <= SMALL;
                     let like = ["a table or a symbol", "the sign of the projection"];
                     (
                         like[usize::from(small)],
@@ -155,8 +168,18 @@ fn wide_box(groups: &[Group], page: [f64; 4]) -> Option<[f64; 4]> {
 
 /// The frame of the sheet, and whether it is a wide box, with room for something else beside it. Every mark of a size is inside
 /// of it: a part that fills its sheet has its sizes outside.
-fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<([f64; 4], bool)> {
-    let marks = || sizes.iter().flat_map(|s| &s.points);
+pub fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<([f64; 4], bool)> {
+    // A diameter that is measured from side to side has its first mark at one arrow, and the other arrow stands across the round. The
+    // round itself is not drawn, and can go beyond the sheet.
+    let marks = || {
+        sizes.iter().flat_map(|s| match circle(&s.points) {
+            Some((at, _)) if s.kind == Kind::Diameter => {
+                let one = s.points[0];
+                vec![one, [2.0 * at[0] - one[0], 2.0 * at[1] - one[1]]]
+            }
+            _ => s.points.clone(),
+        })
+    };
     let holds =
         |f: &[f64; 4]| marks().all(|p| (0..2).all(|k| f[k] + 1.0 < p[k] && p[k] < f[k + 2] - 1.0));
     let marked = marks().next().is_some();
@@ -177,17 +200,6 @@ pub fn with_frame(not: String, framed: bool) -> String {
         (true, true) => frame.into(),
         (true, false) => format!("{not} {frame}"),
     }
-}
-
-/// Whether a closed shape is the frame: it runs along all four edges of the page, around every view and every mark of a size.
-pub fn is_frame(
-    b: &[f64; 4],
-    (groups, sizes, views): (&[Group], &[Given], &[View]),
-    page: [f64; 4],
-) -> bool {
-    let around = |v: &View| b[0] < v.x0 && b[1] < v.y0 && v.x1 < b[2] && v.y1 < b[3];
-    let same = |f: [f64; 4]| (0..4).all(|k| near(f[k], b[k], TOUCH));
-    views.iter().all(around) && frame(groups, sizes, page).is_some_and(|(f, _)| same(f))
 }
 
 /// How far a place is from a line with two ends.

@@ -34,12 +34,19 @@ impl Group {
         for c in &mut self.arcs {
             (c.centre, c.radius) = (c.centre.map(|v| v * by), c.radius * by);
         }
+        self.threads.iter_mut().for_each(|wide| *wide *= by);
     }
 }
 
 /// The lines of the page by their kind, each hidden line and each round in one piece, without letters and without the lines of the sizes;
-/// and what their widths say. `sizes` and `page` are as large as the page is looked at.
-pub fn settled(file: &File, turn: &Turn, sizes: &[Given], page: Bounds) -> (Vec<Group>, Widths) {
+/// what their widths say, and whether a shape was too full to look for holes in it (drawn_holes.rs). `sizes` and `page` are as large as
+/// the page is looked at.
+pub fn settled(
+    file: &File,
+    turn: &Turn,
+    sizes: &[Given],
+    page: Bounds,
+) -> (Vec<Group>, Widths, bool) {
     let by = file.drawing.larger.unwrap_or(1.0);
     let mut groups = groups(&file.drawing, turn);
     groups.iter_mut().for_each(|g| g.grow(1.0 / by));
@@ -58,8 +65,8 @@ pub fn settled(file: &File, turn: &Turn, sizes: &[Given], page: Bounds) -> (Vec<
     } else {
         split(&mut groups, &sizes, page)
     };
-    with_holes(&mut groups, &sizes, page);
+    let is_passed = with_holes(&mut groups, &sizes, page);
     without_letters(&mut groups, &sizes);
     groups.iter_mut().for_each(|g| g.grow(by));
-    (groups, widths)
+    (groups, widths, is_passed)
 }

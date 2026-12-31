@@ -4,10 +4,12 @@
 
 use super::Given;
 use super::frame::{from_line, without_frame};
-use super::heaps::heaps;
+use super::heaps::{Heap, heaps};
+use super::letters::take_letters;
 use super::outer::{Loop, outer_loop};
 use super::page::{Arc, Bounds, Group, Line, MOST, P, TOUCH, View, dist, near, outlines};
 use super::unplaced::{is_round, own};
+use super::views::Chosen;
 use super::windows::crossings;
 use std::f64::consts::TAU;
 
@@ -23,15 +25,25 @@ struct Around {
     of: Loop,
 }
 
-fn views(outline: &Group) -> Vec<Around> {
-    let views = heaps(outline)
-        .into_iter()
-        .map(|h| View::new(h.lines, &h.arcs));
+/// The views among these outlines. What hangs on the frame is gone before anything is counted, and each shape is counted for itself: a
+/// picture or a logo beside the views says nothing about them. Letters inside of a view do not count either. And whether a shape was too
+/// full all the same, so that nobody looked into it.
+fn views(outline: &Group, groups: &[Group], sizes: &[Given], page: Bounds) -> (Vec<Around>, bool) {
+    let few = |h: &Heap| h.lines.len() <= MOST && h.arcs.len() <= MOST / 4;
+    let mut bare = without_frame(outline, groups, sizes, page).0;
+    let mut all = heaps(&bare);
+    if !all.iter().all(few) && take_letters(&mut bare, sizes).is_some() {
+        all = heaps(&bare);
+    }
+    let many = all.len();
+    all.retain(few);
+    let is_passed = all.len() < many;
+    let views = all.into_iter().map(|h| View::new(h.lines, &h.arcs));
     let around = |view: View| {
         let of = outer_loop(&view).ok()?;
         Some(Around { view, of })
     };
-    views.filter_map(around).collect()
+    (views.filter_map(around).collect(), is_passed)
 }
 
 impl Around {
@@ -71,38 +83,42 @@ fn is_sign(c: &Arc, its: &Group, groups: &[Group]) -> bool {
 }
 
 /// Many holes with sizes outvote the few lengths of a plate, and are taken for the outlines. Whole circles alone are none when
-/// exactly one wider kind of line closes a shape around all of them.
-fn around<'a>(circles: &'a Group, groups: &'a [Group], sizes: &[Given], page: Bounds) -> &'a Group {
+/// exactly one wider kind of line closes a shape around all of them. And whether a shape was too full to look into it.
+fn around<'a>(
+    circles: &'a Group,
+    groups: &'a [Group],
+    sizes: &[Given],
+    page: Bounds,
+) -> (&'a Group, bool) {
     let only_circles = circles.lines.is_empty() && circles.arcs.iter().all(Arc::whole);
-    if !only_circles || circles.arcs.len() > MOST / 4 {
-        return circles;
+    if !only_circles {
+        return (circles, false);
     }
+    let mut is_passed = false;
     let holds_all = |g: &&Group| {
-        let few = g.lines.len() <= MOST && g.arcs.len() <= MOST / 4;
         let wider = g.width > circles.width && circles.width >= LEAST * g.width;
-        if g.dash || g.lines.is_empty() || !few || !wider {
+        if g.dash || g.lines.is_empty() || !wider {
             return false;
         }
-        let views = views(&without_frame(g, groups, sizes, page).0);
+        let (views, passed) = views(g, groups, sizes, page);
+        is_passed |= passed;
         let inside = |c: &Arc| views.iter().any(|v| v.has(c));
         circles.arcs.iter().all(inside)
     };
-    let mut found = groups.iter().filter(holds_all);
-    match (found.next(), found.next()) {
-        (Some(one), None) => one,
-        _ => circles,
+    let found: Vec<&Group> = groups.iter().filter(holds_all).collect();
+    match found[..] {
+        [one] => (one, false),
+        _ => (circles, is_passed),
     }
 }
 
-/// Takes the circles that are holes from the other groups into the one of the outlines.
-pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
+/// Takes the circles that are holes from the other groups into the one of the outlines. Gives whether a shape was too full to look into
+/// it, though there are such circles.
+pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) -> bool {
     let Ok(outline) = outlines(groups, sizes) else {
-        return;
+        return false;
     };
-    let outline = around(outline, groups, sizes, page);
-    if outline.lines.len() > MOST || outline.arcs.len() > MOST / 4 {
-        return;
-    }
+    let (outline, none_around) = around(outline, groups, sizes, page);
     let width = outline.width;
     let is_outline = |g: &Group| !g.dash && g.width == width;
     let could = |g: &Group| {
@@ -111,9 +127,9 @@ pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
     };
     let whole = |g: &Group| g.arcs.iter().any(Arc::whole);
     if !groups.iter().any(|g| could(g) && whole(g)) {
-        return;
+        return none_around;
     }
-    let views = views(&without_frame(outline, groups, sizes, page).0);
+    let (views, is_passed) = views(outline, groups, sizes, page);
     let all: Vec<Arc> = groups.iter().flat_map(|g| &g.arcs).copied().collect();
     // The round of a thread, a countersink or a symbol has another circle about its middle; the line through the middles of
     // some holes has these on it, and a circle around a detail has them in it.
@@ -125,10 +141,10 @@ pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
         let one = View::new(Vec::new(), &[*c]);
         sizes.iter().any(|s| is_round(s) && own(&one, s).is_some())
     };
-    // A size at one of some equal circles says that all of them are rounds.
-    let sized = |c: &Arc, g: &Group| {
-        let equal = |o: &&Arc| o.whole() && near(o.radius, c.radius, 0.1);
-        g.arcs.iter().filter(equal).any(marked)
+    // A size at one of some equal circles says that all of them are rounds. Each circle is asked once: a file can have thousands.
+    let with_size = |g: &Group| -> Vec<f64> {
+        let its = g.arcs.iter().filter(|o| could(g) && o.whole() && marked(o));
+        its.map(|o| o.radius).collect()
     };
     // A number in a circle has a line that leads to it, and is no hole.
     let led = |c: &Arc| {
@@ -136,16 +152,21 @@ pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
         let mut lines = groups.iter().filter(|g| !g.dash).flat_map(|g| &g.lines);
         lines.any(|(a, b)| on(a) || on(b))
     };
-    let is_hole = |c: &Arc, g: &Group| {
+    let is_hole = |c: &Arc, g: &Group, sized: &[f64]| {
+        let is_sized = || sized.iter().any(|r| near(*r, c.radius, 0.1));
         let inside = |v: &Around| v.has(c) && !v.has_edge_in(c);
         c.whole()
             && alone(c)
             && views.iter().any(inside)
-            && (marked(c) || !led(c) && (sized(c, g) || !is_sign(c, g, groups)))
+            && (marked(c) || !led(c) && (is_sized() || !is_sign(c, g, groups)))
     };
     let take: Vec<Vec<bool>> = groups
         .iter()
-        .map(|g| g.arcs.iter().map(|c| could(g) && is_hole(c, g)).collect())
+        .map(|g| {
+            let sized = with_size(g);
+            let is = |c: &Arc| could(g) && is_hole(c, g, &sized);
+            g.arcs.iter().map(is).collect()
+        })
         .collect();
     let mut holes = Vec::new();
     for (g, take) in groups.iter_mut().zip(take) {
@@ -163,4 +184,15 @@ pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
         }
         g.arcs.iter_mut().enumerate().for_each(|(id, c)| c.id = id);
     }
+    none_around || is_passed
+}
+
+/// The lines with the holes of a shape that was too full to look into it: all marks of the sheet can hide its frame, and the sizes that
+/// the part goes by do not. None when nothing was passed over.
+pub fn late_holes(chosen: &Chosen, sizes: &[Given]) -> Option<Vec<Group>> {
+    chosen.is_passed.then(|| {
+        let mut out = chosen.groups.clone();
+        with_holes(&mut out, sizes, chosen.page);
+        out
+    })
 }

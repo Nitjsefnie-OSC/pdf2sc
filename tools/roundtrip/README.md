@@ -71,20 +71,22 @@ The unit is the one in which most places of the part are round numbers, or `--un
 
 | Step | File | What it does |
 |---|---|---|
-| look | `step_part.py`, `step_rounds.py` | the faces with their unknowns (a place, a radius, a slope), and what touches smoothly; the holes as a shop names them |
+| look | `step_part.py`, `step_rounds.py`, `step_free.py` | the faces with their unknowns (a place, a radius, a slope), and what touches smoothly; the holes as a shop names them; the radius of a rounding that the file has as a spline |
 | views | `step_views.py` | seen and hidden lines by the kernel of build123d; each line once |
 | plan | `step_plan.py`, `step_slopes.py`, `step_space.py` | the outside, the notes, the places, the slopes; a size only when it says something new, until nothing is free |
 | draw | `step_sheet.py`, `step_draw.py`, `step_notes.py` | scale, paper, views, rows of sizes, notes at leaders, title block; no two numbers on each other |
-| check | `step_check.py` | the volume from the numbers on the finished sheet alone. If one face stays free, a count is wrong or the volume is more than 0.1 % off, there is no sheet; nor when THRU or ALL is not true of the part |
+| check | `step_check.py` | where each face lies, from the numbers on the finished sheet alone, and what the volume is then. If one face or radius stays free, a count is wrong or the volume is more than 0.1 % off, there is no sheet; nor when THRU or ALL is not true of the part, or when the part has a free form |
 | judge | `step_judge.py` | right, right with marks, asked, no part, wrong with marks, wrong without a mark |
 
-**No drawing** gets a part with free forms, with a hole or a rounding that runs aslant, with roundings of several sizes that no view shows as an arc, or with more than 60 sizes; so does a shaft with a chamfer at its end today. Sections, threads and tolerances of single sizes are never drawn.
+**No drawing** gets a part with free forms, with a rounding whose radius changes along its way, with a view that the kernel draws wrongly (lines far outside of the part), with a hole or a rounding that runs aslant, with roundings of several sizes that no view shows as an arc, or with more than 60 sizes; so does a shaft with a chamfer at its end today. Sections, threads and tolerances of single sizes are never drawn.
 
 **THRU and ALL.** `THRU` stands only at a hole whose way is free, as wide as the hole is, from one side of the part to the other: no thin wall, no smaller hole in the next wall and no step is in it. A hole in the first of two ears has no `THRU` when the second ear is in its way; that wall has its thickness as a size. Beside `ALL FILLETS` or `ALL ROUNDS` each rounding of another size has its own number, also a round end whose radius follows from the width, and the note says `UNLESS NOTED`. The check asks both again in another way, and refuses a sheet on which one of them is false.
 
-**What the check does not see:** it knows which faces the part has, and asks only whether the numbers fix them. Whether a person understands each line of the views, it cannot say.
+**Roundings that are splines.** Between a round boss and a round bar a STEP file has a spline and no radius. When such a face bends alike everywhere (within 1.5 % of the radius, for a kernel makes them only nearly round) and what it touches holds it in its place, its radius is read, and has to stand on the sheet as every other one. Any other free face means no sheet. Only a strip that is narrower than 0.1 mm is taken as a flaw of the file: it is not named, and `ALL ...` does not speak of it.
 
-`test_step_sheets.py` makes 28 sheets of four parts of our own, and takes away each size of each sheet, one at a time: every time the sheet is refused. `test_step_true.py` does the same with seven parts on which `THRU` or `ALL` is easily said and wrong, and writes the wrong note onto the sheet: it is refused too. `test_step_judge.py` hands a made-up plate to the judge, right, turned, mirrored and with one thing wrong; it needs no packages.
+**What the check does not see:** it knows which faces the part has, and asks only whether the numbers fix them. It reckons the volume as the true one plus what the numbers change, so a face that no number moves changes nothing there: for a spline rounding the radius is compared with the note, and the volume says nothing about it. Whether a person understands each line of the views, it cannot say.
+
+`test_step_sheets.py` makes 28 sheets of four parts of our own, and takes away each size of each sheet, one at a time: every time the sheet is refused. `test_step_true.py` does the same with eleven parts on which `THRU`, `ALL` or a count is easily said and wrong, and writes the wrong note onto the sheet: it is refused too. Three more parts have to get no sheet: a rounding that grows from 2 to 6, a round end as a spline that no radius holds in its place, and a view that the kernel draws wrongly. `test_step_judge.py` hands a made-up plate to the judge, right, turned, mirrored and with one thing wrong; it needs no packages.
 
 **A mark** is a row of the report that asks or names a doubt. "This drawing mixes inch and mm: 1 size was taken in inch" is none: a wrong part with that row alone is wrong without a mark.
 

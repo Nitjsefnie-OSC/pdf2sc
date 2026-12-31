@@ -8,12 +8,13 @@ import math
 import numpy as np
 from build123d import Axis, Plane, Vector, import_step
 from nanocct.BRepAdaptor import BRepAdaptor_Surface
+from step_free import FLAW, read
 
 SAME = 2e-3  # mm: two places nearer than this are one place; no sheet can say the difference
 SMOOTH = 0.04  # radians between the two sides of an edge that nobody sees as an edge
 KINDS = {"PLANE": "plane", "CYLINDER": "cylinder", "CONE": "cone", "SPHERE": "sphere", "TORUS": "ring"}
 STEEP = 12.0  # a corner of two faces that nearly run into each other lies nowhere for sure: so much it may move for 1 mm of a face
-SLIVER = 0.05  # radians: a shorter piece of a round is a flaw of the file, and nobody gives it a radius
+SLIVER = 0.05  # radians: a shorter piece of a round that is also narrower than FLAW is a flaw of the file, and nobody gives it a radius
 ROUND = 0.985 * 2 * math.pi  # so much of a turn is a whole round
 
 
@@ -84,7 +85,7 @@ class Face:
             p = face.center() if self.kind == "plane" else face.position_at(0.5, 0.5)
             self.out = math.copysign(1.0, float(np.dot(self.normal(xyz(p)), xyz(face.normal_at(p)))))
         self.turn = s.LastUParameter() - s.FirstUParameter() if self.kind in ("cylinder", "cone", "ring") else 0.0
-        if self.kind == "cylinder" and self.turn < SLIVER and self.turn * self.r < 0.5:
+        if self.kind == "cylinder" and self.turn < SLIVER and self.turn * self.r < FLAW:
             self.kind, self.turn = "free", 0.0
 
     def normal(self, p):
@@ -120,6 +121,7 @@ class Part:
         self.names = {}  # {what a surface is: the name of its unknown}
         self._unknowns()
         self._edges()
+        read(self)
 
     # --- unknowns
 
@@ -187,9 +189,9 @@ class Part:
 
     def moves(self, f, p):
         """How far the surface of f moves along its normal at p: {unknown: factor}."""
-        own, n = f.own, f.normal(p)
-        if f.kind == "free":
+        if f.kind == "free":  # it goes with what it touches; its radius has to stand on the sheet, but the volume does not ask for it
             return {}
+        own, n = f.own, f.normal(p)
         if f.kind == "plane":
             row = {own["off"]: 1.0}
             if f.axis is None:
@@ -297,13 +299,13 @@ class Part:
         return total
 
     def roundings(self, out):
-        """What a note for ALL FILLETS (`out` -1) or ALL ROUNDS (+1) speaks of: balls, rings and pieces of a cylinder, but not the halves into
-        which some programs cut a whole hole or boss."""
+        """What a note for ALL FILLETS (`out` -1) or ALL ROUNDS (+1) speaks of: balls, rings, splines of one radius and pieces of a
+        cylinder, but not the halves into which some programs cut a whole hole or boss."""
         def is_whole(f):
             low, high = f.low_high(f.axis) if f.axis is not None else (0.0, 0.0)
             beside = lambda g: f.axis is None or g.low_high(f.axis)[0] < high - SAME and g.low_high(f.axis)[1] > low + SAME
             return sum(g.turn for g in self.faces if g.kind == "cylinder" and g.out == out and g.own["r"] == f.own["r"] and beside(g)) > ROUND
-        return [f for f in self.faces if f.out == out and (f.kind in ("ring", "sphere") or f.kind == "cylinder" and f.turn < 3.3 and not is_whole(f))]
+        return [f for f in self.faces if f.out == out and (f.kind in ("ring", "sphere") or f.kind == "free" and f.own or f.kind == "cylinder" and f.turn < 3.3 and not is_whole(f))]
 
     # --- symmetry
 

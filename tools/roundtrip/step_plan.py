@@ -29,8 +29,8 @@ class Plan(Slopes):
         self.mirrors = [a for a in range(3) if from_middle and not (turned and a == 0) and part.is_mirrored(a)]
         self.ties += [row for a in self.mirrors for row in self._mirrored(a)]
         names = sorted({n for f in part.faces for n in f.own.values()}, key=str)
-        if any(f.kind == "free" and f.index not in part.smooth_only and f.area > 0.004 * sum(g.area for g in part.faces) for f in part.faces):
-            raise LeftOut("free forms")
+        if unread := [f for f in part.faces if f.unread]:
+            raise LeftOut("a rounding without one radius" if all(f.index in part.smooth_only for f in unread) else "free forms")
         self.space = Space(names)
         # Where the part begins is free: its lower left front corner is the zero.
         self.zero = [self.station(a, 0.0) for a in range(3)]
@@ -269,7 +269,7 @@ class Plan(Slopes):
                 what += " aslant" if f.kind in ("cylinder", "cone", "ring") and f.axis is None else ""
                 kinds[what] = kinds.get(what, 0) + 1
         words = {"plane": "a step that no view shows clearly", "slope": "a slanted face", "cylinder": "a round whose place no view shows", "cylinder aslant": "a hole or rounding that runs aslant",
-                 "cone": "a cone cut by others", "ring": "a ring face", "sphere": "a ball face", "cone aslant": "a cone that lies aslant", "ring aslant": "a ring that lies aslant"}
+                 "cone": "a cone cut by others", "free": "a rounding that is a spline", "ring": "a ring face", "sphere": "a ball face", "cone aslant": "a cone that lies aslant", "ring aslant": "a ring that lies aslant"}
         return "no size fits: " + words[max(kinds, key=kinds.get)] if kinds else "no size fits"
 
     def _views_that_show_all(self):
@@ -283,6 +283,8 @@ class Plan(Slopes):
         self.views = [v for v in self.views if needed(v)]
         if len(self.views) == 1:
             self.views.append("right" if self.turned else "above")
+        if any(self.view(name).strays for name in self.views):
+            raise LeftOut("a view that the kernel draws wrongly")
 
 
 def circle_rows(hub, some, far, name, b, c):

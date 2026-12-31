@@ -1,8 +1,8 @@
 """Nothing on a sheet of step_sheets.py is false (#415): python3 tools/roundtrip/test_step_true.py
 
 Made-up parts on which THRU or ALL FILLETS is easily said and wrong: two ears with holes of two widths on one axis, a thin wall in a long part, a wall
-that only the rim of the hole meets, a stepped bore, rings of two sizes, and a round end whose radius nobody asks for. The maker says it right, and
-the check refuses the sheet on which somebody wrote it wrong. It needs build123d (Apache-2.0). Original code."""
+that only the rim of the hole meets, a stepped bore, rings of two sizes, a round end whose radius nobody asks for, a fillet that is a spline, a disc
+with two flats, and four chamfers. The maker says it right, and the check refuses the sheet on which somebody wrote it wrong. It needs build123d (Apache-2.0). Original code."""
 
 import copy
 import math
@@ -13,8 +13,10 @@ import tempfile
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "tests/sheets")]
-from build123d import Box, Cylinder, GeomType, Pos, Rot, export_step, fillet  # noqa: E402
-from step_part import load  # noqa: E402
+from build123d import Axis, Box, Cylinder, Edge, Face, GeomType, Polyline, Pos, Rot, Solid, Vector, Wire, chamfer, export_step, fillet  # noqa: E402
+from nanocct.BRepFilletAPI import BRepFilletAPI_MakeFillet  # noqa: E402
+from step_check import Check, NotEnough  # noqa: E402
+from step_part import LeftOut, load  # noqa: E402
 from step_sheets import make  # noqa: E402
 from test_step_sheets import goes_through, refused  # noqa: E402
 
@@ -75,6 +77,67 @@ def lug():
     return fillet(edge(part, 10, 20), 2), 60 * 40 * 10 + PI * 20**2 * 10 / 2 + PI * 10**2 * 10 - ring(10, 2, -1)
 
 
+def saddle(pin=0, bar=25):
+    """A round boss on a round bar: the fillet between them is a spline. `pin`: another fillet, a ring, at the foot of a pin on the boss. School
+    arithmetic has no volume for it, so this one is by the kernel."""
+    part = Rot(0, 90, 0) * Cylinder(bar, 80) + Pos(0, 0, 20) * Cylinder(10, 40)
+    part = fillet(part.edges().filter_by(GeomType.BSPLINE), 5)
+    if pin:
+        part += Pos(0, 0, 45) * Cylinder(5, 10)
+        part = fillet(edge(part, 5, 40), pin)
+    return part, part.volume
+
+
+def swelling():
+    """A block with a rounding that grows from 2 to 6 along its edge: no one number is its size."""
+    part = block(0, 0, 0, 60, 40, 20)
+    maker = BRepFilletAPI_MakeFillet(part.solids()[0].wrapped)
+    maker.Add(2.0, 6.0, part.edges().filter_by(Axis.X)[0].wrapped)
+    return Solid(maker.Shape())
+
+
+def sliding():
+    """A plate whose round end the file has as a spline: it bends alike everywhere, but between two parallel walls no radius says where it stands."""
+    end = Edge.make_bezier((60, 0), (100, 0), (100, 40), (60, 40), weights=[1, 1 / 3, 1 / 3, 1])  # half of a circle, exactly
+    return Solid.extrude(Face(Wire([*Polyline((60, 40), (0, 40), (0, 0), (60, 0)).edges(), end])), Vector(0, 0, 10))
+
+
+def flats():
+    """A disc of 40 with two flats, 32 apart: two arcs that are more than half of a round. On it a boss with a rounded rim."""
+    part = (Cylinder(20, 10) & Box(50, 32, 10)) + Pos(0, 0, 10) * Cylinder(8, 10)
+    return fillet(edge(part, 8, 15), 2), 2 * (20**2 * math.asin(0.8) + 16 * 12) * 10 + PI * 8**2 * 10 - ring(8, 2, -1)
+
+
+def bevels():
+    """A block with a chamfer of 3 at each of its four upright edges."""
+    part = block(0, 0, 0, 60, 40, 20)
+    return chamfer(part.edges().filter_by(Axis.Z), 3), 60 * 40 * 20 - 4 * 3 * 3 / 2 * 20
+
+
+def free_forms(folder, labels):
+    """A spline that no number tells: the maker draws nothing, and the check takes no sheet for it, whatever stands on the sheet."""
+    for build in (swelling, sliding):
+        not_drawn(folder / f"{build.__name__}.step", build(), "a rounding without one radius", "free forms")
+        not_taken(load(folder / f"{build.__name__}.step")[0], labels, "a free form")
+
+
+def not_drawn(path, solid, *reasons):
+    export_step(solid, str(path))
+    try:
+        make(path, "plain", "mm")
+        raise AssertionError(f"{path.stem} got a drawing")
+    except LeftOut as why:
+        assert str(why) in reasons, why
+
+
+def not_taken(part, labels, reason):
+    try:
+        Check(part, labels)
+        raise AssertionError(f"the check does not see {reason}")
+    except NotEnough as why:
+        assert reason in str(why), why
+
+
 def texts(labels, *words):
     return [one["text"] for one in labels["sizes"] if all(w in one["text"] for w in words)]
 
@@ -91,9 +154,10 @@ def main():
     drawn = 0
     with tempfile.TemporaryDirectory(prefix="step-true-") as scratch:
         folder, said = pathlib.Path(scratch), {}
-        parts = {"ears": ears, "same-ears": lambda: ears(10, 10), "thin-wall": lambda: wall(40), "low-wall": lambda: wall(22), "stepped": stepped, "rings": rings, "lug": lug}
+        parts = {"ears": ears, "same-ears": lambda: ears(10, 10), "thin-wall": lambda: wall(40), "low-wall": lambda: wall(22), "stepped": stepped, "rings": rings, "lug": lug,
+                 "saddle": saddle, "two-fillets": lambda: saddle(2), "flats": flats, "bevels": bevels}
         for name, build in parts.items():
-            drawn += goes_through(folder, name, build, ("40",) if name == "lug" else ())[0]  # the lug is 40 wide because of its R20
+            drawn += goes_through(folder, name, build, ("40",) if name in ("lug", "flats") else ())[0]  # as wide as their R20 and their Ø40 say
             path = folder / f"{name}.step"
             said[name] = load(path)[0], make(path, "plain", "mm")[0].labels
         blind = lambda text: text + " THRU"
@@ -110,6 +174,27 @@ def main():
         part, labels = said["lug"]
         assert texts(labels, "R20") and texts(labels, "ALL ROUNDS R2", "UNLESS NOTED"), texts(labels, "R")
         rewritten(part, labels, "ALL ROUNDS", lambda text: text.replace(" UNLESS NOTED", ""))
+        part, labels = said["saddle"]
+        assert texts(labels, "ALL FILLETS R5"), texts(labels, "R")
+        for wrong in ("R2", "R4.9", "R5.1"):
+            rewritten(part, labels, "ALL FILLETS", lambda text: text.replace("R5", wrong))
+        for f in part.roundings(-1):
+            f.r = 4.8  # as if it had been read wrongly
+        not_taken(part, labels, "a rounding of another radius than was read")
+        part, labels = said["two-fillets"]
+        assert texts(labels, "ALL FILLETS R5", "UNLESS NOTED") and texts(labels, "R2"), texts(labels, "R")
+        for wrong in ("ALL FILLETS R2", "ALL FILLETS R2 UNLESS NOTED", "ALL FILLETS R5"):
+            rewritten(part, labels, "ALL FILLETS", lambda text: wrong)
+        part, labels = said["flats"]
+        assert texts(labels, "\u00d840") and texts(labels, "ALL ROUNDS R2", "UNLESS NOTED"), texts(labels, "R")
+        rewritten(part, labels, "ALL ROUNDS", lambda text: text.replace(" UNLESS NOTED", ""))
+        part, labels = said["bevels"]
+        assert texts(labels, "4X", "45"), texts(labels)
+        for wrong in ("", "2X ", "3X ", "5X "):
+            rewritten(part, labels, "4X ", lambda text: text.replace("4X ", wrong))
+        free_forms(folder, labels)
+        # The kernel sends an outline of this fillet kilometres away from the part.
+        not_drawn(folder / "astray.step", saddle(bar=20)[0], "a view that the kernel draws wrongly")
     print(f"{drawn} sheets of {len(parts)} parts say nothing false, and a false THRU or ALL is refused")
 
 

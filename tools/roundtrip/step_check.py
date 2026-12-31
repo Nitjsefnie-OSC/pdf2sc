@@ -1,13 +1,15 @@
 """Do the sizes on a finished sheet of a STEP part give the part (#415)? Reads only what stands on the sheet: the number in each text, the
 points or the round of the view that it measures, and the count. From these numbers alone it reckons where each face of the part lies, and
 from that the volume. A face that stays free, a count that is not the part's or another volume: the sheet is not enough; nor is it when THRU or
-ALL is not true of the part. It does not ask step_plan.py what it meant. Original code."""
+ALL is not true of the part, or when the part has a free form, whose size no number says. It does not ask step_plan.py what it meant. Original code."""
 
 import math
 import re
 
 import numpy as np
 from build123d import Plane, Solid
+from step_free import SHARE as UNEVEN
+from step_free import inner
 from step_part import SAME, plus
 from step_views import RIGHT, UP, View, axis_in
 
@@ -25,6 +27,10 @@ class NotEnough(Exception):
     """What the sheet does not say, or says wrongly."""
 
 
+def plain(v):
+    return np.array(tuple(v))
+
+
 def number_in(text):
     """(count, value) of a text on the sheet."""
     found = FIRST.match(text)
@@ -33,9 +39,23 @@ def number_in(text):
     return int(found[1] or 1), float(found[2])
 
 
+def rolls(f, step=1e-3):
+    """Is the face what a ball of its radius leaves? From a few spots a small step each way: in one direction the middle of the ball stays."""
+    ball = lambda u, v: plain(f.face.position_at(u, v)) - f.out * f.r * plain(f.face.normal_at(u, v))
+    for u, v in inner(f.face)[::5]:
+        ways = [(ball(u + a, v + b) - ball(u - a, v - b), plain(f.face.position_at(u + a, v + b)) - plain(f.face.position_at(u - a, v - b))) for a, b in ((step, 0), (0, step))]
+        middles, places = (np.array([w[i] for w in ways]) for i in (0, 1))
+        # The least that the middle moves for a step of 1 on the face, whichever way the step goes.
+        least = np.linalg.svd(np.linalg.pinv(places) @ middles, compute_uv=False)[1]
+        if least > max(ALIKE / f.r, UNEVEN):
+            return False
+    return True
+
+
 class Check:
     def __init__(self, part, labels):
         self.part, self.labels = part, labels
+        self._no_free_forms()
         self.unit = INCH if labels["unit"] == "inch" else 1.0
         self.rows = [(row, 0.0) for row in part.ties() + part.in_line()]
         self.lows = {v["name"]: View(part.solid, v["name"]).low for v in labels["views"]}
@@ -57,6 +77,16 @@ class Check:
         for out, mm, unless in self.general:
             if any(abs(f.r - mm) >= ALIKE and not (unless and f.own["r"] in self.noted) for f in part.roundings(out)):
                 raise NotEnough("a note for all roundings that is not true of each")
+
+    def _no_free_forms(self):
+        """A spline is no flaw of the file and no rounding of one radius: no number on the sheet can say it. The radius that step_free.py read is
+        asked in another way: a ball of this size that touches the face at one spot touches it all along an arc, so the middles of all balls
+        lie on a line and not on a surface."""
+        for f in self.part.faces:
+            if f.unread:
+                raise NotEnough("a free form that no size tells")
+            if f.kind == "free" and f.own and not rolls(f):
+                raise NotEnough("a rounding of another radius than was read")
 
     # --- from the paper to the part
 

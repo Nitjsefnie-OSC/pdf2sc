@@ -110,9 +110,11 @@ def picture(s, part, x, y, luck):
 
 
 def general_notes(plan, unit, look):
-    """The notes of the plan as lines, each with its value. A radius of its own stands at a round or at a ring."""
-    more = " UNLESS NOTED" if plan.rings or any(n["words"][0][0].form == "radius" for n in plan.notes) else ""
-    return [(f"{one['words']} R{said(one['value'], unit, look)}{more}", one) for one in plan.general]
+    """The notes of the plan as lines, each with its value. A rounding with a number of its own stands at a round or at a ring: with R, or with a
+    diameter when it is more than half of a round, such as a disc with two flats."""
+    own = {r.name for n in plan.notes for r in n["rounds"]}
+    has = lambda one: plan.rings or any(n["words"][0][0].form == "radius" for n in plan.notes) or any(f.own["r"] in own for f in plan.part.roundings(one["out"]))
+    return [(f"{one['words']} R{said(one['value'], unit, look)}{' UNLESS NOTED' if has(one) else ''}", one) for one in plan.general]
 
 
 def attempt(plan, look, unit, paper, scale, title):

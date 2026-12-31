@@ -24,6 +24,7 @@ VIEWS = {
 }
 # How gladly a shop takes a view for one more size.
 COST = {"front": 0, "above": 1, "right": 1, "left": 1.5, "below": 1.5, "back": 6}
+OUTSIDE = 0.1  # mm: no line of a view lies so far outside of the part
 NEAR = 4e-3  # mm: two lines of a view nearer than this are one
 EYE, RIGHT, UP = range(3)
 
@@ -99,6 +100,10 @@ class View:
         every = [p for a, b, *_ in self.lines for p in (a, b)] + [p for points, *_ in self.curves for p in points] + [p for arc in self.arcs for p in on_arc(arc)]
         self.low = min(p[0] for p in every), min(p[1] for p in every)
         self.high = max(p[0] for p in every), max(p[1] for p in every)
+        box = solid.bounding_box()
+        sides = [sorted(way * tuple(end)[axis] for end in (box.min, box.max)) for axis, way in (axis_in(name, RIGHT), axis_in(name, UP))]
+        # The kernel can send the outline of a spline far away from the part: then the whole view is not to be trusted.
+        self.strays = any(low < a - OUTSIDE or high > b + OUTSIDE for (a, b), low, high in zip(sides, self.low, self.high))
 
     def takes(self, across, at):
         """Where a size can take hold of the coordinate `at`, along u (`across`) or v: (from, to, seen, what) on the other coordinate."""

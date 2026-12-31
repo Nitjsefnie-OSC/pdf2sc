@@ -165,6 +165,7 @@ export const onPoints = {
     if (points.some((p, k) => points.slice(0, k).some((q) => distance(p, q) < 0.05))) return;
     if (["diameter", "radius"].includes(app.task?.kind) && points.length === 3 && !circle(...points)) return;
     app.stage.set({ points });
+    if (points.length < app.task?.need) return; // half a place is none
     app.task?.moved?.(points);
   },
   back() {

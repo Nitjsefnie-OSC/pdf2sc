@@ -9,6 +9,7 @@ mod clip;
 mod comments;
 mod enlarge;
 mod linework;
+mod net_of_lines;
 mod numbered;
 mod on_picture;
 mod one_pen;
@@ -29,6 +30,9 @@ pub mod sizes;
 mod stairs;
 mod unpack;
 mod upright;
+mod views_alone;
+#[cfg(test)]
+mod views_alone_tests;
 mod work;
 
 pub use comments::Comment;

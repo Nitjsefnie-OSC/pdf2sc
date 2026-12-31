@@ -50,7 +50,7 @@ mod ways;
 mod words;
 
 pub use open::{Format, format_of};
-pub use sheet::Doubtful;
+pub use sheet::{CAPITAL_HIGH, Doubtful};
 
 use crate::{Page, Refusal};
 use grey::{Grey, Ink, Pieces};

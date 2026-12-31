@@ -16,6 +16,8 @@ use std::f64::consts::TAU;
 /// Points: the letters of a drawing are about this large, with the part of it that a capital is high.
 const EM: f64 = 9.0;
 const CAPITAL: f64 = 0.72;
+/// Points: so high a capital is on each page that was a picture.
+pub const CAPITAL_HIGH: f64 = EM * CAPITAL;
 
 /// A sign of a text that is not sure, where it stands, and what else it can be.
 #[derive(Clone, Debug, PartialEq)]

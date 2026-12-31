@@ -156,7 +156,7 @@ use choice::{Choice, in_each_unit};
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
-use opened::{Seen, by_one_pen, seen};
+use opened::{Again, Seen, by_one_pen, seen};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::Refusal;
@@ -172,6 +172,17 @@ pub struct Opened {
     pub design: String,
     pub report: Value,
 }
+
+/// How one way through the page ended.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum End {
+    Part,
+    /// All of it was understood, and SolidCraft made another shape: no other look at the page helps.
+    Another,
+    NoPart,
+}
+
+const ANOTHER: &str = "SolidCraft makes something else from its sizes";
 
 /// The design of this part, once SolidCraft has built it as its sizes say. `whole`: the design with it, for that look. `name`: that
 /// of the drawing.
@@ -196,7 +207,7 @@ fn built(
     };
     compare(host, &whole(&more), &body, (&built.solid, built.stood)).map_err(|why| Why {
         more: format!("What it made was not kept: {why}."),
-        ..Why::new("SolidCraft makes something else from its sizes")
+        ..Why::new(ANOTHER)
     })?;
     Ok(more)
 }
@@ -211,23 +222,28 @@ pub fn open(
     let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
     let (seen, drawing) = seen(bytes, name)?;
-    let (first, is_part) = one_way(seen, &sha256, 0, name, want, host)?;
+    let again = Again::of(&seen).filter(|_| one_pen::may(&want));
+    let (first, end) = one_way(seen, &sha256, 0, name, want, host)?;
+    // A picture without a part: once more with its views alone. Also when that gives no part its sketches are the better ones.
+    if let Some((again, taken)) = again.filter(|_| end == End::NoPart).and_then(Again::alone) {
+        let second = one_way(again, &sha256, taken, name, want, host);
+        return Ok(second.map_or(first, |(second, _)| second));
+    }
     // No part from a PDF: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part
-    // is marked. A picture is read one way only. When the second look fails, the report of the first one stands.
-    let Some(drawing) = drawing.filter(|_| !is_part && one_pen::may(&want)) else {
+    // is marked. When the second look fails, the report of the first one stands.
+    let Some(drawing) = drawing.filter(|_| end != End::Part && one_pen::may(&want)) else {
         return Ok(first);
     };
     let Ok(Some((again, taken))) = by_one_pen(&drawing) else {
         return Ok(first);
     };
     match one_way(again, &sha256, taken, name, want, host) {
-        Ok((second, true)) => Ok(second),
+        Ok((second, End::Part)) => Ok(second),
         _ => Ok(first),
     }
 }
 
 /// One way through the page. `taken`: how many lines of one pen were told apart before, on the second way.
-/// The flag says if there is a part.
 fn one_way(
     seen: Seen,
     sha256: &str,
@@ -235,7 +251,7 @@ fn one_way(
     name: &str,
     want: Want,
     host: &mut dyn Host,
-) -> Result<(Opened, bool), Refusal> {
+) -> Result<(Opened, End), Refusal> {
     let Seen {
         mut page,
         painted,
@@ -271,7 +287,7 @@ fn one_way(
     };
     let read = read.map(|mut read| {
         if taken > 0 {
-            one_pen::mark(&mut read, taken);
+            one_pen::mark(&mut read, taken, kind != "pdf");
         }
         read
     });
@@ -296,6 +312,7 @@ fn one_way(
         }
     };
     let mut more = More::default();
+    let mut end = End::NoPart;
     let whole = |more: &More, picture| design(Some(&page), picture, more).to_string();
     match (read, want.then) {
         (Err(why), _) => {
@@ -327,9 +344,12 @@ fn one_way(
             match made {
                 Ok((tried, with)) => {
                     report.part(&tried);
-                    more = with;
+                    (more, end) = (with, End::Part);
                 }
                 Err(why) => {
+                    if why.rule == ANOTHER {
+                        end = End::Another;
+                    }
                     look_at_unit(&mut report, &why);
                     let why = match &sizes {
                         Ok(sizes) => nothing::in_pictures(why, &page, sizes),
@@ -346,5 +366,5 @@ fn one_way(
         design: whole(&more, picture.as_ref()),
         report: report.json(),
     };
-    Ok((opened, more.body.is_some()))
+    Ok((opened, end))
 }

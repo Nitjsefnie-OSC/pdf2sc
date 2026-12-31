@@ -68,6 +68,8 @@ pub struct Ground {
     pub bare: Vec<[Point; 2]>,
     /// What nobody looks into.
     pub opaque: Vec<Area>,
+    /// It was read from a picture: a short line is up to two degrees aslant.
+    pub pictured: bool,
     pub texts: Vec<Text>,
     /// Of each of these texts its numbers in `Page::texts`: more than one when it stands there twice.
     pub on_page: Vec<Vec<usize>>,
@@ -222,6 +224,7 @@ impl Ground {
             fills,
             bare: page.bare.clone(),
             opaque: page.opaque.0.clone(),
+            pictured: page.scanned.is_some(),
             texts,
             on_page,
             near: Near::new(&work),

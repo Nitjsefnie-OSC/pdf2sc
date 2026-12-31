@@ -128,9 +128,9 @@ pub fn lettered(pic: &Grey, inked: Inked, paper: u8, spent: usize) -> Result<Let
     let reader = Reader::new().ok_or(Refusal::BadPicture)?;
     let (mut said, mut lies, mut looked) = (Vec::new(), Lies::default(), 0);
     let mut bars = Vec::new();
-    let of_height = |cap: f64| letters(&ink, &whole, cap).map(|(all, _)| all.list);
+    let of_height = |cap: f64| letters(&ink, &whole, cap).map(|(all, ..)| all.list);
     for (cap, next) in plan(&heights, [chains.len(), spent], of_height) {
-        let (mut all, mut dropped) = letters(&ink, &whole, cap).ok_or(Refusal::TooMuch)?;
+        let (mut all, mut dropped, erased) = letters(&ink, &whole, cap).ok_or(Refusal::TooMuch)?;
         if let Some(t) = &tones {
             dropped.extend(t.without_mixed(&mut all));
         }
@@ -176,7 +176,7 @@ pub fn lettered(pic: &Grey, inked: Inked, paper: u8, spent: usize) -> Result<Let
         lies = both;
         twofold::told(&mut mine, &all.list, &mut words.taken);
         tail::ended(&mut mine);
-        beside::doubted(&mut mine, &all.list, &dropped);
+        beside::doubted(&mut mine, &[&all.list[..], &erased].concat(), &dropped);
         said.extend(mine);
         bars.extend(words.bars.iter().map(|(bar, up)| middle_line(bar, *up)));
         read_out(&mut whole, &all, &words.taken);
@@ -234,8 +234,9 @@ fn read_out(whole: &mut Pieces, all: &Pieces, taken: &HashSet<u16>) {
 /// The pieces that can be letters. A number that touches its line stands free when the long lines are out; of what is cut so, only
 /// pieces as large as a letter are taken, as the rest are ends of lines. Where `whole` has no number any more, a letter was read.
 /// Behind them those that are as large as a letter and were taken for the barb of an arrow or the edge of a line: one of them can be a
-/// digit all the same (beside.rs).
-pub fn letters(ink: &Ink, whole: &Pieces, cap: f64) -> Option<(Pieces, Vec<Piece>)> {
+/// digit all the same (beside.rs). And so can one that went whole as a line: a 1 of a size can be as long as a line beside small
+/// letters. These have no number of their own.
+pub fn letters(ink: &Ink, whole: &Pieces, cap: f64) -> Option<(Pieces, Vec<Piece>, Vec<Piece>)> {
     let mut free = ink.without_lines((LINE * cap) as usize);
     for (b, id) in free.b.iter_mut().zip(&whole.id) {
         *b &= u8::from(*id != 0);
@@ -275,7 +276,19 @@ pub fn letters(ink: &Ink, whole: &Pieces, cap: f64) -> Option<(Pieces, Vec<Piece
         }
         large && !barb
     });
-    Some((cut, barbs))
+    // What a pass before this one has read is no line.
+    let mut gone = vec![false; usize::from(u16::MAX) + 1];
+    whole.id.iter().for_each(|id| gone[usize::from(*id)] = true);
+    for p in &cut.list {
+        gone[usize::from(from[usize::from(p.id)])] = false;
+    }
+    let erased = whole.list.iter().filter(|p| gone[usize::from(p.id)]);
+    let erased = erased.map(|p| Piece {
+        id: beside::ERASED,
+        ..*p
+    });
+    let erased = erased.collect();
+    Some((cut, barbs, erased))
 }
 
 /// Higher than a capital, slim, and not one plain stroke.
@@ -366,5 +379,19 @@ mod tests {
         doubt_odd(&mut all, 20.0);
         let asks = all.map(|s| !s.unsure.is_empty());
         assert_eq!(asks, [true, false, false]);
+    }
+
+    /// A stroke as long as a line goes whole, and it is told: it can be a 1 of larger letters. Not when it was read before.
+    #[test]
+    fn a_stroke_that_went_whole_is_told_once() {
+        let (w, h) = (60, 60);
+        let mut b = vec![0; w * h];
+        (10..50).for_each(|y| b[y * w + 20..y * w + 23].fill(1));
+        let ink = Ink { w, h, b };
+        let mut whole = ink.pieces().unwrap();
+        let told = |whole: &Pieces| letters(&ink, whole, 20.0).unwrap().2.len();
+        assert_eq!(told(&whole), 1);
+        whole.id.fill(0);
+        assert_eq!(told(&whole), 0);
     }
 }

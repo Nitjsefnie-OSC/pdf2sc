@@ -1,4 +1,4 @@
-//! Which texts that are in no size look like one all the same.
+//! Texts of the sheet that were not read as a size and can be one.
 //! Provenance: original code.
 
 use crate::thick::is_thickness;

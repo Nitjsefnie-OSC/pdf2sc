@@ -14,6 +14,7 @@ mod dots;
 mod fit;
 mod floors;
 mod grey;
+mod head;
 mod heavy;
 mod heights;
 mod is_text;
@@ -53,12 +54,16 @@ mod text;
 mod thin;
 mod through;
 mod tidy;
+#[cfg(test)]
+mod tips;
 mod tones;
 mod twofold;
 mod unread;
 mod walls;
+mod wash;
 mod ways;
 mod words;
+mod worn;
 
 pub use open::{Format, format_of};
 pub use sheet::Doubtful;
@@ -106,36 +111,40 @@ impl Shot {
 
     fn look(&self) -> Result<Page, Refusal> {
         let paper = self.pic.paper().ok_or(Refusal::Photo)?;
-        let inked = specks::inked(&self.pic, paper, REACH).ok_or(Refusal::TooMuch)?;
-        let heights = heights::heights(&inked.all.list);
-        let first = *heights.first().ok_or(Refusal::NoNumbers)?;
+        let (mut inked, mut heights, mut first) = looked(&self.pic, paper)?;
+        let washed = wash::washed(&self.pic, paper, first);
+        if let Some(pic) = &washed {
+            (inked, heights, first) = looked(pic, paper)?;
+        }
+        let pic = washed.as_ref().unwrap_or(&self.pic);
         let least = heights.iter().copied().fold(first, f64::min);
-        let most = (MOST_PIXELS / self.pic.g.len() as f64).sqrt();
+        let most = (MOST_PIXELS / pic.g.len() as f64).sqrt();
         let by = |cap: f64| (CAP / cap).min(3.0).min(most).max(1.0);
-        let lettered = |inked| letters::lettered(&self.pic, inked, paper, 0);
+        let lettered = |inked| letters::lettered(pic, inked, paper, 0);
         // The letters of the sizes are to be large enough. With several heights, which ones those are is known when they are read.
         let is_quick = inked.all.list.len() <= FIRST_LOOK;
-        let page = if heights.len() > 1 && by(least) > ENLARGED && is_quick {
+        let mut page = if heights.len() > 1 && by(least) > ENLARGED && is_quick {
             let seen = lettered(inked)?;
             let k = by(seen.cap);
             if k > ENLARGED {
-                self.larger(k, paper, seen.looked)?
+                larger(pic, k, paper, seen.looked)?
             } else {
-                traced(&self.pic, seen, paper)?.page()
+                traced(pic, seen, paper)?.page()
             }
         } else if by(first) > ENLARGED {
             drop(inked);
-            match self.larger(by(first), paper, 0) {
+            match larger(pic, by(first), paper, 0) {
                 // It can still be read as it came: each speck of a larger one is a larger piece of ink.
                 Err(Refusal::TooMuch) if !is_quick => {
-                    let inked = specks::inked(&self.pic, paper, REACH).ok_or(Refusal::TooMuch)?;
-                    traced(&self.pic, lettered(inked)?, paper)?.page()
+                    let inked = specks::inked(pic, paper, REACH).ok_or(Refusal::TooMuch)?;
+                    traced(pic, lettered(inked)?, paper)?.page()
                 }
                 page => page?,
             }
         } else {
-            traced(&self.pic, lettered(inked)?, paper)?.page()
+            traced(pic, lettered(inked)?, paper)?.page()
         };
+        page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {
             let shaded = page.images > 0;
             return Err(if shaded {
@@ -146,15 +155,23 @@ impl Shot {
         }
         Ok(page)
     }
+}
 
-    /// The page from a picture that is made `k` times larger. `spent`: how many pieces were looked at before.
-    fn larger(&self, k: f64, paper: u8, spent: usize) -> Result<Page, Refusal> {
-        let large = self.pic.enlarged(k);
-        let reach = (REACH as f64 * k).round() as usize;
-        let inked = specks::inked(&large, paper, reach).ok_or(Refusal::TooMuch)?;
-        let seen = letters::lettered(&large, inked, paper, spent)?;
-        Ok(traced(&large, seen, paper)?.page())
-    }
+/// The page from a picture that is made `k` times larger. `spent`: how many pieces were looked at before.
+fn larger(pic: &Grey, k: f64, paper: u8, spent: usize) -> Result<Page, Refusal> {
+    let large = pic.enlarged(k);
+    let reach = (REACH as f64 * k).round() as usize;
+    let inked = specks::inked(&large, paper, reach).ok_or(Refusal::TooMuch)?;
+    let seen = letters::lettered(&large, inked, paper, spent)?;
+    Ok(traced(&large, seen, paper)?.page())
+}
+
+/// The ink of a picture in pieces, how high its letters are, and the most common one of these heights.
+fn looked(pic: &Grey, paper: u8) -> Result<(specks::Inked, Vec<f64>, f64), Refusal> {
+    let inked = specks::inked(pic, paper, REACH).ok_or(Refusal::TooMuch)?;
+    let heights = heights::heights(&inked.all.list);
+    let first = *heights.first().ok_or(Refusal::NoNumbers)?;
+    Ok((inked, heights, first))
 }
 
 #[derive(Clone, Copy)]
@@ -233,6 +250,7 @@ fn traced(pic: &Grey, seen: Lettered, paper: u8) -> Result<sheet::Trace, Refusal
     continued::continued(&mut found, &round, sight.slip(), cap);
     let round = [round, found.bows.clone()].concat();
     let mut arrows = arrows::arrows_on(layers, &mut found.strokes, &round);
+    worn::second(ink, cap, &mut found.strokes, &mut arrows);
     leader::reached(&mut found.strokes, &arrows, &sight);
     arrows.extend(round_arrows::arrows_on_bows(layers, &mut found.bows));
     if let Some(p) = part {
@@ -247,6 +265,9 @@ fn traced(pic: &Grey, seen: Lettered, paper: u8) -> Result<sheet::Trace, Refusal
     meet::joined(&mut found, &slack);
     tidy::to_circles(&mut found.strokes, &found.bows, &slack);
     tidy::tipped(&mut arrows, &found.strokes, &slack);
+    // What the thinning makes of a wide head looks like a sign before the number.
+    let of_head = |s: &lines::Stroke| arrows.iter().any(|a| a.has_barb([s.a, s.b]));
+    found.strokes.retain(|s| !of_head(s));
     let pens = pens::Pens::of(&found);
     let mut lines = pens::drawn(&found.strokes, &pens, cap);
     axes::centered(&mut lines, &found.bows, cap);

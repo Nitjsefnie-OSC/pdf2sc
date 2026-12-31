@@ -58,6 +58,10 @@ pub fn behind(topic: Topic) -> (&'static str, &'static str) {
             "crowded",
             "The picture is full of small pieces, such as dust, a rough margin or very small text. The shortest, and what lies outside of the frame of the sheet, were not followed, so a line or a number of the drawing can be among them.",
         ),
+        Topic::Washed => (
+            "washed",
+            "It was a watermark, or a wide face in one pale grey. Thin lines of the same grey that touch it went with it. Compare the drawing. If the grey is a part of it, open a picture without it.",
+        ),
     }
 }
 
@@ -123,6 +127,7 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
                 "Sizes may be missing: {text} small pieces of the picture were left out. Compare with the drawing"
             )
         }
+        Topic::Washed => "Taken out: a pale watermark or face. Lines there may be missing".into(),
         // They stand in one row behind all others (texts.rs).
         Topic::Unread
         | Topic::Scales

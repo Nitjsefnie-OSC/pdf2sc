@@ -130,6 +130,17 @@ How often that happens on crowded made-up sheets: [tests/sure](../tests/sure/REA
 
 **Rows from one edge are no table.** Dimension lines that touch each other look like the rules of a table. A number in the gap of a line with an arrow at both ends is a size like any other. One that stands over such a line, or between two arrows from outside, is one when it fits the length and no other line is as near; else it asks.
 
+**Sizes from one zero edge** (`reader/src/sizes/zero_lines.rs`, `zero_rows.rs` and `zero_edge.rs`, [#370](https://github.com/mkinney/pdf2sc/issues/370)), also called ordinate dimensions. Numbers stand side by side along a side of a view, each at the end of a thin line without arrows, and one of them is `0`. Each number says how far its line is from the line of the `0`.
+- The line may step aside twice, as where two numbers have no room. What counts is where it ends at the part. A line of dashes counts at a `0`, for the zero is often a centre line; the sign of a centre line may stand beside a number.
+- The `0` can stand at either end of the row or inside of it, and numbers on its other side may have a minus. It is a place and no size: the list of what was left out calls it "the zero of a row of sizes".
+- Each view can have its own zero, and a row across from it, or in the next view, can go on from the same one. A number goes to the zero of its own row that it fits, by the scale of the sheet. When it only fits the zero of another row though its own has one, it asks for a look.
+- A number that fits no zero stays at its place and says that it does not fit. The others stay as they are.
+- When no line is found at the zero, three numbers or more that agree say where it is, and each asks for a look. When nothing on the sheet proves the scale, each asks too.
+- `2X 40` is two places at 40, and not two lengths of 40. A tolerance, a box and brackets mean what they mean elsewhere.
+- No row: a table, a scale bar (short even marks with even numbers), a `0` in a note or a tolerance, and numbers at lines with arrows, which stay as they were. A line shorter than a letter counts only when its number fits.
+
+What was decided: [370-zero-edge.md](decisions/370-zero-edge.md).
+
 **A list of parts without lines** (`web/page/read-parts.js`). Two heads such as `ITEM`, `QTY` or `PART NO` and `NAME` on one line, with rows of two cells or more right below or above them, are a table too: `91251` in it is no size.
 
 **A crowded view is no table.** Leaders and dimension lines that touch each other can look like the rules of a table all over a view. When six arrows or more stand in it, a number that says by its sign or its tolerance that it is a size, as `Ø.500` or `1.21-.02`, is in the list of sizes and asks for a look. A plain `12` or a date stays in the other list.
@@ -309,7 +320,7 @@ What is asked, and what makes a part: [the decision](decisions/31-outline-to-par
 - Handwriting, and small or hand-made letters on a scan.
 - The meaning of tolerance frames, fits (`H7`), surface signs and welding signs. The page shows a fit, but not its limits.
 - The general tolerance of angles and radii when the drawing names only a standard: the page says that you look it up there.
-- Ordinate dimensions, and tables of holes.
+- Tables of holes.
 - Which view a size belongs to. A detail with a scale of its own is shown as not fitting, with a hint.
 - A depth or a thread as a size: they stay notes.
 - Pages with more than 6000 texts or 60 000 lines.

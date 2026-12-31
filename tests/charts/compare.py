@@ -78,6 +78,12 @@ def is_tied(want, got):
     if "circle" in measures:
         x, y, r = measures["circle"]
         return all(abs(math.dist(p, (x, y)) - r) <= 2 for p in points)
+    if (want.get("ordinate") or want.get("running")) and len(points) == 2:  # from a zero, a number stands at the end of a thin line: any two places on the two thin lines, at one level
+        (a, b), (p, q) = sorted(measures["points"]), sorted(points)
+        k = 0 if abs(b[0] - a[0]) > abs(b[1] - a[1]) else 1
+        if k:
+            (a, b), (p, q) = (sorted(some, key=lambda one: one[1]) for some in ((a, b), (p, q)))
+        return abs(p[k] - a[k]) <= 1 and abs(q[k] - b[k]) <= 1 and abs(p[1 - k] - q[1 - k]) <= 1
     return near(measures["points"]) or bool(want.get("line")) and near(want["line"])
 
 

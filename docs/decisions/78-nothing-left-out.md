@@ -1,6 +1,6 @@
 ## #78 - Nothing of the drawing is left out in silence
 
-**Proposed** in the pull request that adds this file.
+**Proposed** in the pull request that adds this file. What is counted and named here gets no row in the report when it is proven to be a sign of the sheet, its frame or a line of a size ([358-quiet-report.md](358-quiet-report.md)).
 
 **Why.** A three-cornered bar of 80 × 2 × 2 mm was built as a square one, with twice its volume and every size read right. Its end view was smaller than 20 points, and the builder took everything of that size for a mark of the sheet. Without the end view, it took the end for a square.
 

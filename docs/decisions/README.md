@@ -46,6 +46,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [57-tolerances.md](57-tolerances.md) | Tolerances on the dimensions of the part |
 | [62-tap-drill.md](62-tap-drill.md) | A thread without a drill gets the usual one, and what else is assumed |
 | [78-nothing-left-out.md](78-nothing-left-out.md) | Nothing of the drawing is left out in silence |
+| [358-quiet-report.md](358-quiet-report.md) | Proposed: a row is red only when the part may lack something, and what a plugin can do about the report's window |
 | [90-what-follows.md](90-what-follows.md) | What follows from the sheet without a number of its own |
 | [102-one-part-of-a-sheet.md](102-one-part-of-a-sheet.md) | One part of a sheet, and what a shop drawing leaves to the reader |
 | [109-one-width.md](109-one-width.md) | A sheet with one width of line for everything |

@@ -338,12 +338,19 @@ impl Report {
             return;
         }
         // The name says CHECK, and nothing in this line would say why.
-        let why = tried
-            .guesses
-            .why(built)
-            .filter(|_| built.params.asked.is_empty());
-        let why = why.map(|why| format!("The part is built, but check it: {why}."));
-        let why = why.filter(|line| line.chars().count() < room);
+        let sheet = said.about.iter().chain(&said.unit).next();
+        let why = tried.guesses.why(built, sheet.map(|row| row[0].as_str()));
+        let why = why.filter(|_| built.params.asked.is_empty()).map(|why| {
+            // A row is a sentence of its own.
+            let is_row = why.starts_with(char::is_uppercase);
+            let line = |why| format!("The part is built, but check it{why}.");
+            let long = line(format!("{} {why}", if is_row { "." } else { ":" }));
+            if long.chars().count() < room {
+                long
+            } else {
+                line(": see the points below".into())
+            }
+        });
         self.next(why.as_deref().unwrap_or(how), &built.params, next, next);
     }
 

@@ -101,7 +101,7 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
     report = reply["loss_report"]
     assert not reply.get("errors"), (name, reply)
     # What was guessed is the first line, and nothing else is called a guess. A name with CHECK has its reason there (#358).
-    unsure = "check it: " if reply["name"].startswith("CHECK") else "nobody has checked it yet."
+    unsure = "check it" if reply["name"].startswith("CHECK") and " doubtful: look for" not in report["summary"] else "nobody has checked it yet."
     begins = "Built, but " if any(i["code"] == "guess" for i in report["items"]) else f"The part is built, but {unsure}"
     assert report["summary"].startswith(begins), (name, report)
     got, its = volume_and_box(name, measured)

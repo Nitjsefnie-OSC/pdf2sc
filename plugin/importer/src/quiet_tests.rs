@@ -75,16 +75,26 @@ fn the_first_line_says_why_the_name_says_check() {
     let read = crate::unit_tests::read_in("forms-fractions", None).expect("read");
     let made = crate::tried::tried(read, crate::tried::Answers::default(), &[]).1;
     let mut made = made.expect("tried");
-    assert_eq!(made.guesses.why(&made.built), None);
+    assert_eq!(made.guesses.why(&made.built, None), None);
     made.built.can_be_edge = true;
-    let why = made.guesses.why(&made.built).expect("a reason");
+    let why = made.guesses.why(&made.built, None).expect("a reason");
     assert_eq!(why, "a line inside of a view can be an edge that it lacks");
     made.guesses.lacks = true;
-    let why = made.guesses.why(&made.built).expect("a reason");
+    let why = made.guesses.why(&made.built, None).expect("a reason");
     assert!(why.ends_with(", and more below"), "{why}");
     let mut report = crate::report::Report::of_a_file();
     report.part(&made);
     let line = report.json()["summary"].to_string();
     let is = "The part is built, but check it: a text asks for a shape that it does not have";
+    assert!(line.contains(is), "{line}");
+    // What was assumed about the whole sheet is said in the words of its row.
+    let mut read = crate::unit_tests::read_in("forms-fractions", None).expect("read");
+    crate::one_pen::mark(&mut read, 3);
+    let made = crate::tried::tried(read, crate::tried::Answers::default(), &[]).1;
+    let made = made.expect("tried");
+    let mut report = crate::report::Report::of_a_file();
+    report.part(&made);
+    let line = report.json()["summary"].to_string();
+    let is = "check it. Assumed: the lines that end with an arrow are no edges of the part.";
     assert!(line.contains(is), "{line}");
 }

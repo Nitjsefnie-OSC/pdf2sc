@@ -51,10 +51,11 @@ def unit_sheet(host, name, right):
     stem, times = pathlib.Path(name).stem, right.get("times", 1)
     guess, stated = stem in GUESSED or stem in WORD, stem == STATED
     line, note = says(stem)
+    mixed = name == "unit/inch-one-size-in-mm.pdf"  # that size and the lines name the unit (#301)
     first = f"Built, but {line}: it is taken as " if guess else "The part is built, but nobody has checked it yet."
+    first = "The part is built, but check it. This drawing mixes inch and mm: 1 size was taken in mm." if mixed else first
     assert reply["loss_report"]["summary"].startswith(first), (name, reply)
     is_plate(name, measured, right, times)
-    mixed = name == "unit/inch-one-size-in-mm.pdf"  # that size and the lines name the unit (#301)
     likely = "/forms-" not in name and not mixed
     sizes = without_unit(name, listed, sure=not (likely or mixed or stated))
     left = collections.Counter(round(n * times, 6) for n in right["sizes_mm"])

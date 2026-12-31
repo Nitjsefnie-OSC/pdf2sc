@@ -25,7 +25,7 @@ A sign at which a size is measured is not taken for one: then it is a shape with
 
 **A general tolerance** changes no size of the model, so it is a note, also when it is not clear which sizes it is for.
 
-**When the name begins with `CHECK:`,** the first line says why, in every case: "The part is built, but check it: what the drawing does not say was assumed."
+**When the name begins with `CHECK:`,** the first line says why, in every case: "The part is built, but check it: what the drawing does not say was assumed.", "The part is built, but check it. This drawing mixes inch and mm: 1 size was taken in mm.", or how many sizes are doubtful.
 
 **How it is counted.** [count_rows.py](../../plugin/importer/ci/count_rows.py) opens all made-up sheets and counts the red rows on those whose part is right. The tests that hold the rule are in [quiet_tests.rs](../../plugin/importer/src/quiet_tests.rs): a sheet with one more view and one with a loose edge keep their red row, and so does each shape that is almost one of the signs.
 

@@ -238,7 +238,8 @@ impl Guesses {
     }
 
     /// Why the name says CHECK when nothing was guessed and no size is doubtful, for the first line. None: it does not, or `line` says it.
-    pub fn why(&self, built: &Built) -> Option<String> {
+    /// `sheet`: the row about what was assumed for the whole sheet.
+    pub fn why(&self, built: &Built, sheet: Option<&str>) -> Option<String> {
         let is_assumed = |t: &String| assumed(t, &built.params).is_some();
         let all = [
             (self.lacks, "a text asks for a shape that it does not have"),
@@ -253,7 +254,7 @@ impl Guesses {
             (!self.not_read.is_empty(), "not every page was read"),
             (
                 self.of_the_sheet,
-                "something about the whole sheet was assumed",
+                sheet.unwrap_or("something about the whole sheet was assumed"),
             ),
             (
                 built.assumed.iter().any(is_assumed),

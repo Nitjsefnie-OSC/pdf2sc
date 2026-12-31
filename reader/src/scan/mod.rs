@@ -30,6 +30,7 @@ mod pens;
 mod profile;
 mod rejoined;
 mod rounds;
+mod second;
 mod shade;
 mod sharp;
 mod sheet;
@@ -99,9 +100,9 @@ impl Shot {
             let large = self.pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            traced(&large, ink, all, paper)?.page()
+            traced(&large, ink, all, paper, (&self.pic, k))?.page()
         } else {
-            traced(&self.pic, ink, all, paper)?.page()
+            traced(&self.pic, ink, all, paper, (&self.pic, 1.0))?.page()
         };
         if page.lines.is_empty() && page.arcs.is_empty() {
             let shaded = page.images > 0;
@@ -136,7 +137,14 @@ impl<'a> Look<'a> {
     }
 }
 
-fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
+/// `first`: the picture as it came, and how many times as large `pic` is.
+fn traced(
+    pic: &Grey,
+    mut ink: Ink,
+    mut all: Pieces,
+    paper: u8,
+    first: (&Grey, f64),
+) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
     let frame = crowd::frame(&all, [pic.w, pic.h]);
@@ -180,6 +188,10 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     }
     twofold::told(&mut said, &all.list, &mut words.taken);
     beside::doubted(&mut said, &all.list, &dropped);
+    if load.leaves_time() {
+        let more = second::rows(first, &said, paper);
+        second::added(&mut said, &more, first.1, &all.list, &mut words.taken);
+    }
     let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
     let is_line = |i: usize| !words.taken.contains(&all.id[i]);
     let look = Look {

@@ -41,10 +41,17 @@ pub struct Placed {
     lines: Vec<(Line, bool)>,
     arcs: Vec<(Arc, bool)>,
     ends: Vec<Line>,
+    /// The other lines in the pen of the edges: the reader took them for edges.
+    edges: Vec<Line>,
+}
+
+fn lies_on((a, b): &Line, on: &Line) -> bool {
+    from_line(*a, *on).max(from_line(*b, *on)) < SAME
 }
 
 impl SizeLines {
-    pub fn placed(&self, turn: &Turn) -> Placed {
+    /// `drawn`: all lines in the pen of the edges, on the page as it is turned.
+    pub fn placed(&self, turn: &Turn, drawn: &[Line]) -> Placed {
         let line = |([a, b, c, d], sure): &([f64; 4], bool)| {
             ((turn.at([*a, *b]), turn.at([*c, *d])), *sure)
         };
@@ -59,8 +66,15 @@ impl SizeLines {
             };
             (arc, *sure)
         };
+        let lines: Vec<(Line, bool)> = self.lines.iter().map(line).collect();
+        // Only one that lies on the line of a size is ever asked for.
+        let is_edge = |l: &&Line| {
+            let mut on = lines.iter().filter(|(s, _)| lies_on(l, s)).peekable();
+            on.peek().is_some() && on.all(|(s, _)| !lies_on(s, l))
+        };
         Placed {
-            lines: self.lines.iter().map(line).collect(),
+            edges: drawn.iter().filter(is_edge).copied().collect(),
+            lines,
             arcs: self.arcs.iter().map(arc).collect(),
             ends: self
                 .ends
@@ -72,10 +86,10 @@ impl SizeLines {
 }
 
 impl Placed {
-    /// Of a line that lies on one of them: whether that one is sure.
-    fn line(&self, (a, b): &Line) -> Option<bool> {
-        let on = |l: &Line| from_line(*a, *l).max(from_line(*b, *l)) < SAME;
-        self.lines.iter().find(|(l, _)| on(l)).map(|l| l.1)
+    /// Of a line that lies on one of them and on no edge: whether that one is sure.
+    fn line(&self, l: &Line) -> Option<bool> {
+        let its = self.lines.iter().find(|(s, _)| lies_on(l, s))?.1;
+        (!self.edges.iter().any(|e| lies_on(l, e))).then_some(its)
     }
 
     /// Cuts an edge where it begins to be the line of a size, and says how many ends went.

@@ -29,6 +29,8 @@ pub mod shapes;
 mod sight;
 mod sign_shape;
 mod size_lines;
+#[cfg(test)]
+mod size_lines_tests;
 pub mod sizes;
 mod stairs;
 mod unpack;

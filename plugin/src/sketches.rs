@@ -190,7 +190,7 @@ impl Sketches {
             (lines.collect(), arcs.collect())
         };
         // Numbers and scales are found by now. What is left of a shape without the lines of its sizes says whether it is a view.
-        let size_lines = file.size_lines.placed(&turn);
+        let size_lines = file.size_lines.placed(&turn, &outline.lines);
         let mut shapes = shapes;
         let mut counted = vec![Counted::default(); shapes.len()];
         let all = shapes.iter_mut().zip(&mut counted);

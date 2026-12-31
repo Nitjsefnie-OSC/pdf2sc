@@ -100,7 +100,18 @@ fn one_side(seen: [Option<(Said, f32)>; 2]) -> Option<Said> {
                 other: Some(other),
             }
         });
-        let more: Vec<Doubtful> = more.collect();
+        let mut more: Vec<Doubtful> = more.collect();
+        // One side has a sign more, and the others are the same: the number ends in doubt.
+        if let (true, Some(sign), Some(end)) =
+            (more.is_empty(), own.text.chars().last(), own.ends.last())
+        {
+            let (u, v) = (end - 0.3 * own.cap, own.cap / 2.0);
+            more.push(Doubtful {
+                at: [own.at[0] + a * u + b * v, own.at[1] + b * u - a * v],
+                sign,
+                other: None,
+            });
+        }
         own.unsure.extend(more);
     }
     Some(own)
@@ -260,6 +271,11 @@ mod tests {
         assert_eq!(other, [('6', Some('8')), ('8', Some('9'))]);
         let own = one_side([seen("88", 1.0), seen("88", 1.0)]).expect("a number");
         assert!(own.unsure.is_empty());
+        // One sign more from one side, and the signs before it are the same.
+        for pair in [["88", "888"], ["888", "88"]] {
+            let own = one_side(pair.map(|t| seen(t, 1.0))).expect("a number");
+            assert_eq!((own.text.as_str(), own.unsure.len()), (pair[0], 1));
+        }
         assert!(one_side([seen("?1", 0.3), None]).is_none());
         let own = one_side([seen("6", 0.6), seen("9", 0.99)]).expect("a number");
         assert_eq!((own.text.as_str(), own.unsure[0].other), ("9", Some('6')));

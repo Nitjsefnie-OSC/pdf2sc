@@ -99,6 +99,8 @@ mod pages;
 mod part;
 mod path;
 #[cfg(test)]
+mod pictured_color_tests;
+#[cfg(test)]
 mod pictured_tests;
 #[cfg(test)]
 mod plain_report_tests;

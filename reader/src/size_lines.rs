@@ -254,8 +254,17 @@ impl Lines {
             let arc = &self.rounds[k];
             let leads = |(end, way): (Point, Point)| {
                 let mut lines = self.all.iter().zip(&self.is);
+                // The other half of a round holds it, and the same arc drawn twice does not.
+                let mut others = self.edge_rounds().filter(|c| {
+                    let twice = distance(c.centre, arc.centre) < AT
+                        && (c.radius - arc.radius).abs() < AT
+                        && c.from == arc.from
+                        && c.sweep == arc.sweep;
+                    !twice
+                });
                 texts.iter().any(|t| leads_to(end, way, t))
                     && !lines.any(|(l, is)| *is == Is::Edge && off(end, *l) < AT)
+                    && !others.any(|c| ends_of(c).iter().any(|(e, _)| distance(*e, end) < AT))
             };
             if self.round_is[k] == Is::Edge
                 && !is_whole(arc)

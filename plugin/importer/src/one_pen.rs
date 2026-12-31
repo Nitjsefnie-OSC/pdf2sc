@@ -14,7 +14,7 @@ pub fn may(want: &Want) -> bool {
 /// The part from it is a guess: its name says `CHECK:`, and the report says why in its first lines.
 pub fn mark(read: &mut Read, taken: usize) {
     let more = format!(
-        "All lines of this drawing are of one thickness, so {taken} of them were taken as lines of sizes by their arrows, their ends and what hangs on them. If one of them is an edge, the part is wrong."
+        "All lines of this drawing are of one thickness, so {taken} of them were taken as lines of sizes, round ones too: by an arrow, a text at their end, their color, or because they hang on such a line. If one of them is an edge or a hole, the part is wrong."
     );
     read.about.insert(0, [ROW.into(), more]);
     read.guesses.of_the_sheet = true;

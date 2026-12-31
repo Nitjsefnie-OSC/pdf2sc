@@ -50,3 +50,21 @@ fn lines_of_sizes_are_no_view() {
     // Two sides and two that are in doubt are too little.
     assert_eq!(drawn(&[(0, false), (1, false)]), None);
 }
+
+/// The extension line of another view can cross this one along a side of it. The side has its own line, and that is an edge.
+#[test]
+fn an_edge_under_a_longer_line_of_a_size_stays() {
+    let sides = rectangle(100.0, 100.0, 500.0, 340.0);
+    let long = [500.0, 60.0, 500.0, 420.0];
+    let mut file = sheet();
+    draw(&mut file, 1.4, "none", &sides, &[]);
+    draw(&mut file, 1.4, "none", &[long], &[]);
+    let wide = [[100.0, 380.0], [500.0, 380.0]];
+    size(&mut file, "length", 100.0, &wide, None);
+    let mut file = read(file.to_string().as_bytes()).ok().unwrap();
+    file.size_lines.lines = vec![(long, true)];
+    let all = Sketches::new(&file, false).expect("a view");
+    let features = all.features(1);
+    let curves = features[0]["sketch"]["curves"].as_array().unwrap();
+    assert_eq!((curves.len(), all.of_sizes), (4, counted(1, 0)));
+}

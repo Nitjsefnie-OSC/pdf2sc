@@ -275,7 +275,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
 /// The pieces that can be letters. A number that touches its line stands free when the long lines are out; of what is cut so, only
 /// pieces as large as a letter are taken, as the rest are ends of lines. Behind them those that are as large as a letter and were
 /// taken for the barb of an arrow or the edge of a line: one of them can be a digit all the same (beside.rs). And so can one that went
-/// whole as a line: where the title block has small letters, a 1 of a size is as long as a line. These have no number of their own, 0.
+/// whole as a line: where the title block has small letters, a 1 of a size is as long as a line. These have no number of their own.
 fn letters(
     ink: &Ink,
     whole: Pieces,
@@ -316,7 +316,11 @@ fn letters(
     let left = cut.list.iter().map(|p| from[usize::from(p.id)]);
     let left: std::collections::HashSet<u16> = left.collect();
     let erased = whole.list.iter().filter(|p| !left.contains(&p.id));
-    let erased = erased.map(|p| grey::Piece { id: 0, ..*p }).collect();
+    let erased = erased.map(|p| grey::Piece {
+        id: beside::ERASED,
+        ..*p
+    });
+    let erased = erased.collect();
     Some((cut, barbs, erased))
 }
 

@@ -63,8 +63,8 @@ impl Said {
     pub fn doubt(&mut self, first: bool) {
         let mut all = self.text.chars();
         let sign = if first { all.next() } else { all.last() };
-        // Before the point of .500 a 1 can be lost.
-        let is_of_number = |c: &char| c.is_ascii_digit() || first && *c == '.';
+        // Before the point of .500 a 1 can be lost, and behind that of 2.
+        let is_of_number = |c: &char| c.is_ascii_digit() || ".,".contains(*c);
         let Some(sign) = sign.filter(is_of_number) else {
             return;
         };

@@ -4,7 +4,7 @@
 //! Provenance: original code; the forms are those of `tests/for_some_sizes.rs`.
 
 use super::Size;
-use super::areas::Why;
+use super::areas::{Why, in_cell};
 use super::called_basic::is_plain;
 use super::letters::tidy;
 use super::limited::{is_field, is_rough};
@@ -50,6 +50,8 @@ patterns! {
     /// So many of them, as a callout says: 4 HOLES, 2X, 3 PLACES.
     COUNTED = any_case(r"(?<![Ø\d.,])(?:\d{{1,3}}|TWO|THREE|FOUR|SIX|EIGHT) ?(?:X(?![A-Z])|(?:[A-Z]+[ -]){{0,2}}[A-Z]{{2,}}S(?![A-Z]))|(?<![A-Z])X ?\d");
     LONE = any_case(r#"^(?:Ø|[A-Z]{{0,2}}) ?({N}) ?(?:MM|IN\.?|")? ?(?:MAX|MIN)(?:IMUM)?\.?$"#);
+    /// The first cell of a row of a table: HOLES, OD, Ø. That of a tolerance frame has a symbol, or a number below a shared one.
+    KIND = any_case(r"(?<![A-ZÄÖÜß])[A-ZÄÖÜß]{{2}}|^Ø$");
     DECIMAL = new(r"^\d*[.,]\d+$");
     NUMBER_OF_NOTE = new(r"^\d{{1,2}}[.)] ");
 }
@@ -172,6 +174,34 @@ impl Texts<'_> {
         DECIMAL.is(&text) && self.is_in_column(i)
     }
 
+    /// Is this in a ruled row such as HOLES | ±0.05, which has the lines of a tolerance frame? In a real one the first cell is a symbol
+    /// or names a form or a place, and no cell has a ± or is a fit. TOLERANCES | ±0.1 and .XX | ±0.1 are the general tolerance.
+    fn is_in_row(&self, i: usize) -> bool {
+        let (first, own) = (tidy(&in_cell(&self.runs[i], self.runs, 0)), self.text(i));
+        let is_whole = || {
+            values_in(&own)
+                .iter()
+                .any(|(m, can)| *can && m.all() == own)
+        };
+        let is_value =
+            || !first.is_empty() && (own.contains('±') || SEVERAL.is(&own) || is_whole());
+        // SQUARES and CIRCULAR HOLES are features, SQUARENESS is not.
+        let is_form = FORM.is(&first) && !SEVERAL.is(&first);
+        let is_general = || {
+            let s = statement(&first);
+            let is_places = matches!(s.label, Some(For::Decimals(Some(_))));
+            let is_known = s.unknown == 0 && (s.speaks || s.unless || is_places);
+            is_known && !statement(&own).turns.is_empty()
+        };
+        !is_form && (KIND.is(&first) || is_value()) && !is_general()
+    }
+
+    /// HOLES | TOL 0.05: such a cell is in no other list, so it is asked here.
+    fn is_named(&self, i: usize) -> bool {
+        let own = self.text(i);
+        own.contains(|c: char| c.is_ascii_digit()) && statement(&own).speaks
+    }
+
     /// A bare number below TOLERANCE, in a table. One beside .XX is a general one.
     fn is_in_column(&self, i: usize) -> bool {
         let r = &self.runs[i];
@@ -213,7 +243,9 @@ fn can(why: Option<Why>, r: &Run, sizes: &[Size]) -> bool {
         None => is_wide(),
         // One that a size has taken, and that gave it no limits, can still be a tolerance.
         Some(Why::Joined) => is_wide() || !has_given(r, sizes),
-        Some(Why::Frame | Why::Finish | Why::Letter | Why::Flag | Why::Second) => false,
+        // A row of a table can look like one: `is_in_row`.
+        Some(Why::Frame) => true,
+        Some(Why::Finish | Why::Letter | Why::Flag | Why::Second) => false,
         Some(Why::Nil | Why::Scale | Why::Outside | Why::Zone | Why::Work(_)) => false,
         Some(_) => true,
     }
@@ -239,8 +271,12 @@ pub fn unowned(
         let r = &runs[*i];
         !taken.contains(i) && r.text.chars().count() < LONG && can(others[*i], r, sizes)
     };
+    let is_asked = |i: &usize| match others[*i] {
+        Some(Why::Frame) => texts.is_in_row(*i) && (texts.is_open(*i) || texts.is_named(*i)),
+        _ => texts.is_open(*i),
+    };
     let all = (0..runs.len()).filter(is_free);
-    all.filter(|i| texts.is_open(*i)).take(ENOUGH).collect()
+    all.filter(is_asked).take(ENOUGH).collect()
 }
 
 #[cfg(test)]

@@ -87,25 +87,61 @@ fn angles_that_are_not_clear_are_named() {
     );
 }
 
-/// A depth stands in a note, and a note has no role in a file.
-#[test]
-fn a_size_from_a_note_is_basic_too() {
+/// A plate of 100 x 60 x 20 with one hole and these words at it.
+fn plate(hole: &str) -> String {
     let outline = "2 w\n60 150 m 260 150 l 260 270 l 60 270 l h S\n";
-    let sheet = outline.to_string()
+    outline.to_string()
         + &round(140.0, 210.0, 12.0)
         + "0.5 w\n"
         + &length("100", 60.0, 303.0, 200.0)
         + &format!("q 0 1 -1 0 27 0 cm\n{}Q\n", length("60", 150.0, 0.0, 120.0))
-        + &leader("\\33012 X 6 DEEP", 140.0, 210.0, 12.0)
+        + &leader(hole, 140.0, 210.0, 12.0)
         + &common::text("ALL DIMENSIONS IN MM", 60.0, 60.0)
-        + &common::text("20 MM THK", 60.0, 40.0);
-    let of = |more: &str| {
-        let bytes = common::with(&(sheet.clone() + more)).bytes();
-        let tried = made(bytes).unwrap_or_else(|why| panic!("{}: {}", why.rule, why.about));
-        let all = tried.built.params.all.iter();
-        let all = all.map(|p| [word(&p["name"]), word(&p["comment"])]);
-        all.collect::<Vec<_>>()
+        + &common::text("20 MM THK", 60.0, 40.0)
+}
+
+/// Of each parameter of the part from this page its name and its comment.
+fn comments(page: &str) -> Vec<[String; 2]> {
+    let tried = made(common::with(page).bytes());
+    let tried = tried.unwrap_or_else(|why| panic!("{}: {}", why.rule, why.about));
+    let all = tried.built.params.all.iter();
+    all.map(|p| [word(&p["name"]), word(&p["comment"])])
+        .collect()
+}
+
+/// HOLES | ±0.05 with lines around both cells is no tolerance frame (the triage of #434).
+#[test]
+fn a_tolerance_in_a_ruled_row_leaves_no_size_basic() {
+    let note = common::text(NOTE, 330.0, 100.0);
+    let row = |y: f64, cells: [&str; 2]| {
+        let cell = |(k, words): (usize, &str)| {
+            let x = 330.0 + 60.0 * k as f64;
+            format!("{x} {y} 60 16 re S\n") + &common::text(words, x + 4.0, y + 4.5)
+        };
+        cells.into_iter().enumerate().map(cell).collect::<String>()
     };
+    let is_basic = |rows: &str| {
+        let all = comments(&(plate("\\33012 THRU") + &note + rows));
+        assert!(all.len() > 3, "{all:#?}");
+        all.iter().any(|p| p[1].contains(BASIC))
+    };
+    assert!(is_basic(""));
+    let holes = row(140.0, ["HOLES", "\\2610.05"]);
+    let block = common::text("TOLERANCES: \\2610.1", 400.0, 40.0);
+    for rows in [
+        holes.clone(),
+        row(140.0, ["HOLES", "H7"]),
+        holes.clone() + &row(124.0, ["SLOTS", "\\2610.2"]),
+        holes + &block,
+    ] {
+        assert!(!is_basic(&rows), "{rows}");
+    }
+}
+
+/// A depth stands in a note, and a note has no role in a file.
+#[test]
+fn a_size_from_a_note_is_basic_too() {
+    let of = |more: &str| comments(&(plate("\\33012 X 6 DEEP") + more));
     let block = common::text("TOLERANCES: \\2610.1", 400.0, 40.0);
     let before = of(&block);
     let after = of(&(block + &common::text(NOTE, 330.0, 100.0)));

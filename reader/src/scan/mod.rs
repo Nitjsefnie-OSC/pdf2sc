@@ -102,7 +102,7 @@ impl Shot {
         let pic = washed.as_ref().unwrap_or(&self.pic);
         let most = (MOST_PIXELS / pic.g.len() as f64).sqrt();
         let k = (CAP / seen).min(3.0).min(most).max(1.0);
-        let page = if k > 1.05 {
+        let mut page = if k > 1.05 {
             drop((ink, all));
             let large = pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
@@ -111,6 +111,7 @@ impl Shot {
         } else {
             traced(pic, ink, all, paper)?.page()
         };
+        page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {
             let shaded = page.images > 0;
             return Err(if shaded {

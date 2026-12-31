@@ -1,6 +1,7 @@
 //! A watermark: large words or a sign in one pale grey, under the whole drawing. Each line and number that lies over it would hang
 //! together with it. It is divided out of the picture, as light through two sheets is the product of both: its grey becomes paper,
-//! and what is black over it stays black.
+//! and what is black over it stays black. A thin line of the same grey that touches it goes with it, and so does a wide face of the part:
+//! the page says that something was taken out (sizes/left_out.rs).
 //! Provenance: original code.
 
 use super::grey::{Grey, Ink};

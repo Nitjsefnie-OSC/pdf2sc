@@ -3,7 +3,7 @@
 
 use pdf2sc_reader::Page;
 use pdf2sc_reader::scan::Shot;
-use pdf2sc_reader::sizes::{Doubt, Size, Unit};
+use pdf2sc_reader::sizes::{Doubt, Size, Topic, Unit};
 use std::path::Path;
 
 /// A made-up sheet in grey, to be changed.
@@ -27,6 +27,14 @@ impl Sheet {
         for y in y0..=y1 {
             let row = y * self.w;
             self.grey.copy_within(row + x0..=row + x1, row + to);
+        }
+    }
+
+    /// A line that is two pixels heavy, level or upright.
+    fn line(&mut self, [x0, y0, x1, y1]: [usize; 4], grey: u8) {
+        for y in y0..=y1.max(y0 + 1) {
+            let row = y * self.w;
+            self.grey[row + x0..=row + x1.max(x0 + 1)].fill(grey);
         }
     }
 
@@ -67,4 +75,31 @@ fn a_one_that_is_lost_behind_the_point_leaves_a_doubt() {
         let is_sign = |d: &Doubt| matches!(d, Doubt::Sign('.' | '2', None));
         assert!(size.doubts.iter().any(is_sign), "{size:?}");
     }
+}
+
+/// A watermark is taken out before the lines are looked for, and thin lines of the same pale grey that touch it go with it. The page
+/// says so, in one row. A sheet without a watermark says nothing.
+#[test]
+fn what_goes_with_a_watermark_is_said() {
+    let said = |page: &Page| {
+        let sizes = page.sizes_in(Some(Unit::Inch)).unwrap();
+        let all = page.asides(&sizes);
+        all.into_iter().find(|a| a.topic == Topic::Washed)
+    };
+    let mut sheet = Sheet::of("shaft-watermark-2.png");
+    let pale = sheet.grey[1000 * sheet.w + 950];
+    assert!((150..200).contains(&pale), "{pale}");
+    // It begins in the T, at [950, 1000] and right below, and goes on over free paper.
+    let (from, to) = (930, 1900);
+    sheet.line([from, 1000, to, 1000], pale);
+    let page = sheet.read();
+    let k = page.width / sheet.w as f64;
+    let is_there = page.lines.iter().any(|([a, b], _)| {
+        let on = |p: &[f64; 2]| (p[1] / k - 1000.0).abs() < 4.0;
+        on(a) && on(b) && (a[0] - b[0]).abs() / k > 500.0
+    });
+    assert!(!is_there, "it is read now: then the row has to say less");
+    let row = said(&page).expect("it is said");
+    assert!(row.text.contains("compare the drawing"), "{}", row.text);
+    assert!(said(&Sheet::of("bracket-dots-2.png").read()).is_none());
 }

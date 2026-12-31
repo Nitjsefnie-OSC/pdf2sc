@@ -30,6 +30,7 @@ VOLUMES = {
     ("beside", "inch"): 2.5 * 1.75 * 1.375 - ROD * 0.625**2 * 2.5 - ROD * 0.375**2 * 1.375 + shared(0.1875, 0.3125),
     # The gap of the middle and the one of the step, each above and below.
     ("cut", "mm"): (70 * 48 - 2 * 26 * 14 - 2 * 12 * 7) * 40 - ROD * 10**2 * 20,
+    ("saddle", "mm"): (70 * 48 - 26 * 14 - 12 * 7) * 40 - ROD * 10**2 * 34,
     ("cut", "inch"): (2.75 * 1.75 - 2 * 1.125 * 0.5 - 2 * 0.5 * 0.25) * 1.5 - ROD * 0.375**2 * 0.75,
 }
 VOLUMES |= {("middle", unit): VOLUMES["beside", unit] for unit in ("mm", "inch")}
@@ -91,6 +92,23 @@ class Eitherway(unittest.TestCase):
             self.assertEqual(len(drawn["left"].step), 2)
             self.assertEqual(drawn["right"].step, [], "the other half has none")
             self.assertIn("SECTION A-A", str(s.labels))
+
+    def test_a_section_in_another_scale_is_that_large_and_elsewhere_it_lines_up_with_nothing(self):
+        for how, (times, place, bare) in eitherway.AWAY.items():
+            for seed in (0, 1):
+                s, _ = sheet(f"saddle-mm-{how}", seed)
+                box = {v["name"]: v["box"] for v in s.labels["views"]}
+                cut, front = box["left" if seed else "right"], box["front"]
+                self.assertAlmostEqual((cut[3] - cut[1]) / (front[3] - front[1]), eitherway.TIMES[times], 3)
+                near = [abs(cut[i] - front[k]) < 5 for i in (1, 3) for k in (1, 3)] + [abs(sum(cut[1::2]) - sum(front[1::2])) < 10]
+                self.assertTrue(place == "beside" or not any(near), how)
+                self.assertEqual(sum(one["kind"] == "length" for one in s.labels["sizes"]), 10 + (place == "sized"), how)
+
+    def test_the_sheet_without_its_section_has_two_views(self):
+        s, truth = sheet("saddle-mm-uncut", 0)
+        self.assertEqual([v["name"] for v in s.labels["views"]], ["front", "above"])
+        self.assertNotIn("SECTION", str(s.labels))
+        self.assertNotIn("must_ask", truth)
 
 
 if __name__ == "__main__":

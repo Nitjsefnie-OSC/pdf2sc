@@ -88,23 +88,44 @@ def cut(unit):
         Round("above", hole, "right", through=True)), "a block whose view from the side is a section", ("side", x))
 
 
-SHAPES = {"groove": groove, "slanted": slanted, "even": even, "mirrored": mirrored, "beside": beside, "middle": middle, "cut": cut}
+def saddle(unit):
+    """A block with a stepped gap below and a hole down into it, nearer to its front: its mirror image is another part. The view from the
+    side is a section through the hole."""
+    wide, left, right, step, high, low, up, deep, x, y, d = 70, 14, 40, 52, 48, 14, 7, 40, 27, 15, 10
+    corners = (0, 0), (left, 0), (left, low), (right, low), (right, up), (step, up), (step, 0), (wide, 0), (wide, high), (0, high)
+    hole = Rod(2, (x, y), d, low, high)
+    return Part("STEPPED BLOCK", unit, "STEEL", ("front", "side", "above"), (Bar(corners, deep),), (hole,), (
+        *(Long("front", (0, 0, 0), (a, 0, 0), "below", row) for row, a in enumerate((left, right, step, wide))), Long("front", (0, 0, 0), (0, 0, high), "left"),
+        *(Long("front", (wide, 0, 0), (right, 0, b), "right", row) for row, b in enumerate((up, low))),
+        Long("above", (0, 0, 0), (x, y, 0), "below"), Long("above", (0, 0, 0), (x, y, 0), "left"), Long("above", (0, 0, 0), (0, deep, 0), "left", 1),
+        Round("above", hole, "right", through=True)), "a block with a stepped gap below, whose view from the side is a section", ("side", x))
+
+
+SHAPES = {"groove": groove, "slanted": slanted, "even": even, "mirrored": mirrored, "beside": beside, "middle": middle, "cut": cut, "saddle": saddle}
 # Of these the report has to ask for the projection. Of a sheet with a section that is a rule: docs/decisions/201-always-a-file.md.
-ASKED = "mirrored", "beside", "cut"
+ASKED = "mirrored", "beside", "cut", "saddle"
 # What the sheet does, and what has to come out.
 HOWS = {
     "fits": ("as it is drawn", "part"),
     "neither": ("one line of the view from the side is wrong, so that neither projection fits", "question"),
     "unsized": ("the hole has no size, so that there is no part in either projection", "question"),
     "behind": ("the section does not show the step behind the cut", "question"),
+    "uncut": ("the section is not there, and the two other views show all of the part", "part"),
 }
-ONLY = {"neither": ("groove", "slanted"), "unsized": ("groove", "slanted"), "behind": ("cut",)}
-SHEETS = {f"{shape}-{unit}-{how}": (shape, unit, how) for shape in SHAPES for unit in ("mm", "inch") for how in HOWS if shape in ONLY.get(how, SHAPES)}
+# The section is drawn so many times as large as the other views, which have their hidden lines or none. It stands beside the front view, or
+# elsewhere on the sheet, where it lines up with nothing, without a size or with one.
+TIMES = {"half": 0.5, "larger": 1.5, "double": 2}
+PLACES = {"beside": "beside the front view", "elsewhere": "elsewhere on the sheet", "sized": "elsewhere on the sheet, with a size"}
+AWAY = {f"{times}-{place}{bare}": (times, place, bool(bare)) for times in TIMES for place in PLACES for bare in ("", "-bare")}
+HOWS |= {how: (f"the section is {TIMES[times]} times as large, {PLACES[place]}" + ", and no view has hidden lines" * bare, "question") for how, (times, place, bare) in AWAY.items()}
+ONLY = {"neither": ("groove", "slanted"), "unsized": ("groove", "slanted"), "behind": ("cut",), "uncut": ("saddle",), **{how: ("saddle",) for how in AWAY}}
+SHEETS = {f"{shape}-{unit}-{how}": (shape, unit, how) for shape in SHAPES for unit in ("mm", "inch") for how in HOWS
+          if shape in ONLY.get(how, SHAPES) and (unit, shape) != ("inch", "saddle")}
 
 
 def comes(name):
     shape, _, how = SHEETS[name]
-    return "question" if shape in ASKED else HOWS[how][1]
+    return "question" if shape in ASKED and how != "uncut" else HOWS[how][1]
 
 
 def about(name):
@@ -113,8 +134,12 @@ def about(name):
 
 
 def asks(name):
-    """Whether the question is the one about the projection. Of any other sheet the report has to name something else."""
-    return SHEETS[name][0] in ASKED
+    """Whether the question is the one about the projection. Of any other sheet the report has to name something else. None: it may be the one
+    about the views, since a section in another scale has a size, or two of its ends are in line with another view."""
+    shape, _, how = SHEETS[name]
+    if how.startswith("double-beside") or "-sized" in how:
+        return None
+    return shape in ASKED and how != "uncut"
 
 
 class Spoiled(View):
@@ -152,15 +177,25 @@ def sheet(name, seed=0):
     look |= {"angle": ("third", "first")[seed % 2], "names_angle": False, "angle_symbol": False}
     if how == "unsized":
         part = Part(**{**vars(part), "sizes": tuple(one for one in part.sizes if isinstance(one, Long))})
+    if how == "uncut":
+        part = Part(**{**vars(part), "views": ("front", "above"), "section": ()})
+    times, place, bare = AWAY.get(how, ("", "", False))
+    look["hidden"] = not bare
+    if place == "sized":
+        x = part.section[1]
+        part = Part(**{**vars(part), "sizes": (*part.sizes, Long("side", (x, 0, 0), (x, part.adds[0].deep, 0), "below"))})
+    # As far from its place that neither its ends nor its middle are in line with those of the front view.
+    side = "right" if look["angle"] == "third" else "left"
+    off = {side: (30, 77 if look["angle"] == "third" else -77)} if place in ("elsewhere", "sized") else None
 
     def view(on, n, asked, k):
         if plane(part, n) is not None:
-            return Behind(on, part, n, asked, k, how != "behind")
+            return Behind(on, part, n, asked, k * TIMES.get(times, 1), how != "behind")
         if shape in ("beside", "middle"):
             return Meets(on, part, n, asked, k, "none", Luck(f"eitherway/{name}/{seed}/{n}"))  # without the curve where they meet
         return Spoiled(on, part, n, asked, k, how == "neither" and n in ("left", "right"))
 
-    s = laid.sheet(part, look, luck, {"eitherway": name, "seed": seed, "comes": comes(name)}, view)
+    s = laid.sheet(part, look, luck, {"eitherway": name, "seed": seed, "comes": comes(name)}, view, off=off)
     s.labels["projection"] = None
     truth = part.truth()
     if comes(name) == "question":

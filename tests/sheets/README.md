@@ -172,7 +172,7 @@ python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-no
 
 ## Sheets that do not name their projection
 
-[eitherway.py](eitherway.py) makes sheets without a word or a sign for first or third angle, in mm and in inch ([#375](https://github.com/mkinney/pdf2sc/issues/375)): a block with a groove on one side (`groove`), one with a slanted end (`slanted`), one that is the same from both sides (`even`), one whose two readings are mirror images (`mirrored`), one with two holes that cross in its middle (`middle`) or 0.04 mm beside it (`beside`), and one whose view from the side is a section (`cut`). Even seeds are drawn in third angle, odd ones in first:
+[eitherway.py](eitherway.py) makes sheets without a word or a sign for first or third angle, in mm and in inch ([#375](https://github.com/mkinney/pdf2sc/issues/375)): a block with a groove on one side (`groove`), one with a slanted end (`slanted`), one that is the same from both sides (`even`), one whose two readings are mirror images (`mirrored`), one with two holes that cross in its middle (`middle`) or 0.04 mm beside it (`beside`), and two whose view from the side is a section: one that is the same from above and from below (`cut`), and one whose mirror image is another part (`saddle`). Even seeds are drawn in third angle, odd ones in first:
 
 ```sh
 python3 -I tests/sheets/eitherway.py --list                # the sheets, and what has to come out
@@ -181,12 +181,14 @@ python3 -I tests/sheets/eitherway.py groove-mm-fits        # eitherway-groove-mm
 
 | How | The sheet | What has to come out |
 |---|---|---|
-| `fits` | as it is drawn | the part; of `mirrored`, `beside` and `cut` the question about the projection |
+| `fits` | as it is drawn | the part; of `mirrored`, `beside`, `cut` and `saddle` the question about the projection |
 | `neither` | one line of the view from the side is wrong, so neither projection fits | a question that says what does not fit |
 | `unsized` | the hole has no size | a question about the hole |
 | `behind` | the section does not show the step behind the cut (only `cut`) | the question about the projection |
+| `half-…`, `larger-…`, `double-…` | the section is 0.5, 1.5 or 2 times as large as the other views (only `saddle`). It stands `beside` the front view, `elsewhere` in line with nothing, or there with a size (`sized`); with `-bare` no view has hidden lines | a question, as if the section were a view |
+| `uncut` | the section is not there (only `saddle`) | the part: so it is the section that keeps the question |
 
-[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft, and looks that `mirrored`, `beside` and `cut` are asked about their projection, and no other one. One sheet of `slanted` is a question because the reader does not use its 12.
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft, and looks that `mirrored`, `beside`, `cut` and `saddle` are asked about their projection, and no other one. Where the section in another scale has a size, or is in line with a view by chance, the question can be about the views. One sheet of `slanted` is a question because the reader does not use its 12.
 
 ## Sheets whose note is easily misread
 

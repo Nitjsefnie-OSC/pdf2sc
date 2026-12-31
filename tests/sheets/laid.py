@@ -20,8 +20,9 @@ def named(part, look):
     return {{"side": "right" if look["angle"] == "third" else "left"}.get(v, v): v for v in part.views}
 
 
-def sheet(part, look, luck, made, view, scale="1:1"):
-    """`view(paper, name, its sizes, points for a unit)` gives one view of the part. `scale`: what the title block says of it."""
+def sheet(part, look, luck, made, view, scale="1:1", off=None):
+    """`view(paper, name, its sizes, points for a unit)` gives one view of the part. `scale`: what the title block says of it. `off`: {the name of
+    a view: how far it stands from its place in line}."""
     k = {"mm": pen.MM, "inch": pen.INCH}[part.unit]
     scratch, s = Paper(*PAPER, look), Paper(*PAPER, look)
     of = lambda on: {n: view(on, n, [one for one in part.sizes if one.view == v], k) for n, v in named(part, look).items()}
@@ -31,6 +32,7 @@ def sheet(part, look, luck, made, view, scale="1:1"):
         one.draw()
         reach[n] = scratch.reach
     at = placed(list(reach), reach, look["space"], look["angle"])
+    at |= {n: (at[n][0] + x, at[n][1] + y) for n, (x, y) in (off or {}).items()}
     whole = around(*(moved(reach[n], *at[n]) for n in reach))
     title = Title(look, fields(part, look, scale, luck), s.width)
     low = MARGIN + title.high + 24

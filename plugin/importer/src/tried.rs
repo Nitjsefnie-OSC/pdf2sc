@@ -4,6 +4,7 @@
 //! order of `plugin/src/first.rs`. Two different parts with equally many guesses are none.
 //! Decision: docs/decisions/188-asked-in-solidcraft.md. Provenance: original code; what can be taken, only `plugin/src` says.
 
+use crate::again_marks::{differs, unproved};
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
 use crate::compare::are_alike;
 use crate::guesses::{Guesses, misfit};
@@ -82,6 +83,8 @@ pub enum Way {
 }
 
 /// The reasons of the importer itself (reasons.txt).
+/// Also a question: a yes builds the part all the same.
+pub const DIFFERS: &str = "a place where the part and the drawing differ";
 pub const TWO: &str = "two different parts that fit equally well";
 pub const NO_THICKNESS: &str = "views that make no part, and a flat plate without a thickness";
 
@@ -103,6 +106,9 @@ fn made(read: Read, asides: &[Aside]) -> Result<Tried, Why> {
     let texts = read.file.texts.clone();
     let built = part(read)?;
     guesses.steps += usize::from(built.odd.is_some());
+    if let Some(again) = &built.again {
+        (guesses.differs, guesses.unproved) = (differs(again), unproved(again));
+    }
     guesses.lacks = asks_for_more(asides, &built.texts, built.noted.as_deref());
     let texts = [texts, built.texts.clone()].concat();
     let first = built.features.first();
@@ -246,6 +252,21 @@ fn small_side(its: &str) -> Why {
     }
 }
 
+/// With "Stop and tell me" a place where the part and the drawing differ is a question, and there is no part.
+pub fn agrees(made: Tried) -> Result<Tried, Why> {
+    match made.guesses.differs.as_slice() {
+        [] => Ok(made),
+        all => Err(Why {
+            about: all
+                .iter()
+                .map(|[_, whole]| whole.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
+            ..Why::new(DIFFERS)
+        }),
+    }
+}
+
 /// The same from all shapes on the sheet. Last: why the views alone make no part, when it is a plate all the same.
 fn by_all_shapes(
     read: Read,
@@ -261,6 +282,7 @@ fn by_all_shapes(
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
         let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
+        let made = made.and_then(agrees);
         return (rows, made, None);
     }
     let views = |read| go(read, Way::Views);

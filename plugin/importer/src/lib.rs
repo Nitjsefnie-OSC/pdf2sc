@@ -2,6 +2,15 @@
 //! design with the part that its sizes make, and the sheet as a hidden picture; or without a part, the sheet with its lines.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
+mod again;
+mod again_loops;
+mod again_marks;
+mod again_num;
+mod again_part;
+mod again_sheet;
+mod again_strokes;
+#[cfg(test)]
+mod again_tests;
 #[cfg(test)]
 mod all_outputs;
 mod answers;
@@ -90,6 +99,7 @@ mod opened;
 #[cfg(test)]
 mod over_round_tests;
 mod pages;
+mod params;
 mod part;
 mod path;
 #[cfg(test)]

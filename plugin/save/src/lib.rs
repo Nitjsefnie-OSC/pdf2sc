@@ -21,6 +21,9 @@ mod meet;
 mod model;
 #[path = "../../importer/src/not_to_scale.rs"]
 mod not_to_scale;
+#[allow(dead_code)] // the rows of the report are the importer's
+#[path = "../../importer/src/params.rs"]
+mod params;
 #[allow(dead_code)] // `refusal` is a way of the importer only
 #[path = "../../importer/src/part.rs"]
 mod part;
@@ -62,6 +65,37 @@ mod ask {
                 pictured: false,
             }
         }
+    }
+}
+
+/// The check of slice 11 runs in the importer, and not here yet (docs/decisions/319-check-slice.md): it has nothing to say.
+mod again {
+    use crate::model::Feature;
+    use crate::solid::Solid;
+    use pdf2sc_plugin::build::plan::Plan;
+    use pdf2sc_plugin::file::File;
+    use pdf2sc_plugin::row::Row;
+    use std::collections::BTreeSet;
+
+    pub struct Again;
+
+    pub fn again(
+        _: &File,
+        _: &Plan,
+        _: (&[Feature], &Solid),
+        _: &BTreeSet<usize>,
+        _: (&[f64], &[Row]),
+    ) -> Option<Again> {
+        None
+    }
+}
+
+mod again_marks {
+    use crate::{again::Again, ask::Question};
+    use std::collections::BTreeMap;
+
+    pub fn marks(_: &Again, _: &mut BTreeMap<usize, Vec<Question>>) -> Vec<(usize, String)> {
+        Vec::new()
     }
 }
 

@@ -344,3 +344,23 @@ fn a_hole_of_a_pdf_without_a_word_about_its_depth_goes_through() {
         );
     }
 }
+
+/// The turns of a thread that somebody drew on the plate are no edges, and they are named (#367).
+#[test]
+fn turns_that_are_left_out_of_a_flat_part_are_named() {
+    let text = change(|file| {
+        let at = |i: usize, k: usize| {
+            let turn = std::f64::consts::PI * k as f64 / 12.0;
+            let along = i as f64 + turn / std::f64::consts::TAU;
+            [500.0 + 3.0 * along, 400.0 - 20.0 * turn.cos()]
+        };
+        let lines = file["drawing"]["lines"][0]["lines"].as_array_mut().unwrap();
+        for (i, k) in (0..8).flat_map(|i| (0..12).map(move |k| (i, k))) {
+            let ([a, b], [c, d]) = (at(i, k), at(i, k + 1));
+            lines.push(json!([a, b, c, d]));
+        }
+    });
+    let row = "96 lines of the turns of a thread that are drawn one by one";
+    assert!(text.contains("Will be built: "), "{text}");
+    assert!(text.contains(row), "{text}");
+}

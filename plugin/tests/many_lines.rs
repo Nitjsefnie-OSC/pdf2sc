@@ -45,12 +45,11 @@ fn planned(more: &[L]) -> (Result<Plan, Stop>, u64) {
     (plan, done().compared - before)
 }
 
-/// Lines on one straight line, each over a stretch of the next one.
-fn chain(n: usize) -> Vec<L> {
-    let one = |i: usize| 20.0 + 0.1 * i as f64;
-    (0..n)
-        .map(|i| [one(i), 500.0, one(i) + 0.75, 500.0])
-        .collect()
+/// Lines on one straight line at this height, each over a stretch of the next one. No end is at another end, so they are no edge in
+/// pieces (#367).
+fn chain(n: usize, y: f64) -> Vec<L> {
+    let one = |i: usize| 20.0 + 0.2 * i as f64;
+    (0..n).map(|i| [one(i), y, one(i) + 0.7, y]).collect()
 }
 
 /// Strokes from one place: many two of them have the form of an arrow head, and none has a line behind it.
@@ -66,7 +65,7 @@ fn fan(n: usize) -> Vec<L> {
 fn below_the_limit_the_work_grows_with_the_second_power() {
     let n = MOST - 100;
     let most = 6 * (n * n) as u64;
-    for (lines, is_pattern) in [(chain(n), false), (fan(n), true)] {
+    for (lines, is_pattern) in [(chain(n, 500.0), false), (fan(n), true)] {
         let (plan, compared) = planned(&lines);
         assert!(0 < compared && compared < most, "{compared} of {most}");
         let said = match plan {
@@ -78,11 +77,25 @@ fn below_the_limit_the_work_grows_with_the_second_power() {
     }
 }
 
+/// They lie on the line of a size, so they cannot be set aside as what stands apart from all sizes.
 #[test]
 fn above_the_limit_nobody_looks_and_the_reason_says_so() {
-    let lines = [chain(MOST), vec![[300.0, 100.0, 300.0, 340.0]]].concat();
+    let lines = [chain(MOST, 380.0), vec![[300.0, 100.0, 300.0, 340.0]]].concat();
     let (plan, compared) = planned(&lines);
     assert_eq!(compared, 0);
     let why = plan.err().expect("a line of a size is among the edges");
     assert!(why.about.contains(NOT_LOOKED), "{why:?}");
+}
+
+/// The same lines apart from all sizes are no reason: they are set aside, and the lines of the sizes are found.
+#[test]
+fn a_crowd_apart_from_all_sizes_is_set_aside() {
+    let (plan, compared) = planned(&chain(MOST, 500.0));
+    assert!(0 < compared && compared < MOST as u64, "{compared}");
+    let said = match plan {
+        Ok(plan) => plan.not.join("; "),
+        Err(why) => why.about,
+    };
+    assert!(!said.contains(NOT_LOOKED), "{said}");
+    assert!(!said.contains(NOT_LOOKED_FOR), "{said}");
 }

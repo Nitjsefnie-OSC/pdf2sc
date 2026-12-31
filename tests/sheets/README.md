@@ -121,6 +121,35 @@ python3 -I tests/sheets/levels.py --edge 3 --slanted front-above --holes  # a bl
 
 The parts are in [heights.py](heights.py). Of nine sheets nobody can know the solid, and for them no part may come without a mark: two hidden walls, a step along an edge or a slanted corner there, and a floor or a pad that no line shows. [slants.py](slants.py) cuts one edge slanted: each of the 12 edges of a block, in each pair of views with the front view and in all three, and one edge of the parts by chance. Such a part may be right, marked or a question, and never wrong without a mark. Four have a shape that the builder leaves out: a slanted floor, an undercut, a hole from the side that ends inside, and a rib with round roots. There a question has to come. [areas.py](areas.py) draws the views; it shares only the rays with `solid.py`, and `test_levels.py` compares the two. [test_levels.py](../../plugin/importer/ci/test_levels.py) of the importer opens them with SolidCraft.
 
+## Sheets with far more lines than the part has
+
+[crowded.py](crowded.py) makes sheets of a turned part and of a plate, each with one crowd of lines that are no edges ([#367](https://github.com/mkinney/pdf2sc/issues/367)), with the same three files:
+
+```sh
+python3 -I tests/sheets/crowded.py --list                      # the crowds, and what has to come out
+python3 -I tests/sheets/crowded.py turns sleeve --seed 3       # crowd-turns-sleeve-3.pdf and its two files, in target/sheets
+```
+
+| Crowd | What it is | What has to come out |
+|---|---|---|
+| `plain` | nothing but the views and their sizes | the part |
+| `hatch` | a view is cut, with close hatching | the part |
+| `turns` | the turns of a thread, drawn one by one | the part, with `CHECK:`: no note says that they are a thread |
+| `noted` | the same, and a note that names the thread | the part, and the turns are no question; the note itself still gives `CHECK:`, for the part has no thread |
+| `words` | a long note inside of a view, its letters in strokes | the plate; on the turned part a question that says what the lines are |
+| `picture` | a picture of the part at an angle, its curves in fine steps | the part |
+| `logo` | a logo of many short strokes at the title block | the part |
+| `frame` | a rule along the frame, marks of its zones, a table of changes | the part |
+| `steps` | each edge is written as many short pieces | the part |
+| `all` | all from `hatch` to `steps`, without the two notes | the part, with `CHECK:` |
+| `too-full` | a view full of strokes | a question that says what the lines are |
+| `arcs` | a view full of short rounds, thousands of them | the same, in seconds |
+| `circles` | a view with thousands of small circles in another width of line | the same, in seconds |
+
+With `--hole large` or `--hole small` the plate has one more hole, without a size and in another width of line ([decision](../../docs/decisions/201-drawn-holes.md)). On each of these sheets it has to be the same question as on `plain`.
+
+The pictures and the logo are made from our own parts. [test_crowded.py](../../plugin/importer/ci/test_crowded.py) opens two of each with SolidCraft, and one with each hole.
+
 ## Blocks that look like a flat plate from above
 
 [plates.py](plates.py) makes blocks with a slope, a channel or a step that a view from above does not show, or only in dashed lines, and real plates beside them ([#382](https://github.com/mkinney/pdf2sc/issues/382)), with the same three files:
@@ -213,6 +242,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [heights.py](heights.py), [areas.py](areas.py), [slants.py](slants.py), [levels.py](levels.py), [test_levels.py](test_levels.py) | parts whose places have different heights, or one slanted edge, how they look from a side, their sheets, and their test |
+| [crowded.py](crowded.py), [test_crowded.py](test_crowded.py) | the sheets with far more lines than their part has, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

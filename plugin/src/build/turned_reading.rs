@@ -276,6 +276,7 @@ pub fn reading(
             .iter()
             .map(|c| ways[nearest(&c.extremes(), views)].arc(c))
             .collect(),
+        threads: g.threads.clone(),
         ..*g
     };
     out.groups = groups.iter().map(moved).collect();

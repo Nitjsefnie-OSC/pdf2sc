@@ -7,7 +7,7 @@ use super::given::Turn;
 pub use super::given::marks;
 use super::heaps::{Heap, heaps, line_up, numbered};
 use super::one_width::Widths;
-use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines, way_of};
+use super::page::{Arc, Group, Line, P, bounds, dist, near, outlines, way_of};
 use super::settled::settled;
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind};
@@ -176,13 +176,12 @@ fn without(groups: &[Group], out: &[&Heap], kept: &[&Heap]) -> Vec<Group> {
     groups.iter().map(left).collect()
 }
 
-/// The shapes on the sheet that may be views. None when the sizes point at no outlines, or at too many.
+/// The shapes on the sheet that may be views. None when the sizes point at no outlines. Their lines are not counted here: what is no
+/// view goes first (#367), and a file has at most 8000 (rules.rs).
 pub(super) fn shapes(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Vec<Heap> {
     match outlines(groups, sizes) {
-        Ok(o) if o.lines.len() <= MOST && o.arcs.len() <= MOST / 4 => {
-            numbered(heaps(&without_frame(o, groups, sizes, page).0), page)
-        }
-        _ => Vec::new(),
+        Ok(o) => numbered(heaps(&without_frame(o, groups, sizes, page).0), page),
+        Err(_) => Vec::new(),
     }
 }
 

@@ -45,11 +45,11 @@ fn planned(more: &[L]) -> (Result<Plan, Stop>, u64) {
     (plan, done().compared - before)
 }
 
-/// Lines on one straight line, each over a stretch of the next one.
+/// Lines on one straight line, each over a stretch of the next one. No end is at another end, so they are no edge in pieces (#367).
 fn chain(n: usize) -> Vec<L> {
-    let one = |i: usize| 20.0 + 0.1 * i as f64;
+    let one = |i: usize| 20.0 + 0.2 * i as f64;
     (0..n)
-        .map(|i| [one(i), 500.0, one(i) + 0.75, 500.0])
+        .map(|i| [one(i), 500.0, one(i) + 0.7, 500.0])
         .collect()
 }
 

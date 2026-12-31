@@ -2,8 +2,10 @@
 //! Provenance: original code; the fields are those of docs/format.md.
 
 use super::dashes::put_together;
+use super::drawn_turns::without_turns;
 use super::given::Turn;
 use super::page::{Arc, Group};
+use super::round_edges::whole_edges;
 use super::settled::times;
 use super::strokes::whole_rounds;
 use super::twice::once;
@@ -39,6 +41,7 @@ pub fn by_kind(lines: &[LineKind], turn: &Turn) -> Vec<Group> {
                 chain,
                 lines: Vec::new(),
                 arcs: Vec::new(),
+                turns: 0,
             });
             out.len() - 1
         });
@@ -59,6 +62,11 @@ pub fn by_kind(lines: &[LineKind], turn: &Turn) -> Vec<Group> {
     // A dash that is drawn twice touches its double, and no gap would be found.
     out.iter_mut().for_each(once);
     put_together(&mut out);
+    // Before the rounds: the end of a turn looks like a piece of one.
+    out.iter_mut().filter(|g| !g.dash).for_each(without_turns);
     out.iter_mut().for_each(whole_rounds);
+    out.iter_mut().filter(|g| !g.dash).for_each(whole_edges);
+    // The near and the far half of a round are the same line now.
+    out.iter_mut().for_each(once);
     out
 }

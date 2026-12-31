@@ -80,7 +80,7 @@ impl Heap {
         self.size() > SMALL
     }
 
-    fn many(&self) -> usize {
+    pub fn many(&self) -> usize {
         self.lines.len() + self.arcs.len()
     }
 

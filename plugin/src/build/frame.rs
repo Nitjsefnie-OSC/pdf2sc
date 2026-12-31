@@ -3,8 +3,9 @@
 //! Provenance: original code; plane geometry.
 
 use super::of_a_size::{drawn_for, goes_on};
-use super::page::{Arc, Group, Line, MOST, P, TOUCH, View, bounds, dist, near};
+use super::page::{Arc, Group, Line, MOST, P, TOUCH, View, bounds, circle, dist, near};
 use super::{Given, measured};
+use crate::file::Kind;
 
 const FRAME: &str = "of the sheet (its frame, what lies outside of it or touches it)";
 const MARKS: &str = "in small marks beside the views, such as the ends of a section line";
@@ -31,6 +32,8 @@ pub struct Left {
     pub frame: usize,
     pub single: usize,
     pub small: usize,
+    /// The lines of the turns of threads (drawn_turns.rs).
+    pub turns: usize,
     /// Closed shapes in other kinds of lines, in line with no view, and the largest of those that go around no view.
     pub shapes: usize,
     pub largest: Option<[f64; 4]>,
@@ -67,6 +70,10 @@ impl Left {
         }
         if self.small > 0 {
             out.push(format!("{} {MARKS}", line(self.small)));
+        }
+        if self.turns > 0 {
+            let what = "of the turns of a thread that are drawn one by one";
+            out.push(format!("{} {what}", line(self.turns)));
         }
         if self.shapes > 0 && !self.framed() {
             let (what, the) = match self.shapes {
@@ -154,12 +161,21 @@ fn wide_box(groups: &[Group], page: [f64; 4]) -> Option<[f64; 4]> {
 }
 
 /// The frame of the sheet, and whether it is a wide box, with room for something else beside it. Every mark of a size is inside
-/// of it: a part that fills its sheet has its sizes outside.
+/// of it: a part that fills its sheet has its sizes outside. Of a round that is its middle: a diameter that is measured from the side has
+/// three marks on a circle that nobody drew, and they can be anywhere.
 fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<([f64; 4], bool)> {
-    let marks = || sizes.iter().flat_map(|s| &s.points);
-    let holds =
-        |f: &[f64; 4]| marks().all(|p| (0..2).all(|k| f[k] + 1.0 < p[k] && p[k] < f[k + 2] - 1.0));
-    let marked = marks().next().is_some();
+    let round = |s: &Given| matches!(s.kind, Kind::Diameter | Kind::Radius);
+    let place = |s: &Given| match circle(&s.points) {
+        Some((middle, _)) if round(s) => vec![middle],
+        _ => s.points.clone(),
+    };
+    let marks: Vec<P> = sizes.iter().flat_map(place).collect();
+    let holds = |f: &[f64; 4]| {
+        marks
+            .iter()
+            .all(|p| (0..2).all(|k| f[k] + 1.0 < p[k] && p[k] < f[k + 2] - 1.0))
+    };
+    let marked = !marks.is_empty();
     let wide = || wide_box(groups, page).filter(|_| marked);
     let pieces = || at_the_edges(groups, page, [CLOSE, PIECES]).filter(|_| marked);
     at_the_edges(groups, page, [EDGE, LONG])

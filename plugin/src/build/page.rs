@@ -5,6 +5,7 @@
 use super::axes::axes;
 use super::frame::{Left, without_frame};
 use super::heaps::{heaps, no_other_view, views_among};
+use super::too_full::not_too_full;
 use super::{Given, Res, stop};
 use crate::file::Kind;
 use std::f64::consts::{FRAC_PI_2, TAU};
@@ -41,6 +42,8 @@ pub struct Group {
     pub chain: bool,
     pub lines: Vec<Line>,
     pub arcs: Vec<Arc>,
+    /// How many lines the turns of its threads were, which are taken out (drawn_turns.rs).
+    pub turns: usize,
 }
 
 /// Where a view stands: in front, or on one side of the front view.
@@ -287,12 +290,11 @@ pub fn views_of(
     page: [f64; 4],
 ) -> Res<(Vec<View>, Left)> {
     let outline = outlines(groups, sizes)?;
-    if outline.lines.len() > MOST || outline.arcs.len() > MOST / 4 {
-        return Err(stop(TOO_MANY, ""));
-    }
     let (outline, gone) = without_frame(outline, groups, sizes, page);
+    not_too_full(&outline, page)?;
     let mut left = Left {
         frame: gone.lines.len() + gone.arcs.len(),
+        turns: groups.iter().map(|g| g.turns).sum(),
         ..Left::default()
     };
     let found = views_among(heaps(&outline), page, &mut left)?;

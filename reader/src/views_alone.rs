@@ -7,6 +7,7 @@
 //! Provenance: original code; plane geometry.
 
 use crate::Page;
+use crate::closed_views::{LETTER, line_up, sides, views_and_letters, within};
 use crate::net_of_lines::{Bounds, Curve, NOTHING, Piece, net, wider};
 use crate::one_pen::{cross, dot, minus, off, way_of};
 use crate::pen::Pen;
@@ -17,14 +18,11 @@ use crate::sight::Text;
 /// Two pens are sure to be two when one is so many times as wide as the other: that is how drawings are made. On a picture with less
 /// between them the lines of one pen came out a little wider here and thinner there.
 const TWO_PENS: f64 = 2.0;
-/// Heights of a capital: what is not higher can be a letter, and a row of letters is not longer.
-const LETTER: f64 = 1.35;
-const ROW: f64 = 14.0;
-/// The letters that name a section are larger than those of the sizes, up to so many times.
-const NAME: f64 = 2.7;
 /// Heights of a capital: a shoulder lies so far below its text at most, and goes so far beyond it.
 const BELOW: f64 = 1.0;
 const BEYOND: f64 = 2.5;
+/// One pair of shapes in line can be chance, and three views are two pairs.
+const PAIRS: usize = 2;
 /// Fewer arrow heads can be anything.
 const HEADS: usize = 2;
 /// Heads of one sheet are of one size. Against the one in the middle: what is smaller or longer is a dark corner between two edges.
@@ -40,77 +38,9 @@ const STUB: f64 = 3.0;
 const SQUARE: f64 = 0.1;
 /// More lines of the edges than this are no drawing of a simple part, and nobody looks through them.
 const MOST: usize = 1200;
-/// Points: two views begin and end at one place.
-const IN_LINE: f64 = 1.5;
 
 fn is_whole(pen: &Pen, width: f64) -> bool {
     pen.dash == "none" && pen.width == width
-}
-
-fn holds(b: &Bounds, p: Point, by: f64) -> bool {
-    (0..2).all(|k| b[k] - by < p[k] && p[k] < b[k + 2] + by)
-}
-
-fn within(a: &Bounds, b: &Bounds, by: f64) -> bool {
-    holds(b, [a[0], a[1]], by) && holds(b, [a[2], a[3]], by)
-}
-
-fn sides(b: &Bounds) -> [f64; 2] {
-    let [w, h] = [b[2] - b[0], b[3] - b[1]];
-    [w.min(h), w.max(h)]
-}
-
-fn line_up(a: &Bounds, b: &Bounds) -> bool {
-    let same = |k: usize| (a[k] - b[k]).abs() < IN_LINE && (a[k + 2] - b[k + 2]).abs() < IN_LINE;
-    let beside = |k: usize| a[k + 2] < b[k] || b[k + 2] < a[k];
-    (0..2).any(|k| same(k) && beside(1 - k))
-}
-
-/// A strip of straight edges is a thin plate from its side, also when it is as low as a letter.
-fn is_strip(heap: &[&Piece], curves: &[Curve], long: f64) -> bool {
-    let level = |p: &&Piece| match &curves[p.of] {
-        Curve::Line([a, b]) => (a[0] - b[0]).abs() < 0.5 || (a[1] - b[1]).abs() < 0.5,
-        Curve::Arc(_) => false,
-    };
-    long > LETTER * CAPITAL_HIGH && heap.len() >= 4 && heap.iter().all(level)
-}
-
-/// The boxes of the closed shapes that can be views, and the numbers of the heaps that are as small as letters.
-fn views_and_letters(pieces: &[Piece], curves: &[Curve]) -> (Vec<Bounds>, Vec<usize>) {
-    let mut numbers: Vec<usize> = pieces.iter().filter(|p| p.closes).map(|p| p.heap).collect();
-    numbers.sort_unstable();
-    numbers.dedup();
-    let of = |n: usize| -> Vec<&Piece> {
-        let its = pieces.iter().filter(|p| p.closes && p.heap == n);
-        its.collect()
-    };
-    let boxed = |n: usize| of(n).iter().map(|p| p.bounds).fold(NOTHING, wider);
-    let is_small = |n: &usize| {
-        let [short, long] = sides(&boxed(*n));
-        let low = short <= LETTER * CAPITAL_HIGH && long <= ROW * CAPITAL_HIGH;
-        low && !is_strip(&of(*n), curves, long)
-    };
-    let (small, large): (Vec<usize>, Vec<usize>) = numbers.into_iter().partition(is_small);
-    let mut views: Vec<Bounds> = large.iter().map(|n| boxed(*n)).collect();
-    // A hole in a view is as small as a letter, and so is the end of a pin in line with it.
-    let (stays, letters): (Vec<usize>, Vec<usize>) = small.into_iter().partition(|n| {
-        let b = boxed(*n);
-        views.iter().any(|v| within(&b, v, 0.0) || line_up(&b, v))
-    });
-    // Where all is as small as a letter the views are too.
-    if views.is_empty() {
-        views.extend(letters.iter().map(|n| boxed(*n)));
-        return (views, Vec::new());
-    }
-    // An outline with a gap in it closes nothing but its smallest corner: letters are small with all that hangs on them.
-    let whole = |n: usize| {
-        let its = pieces.iter().filter(|p| p.heap == n);
-        its.map(|p| p.bounds).fold(NOTHING, wider)
-    };
-    let is_low = |n: &usize| sides(&whole(*n))[0] <= NAME * CAPITAL_HIGH;
-    let letters = letters.into_iter().filter(is_low).collect();
-    views.extend(stays.iter().map(|n| boxed(*n)));
-    (views, letters)
 }
 
 /// The line under a text, or a piece of it.
@@ -148,6 +78,14 @@ fn is_shaft([tip, base]: &[Point; 2], line: [Point; 2]) -> bool {
         && to > 1.3 * long
 }
 
+/// Which lines and arcs of a page may be edges, and as curves: first the lines. `shafts`: the lines behind an arrow head.
+struct Edges {
+    shafts: Vec<usize>,
+    lines: Vec<usize>,
+    arcs: Vec<usize>,
+    curves: Vec<Curve>,
+}
+
 impl Page {
     /// The same page once more, for a second way through it. None when it is a page of a PDF, which can be read again.
     pub fn copy_of_picture(&self) -> Option<Page> {
@@ -182,7 +120,13 @@ impl Page {
         }
         let heads = self.heads();
         if low < high && high < TWO_PENS * low && heads.len() >= HEADS {
+            // The pens are two after all when the wide one alone draws three views in line, and both draw no more.
+            let before = self.lines_up(&heads, high);
+            let pens = (self.lines.clone(), self.arcs.clone());
             self.as_one_pen(low, high);
+            if before >= PAIRS && self.lines_up(&heads, high) <= before {
+                (self.lines, self.arcs) = pens;
+            }
         }
         let thin = if low < high { low } else { high / TWO_PENS };
         self.outside_of_views(&heads, high, thin)
@@ -233,7 +177,25 @@ impl Page {
             .any(|(c, pen)| near(&Curve::Arc(c.clone()), pen))
     }
 
-    fn outside_of_views(&mut self, heads: &[[Point; 2]], width: f64, thin: f64) -> usize {
+    /// How many pairs of views stand in line when this pen draws the edges.
+    fn lines_up(&self, heads: &[[Point; 2]], width: f64) -> usize {
+        let Edges { curves, .. } = self.maybe_edges(heads, width);
+        if curves.len() > MOST {
+            return 0;
+        }
+        let pieces = net(&curves, 0.6 + 0.5 * width);
+        let (views, _) = views_and_letters(&pieces, &curves);
+        let large = |b: &&Bounds| sides(b)[0] > LETTER * CAPITAL_HIGH;
+        let views: Vec<&Bounds> = views.iter().filter(large).collect();
+        let after = |(i, a): (usize, &&Bounds)| {
+            let rest = views[i + 1..].iter();
+            rest.filter(|b| line_up(a, b)).count()
+        };
+        views.iter().enumerate().map(after).sum()
+    }
+
+    /// The lines and arcs of this pen, without the lines behind an arrow head.
+    fn maybe_edges(&self, heads: &[[Point; 2]], width: f64) -> Edges {
         let lines = (0..self.lines.len()).filter(|i| {
             let pen = self.lines[*i].1.as_ref();
             pen.is_some_and(|p| is_whole(p, width))
@@ -249,12 +211,27 @@ impl Page {
         let (shafts, lines): (Vec<usize>, Vec<usize>) = lines.partition(is_of_size);
         let arcs = (0..self.arcs.len()).filter(|i| is_whole(&self.arcs[*i].1, width));
         let arcs: Vec<usize> = arcs.collect();
-        if lines.len() + arcs.len() > MOST {
-            return 0;
-        }
         let straight = lines.iter().map(|i| Curve::Line(self.lines[*i].0));
         let round = arcs.iter().map(|i| Curve::Arc(self.arcs[*i].0.clone()));
-        let curves: Vec<Curve> = straight.chain(round).collect();
+        let curves = straight.chain(round).collect();
+        Edges {
+            shafts,
+            lines,
+            arcs,
+            curves,
+        }
+    }
+
+    fn outside_of_views(&mut self, heads: &[[Point; 2]], width: f64, thin: f64) -> usize {
+        let Edges {
+            shafts,
+            lines,
+            arcs,
+            curves,
+        } = self.maybe_edges(heads, width);
+        if curves.len() > MOST {
+            return 0;
+        }
         let join = 0.6 + 0.5 * width;
         let pieces = net(&curves, join);
         let (views, letters) = views_and_letters(&pieces, &curves);

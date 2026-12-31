@@ -185,3 +185,35 @@ fn a_page_of_a_pdf_is_left_as_it_is() {
     assert_eq!(page.views_alone(), 0);
     assert!(page.copy_of_picture().is_none());
 }
+
+/// Three views in the pen of the edges, and the long lines of sizes in the thin one that end at them. The arrows alone would ask to
+/// take both pens for one.
+#[test]
+fn two_pens_stay_two_when_the_wide_one_alone_draws_three_views_in_line() {
+    let views = [
+        PLATE,
+        [100.0, 260.0, 300.0, 400.0],
+        [360.0, 100.0, 500.0, 200.0],
+    ];
+    let mut all: Vec<[Point; 2]> = views.into_iter().flat_map(plate).collect();
+    let heads = [
+        [[100.0, 460.0], [108.0, 460.0]],
+        [[300.0, 460.0], [292.0, 460.0]],
+    ];
+    let before = all.len();
+    all.push([[180.0, 330.0], [190.0, 330.0]]);
+    let mut page = picture(&all, &heads);
+    // A pen that is less than twice as thin.
+    let thin = Some(pen(0.9));
+    let size: [[Point; 2]; 3] = [
+        [[100.0, 400.0], [100.0, 470.0]],
+        [[300.0, 400.0], [300.0, 470.0]],
+        [[100.0, 460.0], [300.0, 460.0]],
+    ];
+    page.lines
+        .retain(|(_, p)| p.as_ref().is_some_and(|p| p.width == EDGE));
+    page.lines.extend(size.map(|l| (l, thin.clone())));
+    let left = heavy(&mut page);
+    assert!(left.len() >= before);
+    assert!(size.iter().all(|l| !left.contains(l)), "{left:?}");
+}

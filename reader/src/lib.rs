@@ -6,6 +6,7 @@
 mod blots;
 mod by_color;
 mod clip;
+mod closed_views;
 mod comments;
 mod enlarge;
 mod linework;

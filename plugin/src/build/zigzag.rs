@@ -15,6 +15,9 @@ const APART: f64 = 80.0;
 const LONG: f64 = 80.0;
 /// Points: two places are one.
 const SAME: f64 = 0.15;
+/// Squared bounds around `SAME` with a 1e-9 margin; inside the band `close` falls back to `dist`.
+const SAME_LO: f64 = (SAME - 1e-9) * (SAME - 1e-9);
+const SAME_HI: f64 = (SAME + 1e-9) * (SAME + 1e-9);
 /// Two scales are one when they differ by no more than this share.
 const SHARE: f64 = 0.02;
 /// The sheet does not become longer than so many of it.
@@ -26,9 +29,31 @@ fn ends(l: &Flat) -> [P; 2] {
     [[l[0], l[1]], [l[2], l[3]]]
 }
 
+/// Same result as `dist(p, q) < SAME`, rejecting by axis and squares and falling back to `dist` near the border.
+fn close(p: P, q: P) -> bool {
+    let dx = (p[0] - q[0]).abs();
+    let dy = (p[1] - q[1]).abs();
+    if !(dx < SAME && dy < SAME) {
+        return false;
+    }
+    let d2 = dx * dx + dy * dy;
+    if d2 < SAME_LO {
+        true
+    } else if d2 > SAME_HI {
+        false
+    } else {
+        dist(p, q) < SAME
+    }
+}
+
 fn is_one(a: &Flat, b: &Flat) -> bool {
     let ([p, q], [u, v]) = (ends(a), ends(b));
-    (dist(p, u) < SAME && dist(q, v) < SAME) || (dist(p, v) < SAME && dist(q, u) < SAME)
+    (close(p, u) && close(q, v)) || (close(p, v) && close(q, u))
+}
+
+fn touches(a: &Flat, b: &Flat) -> bool {
+    let ([p, q], [u, v]) = (ends(a), ends(b));
+    close(p, u) || close(p, v) || close(q, u) || close(q, v)
 }
 
 /// A line further along the paper's k.
@@ -60,10 +85,6 @@ impl Break {
             .filter(|l| all.iter().any(|o| is_one(&along(l, k, by), o)))
             .copied()
             .collect();
-        let touches = |a: &Flat, b: &Flat| {
-            let [p, q] = [ends(a), ends(b)];
-            p.iter().any(|p| q.iter().any(|q| dist(*p, *q) < SAME))
-        };
         let mut first = vec![*start];
         while let Some(next) = twice.iter().find(|l| {
             // An edge of the part itself runs along the way, and is no piece of a break line.
@@ -231,7 +252,7 @@ pub fn whole(file: &File) -> Option<(File, String)> {
         for (one, sides) in breaks(&kinds[i].lines) {
             let (k, cut) = (one.k, one.cut(&sides));
             let page = [file.drawing.page.width, file.drawing.page.height][k];
-            let other = |l: &&Flat| !one.holds(l) && crosses(l, k, cut, page);
+            let other = |l: &&Flat| crosses(l, k, cut, page) && !one.holds(l);
             if kinds[i].lines.iter().any(|l| other(&l)) {
                 continue;
             }
@@ -282,6 +303,8 @@ pub fn whole(file: &File) -> Option<(File, String)> {
     None
 }
 
+#[cfg(test)]
+mod border;
 #[cfg(test)]
 #[path = "zigzag_tests.rs"]
 mod tests;

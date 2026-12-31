@@ -4,6 +4,7 @@
 
 use super::geometry::{around, box_of};
 use super::ground::Ground;
+use super::inspection::{is_ringed, tight};
 use super::run::{Run, over};
 use crate::shapes::{Point, distance};
 
@@ -14,9 +15,9 @@ pub fn in_circle(ground: &Ground, r: &Run) -> bool {
     all.iter().any(|(_, a)| {
         a.sweep > 6.0
             && a.radius < 2.0 * r.size
-            && a.radius > 0.6 * r.size
+            && a.radius > tight(r).min(0.6 * r.size)
             && distance(a.centre, at) < 0.4 * r.size
-    })
+    }) || is_ringed(ground, r)
 }
 
 /// The two ends of each line at a place in the axes of the run, the lower one first.

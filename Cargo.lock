@@ -485,6 +485,7 @@ version = "0.1.0"
 dependencies = [
  "pdf2sc-plugin",
  "pdf2sc-reader",
+ "pdf2sc-reader-page",
  "png",
  "serde_json",
  "wit-bindgen",
@@ -530,6 +531,7 @@ dependencies = [
 name = "pdf2sc-reader-page"
 version = "0.1.0"
 dependencies = [
+ "pdf2sc-plugin",
  "pdf2sc-reader",
  "serde_json",
 ]

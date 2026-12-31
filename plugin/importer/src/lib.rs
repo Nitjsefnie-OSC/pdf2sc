@@ -26,6 +26,9 @@ mod check_tests;
 mod choice;
 #[cfg(test)]
 mod choice_tests;
+mod circles;
+#[cfg(test)]
+mod circles_tests;
 #[cfg(test)]
 mod color_tests;
 pub mod compare;
@@ -52,9 +55,12 @@ mod holes_tests;
 mod hollow;
 #[cfg(test)]
 mod in_line_tests;
+#[cfg(test)]
+mod inspected_tests;
 mod kept;
 #[cfg(test)]
 mod let_pass_tests;
+mod levels;
 mod mark;
 mod measured;
 #[cfg(test)]
@@ -108,6 +114,8 @@ mod same_part_tests;
 #[cfg(test)]
 mod sane;
 pub mod saved;
+#[cfg(test)]
+mod saved_circles_tests;
 #[cfg(test)]
 mod saved_tests;
 mod several;
@@ -253,6 +261,7 @@ fn one_way(
         .sizes_in(want.unit)
         .map_err(|why| Why::new(why.to_string()));
     if let Ok(sizes) = &sizes {
+        page.without_numbers(&sizes.numbered);
         page.thin_by_color(sizes);
         page.without_pictures(sizes);
     }

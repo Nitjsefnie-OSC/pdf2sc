@@ -5,7 +5,7 @@ mod common;
 
 use common::drawn::{leader, length, round, sizes_of, strokes, two};
 use common::{text, with};
-use pdf2sc_reader::sizes::{Sizes, Why};
+use pdf2sc_reader::sizes::{Kind, Sizes, Why};
 use std::f64::consts::TAU;
 
 /// How the circle is drawn.
@@ -148,6 +148,45 @@ fn a_circle_takes_nothing_from_a_count_a_sign_or_limits() {
         assert_eq!(said(&all), said(&plain), "{number} at {x} {y}");
         let beside = all.numbered[0].beside.as_deref().unwrap_or_default();
         assert!(beside.contains(of), "{number} at {x} {y}: {beside}");
+    }
+}
+
+/// A number in a circle beside a radius with its count was read as a diameter: a wrong part was near. The radius is a radius, and no
+/// diameter comes out.
+#[test]
+fn a_circle_at_a_radius_with_a_count_makes_no_diameter() {
+    let (x, y, r) = (300.0, 200.0, 20.0);
+    let (s, k) = (r * 0.5_f64.sqrt(), 0.5523 * r * 0.5_f64.sqrt());
+    let (near, far, low, up) = (x + s, x + s + k, y - s, y + s);
+    let (a, b) = (low + k, up - k);
+    let corner = format!("{near} {low} m {far} {a} {far} {b} {near} {up} c S\n");
+    let (tip, end, back, above, below) = (x + r, x + r + 40.0, x + r + 7.0, y + 1.2, y - 1.2);
+    let arrow =
+        format!("{tip} {y} m {end} {y} l S {tip} {y} m {back} {above} l {back} {below} l f\n");
+    let sheet = two() + &corner + &arrow + &text("4X R10", end + 3.0, y - 3.5);
+    let plain = read(&sheet);
+    let is_radius = |all: &Sizes| {
+        let mut radii = all.sizes.iter().filter(|s| s.kind == Kind::Radius);
+        radii.any(|s| s.value == Some(10.0) && s.count == 4)
+    };
+    assert!(is_radius(&plain), "{:#?}", plain.sizes);
+    // The note goes from 363 to about 401, on the line 196.5.
+    for (x, y) in [
+        (355.0, 208.0),
+        (408.0, 200.0),
+        (380.0, 212.0),
+        (380.0, 187.0),
+    ] {
+        for number in ["7", "12"] {
+            for how in [Drawn::Curve, Drawn::Halves, Drawn::Strokes] {
+                let all = read(&(sheet.clone() + &mark(number, x, y, how)));
+                let case = format!("{number} at {x} {y} {how:?}");
+                assert!(is_radius(&all), "{case}: {:#?}", all.sizes);
+                let is_round = |s: &pdf2sc_reader::sizes::Size| s.kind == Kind::Diameter;
+                assert!(!all.sizes.iter().any(is_round), "{case}: {:#?}", all.sizes);
+                assert_eq!(said(&all), said(&plain), "{case}");
+            }
+        }
     }
 }
 

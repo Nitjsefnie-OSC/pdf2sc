@@ -35,6 +35,7 @@ use super::synonyms::says_no_more;
 use super::times::Counts;
 use super::title::title_of;
 use super::unsaid::text_of;
+use super::zero_edge::says_places;
 use super::{By, Left, Size, Sizes, Unit};
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -74,7 +75,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         is_of_sheet,
         is_text,
         mut items,
-        drawn,
+        mut drawn,
     } = places;
     let unit = taken.unit;
     // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
@@ -93,7 +94,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         &crowded,
         &seen.runs,
         &mut seen.sheet,
-        &drawn,
+        &mut drawn,
         &seen.ground,
         unit,
     );
@@ -229,7 +230,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
             loose.push((item.id, size));
             continue;
         }
-        let odd = |w: &&String| !says_no_more(w);
+        let odd = |w: &&String| !says_no_more(w) && !says_places(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)
         {
@@ -291,14 +292,14 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     let has_fit = |s: &&mut Size| s.fits == Some(true) && s.kind != super::Kind::Angle;
     let fit = sizes.iter_mut().filter(has_fit);
     let fit = fit.filter(|s| !s.reference).count();
-    // A number that found no line speaks against the scale as well: at the right one it would have found its own.
+    // A number without a line and a line without a number speak against the scale as well: at the right one they are one size.
     let alone = |s: &&Size| {
         s.kind != super::Kind::Angle && !s.reference && s.doubts.contains(&Doubt::NotJoined)
     };
-    let of = scale.of + sizes.iter().filter(alone).count();
+    let alone = sizes.iter().filter(alone).count().min(bare.len());
     let doubt = match scale.hardly(&sheet.views) {
         Some(said) => Some(Doubt::OtherScale(said.into())),
-        None => (scale.is_weak(fit, of)).then_some(Doubt::WeakScale(fit, of)),
+        None => (scale.is_weak(fit, alone)).then(|| Doubt::WeakScale(fit, scale.of + alone)),
     };
     if let Some(doubt) = doubt {
         let fits = sizes.iter_mut().filter(has_fit);

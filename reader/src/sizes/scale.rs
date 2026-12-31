@@ -109,24 +109,24 @@ pub struct Scale {
     pub not: Vec<String>,
 }
 
-/// Do so few sizes say the scale that numbers at wrong lines can have made it?
-fn is_of_few(fit: usize, of: usize) -> bool {
-    fit <= FEW && 4 * fit <= MOST * of
-}
-
 impl Scale {
     /// What the title block says, when the lines say another scale, too few sizes fit that and it stands at none of the `views`.
     pub fn hardly(&self, views: &[Said]) -> Option<&str> {
         let is_lone = self.state == State::Differ
-            && is_of_few(self.fit, self.of)
+            && self.fit <= FEW
+            && 4 * self.fit <= MOST * self.of
             && !views.iter().any(|v| self.is_of(v));
         self.said.as_deref().filter(|_| is_lone)
     }
 
     /// The same when no text says a scale: then nothing is against it, but nothing else confirms it either. `fit`: how many sizes are as
-    /// long as they say, `of` how many there are. The scale itself was found with more slack, so it can have more of them.
-    pub fn is_weak(&self, fit: usize, of: usize) -> bool {
-        self.state == State::Lines && is_of_few(fit, of)
+    /// long as they say. The scale itself was found with more slack, so it can have more of them. `alone`: how many numbers found no line
+    /// while a line has no number. One size that does not fit does not make three others doubtful, but such a pair does: on the sheets of
+    /// tests/sure no wrong scale had more than three of five sizes without one.
+    pub fn is_weak(&self, fit: usize, alone: usize) -> bool {
+        let of = self.of + alone;
+        let few = 5 * fit <= 3 * of || alone > 0 && 4 * fit <= MOST * of;
+        self.state == State::Lines && fit <= FEW && few
     }
 
     /// Do the lines say this scale of a view?

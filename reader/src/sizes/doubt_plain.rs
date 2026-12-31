@@ -37,6 +37,18 @@ impl Doubt {
             Self::SquareBrackets => "It stands in square brackets: often the size in another unit.",
             Self::NotJoined => "Not joined to a line of the drawing.",
             Self::DoesNotFit => "The number does not fit the length of its line.",
+            Self::ZeroPlaced => {
+                "It is measured from the zero of its row, and no line was found there. The other numbers of the row say where it is: look whether they are measured from that place."
+            }
+            Self::OtherZero => {
+                "It fits a zero, but not the one that is likelier its own. Look from where it is measured."
+            }
+            Self::TwoZeros => {
+                "It fits more than one place: from two zeros, or to two parts of its line. Look from where to where it is measured."
+            }
+            Self::ZeroUnproved => {
+                "It is measured from the zero of its row, and nothing on the sheet confirms the length. Look from where it is measured."
+            }
             Self::Underlined => {
                 "It is underlined: the sheet calls this size not to scale. It was taken as it is written."
             }

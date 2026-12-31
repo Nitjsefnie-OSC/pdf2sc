@@ -122,7 +122,7 @@ A file can write a limit in pieces, and in any order: the digits before the sign
 - Two different numbers at two rounds close to each other, when each fits the round of the other as well, or when both stand at one round.
 - A number with decimals to which another text of digits is joined without a gap: `30.5` and `17`.
 - Each size that fits a scale which the title block does not say, when at most five sizes and no more than three quarters of them fit it, and no view has that scale written at it. A sheet that was printed smaller has them all, and a large detail has many.
-- The same when no text says a scale: then two or three numbers at wrong lines can prove a scale to each other, and nothing on the sheet is against it. A number that found no line counts here as one that does not fit.
+- The same when no text says a scale, and at most five sizes and no more than three of five fit the one that the lines say: two or three numbers at wrong lines can prove a scale to each other, and nothing on the sheet is against it. When a number found no line and a line has no number, three of four are too few as well: at the right scale the two would be one size.
 - With slashes for arrows, a number in the middle of a place that is as long, beside the line it was joined to.
 - A size whose line is shorter than 0.8 points: each small number fits such a line.
 
@@ -131,6 +131,18 @@ How often that happens on crowded made-up sheets: [tests/sure](../tests/sure/REA
 **A place that is hardly wider than a line.** Two arrows that point at each other from outside are one place from 0.2 points on, when none of them has another partner. Before, it was 0.8 points, and a bar of 0.2 mm lost its sizes.
 
 **Rows from one edge are no table.** Dimension lines that touch each other look like the rules of a table. A number in the gap of a line with an arrow at both ends is a size like any other. One that stands over such a line, or between two arrows from outside, is one when it fits the length and no other line is as near; else it asks.
+
+**Sizes from one zero edge** (`reader/src/sizes/zero_lines.rs`, `zero_rows.rs`, `zero_meant.rs` and `zero_edge.rs`, [#370](https://github.com/mkinney/pdf2sc/issues/370)), also called ordinate dimensions. Numbers stand side by side along a side of a view, each at the end of a thin line without arrows, and one of them is `0`. Each number says how far its line is from the line of the `0`.
+- The line may step aside twice, as where two numbers have no room. What counts is where it ends at the part. A line of dashes counts at a `0`, for the zero is often a centre line; the sign of a centre line may stand beside a number.
+- The `0` can stand at either end of the row or inside of it, and numbers on its other side may have a minus. It is a place and no size: the list of what was left out calls it "the zero of a row of sizes".
+- Each view can have its own zero, and a row across from it, or in the next view, can go on from the same one. A number goes to the zero of its own row that it fits, by the scale of the sheet. It asks for a look when another place fits as well: a zero of any row, or a place that two other numbers of its row point to and where no line was found. It also asks when another place is likelier: most of its row say another one, another zero or a number that is measured from one stands between, or it fits only the zero of another row though its own row has one.
+- A number that fits no zero stays at its place and says that it does not fit. The others stay as they are.
+- When no line is found at the zero, three numbers or more that agree say where it is, and each asks for a look. When nothing on the sheet proves the scale, each asks too.
+- On a picture a `0` that stands alone is not read, because a small hole looks like one. A row of three numbers or more is found there as if the zero had no line, and each asks for a look; a shorter row is left out, and the list of texts has it.
+- `2X 40` is two places at 40, and not two lengths of 40: "2 places from the zero" stands in its words, and its count is 1. A tolerance, a box and brackets mean what they mean elsewhere.
+- No row: a table, a scale bar (short even marks with even numbers), a `0` in a note or a tolerance, and numbers at lines with arrows, which stay as they were. A line shorter than a letter counts only when its number fits.
+
+What was decided: [370-zero-edge.md](decisions/370-zero-edge.md).
 
 **A list of parts without lines** (`web/page/read-parts.js`). Two heads such as `ITEM`, `QTY` or `PART NO` and `NAME` on one line, with rows of two cells or more right below or above them, are a table too: `91251` in it is no size.
 
@@ -311,7 +323,7 @@ What is asked, and what makes a part: [the decision](decisions/31-outline-to-par
 - Handwriting, and small or hand-made letters on a scan.
 - The meaning of tolerance frames, fits (`H7`), surface signs and welding signs. The page shows a fit, but not its limits.
 - The general tolerance of angles and radii when the drawing names only a standard: the page says that you look it up there.
-- Ordinate dimensions, and tables of holes.
+- Tables of holes.
 - Which view a size belongs to. A detail with a scale of its own is shown as not fitting, with a hint.
 - A depth or a thread as a size: they stay notes.
 - Pages with more than 6000 texts or 60 000 lines.

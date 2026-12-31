@@ -10,6 +10,7 @@ use super::in_pieces::whole_sides;
 use super::lost::SEEN;
 use super::page::{Line, P, TOUCH, dist};
 use super::pictures::pictures;
+use super::plan::Plan;
 use super::plate_side::hidden;
 use super::scale::on_part;
 use super::small_sides::{EXACT, MANY, reach, words};
@@ -191,4 +192,10 @@ pub fn told(file: &File, chosen: &Chosen) -> Vec<String> {
         ));
     }
     out
+}
+
+/// The plan that names them as well.
+pub fn with(mut plan: Plan, told: Vec<String>) -> Plan {
+    plan.assumed.extend(told);
+    plan
 }

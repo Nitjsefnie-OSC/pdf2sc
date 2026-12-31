@@ -55,6 +55,8 @@ The name begins with `CHECK: ` in both cases, and "Stop and tell me" asks in the
 |---|---|
 | Strokes in one line are a hidden or a middle line | `dashes.rs`: MEET, GAP, SHORT, OFF |
 | Strokes around a middle are a round | `strokes.rs`: MEET, OFF, GRID, FLAT, LONG |
+| Pieces that touch each other in a row are one straight edge | `round_edges.rs`: MEET, OFF; LEAST, so many pieces as a row has at least, is a number and no distance |
+| Curves that are half turns of a thread are no edges | `drawn_turns.rs`: LONG, OFF, BACK, LEVEL, CLOSE, with MEET of `strokes.rs`. Without a note about a thread as wide the part is marked: `noted_turns.rs`, DEEPER and WIDER, are shares |
 | A line that is drawn twice is one | `twice.rs`: GRID, SAME |
 | Heads of arrows, and the lines of the sizes in a file with one width of line | `heads.rs`: LONG, SAME, REACH; `of_a_size.rs`: ARROW; `frame.rs`: SMALL |
 | Lines that are holes drawn beside a size; letters that are drawn as lines | `drawn_holes.rs` with TOUCH of `page.rs`; `letters.rs`: HIGH |

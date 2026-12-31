@@ -3,7 +3,8 @@
 //! Provenance: original code; plane geometry.
 
 use super::closed::closed_shapes;
-use super::frame::{Left, SMALL, encloses_nothing, from_line, hangs_on_frame, is_frame, place};
+use super::frame::{SMALL, encloses_nothing, from_line, hangs_on_frame, is_frame, place};
+use super::left_lines::Left;
 use super::meets::{NOTHING, wider};
 use super::page::{Arc, Bounds, Group, Line, P, TOUCH, View, bounds, near};
 use super::views::SMALL_SHAPE;
@@ -43,6 +44,7 @@ pub fn heaps(group: &Group) -> Vec<Heap> {
     });
     let touch =
         |a: &Bounds, b: &Bounds| (0..2).all(|k| a[k] - 1.0 < b[k + 2] && b[k] - 1.0 < a[k + 2]);
+    // Each heap is the other way round until the end: a new line goes before the others, and thousands are not moved for it each time.
     let mut out: Vec<Heap> = Vec::new();
     for mut mine in lines.chain(arcs) {
         while let Some(i) = out.iter().position(|h| touch(&h.bounds, &mine.bounds)) {
@@ -54,10 +56,15 @@ pub fn heaps(group: &Group) -> Vec<Heap> {
                 a[2].max(b[2]),
                 a[3].max(b[3]),
             ];
-            mine.lines.append(&mut other.lines);
-            mine.arcs.append(&mut other.arcs);
+            other.lines.append(&mut mine.lines);
+            other.arcs.append(&mut mine.arcs);
+            (mine.lines, mine.arcs) = (other.lines, other.arcs);
         }
         out.push(mine);
+    }
+    for heap in &mut out {
+        heap.lines.reverse();
+        heap.arcs.reverse();
     }
     out
 }
@@ -80,7 +87,7 @@ impl Heap {
         self.size() > SMALL
     }
 
-    fn many(&self) -> usize {
+    pub fn many(&self) -> usize {
         self.lines.len() + self.arcs.len()
     }
 
@@ -102,10 +109,21 @@ impl Heap {
         let all: Vec<(Vec<Line>, [P; 2])> = straight
             .chain(round.map(|c| (c.pieces(), c.ends())))
             .collect();
+        // The box of each says at once of most that they are far from a place: a file can have thousands.
+        let boxes: Vec<Bounds> = all
+            .iter()
+            .map(|(lines, _)| bounds(&lines.iter().flat_map(|l| [l.0, l.1]).collect::<Vec<P>>()))
+            .collect();
+        let close = |b: &Bounds, p: P| {
+            b[0] - TOUCH <= p[0]
+                && p[0] <= b[2] + TOUCH
+                && b[1] - TOUCH <= p[1]
+                && p[1] <= b[3] + TOUCH
+        };
         let met = |i: usize, p: P| {
-            let others = all.iter().enumerate().filter(|(k, _)| *k != i);
-            let mut pieces = others.flat_map(|(_, other)| &other.0);
-            pieces.any(|l| from_line(p, *l) < TOUCH)
+            let others = boxes.iter().enumerate();
+            let mut others = others.filter(|(k, b)| *k != i && close(b, p));
+            others.any(|(k, _)| all[k].0.iter().any(|l| from_line(p, *l) < TOUCH))
         };
         let ends = |i: &usize| all[*i].1.iter().all(|p| met(*i, *p));
         (0..all.len()).filter(|i| !ends(i)).count()

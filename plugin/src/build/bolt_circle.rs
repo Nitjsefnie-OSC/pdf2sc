@@ -348,6 +348,9 @@ mod tests {
             B.C. = circle
             BOLT CIRCLE = circle
             ON Ø68 B.C. = circle 68
+            EQ SP ON 68 B.C. = even circle 68
+            EQ SP ON A 68 B.C. = even circle 68
+            EQ SP DIA 68 B.C. = even circle 68
             THRU EQ SP = even";
         for line in all.lines() {
             let (words, right) = line.trim().split_once(" = ").unwrap();
@@ -357,7 +360,7 @@ mod tests {
             text.extend(s.wide);
             assert_eq!(text.join(" "), right, "{words}");
         }
-        for words in "EQ; SPACED; ON Ø68; BOLT; EQ SP ON Ø68; Ø68 Ø70 B.C.; EQ SP ON 1,250 B.C.; NOT EQ SP; C'BORE EQ SP; REF".split("; ") {
+        for words in "EQ; SPACED; ON Ø68; BOLT; EQ SP ON Ø68; Ø68 Ø70 B.C.; EQ SP ON 1,250 B.C.; NOT EQ SP; HOLES 6 EQ SP B.C.; 6 HOLES EQ SP B.C.; EQ SP 68 B.C.; HOLES 6 EQ SP ON Ø68 B.C.; C'BORE EQ SP; REF".split("; ") {
             assert_eq!(said(words), None, "{words}");
         }
     }

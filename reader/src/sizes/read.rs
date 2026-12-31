@@ -28,7 +28,7 @@ use super::read_steps::{Joined, drawn_of, join};
 use super::read_texts::{Try, statements_as, texts_of};
 use super::rings;
 use super::round_or_flat::round_or_flat;
-use super::scale::weigh;
+use super::scale::{stands_clear, weigh};
 use super::seams::{Places, Seen, Statements, Ties};
 use super::swapped::at_one_round;
 use super::synonyms::says_no_more;
@@ -296,10 +296,14 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     let alone = |s: &&Size| {
         s.kind != super::Kind::Angle && !s.reference && s.doubts.contains(&Doubt::NotJoined)
     };
-    let alone = sizes.iter().filter(alone).count().min(bare.len());
+    let of = scale.of + sizes.iter().filter(alone).count().min(bare.len());
+    let clear = sizes
+        .iter()
+        .filter(|s| stands_clear(s, &drawn.pairs))
+        .count();
     let doubt = match scale.hardly(&sheet.views) {
         Some(said) => Some(Doubt::OtherScale(said.into())),
-        None => (scale.is_weak(fit, alone)).then(|| Doubt::WeakScale(fit, scale.of + alone)),
+        None => (scale.is_weak(fit, of, clear)).then_some(Doubt::WeakScale(fit, of)),
     };
     if let Some(doubt) = doubt {
         let fits = sizes.iter_mut().filter(has_fit);

@@ -122,7 +122,7 @@ A file can write a limit in pieces, and in any order: the digits before the sign
 - Two different numbers at two rounds close to each other, when each fits the round of the other as well, or when both stand at one round.
 - A number with decimals to which another text of digits is joined without a gap: `30.5` and `17`.
 - Each size that fits a scale which the title block does not say, when at most five sizes and no more than three quarters of them fit it, and no view has that scale written at it. A sheet that was printed smaller has them all, and a large detail has many.
-- The same when no text says a scale, and at most five sizes and no more than three of five fit the one that the lines say: two or three numbers at wrong lines can prove a scale to each other, and nothing on the sheet is against it. When a number found no line and a line has no number, three of four are too few as well: at the right scale the two would be one size.
+- The same when no text says a scale: then two or three numbers at wrong lines can prove a scale to each other, and nothing on the sheet is against it. A number that found no line counts here as one that does not fit, when a line has no number: at the right scale the two would be one size. One length that fits and stands clear of every other line proves the scale, and then none of them asks.
 - With slashes for arrows, a number in the middle of a place that is as long, beside the line it was joined to.
 - A size whose line is shorter than 0.8 points: each small number fits such a line.
 

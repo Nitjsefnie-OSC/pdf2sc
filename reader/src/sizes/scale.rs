@@ -1,10 +1,13 @@
 //! The scale of a page: what the lengths of its lines say, and what the title block says.
 //! Provenance: port of `lengthsSay`, `off` and `weigh` in `web/page/read.js`, of this repository.
 
-use super::Unit;
 use super::assign::Done;
+use super::geometry::to_segment;
 use super::join::{Drawn, Item};
+use super::pairs::Pair;
 use super::said::Said;
+use super::{Size, Unit};
+use crate::shapes::{Point, distance};
 
 /// Of a length: a CAD program draws exactly.
 const TIGHT: f64 = 0.006;
@@ -85,6 +88,8 @@ pub enum State {
 /// sheet that was printed smaller has them all, and a large detail has many.
 const MOST: usize = 3;
 const FEW: usize = 5;
+/// Times the height of a number: so far from its middle another line can be the one that it belongs to.
+const NEAR: f64 = 2.5;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scale {
@@ -109,24 +114,41 @@ pub struct Scale {
     pub not: Vec<String>,
 }
 
+/// Do so few sizes say the scale that numbers at wrong lines can have made it?
+fn is_of_few(fit: usize, of: usize) -> bool {
+    fit <= FEW && 4 * fit <= MOST * of
+}
+
+/// Is this a length without a doubt that fits its line, with no other line so near that its number can belong there?
+pub fn stands_clear(size: &Size, pairs: &[Pair]) -> bool {
+    let &[a, b] = size.points.as_slice() else {
+        return false;
+    };
+    let [c, d, e, _] = size.corners;
+    let near = NEAR * distance(c, d).min(distance(d, e));
+    let ends = |p: Point, q: Point| distance(p, a).max(distance(q, b)) < SLIP;
+    let mut others = pairs.iter().filter(|o| !ends(o.p, o.q) && !ends(o.q, o.p));
+    // In a chain a number can stand at the place beside its own. The empty space between two lines on one level is no such place.
+    let touches = |p: Point| distance(p, a).min(distance(p, b)) < SLIP;
+    let is_beside = |o: &Pair| (o.inside || o.alone) && (touches(o.p) || touches(o.q));
+    let is_near = |o: &Pair| to_segment(size.at, o.p, o.q) < near || is_beside(o);
+    size.sure() && !others.any(is_near)
+}
+
 impl Scale {
     /// What the title block says, when the lines say another scale, too few sizes fit that and it stands at none of the `views`.
     pub fn hardly(&self, views: &[Said]) -> Option<&str> {
         let is_lone = self.state == State::Differ
-            && self.fit <= FEW
-            && 4 * self.fit <= MOST * self.of
+            && is_of_few(self.fit, self.of)
             && !views.iter().any(|v| self.is_of(v));
         self.said.as_deref().filter(|_| is_lone)
     }
 
     /// The same when no text says a scale: then nothing is against it, but nothing else confirms it either. `fit`: how many sizes are as
-    /// long as they say. The scale itself was found with more slack, so it can have more of them. `alone`: how many numbers found no line
-    /// while a line has no number. One size that does not fit does not make three others doubtful, but such a pair does: on the sheets of
-    /// tests/sure no wrong scale had more than three of five sizes without one.
-    pub fn is_weak(&self, fit: usize, alone: usize) -> bool {
-        let of = self.of + alone;
-        let few = 5 * fit <= 3 * of || alone > 0 && 4 * fit <= MOST * of;
-        self.state == State::Lines && fit <= FEW && few
+    /// long as they say, `of` how many there are. The scale itself was found with more slack, so it can have more of them. `clear`: how
+    /// many of them stand clear of each other line. Such a number is at its own line, and proves the scale alone.
+    pub fn is_weak(&self, fit: usize, of: usize, clear: usize) -> bool {
+        self.state == State::Lines && is_of_few(fit, of) && clear == 0
     }
 
     /// Do the lines say this scale of a view?

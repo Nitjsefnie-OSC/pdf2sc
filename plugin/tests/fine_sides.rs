@@ -247,6 +247,57 @@ fn a_rounded_side_is_named_only_when_the_part_does_not_have_it() {
     }
 }
 
+/// The bar with a round corner of 5 mm at the lower end of its leaning side, which goes there through these joints.
+fn rounded(lean: f64, at: &[P]) -> Drawing {
+    let (side, r) = (X + 360.0, 15.0);
+    let (low, high) = ([side + 60.0 - lean, Y], [side + 60.0, Y + 60.0]);
+    let [end, bottom] = [[high[0], high[1] - r], [high[0] - r, high[1]]];
+    let mut d = bar(lean, &[]);
+    d.solid
+        .retain(|l| ![[l[0], l[1]], [l[2], l[3]]].contains(&high));
+    d.solid.push([low[0], low[1], end[0], end[1]]);
+    d.solid.push([bottom[0], bottom[1], side, high[1]]);
+    let centre = [bottom[0], end[1]];
+    let turn = std::f64::consts::TAU;
+    d.arcs.push([centre[0], centre[1], r, 0.0, 0.25 * turn]);
+    d.sizes.extend([
+        round("radius", 5.0, centre, r, [0.4, 0.8, 1.2]),
+        across(15.0, side, centre[0], Y + 100.0),
+        down(15.0, Y, centre[1], side - 20.0),
+    ]);
+    let place = |[along, aside]: &P| [low[0] + lean * aside, Y + (60.0 - r) * along];
+    let joints: Vec<P> = at.iter().map(place).collect();
+    through(d, low, end, &joints)
+}
+
+/// An open round holds the end of a side as another line does.
+#[test]
+fn a_side_that_ends_at_a_round_corner_is_named() {
+    for count in [1, 2, 5, 20] {
+        let at = on_line(count, 1.0);
+        for lean in [0.0, 0.1] {
+            let about = format!("{count} pieces, {lean}");
+            is_named(&rounded(lean, &at), lean > 0.0, &about);
+            let loose = shaken(rounded(lean, &at), 0.01);
+            is_named(&loose, lean > 0.0, &format!("{about}, loose"));
+        }
+    }
+}
+
+/// The builder gives the joints of a flat curve one place up to half a point. Such a curve is named, and a deeper one is a question.
+#[test]
+fn a_flat_curve_is_named_up_to_where_the_builder_asks() {
+    for deep in [0.31, 0.4, 0.48] {
+        let d = shaken(hollow(deep), 0.01);
+        is_named(&d, true, &format!("{deep}"));
+    }
+    for deep in [0.55, 0.7] {
+        let text = told(&shaken(hollow(deep), 0.01).file());
+        let is_asked = !text.starts_with("Will be built: ") && !text.contains(SAYS);
+        assert!(is_asked, "{deep}: {text}");
+    }
+}
+
 /// A file with one or two digits after the point draws a slanted side in pieces as a stair.
 #[test]
 fn a_stair_of_rounded_places_is_one_leaning_side() {

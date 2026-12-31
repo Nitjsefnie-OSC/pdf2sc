@@ -26,6 +26,9 @@ pub const LOOSE: &str =
 /// Points: a side that goes further aside is built, or a question (lost.rs). In a loose file the corners that count there can be a little
 /// nearer to each other than the ends of this one line.
 const LOST: f64 = 2.0 * SEEN;
+/// Points: what goes aside in pieces is lost up to here, because each of its joints gets the place of its ends (`known` in places.rs).
+/// The joints can be off by chance besides.
+const ONE: f64 = 0.5;
 /// Points: less is nothing that a file with two or three digits after the point can say.
 const FINE: f64 = 0.0125;
 /// A share of a thin view: so much less wide is another part there, also when it is less than `FINE`.
@@ -70,20 +73,24 @@ fn noise(shapes: &[&Heap], by: f64) -> Option<f64> {
     middle(sides, by).or_else(|| middle(lines, by))
 }
 
-/// Whether a line that is none of the `own` has this place, or goes through it.
-fn meets(p: P, own: &[usize], all: &[Line], near: f64) -> bool {
-    all.iter().enumerate().any(|(i, (a, b))| {
-        let way = [b[0] - a[0], b[1] - a[1]];
-        let square = (way[0] * way[0] + way[1] * way[1]).max(1e-12);
-        let t = ((p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1]) / square;
-        let t = t.clamp(0.0, 1.0);
-        dist(p, [a[0] + way[0] * t, a[1] + way[1] * t]) <= near && !own.contains(&i)
-    })
+/// Whether a line that is none of the `own` has this place, or goes through it, or an open round ends there.
+fn meets(p: P, own: &[usize], shape: &Heap, near: f64) -> bool {
+    let mut rounds = shape.arcs.iter().filter(|c| !c.whole());
+    let at_round = rounds.any(|c| c.ends().iter().any(|end| dist(p, *end) <= near));
+    let mut lines = shape.lines.iter().enumerate();
+    at_round
+        || lines.any(|(i, (a, b))| {
+            let way = [b[0] - a[0], b[1] - a[1]];
+            let square = (way[0] * way[0] + way[1] * way[1]).max(1e-12);
+            let t = ((p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1]) / square;
+            let t = t.clamp(0.0, 1.0);
+            dist(p, [a[0] + way[0] * t, a[1] + way[1] * t]) <= near && !own.contains(&i)
+        })
 }
 
 /// A row that goes aside by so little from end to end that all of it is lost, also when it is a curve: from the place on the one side to
 /// that on the other.
-fn whole(row: &Row, from: f64) -> Option<Line> {
+fn whole(row: &Row, from: f64, to: f64) -> Option<Line> {
     let of = |k: usize| {
         let least = |a: &&P, b: &&P| a[k].total_cmp(&b[k]);
         let ends = row.joints.iter().min_by(least);
@@ -91,12 +98,12 @@ fn whole(row: &Row, from: f64) -> Option<Line> {
             .map(|(a, b)| (*a, *b))
     };
     let far = |k: usize| of(k).map_or(0.0, |(a, b)| b[k] - a[k]);
-    let k = (0..2).find(|k| (from..LOST).contains(&far(*k)) && far(1 - k) >= LOST)?;
+    let k = (0..2).find(|k| (from..to).contains(&far(*k)) && far(1 - k) >= to)?;
     of(k)
 }
 
-/// The small sides of one view that are lost. `from`: less is rounding.
-fn sides_of(shape: &Heap, from: f64, exact: Exact) -> Vec<Line> {
+/// The small sides of one view that are lost. `from`: less is rounding. `to`: a whole row that goes further aside is built, or a question.
+fn sides_of(shape: &Heap, from: f64, to: f64, exact: Exact) -> Vec<Line> {
     let (b, all) = (shape.bounds, &shape.lines);
     let wide = [b[2] - b[0], b[3] - b[1]];
     // The end of a view that is as thin itself is no small side.
@@ -106,7 +113,7 @@ fn sides_of(shape: &Heap, from: f64, exact: Exact) -> Vec<Line> {
     };
     let is_lost = |l: &Line| reach(l).into_iter().any(|by| (from..LOST).contains(&by));
     let is_held =
-        |ends: [P; 2], own: &[usize]| ends.iter().all(|p| meets(*p, own, all, exact.near));
+        |ends: [P; 2], own: &[usize]| ends.iter().all(|p| meets(*p, own, shape, exact.near));
     let mut out = Vec::new();
     for row in rows(all, exact) {
         let its = row.stretches.iter().filter(|s| {
@@ -118,7 +125,7 @@ fn sides_of(shape: &Heap, from: f64, exact: Exact) -> Vec<Line> {
         let before = out.len();
         out.extend(its.map(|s| s.line));
         if out.len() == before
-            && let Some(line) = whole(&row, from)
+            && let Some(line) = whole(&row, from, to)
             && let [first, .., last] = row.joints[..]
             && !is_end(&line)
             && is_held([first, last], &row.own())
@@ -159,7 +166,7 @@ pub fn told(file: &File, chosen: &Chosen) -> Vec<String> {
             off: least.max(up_to),
             step: step(&shape.lines, STEP * by),
         };
-        let mut its = sides_of(shape, from, exact);
+        let mut its = sides_of(shape, from, ONE + up_to, exact);
         // A dashed line ends in gaps, so nothing has to meet it.
         let (dashed, _) = hidden(shape, &chosen.groups);
         let is_side = |l: &Line| dist(l.0, l.1) > 4.0 * TOUCH && (from..LOST).contains(&off(l));

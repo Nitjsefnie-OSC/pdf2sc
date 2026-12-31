@@ -43,7 +43,7 @@ The two were the bars with a cut corner of 0.085 points. **The price:** eight ba
 | before | **18** |
 | now | **0** |
 
-The most that is still wrong without a word is 0.15 % of the volume. These counts are from the code of the importer without SolidCraft around it; CI runs the same bars in SolidCraft.
+These counts are from the code of the importer without SolidCraft around it. CI runs the same bars in SolidCraft, and none is wrong by more than 0.25 % without a word there either. The table that `run.py` prints has 18 others under "wrong": they are off by less than that, by 0.15 % at most in the count without SolidCraft, and nobody can tell their slant from the rounding of the file.
 
 ## A small side beside a hidden floor
 

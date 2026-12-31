@@ -1,9 +1,10 @@
-//! What the lines of the sheet show about its views before a size is used: enlarged details, broken views, and views a little out
-//! of line. The rows that say so.
+//! What the lines of the sheet show about its views before a size is used: enlarged details, broken views, gaps in the edges of a
+//! view, and views a little out of line. The rows that say so.
 //! Provenance: original code; moved out of sizes.rs.
 
 use pdf2sc_plugin::build::broken::close_up;
 use pdf2sc_plugin::build::enlarged::set_back;
+use pdf2sc_plugin::build::gaps::close_gaps;
 use pdf2sc_plugin::file::File;
 
 /// The row about views that were set in line.
@@ -15,8 +16,8 @@ pub fn out_of_line(moved: &[String]) -> [String; 2] {
     [OUT_OF_LINE.into(), format!("{}. {more}", moved.join(". "))]
 }
 
-/// Puts enlarged details back to their place, and the pieces that are not drawn into broken views. The rows about it. These are no
-/// guesses: the lines of the sheet show both.
+/// Puts enlarged details back to their place, and the pieces that are not drawn into broken views, and closes the gaps
+/// in the edges of a view. The rows about it.
 pub fn as_drawn(file: &mut File) -> Vec<[String; 2]> {
     let row = |row: &str, all: Vec<String>, more: &str| {
         (!all.is_empty()).then(|| [row.into(), format!("{}. {more}", all.join(". "))])
@@ -31,5 +32,10 @@ pub fn as_drawn(file: &mut File) -> Vec<[String; 2]> {
         close_up(file),
         "The length of the part is from the sizes that run across the break.",
     );
-    details.into_iter().chain(broken).collect()
+    let gaps = row(
+        "Assumed: a view with a gap in its edges is one view",
+        close_gaps(file),
+        "Compare it with the drawing: if they are two views, the part is wrong.",
+    );
+    details.into_iter().chain(broken).chain(gaps).collect()
 }

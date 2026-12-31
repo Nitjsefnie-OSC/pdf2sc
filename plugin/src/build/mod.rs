@@ -49,6 +49,7 @@ pub mod floors;
 pub mod follows;
 pub mod frame;
 pub mod from_lines;
+pub mod gaps;
 pub mod given;
 pub mod harmless;
 mod heads;

@@ -58,6 +58,7 @@ impl Without {
             kept: Kept {
                 views: sketches.as_ref().map_or(0, Sketches::count),
                 unsure: sketches.as_ref().map_or(0, Sketches::unsure),
+                of_views: sketches.as_ref().map_or(Vec::new(), |s| s.told().to_vec()),
                 unit: unit.filter(|_| has_sizes),
                 unit_doubt,
                 ..Kept::default()

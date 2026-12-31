@@ -7,9 +7,15 @@ use crate::build::given::Turn;
 use crate::build::heaps::{Heap, heaps, line_up, numbered};
 use crate::build::page::{Arc, Group, Line, P, bounds, circle, dist, outlines};
 use crate::build::pictures::{pictures, specks};
+use crate::build::together::{Answer, Together};
 use crate::build::views::{at_places, marks, owners};
+use crate::build::witnesses::without_ends;
 use crate::build::{Given, frame::without_frame, scale::scale};
 use crate::file::{Drawing, File, Kind};
+use crate::folded::{Place, begins, folded};
+use crate::measure::tidy;
+use crate::sketch_pen::{Pen, Ways};
+use crate::sketches_told::{projection, told};
 use crate::unit::is_known;
 use crate::{CHECK, short};
 use serde_json::{Value, json};
@@ -19,8 +25,6 @@ pub const NO_PART: &str = "NOT A FINISHED PART";
 
 /// More lines than this in the outlines, or in one view with its dashed ones, are a picture or an engraving.
 const MOST: usize = 4000;
-/// Points of the page: ends that are one corner. Files round their places, and an outline with gaps encloses nothing.
-const CORNER: f64 = 0.1;
 /// So near is the length of a line to its number, with a slip of so many points.
 const NEAR: f64 = 0.01;
 const SLIP: f64 = 0.6;
@@ -34,12 +38,40 @@ struct Drawn {
     /// Dashed: they are no outline.
     hidden: (Vec<Line>, Vec<Arc>),
     sure: bool,
+    /// None: as it stands on the sheet.
+    place: Option<Place>,
+    /// Of which part it is, by its number from 1, when the sheet shows several.
+    part: Option<usize>,
 }
 
 impl Drawn {
     fn many(&self) -> usize {
         let (lines, arcs) = &self.hidden;
         self.shape.lines.len() + self.shape.arcs.len() + lines.len() + arcs.len()
+    }
+
+    fn name(&self) -> String {
+        let seen = self.place.as_ref().map_or("", |p| p.seen.words());
+        let part = self.part.map(|n| format!("Part {}, view ", n + 1));
+        let n = self.number;
+        if self.sure {
+            format!("{}{n}{seen} (no part)", part.unwrap_or("View ".into()))
+        } else {
+            let part = part.map_or("view ".into(), |p| p.to_lowercase());
+            format!("{CHECK}size of {part}{n}{seen} (no part)")
+        }
+    }
+
+    fn plane(&self) -> Value {
+        let (name, far) = self
+            .place
+            .as_ref()
+            .map_or(("XY", 0.0), |p| (p.plane, p.offset));
+        let plane = json!({"type": "origin", "name": name});
+        if far.abs() < 1e-9 {
+            return plane;
+        }
+        json!({"type": "offset", "base": plane, "distance": format!("{} mm", tidy(far, 6))})
     }
 }
 
@@ -50,6 +82,8 @@ pub struct Sketches {
     pub by: f64,
     /// Left, upper, right and lower end of the page as it is turned.
     page: [f64; 4],
+    begins: Option<f64>,
+    told: Vec<[String; 2]>,
 }
 
 /// The name of a design without a part. `name`: that of the drawing's file.
@@ -172,18 +206,44 @@ impl Sketches {
         if !(0..shapes.len()).any(|i| is_view[i] && !gone.contains(&i)) {
             gone.clear();
         }
+        let seen: Vec<usize> = (0..shapes.len())
+            .filter(|i| is_view[*i] && !gone.contains(i))
+            .collect();
+        let signs = file.signs.with(pictures(&shapes, &sizes).len());
+        let together = Together::new(&groups, &shapes, &seen, &sizes, &signs);
+        let boxes: Vec<[f64; 4]> = shapes.iter().map(without_ends).collect();
         let views = shapes.into_iter().zip(sure).enumerate();
-        let views: Vec<Drawn> = views
+        let mut views: Vec<Drawn> = views
             .filter(|(i, _)| is_view[*i] && !gone.contains(i))
             .map(|(i, (shape, sure))| Drawn {
                 number: i + 1,
                 hidden: hidden(&shape.bounds),
                 shape,
                 sure,
+                place: None,
+                part: None,
             })
             .filter(|v| v.many() <= MOST)
             .collect();
-        (!views.is_empty()).then_some(Sketches { views, by, page })
+        let (projection, is_said) = projection(d, &together, &boxes);
+        let folded = folded(&together, &boxes, projection, by);
+        let begins = folded.as_ref().map(|all| begins(all, &boxes));
+        let told = told(&together, folded.is_some().then_some(projection), is_said);
+        for v in &mut views {
+            let its = |(i, _): &&(usize, Place)| i + 1 == v.number;
+            v.place = folded.iter().flatten().find(its).map(|(_, p)| p.clone());
+            let of = |part: &Vec<usize>| part.contains(&(v.number - 1));
+            let part = together.parts.iter().position(of);
+            v.part =
+                part.filter(|_| together.answer == Answer::Several && together.parts.len() > 1);
+        }
+        (!views.is_empty()).then_some(Sketches {
+            views,
+            by,
+            page,
+            begins,
+            told,
+        })
     }
 
     pub fn count(&self) -> usize {
@@ -207,13 +267,8 @@ impl Sketches {
     /// One sketch for each view, with the ids from `first` on.
     pub fn features(&self, first: u64) -> Vec<Value> {
         let one = |(id, v): (u64, &Drawn)| {
-            let name = if v.sure {
-                format!("View {} (no part)", v.number)
-            } else {
-                format!("{CHECK}size of view {} (no part)", v.number)
-            };
             json!({
-                "id": id, "name": name, "type": "sketch", "plane": {"type": "origin", "name": "XY"},
+                "id": id, "name": v.name(), "type": "sketch", "plane": v.plane(),
                 "sketch": self.sketch(v),
             })
         };
@@ -222,70 +277,46 @@ impl Sketches {
 
     /// The outline is real lines, so that a person can make a solid of it. What is hidden is only for construction.
     fn sketch(&self, v: &Drawn) -> Value {
-        let mut pen = Pen {
+        let ways = On {
             all: self,
-            spots: Vec::new(),
-            curves: Vec::new(),
+            place: v.place.as_ref(),
         };
+        let mut pen = Pen::new(&ways);
         pen.draw(&v.shape.lines, &v.shape.arcs, false);
         pen.draw(&v.hidden.0, &v.hidden.1, true);
-        let mut points = vec![json!({"id": "origin", "pos": [0.0, 0.0], "fixed": true})];
-        for (i, p) in pen.spots.iter().enumerate() {
-            points.push(json!({"id": format!("p{}", i + 1), "pos": self.at(*p), "fixed": true}));
-        }
-        json!({"points": points, "curves": pen.curves, "constraints": []})
+        pen.sketch()
     }
 
+    /// Where the views begin along X. None when they stay as they stand on the sheet.
+    pub fn begins(&self) -> Option<f64> {
+        self.begins
+    }
+
+    /// What was found out about the views, each as a row with what stands behind it.
+    pub fn told(&self) -> &[[String; 2]] {
+        &self.told
+    }
+}
+
+/// How a view lies in its sketch: on its own plane, or as it stands on the sheet.
+struct On<'a> {
+    all: &'a Sketches,
+    place: Option<&'a Place>,
+}
+
+impl Ways for On<'_> {
     /// The page has y down, the sketch y up.
     fn at(&self, p: P) -> P {
-        [
-            (p[0] - self.page[0]) * self.by,
-            (self.page[3] - p[1]) * self.by,
-        ]
-    }
-}
-
-struct Pen<'a> {
-    all: &'a Sketches,
-    spots: Vec<P>,
-    curves: Vec<Value>,
-}
-
-impl Pen<'_> {
-    /// The number of this place in the sketch. The first one is the origin.
-    fn spot(&mut self, p: P) -> usize {
-        let there = self.spots.iter().position(|q| dist(*q, p) < CORNER);
-        there.unwrap_or_else(|| {
-            self.spots.push(p);
-            self.spots.len() - 1
-        }) + 1
+        let (page, by) = (self.all.page, self.all.by);
+        let flat = || [(p[0] - page[0]) * by, (page[3] - p[1]) * by];
+        self.place.map_or_else(flat, |place| place.at(p))
     }
 
-    fn draw(&mut self, lines: &[Line], arcs: &[Arc], construction: bool) {
-        for (a, b) in lines {
-            let (a, b) = (self.spot(*a), self.spot(*b));
-            if a != b {
-                self.add(json!({"type": "line", "a": a, "b": b}), construction);
-            }
-        }
-        for arc in arcs {
-            let c = self.spot(arc.centre);
-            if arc.whole() {
-                let r = arc.radius * self.all.by;
-                self.add(json!({"type": "circle", "c": c, "r": r}), construction);
-                continue;
-            }
-            // With y up the arc runs the other way round.
-            let [b, a] = arc.ends().map(|p| self.spot(p));
-            if a != b && a != c && b != c {
-                self.add(json!({"type": "arc", "c": c, "a": a, "b": b}), construction);
-            }
-        }
+    fn turns(&self) -> bool {
+        !self.place.is_some_and(Place::is_same_way)
     }
 
-    fn add(&mut self, mut curve: Value, construction: bool) {
-        curve["id"] = json!(format!("c{}", self.curves.len() + 1));
-        curve["construction"] = json!(construction);
-        self.curves.push(curve);
+    fn by(&self) -> f64 {
+        self.all.by
     }
 }

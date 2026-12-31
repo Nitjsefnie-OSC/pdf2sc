@@ -34,7 +34,7 @@ Two views are of one part when they are in line and the sum is 3 or more ([toget
 - **Several parts:** the signs of [293](293-several-parts.md) say it, or no view is joined to another part, nothing speaks for that, and each has a full set of sizes.
 - **Not sure:** everything else, with the reason.
 
-The weights are chosen: a view in line is enough when nothing speaks against it, and one strong sign against it is enough for a doubt. Then they were counted on 56 made-up sheets whose truth was written by somebody else (42 PDFs, 14 of them as PNG too): MEASURED
+The weights are chosen: a view in line is enough when nothing speaks against it, and one strong sign against it is enough for a doubt. Then they were counted on 56 made-up sheets whose truth was written by somebody else (42 PDFs, 14 of them as PNG too): the answer is the right one on 39, and "not sure" on 14 more. Never is one part called several, and never are several called one. Three sheets on which a person is not sure get an answer: two plain rectangles that both have the common height count as two parts, and a plate beside a plain square as one.
 
 ## What the person sees
 

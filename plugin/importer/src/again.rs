@@ -11,7 +11,7 @@ use crate::model::Feature;
 use crate::solid::Solid;
 use pdf2sc_check::check::check;
 use pdf2sc_check::compare::Fine;
-use pdf2sc_check::given::{Given, Kind, Place, Size};
+use pdf2sc_check::given::{Given, Kind, Look, Place, Size};
 use pdf2sc_check::verdict::Verdict;
 use pdf2sc_plugin::build::looked::Looked;
 use pdf2sc_plugin::build::plan::Plan;
@@ -115,11 +115,11 @@ pub fn again(
         views,
         strokes,
     };
-    let last = |s: &Size| given.views.get(s.view).map(|v| s.step * v.scale);
-    let rounded = given.sizes.iter().filter_map(last).fold(0.0, f64::max);
+    let sides = |v: &Look| (v.area.right - v.area.left).max(v.area.bottom - v.area.top);
+    let wide = given.views.iter().map(sides).fold(0.0, f64::max);
     let fine = Fine {
         round: BULGE,
-        near: slip(file.drawing.larger, rounded),
+        near: slip(file.drawing.larger, wide),
     };
     let mut given = given;
     for (size, i) in given.sizes.iter_mut().zip(&taken) {
@@ -136,11 +136,16 @@ pub fn again(
     })
 }
 
-/// How far a line may lie from its place. On a sheet that is looked at larger (small_sides.rs) a size that is rounded is off by more
-/// than on its own page: one of its last digit, `rounded` on that sheet, is let through there, and never more than the slip of the page.
-fn slip(larger: Option<f64>, rounded: f64) -> f64 {
+/// How exactly the check draws, as a share of the part. It looks beside a line, 1/100,000 of the part away (draw.rs): beside a round
+/// wall it sees past the wall there, and where a hole ends in a slope, the seen piece begins too low. By the square root of twice that
+/// way times the radius, which is 1/500 of the part for a hole a fifth of it in radius.
+const DRAWN: f64 = 0.002;
+
+/// How far a line may lie from its place. A sheet with very small sides is looked at larger (small_sides.rs), and what the check draws
+/// is no finer there: `wide` is the largest view on that sheet. Never more than the slip of the page as it came.
+fn slip(larger: Option<f64>, wide: f64) -> f64 {
     let near = Fine::default().near;
-    rounded.max(near).min(near * larger.unwrap_or(1.0))
+    (DRAWN * wide).max(near).min(near * larger.unwrap_or(1.0))
 }
 
 /// A size that stands in no view.
@@ -163,10 +168,10 @@ mod tests {
 
     #[test]
     fn only_a_sheet_that_is_looked_at_larger_has_more_slip() {
-        assert_eq!(slip(None, 8.0), 0.7);
-        // One of the last digit, but no more than 0.7 of the page as it came, and no less than on any sheet.
-        assert_eq!(slip(Some(20.0), 8.0), 8.0);
-        assert_eq!(slip(Some(20.0), 80.0), 14.0);
-        assert_eq!(slip(Some(20.0), 0.1), 0.7);
+        assert_eq!(slip(None, 5000.0), 0.7);
+        // As exactly as the check draws, but no more than 0.7 of the page as it came, and no less than on any sheet.
+        assert_eq!(slip(Some(20.0), 5000.0), 10.0);
+        assert_eq!(slip(Some(20.0), 9000.0), 14.0);
+        assert_eq!(slip(Some(20.0), 100.0), 0.7);
     }
 }

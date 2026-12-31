@@ -9,7 +9,7 @@
 - **Each height of letters is read by itself**, up to four of them. The sizes are measured by the height that most plain numbers have, not by the small print, also when that has ten times as many letters. Lines and arrows are measured by the most common height as long as the sizes are less than 1.6 times as high: a sheet with small arrow heads lost them otherwise.
 - **A crowded sheet gives up a height before it is refused.** Each height takes time, and the plugin has 30 seconds. The height with the most letters goes first, never the most common one, so that no sheet is refused that was read with one height.
 - **Each time that the picture is gone over counts to the limit** of [163-pictures-in-rust.md](163-pictures-in-rust.md), and not only its lines and letters. With four heights that is up to nine times: once to look at each height, once to read it, and once more for the most common one. Once over 12.5 million pixels took 0.21 seconds, about as long as 1000 pieces of lines, and counts as so many. When there is no room for that, the least common heights go before anybody looks at them. A picture that is read again as it came, because the enlarged one is too full, counts with what the first try took.
-- **A first look has a limit.** It says how much larger the picture is to be made, and its pieces count to the same time. A sheet with more than 2000 pieces of ink goes without it. When the enlarged picture is then too full, the sheet is read as it came.
+- **A first look has a limit.** It says how much larger the picture is to be made. What it takes counts to the same time when that is more than 6000 pieces of lines, about 1.3 seconds: for a shorter one no sheet is refused that could be read without it. A sheet with more than 2000 pieces of ink goes without it. When the enlarged picture is then too full, the sheet is read as it came.
 - **One mark of a foot does not put a scan in feet.** A speck beside a number looks like it, and the sheet lost all its sizes for that. On a picture a third of the numbers have to have the mark. A PDF is read as before.
 - **A word that is not wholly read behind a whole hole size leaves the size, with a doubt:** 2X Ø7 T?U gives Ø7, and asks.
 - **A number beside ink that nobody read asks.** A digit or a tolerance can be lost there.
@@ -30,9 +30,9 @@
 | | Right | Wrong and marked | Wrong and not marked | Missed | Pictures refused |
 |---|---|---|---|---|---|
 | `main` before | 4644 | 283 | 7 | 2412 | 0 |
-| With this | 5817 | 213 | 3 | 1239 | 0 |
+| With this | 5854 | 213 | 3 | 1202 | 0 |
 
-By resolution, before and after: 1032 and 1291 right at 100 dpi, 1192 and 1466 at 150, 1244 and 1532 at 200, 1176 and 1528 at 300. More of the right ones have a doubt of their own now, 2548 instead of 1871: each at a line without arrows, and each with a point among specks.
+By resolution, before and after: 1032 and 1312 right at 100 dpi, 1192 and 1474 at 150, 1244 and 1538 at 200, 1176 and 1530 at 300. More of the right ones have a doubt of their own now, 2587 instead of 1871: each at a line without arrows, and each with a point among specks.
 
 The 3 that count as not marked are one sheet at 100 dpi in three looks. It has the size 8 twice, and a 90 was read as a third 8. That one asks twice. The count gives the marked readings to the true sizes first, so the 8 that is left over is a right one without a mark. The 7 before were counted in the same way; 3 of them are these.
 
@@ -40,7 +40,7 @@ The 3 that count as not marked are one sheet at 100 dpi in three looks. It has t
 
 - **The nine sheets were made for these faults**, by who wrote the repairs. It says that the faults are repaired, not how well a real scan is read. On eight real scans of old films, which are not public, 16 sizes are right instead of 10 and all eight are read instead of seven. That is still little: most sizes there are not read, or ask. No wrong one was without a mark, before and after.
 - **Two sizes of those scans were right before and are not any more.** Both numbers are still read and named, but their dimension lines are among the short pieces that a crowded sheet leaves out.
-- **A full scan can take longer.** The slowest of the eight took 30 seconds in SolidCraft from the start of the program to the end, and 22 before. On a slow computer it can come to the limit of the plugin.
+- **A full scan can take longer.** The slowest of the eight took 30 seconds in SolidCraft from the start of the program to the end, and 22 before. That was counted before each pass over the picture was in the limit, and the eight were not read again since: a crowded one can now give up a height that it had, and says where.
 - **Stronger noise is still refused as a photo.** The noise here spreads by 5 of 255 steps of gray. With 9 the reader did not find the paper.
 - **Still weak:** letters that are 7 pixels high or lower (100 dpi), blurred ones, small fractions with a slash, two units at one line, and tolerances that stand apart from their number.
 - **Not repaired from the list:** a round part without a diameter sign that is given as a plain length (4), parts of dates near a table that are given as sizes (6), and sizes in the box around a shaded picture or a watermark (9).

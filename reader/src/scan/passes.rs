@@ -2,8 +2,8 @@
 //! on a crowded sheet some heights are left out, but never the most common one.
 //! Provenance: original code.
 
-use super::crowd::{self, Spent};
 use super::grey::Piece;
+use super::spent::{Spent, too_much};
 use super::words::words_of;
 
 /// Pieces of letters: each one is looked at alone, and 34 000 took 22 of the 30 seconds that the plugin has.
@@ -49,7 +49,7 @@ pub fn plan(
     let with_room = |heights: &[f64], own: usize| {
         let is_full = |n: &usize| {
             let all = before.and(own).and_passes(2 * n, once);
-            *n > 1 && crowd::too_much(lines, all)
+            *n > 1 && too_much(lines, all)
         };
         let n = (1..=heights.len()).rev().find(|n| !is_full(n));
         n.unwrap_or(1)
@@ -80,7 +80,7 @@ pub fn plan(
         let counts: Vec<usize> = passes.iter().map(count).collect();
         let all = spent.and(counts.iter().sum());
         let all = all.and_passes(passes.len() - 1, once);
-        if own.len() == 1 || (all.letters <= MOST_LETTERS && !crowd::too_much(lines, all)) {
+        if own.len() == 1 || (all.letters <= MOST_LETTERS && !too_much(lines, all)) {
             return passes;
         }
         // The one that takes the longest goes. That is small print, or the dirt of the scan.

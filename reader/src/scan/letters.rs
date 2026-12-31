@@ -2,12 +2,12 @@
 //! everything else is measured.
 //! Provenance: original code; how a number is cut free from its line follows `web/page/scan.js`, of this repository.
 
-use super::crowd::{PIXELS, Spent};
 use super::grey::{Grey, Ink, Piece, Pieces};
 use super::heights::{APART, heights};
 use super::net::NONE;
 use super::passes::{MOST_LETTERS, given_up, plan};
 use super::specks::Inked;
+use super::spent::{PIXELS, Spent};
 use super::text::{Reader, Said};
 use super::thin::thinned;
 use super::tones::Tones;
@@ -137,7 +137,7 @@ pub fn lettered(
     let passes = plan(&heights, chains.len(), (spent, once), of_height);
     let mut caps = given_up(&heights, &passes);
     for (k, (cap, next)) in passes.into_iter().enumerate() {
-        // The limit has room for the first one (crowd.rs).
+        // The limit has room for the first one (spent.rs).
         spent.lines += once * usize::from(k > 0);
         let (mut all, mut dropped, erased) = letters(&ink, &whole, cap).ok_or(Refusal::TooMuch)?;
         if let Some(t) = &tones {

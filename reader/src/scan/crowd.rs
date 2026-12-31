@@ -4,7 +4,7 @@
 
 use super::fit::Circle;
 use super::grey::{Piece, Pieces};
-use super::lines::MOST;
+use super::spent::{Spent, too_much};
 use super::thin::Chain;
 use crate::shapes::Point;
 use std::collections::{HashMap, HashSet};
@@ -15,38 +15,6 @@ const LARGE: f64 = 0.55;
 const LEAN: f64 = 0.02;
 /// Of its length: so much of a side has ink.
 const WHOLE: f64 = 0.8;
-/// The time that a crowded picture takes, in pieces of lines: with more than this it is refused.
-const WORK: usize = 54_000;
-/// To look at one piece that can be a letter takes as long as so many pieces of lines.
-const LETTER: usize = 12;
-
-/// To go over so many pixels once takes as long as one piece of lines: 12.5 million took 0.21 seconds, and a crowded sheet 0.22
-/// milliseconds for each piece.
-pub const PIXELS: usize = 12_500;
-/// To begin with a picture anew, up to its letters, takes as long as so many passes.
-pub const ANEW: usize = 5;
-
-/// What was done on a sheet up to now.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Spent {
-    /// Pieces that were looked at as letters.
-    pub letters: usize,
-    /// All else, as so many pieces of lines.
-    pub lines: usize,
-}
-
-impl Spent {
-    pub fn and(self, letters: usize) -> Self {
-        let letters = self.letters + letters;
-        Self { letters, ..self }
-    }
-
-    pub fn and_passes(self, n: usize, once: usize) -> Self {
-        let lines = self.lines + n * once;
-        Self { lines, ..self }
-    }
-}
-
 /// A run of points, alone or with something beside it.
 pub trait Run {
     fn points(&self) -> &[Point];
@@ -121,11 +89,6 @@ impl Load {
     pub fn is_too_much(&self) -> bool {
         too_much(self.lines, self.spent)
     }
-}
-
-/// The same for so many pieces of lines, and what the letters and the passes over the picture take.
-pub fn too_much(lines: usize, spent: Spent) -> bool {
-    4 * lines > 5 * MOST && lines + LETTER * spent.letters + spent.lines > WORK
 }
 
 /// Keeps the `most` longest, in their order, and says how many went.

@@ -45,6 +45,7 @@ mod sheet;
 mod signs;
 mod slim;
 mod specks;
+mod spent;
 mod split;
 mod square;
 mod tail;
@@ -69,9 +70,9 @@ pub use open::{Format, format_of};
 pub use sheet::Doubtful;
 
 use crate::{Page, Refusal};
-use crowd::{ANEW, PIXELS, Spent};
 use grey::{Grey, Ink};
 use letters::Lettered;
+use spent::{ANEW, PIXELS, Spent};
 
 /// Pixels: letters are made at least this high before they are looked at.
 const CAP: f64 = 24.0;
@@ -128,7 +129,7 @@ impl Shot {
             let seen = letters::lettered(pic, inked, paper, &mut spent)?;
             let k = by(seen.cap);
             if k > ENLARGED {
-                larger(pic, k, paper, &mut spent)?
+                larger(pic, k, paper, &mut spent.of_first_look())?
             } else {
                 traced(pic, seen, paper)?.page()
             }

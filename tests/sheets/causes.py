@@ -1,6 +1,7 @@
 """Sheets on which not each shape is a view of the part, or on which the views do not stand as they should (#301): one trouble each.
 
 python3 -I tests/sheets/causes.py <cause> [--seed 0] [--out folder]    three files, as make.py writes them
+python3 -I tests/sheets/causes.py <cause> --dots 150                   the same sheet as a clean picture of the screen, a PNG
 python3 -I tests/sheets/causes.py --list                               the causes, and what has to come out
 
 The parts, the looks and the pen are those of make.py. Original code, no packages.
@@ -13,10 +14,11 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from asides import shaded_picture  # noqa: E402
 from drawn import View  # noqa: E402
-from make import FORMAT, in_lines, moved, placed  # noqa: E402
+from make import FORMAT, moved, placed, save  # noqa: E402
 from paper import Paper, apart, around, pen  # noqa: E402
-from parts import PARTS, Bar, Long, Part  # noqa: E402
+from parts import PARTS, Bar, Long, Part, Rod, Round  # noqa: E402
 from styles import Luck, looks  # noqa: E402
 from title import MARGIN, Title, fields, frame  # noqa: E402
 
@@ -30,6 +32,23 @@ def slotted():
         Long("front", (0, 0, 0), (100, 0, 0), "below"), Long("front", (0, 0, 0), (0, 0, 40), "left"),
         Long("front", (0, 0, 40), (60, 0, 40), "above"), Long("side", (0, 0, 0), (0, 30, 0), "below"),
         Long("detail", (60, 0, 40), (66, 0, 40), "above"), Long("detail", (66, 0, 35), (66, 0, 40), "right")), "a bar with a small slot")
+
+
+def plate_a():
+    return flat_plate("PLATE A", 80, (20, 26), 12)
+
+
+def plate_b():
+    return flat_plate("PLATE B", 50, (32, 14), 9)
+
+
+def flat_plate(name, long, at, wide):
+    """A plate of 40 mm that shows only its face, with all sizes of that face. How thick it is stands nowhere."""
+    hole = Rod(1, at, wide, 0, 8)
+    return Part(name, "mm", "STEEL", ("front",), (Bar(((0, 0), (long, 0), (long, 40), (0, 40)), 8),), (hole,), (
+        Long("front", (0, 0, 0), (long, 0, 0), "below", 1), Long("front", (0, 0, 0), (at[0], 0, at[1]), "below"),
+        Long("front", (0, 0, 0), (0, 0, 40), "left", 1), Long("front", (0, 0, 0), (at[0], 0, at[1]), "left"),
+        Round("front", hole, "right", through=True)), "one of two plates of the same width")
 
 
 class Detail(View):
@@ -77,6 +96,22 @@ class Broken(View):
             (x, low), (_, high) = self.on((at, min(self.edge))), self.on((at, max(self.edge)))
             m, w = (low + high) / 2, 4
             s.path([(x, low - 6), (x, m - 5), (x - w, m - 3), (x + w, m + 3), (x, m + 5), (x, high + 6)], look["thick"])
+
+
+# Where the front view has a gap, as a share of its length: beside each corner and hole.
+WEAK = {"ANGLE BRACKET": 0.42, "BLOCK": 0.72, "SLOTTED BAR": 0.3}
+
+
+class InPieces(View):
+    """A view with a gap in each line that crosses one place, as a weak copy has it."""
+
+    def pieces(self, a, b):
+        at = self.low[0] + WEAK[self.part.title] * self.size[0]
+        half = Luck(f"{self.part.title}/{self.k}/{self.look['thick']}").between(2.5, 6) / self.k / 2
+        low, high = sorted((a, b))
+        if low[0] < at - half and high[0] > at + half and abs(a[1] - b[1]) < 1e-9:
+            return [(low, (at - half, low[1])), ((at + half, high[1]), high)]
+        return [(a, b)]
 
 
 def inside(a, b, there, window):
@@ -127,10 +162,14 @@ class Table:
 CUT = 24, 42  # in the neck of the pin
 
 
-def views_of(s, part, k, broken=False):
+def views_of(s, part, k, cause=None):
+    if cause == "equal-plates":  # the second one stands where a view from the side would
+        other = plate_b()
+        return {"front": View(s, part, "front", part.sizes, k), "right" if s.look["angle"] == "third" else "left": View(s, other, "front", other.sizes, k)}
     names = [{"side": "right" if s.look["angle"] == "third" else "left"}.get(v, v) for v in part.views]
     asked = {n: [one for one in part.sizes if one.view == v] for n, v in zip(names, part.views)}
-    kind = {n: (lambda *of: Broken(*of, CUT)) if broken and n == "front" else View for n in names}
+    front = {"broken": lambda *of: Broken(*of, CUT), "in-pieces": InPieces}.get(cause, View)
+    kind = {n: front if n == "front" else View for n in names}
     return {n: kind[n](s, part, n, asked[n], k) for n in names}
 
 
@@ -151,6 +190,20 @@ def other_scale(s, part, k, luck):
 
 def table(s, part, k, luck):
     return [Table(s, luck)]
+
+
+class Shaded:
+    """The part from a corner, shaded."""
+
+    def __init__(self, s, part, words):
+        self.s, self.part, self.words, self.x, self.y = s, part, words, 0.0, 0.0
+
+    def draw(self):
+        shaded_picture(self.s, self.part, self.x, self.y, Luck(self.words))
+
+
+def shaded(s, part, k, luck):
+    return [Shaded(s, part, f"{part.title}/{luck.between(0, 1)}")]
 
 
 class Whole:
@@ -190,10 +243,13 @@ CAUSES = {
     "moved": ("a view stands a few mm out of line", ["bracket"], none, "part"),
     "far-off": ("a view stands far out of line", ["bracket"], none, "question"),
     "a-view-more": ("one view of another part beside the views, with its own sizes", ["bracket", "slotted"], a_view_more, "question"),
+    "pictured": ("three views and a shaded picture of the part, in first and in third angle", ["bracket", "block"], shaded, "part"),
+    "in-pieces": ("a view with a gap in its edges", ["bracket", "block"], none, "part"),
+    "equal-plates": ("two plates of one width beside each other, in line as two views are", ["plate-a"], none, "question"),
     "two-parts": ("two whole parts on one sheet, in one scale or in two", ["pin", "slotted"], two_parts, "question"),
 }
 # The slot of this part has its sizes at the views themselves when there is no detail.
-ALL = {**PARTS, "slotted": slotted}
+ALL = {**PARTS, "slotted": slotted, "plate-a": plate_a}
 
 
 def part_of(cause, luck):
@@ -204,19 +260,23 @@ def part_of(cause, luck):
     return Part(part.title, part.unit, part.material, part.views, part.adds, part.cuts, at_front, part.about)
 
 
-def sheet(cause, seed=0):
-    """(the sheet, the truth of its part)"""
+def sheet(cause, seed=0, dots=None):
+    """(the sheet, the truth of its part). `dots`: for one inch, when it will be a picture."""
     words = f"{cause}/{seed}"
     luck = Luck(words)
     look, part = looks("tidy", luck), part_of(cause, luck)
     if cause == "one-width":
         look = {**look, "arrows": "fill", "thick": 1.0, "thin": 1.0}
+    if cause in ("pictured", "in-pieces", "equal-plates"):
+        look = {**look, "angle": ("first", "third")[seed % 2]}
+    if dots:
+        look = {**look, "picture": "screen", "dpi": dots, "letters": "lines", "strokes": True}
     kind = OneWidth if cause == "one-width" else Paper
     k = {"mm": pen.MM, "inch": pen.INCH}[part.unit] 
     scratch, s = kind(*PAPER, look), kind(*PAPER, look)
     both, reach = {}, {}
     for on in (scratch, s):  # first to see how much room each takes, then on the sheet
-        its = views_of(on, part, k, cause == "broken")
+        its = views_of(on, part, k, cause)
         its |= {f"more {i}": one for i, one in enumerate(CAUSES[cause][2](on, part, k, Luck(words + "/more")))}
         both[on] = its
     for name, one in both[scratch].items():
@@ -262,29 +322,24 @@ def free(reach, taken, s, luck):
     raise ValueError("the sheet has no room for it")
 
 
-def write(out, cause, seed=0):
-    """The three files; gives the path of the PDF."""
-    s, truth = sheet(cause, seed)
-    out = pathlib.Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{cause}-{seed}.pdf"
-    path.write_bytes(s.pdf())
-    for what, said in (("truth", truth), ("labels", s.labels)):
-        path.with_suffix(f".{what}.json").write_text(in_lines(said) + "\n", encoding="utf-8")
-    return path
+def write(out, cause, seed=0, dots=None):
+    """The three files; gives the path of the drawing."""
+    name = f"{cause}-{seed}" + (f"-{dots}" if dots else "")
+    return save(out, name, *sheet(cause, seed, dots), f"{cause}/{seed}/picture")
 
 
 def main():
     ask = argparse.ArgumentParser(description="Makes one made-up test sheet whose shapes are not all views of the part.")
     ask.add_argument("cause", nargs="?", choices=CAUSES)
     ask.add_argument("--seed", type=int, default=0, help="another number, another sheet with the same trouble")
+    ask.add_argument("--dots", type=int, choices=[100, 150, 200], help="as a PNG with so many dots for one inch, and not as a PDF")
     ask.add_argument("--out", default="target/sheets", help="the folder, by default target/sheets")
     ask.add_argument("--list", action="store_true", help="the causes")
     said = ask.parse_args()
     if said.list:
         print(*(f"{n:12} {about}: a {comes}" for n, (about, _, _, comes) in CAUSES.items()), sep="\n")
     elif said.cause:
-        print(write(said.out, said.cause, said.seed))
+        print(write(said.out, said.cause, said.seed, said.dots))
     else:
         ask.error("name a cause, or --list")
 

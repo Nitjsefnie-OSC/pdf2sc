@@ -1,7 +1,7 @@
 //! What two views say about each other (#360): each sign is a witness with a weight, above 0 when it speaks for one part and below 0 when it
 //! speaks against it. together.rs weighs them. The weights stand in docs/decisions/360-one-or-several.md.
-//! Provenance: original code; plane geometry, and what every book of drawing says about views: those of one part stand in line, an edge
-//! goes on from one into the next, a third view is as deep as the second, and no length is given twice.
+//! Provenance: original code; plane geometry. The signs are those that issue #360 names: views of one part stand in line, an edge goes on
+//! from one into the next, a third view is as deep as the second, and no length is given twice.
 
 use super::Given;
 use super::frame::from_line;

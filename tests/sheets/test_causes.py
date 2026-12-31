@@ -9,6 +9,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from causes import CAUSES, CUT, sheet  # noqa: E402
 from paper import apart  # noqa: E402
+from raster import commands  # noqa: E402
 
 SEEDS = range(3)
 
@@ -37,13 +38,32 @@ class Causes(unittest.TestCase):
             for seed in SEEDS:
                 front, *others = [v["box"] for v in sheet(cause, seed)[0].labels["views"]]
                 all_in_line = all(in_line(front, b) for b in others)
-                self.assertEqual(all_in_line, cause in ("table", "one-width", "broken"), (cause, seed))
+                self.assertEqual(all_in_line, cause in ("table", "one-width", "broken", "pictured", "in-pieces", "equal-plates"), (cause, seed))
 
     def test_the_slot_has_its_sizes_only_at_the_detail(self):
         s, truth = sheet("detail", 0)
         self.assertAlmostEqual(truth["volume_mm3"], 100 * 40 * 30 - 6 * 5 * 30)
         at = {one["value"]: one["view"] for one in s.labels["sizes"]}
         self.assertEqual((at[6], at[5]), (2, 2))
+
+    def test_a_shaded_picture_is_there_in_both_projections(self):
+        for seed, angle in enumerate(("first", "third")):
+            s = sheet("pictured", seed)[0]
+            self.assertEqual((s.labels["projection"], len(s.labels["views"])), (angle, 3))
+            self.assertEqual(sum(" BI " in one for one in s.out), 1)
+
+    def test_a_picture_shows_the_shaded_part_too(self):
+        s = sheet("pictured", 1)[0]
+        some = next(one for one in s.out if " BI " in one)
+        shapes = list(commands([some]))
+        wide, high = float(some.split()[1]), float(some.split()[4])
+        area = sum((run[1][0] - run[0][0]) * (run[2][1] - run[1][1]) for _, _, (run,) in shapes)
+        self.assertTrue(0.2 * wide * high < area < wide * high and len({dark for dark, *_ in shapes}) > 2)
+
+    def test_two_plates_have_one_width_and_other_sizes(self):
+        a, b = (v["box"] for v in sheet("equal-plates", 0)[0].labels["views"])
+        self.assertAlmostEqual(a[3] - a[1], b[3] - b[1], 6)
+        self.assertGreater(abs((a[2] - a[0]) - (b[2] - b[0])), 50)
 
     def test_a_broken_view_is_shorter_than_its_size_says(self):
         s, truth = sheet("broken", 0)

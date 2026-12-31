@@ -18,12 +18,15 @@ from test_styles import WORKERS, one, ready  # noqa: E402
 
 SEEDS = 4
 # Of the 4 sheets of a cause, so many at least become the right part.
-LEAST = {"detail": 4, "other-scale": 4, "table": 4, "one-width": 4, "broken": 4, "moved": 4}
+LEAST = {"detail": 4, "other-scale": 4, "table": 4, "one-width": 4, "broken": 4, "moved": 4, "pictured": 4, "in-pieces": 4}
+# These causes as a picture too, with so many dots for one inch. Most of them give no part yet: here only a wrong one counts.
+DOTS = {"pictured": 150, "in-pieces": 150, "equal-plates": 150}
 
 
 def main(package, scratch, cli="solidcraft-cli"):
     start, scratch = time.monotonic(), pathlib.Path(scratch).resolve()
-    paths = {(cause, seed): write(scratch / "sheets", cause, seed) for cause in CAUSES for seed in range(SEEDS)}
+    kinds = [(cause, None) for cause in CAUSES] + list(DOTS.items())
+    paths = {(cause, seed, dots): write(scratch / "sheets", cause, seed, dots) for cause, dots in kinds for seed in range(SEEDS)}
     hosts = queue.SimpleQueue()
     for i in range(WORKERS):
         hosts.put(ready(cli, package, scratch / f"host-{i}"))
@@ -38,13 +41,13 @@ def main(package, scratch, cli="solidcraft-cli"):
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         results = dict(zip(paths, pool.map(tried, paths.values())))
     wrong = []
-    for (cause, seed), (now, why) in results.items():
-        print(f"{cause} {seed}: {now}. {why}")
+    for (cause, seed, dots), (now, why) in results.items():
+        print(f"{cause} {seed}{' as a picture' if dots else ''}: {now}. {why}")
         comes = CAUSES[cause][3]
         if now.startswith("wrong") or (comes == "question" and now != "question"):
             wrong.append(f"{cause} {seed}: {now}, and it has to be a {comes}. {why}")
     for cause, least in LEAST.items():
-        got = sum(now in ("right", "marked") for (c, _), (now, _) in results.items() if c == cause)
+        got = sum(now in ("right", "marked") for (c, _, dots), (now, _) in results.items() if c == cause and not dots)
         if got != least:
             wrong.append(f"{cause}: {got} of {SEEDS} sheets are the right part, and the list says {least}")
     print(f"\n{len(results)} sheets in {time.monotonic() - start:.0f} s", flush=True)

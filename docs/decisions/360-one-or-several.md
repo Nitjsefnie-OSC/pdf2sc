@@ -1,0 +1,67 @@
+# 360: One part or several, and which lines are one view
+
+**Status:** proposed in the pull request that adds this file, for [#360](https://github.com/mkinney/pdf2sc/issues/360). Nobody has decided it yet.
+
+A sheet with three views and a shaded picture came out as six flat sketches on one plane: one view was in pieces, letters were taken for views, and nothing said that all of it is one part.
+
+## Which lines are one view
+
+- **On a picture** the width of a line says little. When the first look gives no part, a second one gives the pen of the edges only to what can be a view ([views_alone.rs](../../reader/src/views_alone.rs)). A line loses it for a reason only: it is behind an arrow head, under a text, an edge that runs on beyond the outline, or as small as a letter and in line with nothing. When the wide pen alone draws three views in line, the pens stay as they were.
+- **A gap** of 0.9 to 8 points in two edges or more, at one place, is closed ([gaps.rs](../../plugin/src/build/gaps.rs)). The edges end there, meet nothing and go on in line behind it. The edges of two views end at corners, and at a [broken view](301-enlarged-and-broken.md) the line of the break meets them.
+- **Both are guesses.** A part from them has a name that begins with `CHECK:`, and a row says what was assumed.
+
+## Which views are one part
+
+No sign alone says it: two plates can be equally wide and stand in line. So each is a witness with a weight ([witnesses.rs](../../plugin/src/build/witnesses.rs)).
+
+| Witness, for two views | Weight |
+|---|---|
+| Both begin and end at the same places, one beside the other | +3 |
+| They are only on one middle, as a round one can be | +2 |
+| They stand out of line and have a side of one length | +1 |
+| Two inner edges or middles or more go on from one into the other | +2 |
+| One goes on | +1 |
+| None goes on, though both have some | -3 |
+| The side that they have in common has its length at one of them | +1 |
+| It has its length at both | -3 |
+| The view above or below is as deep as the one beside | +2 |
+| It is not | -1 |
+| One shaded or slanted picture is on the sheet | +1 |
+
+Two views are of one part when they are in line and the sum is 3 or more ([together.rs](../../plugin/src/build/together.rs)). What is joined to one of them is joined to all.
+
+- **One part:** all views are joined.
+- **Several parts:** the signs of [293](293-several-parts.md) say it, or no view is joined to another part, nothing speaks for that, and each has a full set of sizes.
+- **Not sure:** everything else, with the reason.
+
+The weights are chosen, not measured on many sheets: a view in line is enough when nothing speaks against it, and one strong sign against it is enough for a doubt.
+
+## What the person sees
+
+- **A part is built as before.** When two of its views are in line and not joined, the row "Assumed: all views are of one part" gives the reason and what was weighed, and the name begins with `CHECK:`.
+- **No part:** a row says that the views were taken as those of one part, that the sheet seems to show several, or that it is not sure.
+- **Each view is one sketch on its own plane:** from the front on XZ, from above on XY, from the side on YZ, folded round one corner. With several parts, the name of a sketch begins with its part, and the parts stand side by side. The design format has no folder for sketches.
+- **When it is not sure,** views that are not joined stay beside each other, as on the sheet.
+- **A sheet that does not say its projection:** of three views or more, the one above or below the front is taken as seen from above, not from below. Else it is third angle for inches and first for mm. A row says so. This is only for the sketches. No part is built from it.
+- **The shaded picture gets no sketch.**
+
+**Sketches that contradict themselves.** An end of an arc was moved to the nearest corner and was then no longer on its circle. Now the middle of the arc moves along, by 0.2 points at most, or the arc keeps its own ends ([sketch_pen.rs](../../plugin/src/sketch_pen.rs)). What is still not sound is not drawn.
+
+## Beside the older decisions
+
+- [293](293-several-parts.md) dropped "to look for several closed outlines". That stays: outlines alone decide nothing here, and no part is refused for them. New is only the mark.
+- [102](102-one-part-of-a-sheet.md) says that two parts of one height beside each other can be taken for two views of one. That is now marked. The person still chooses the views, and then nothing is weighed.
+- [301](301-some-views.md) stays as it is: which shapes may be left out is asked before.
+- [312](312-one-pen.md) reads a sheet a second time when all lines have one pen. That now holds for a picture too, also with two pens.
+
+## What can go wrong
+
+Two plates of one width with nothing inside, each size given once, are taken for one part. An edge that was read as the line of a size is missing in the sketch. At 100 dots for an inch many views still come out wrong.
+
+**Open.** The symbol of the projection is not found on a picture, and there it can come out as a view.
+
+**Dropped.** One sign as proof, such as the common width. Refusing each part that is not sure: most sheets with little on them would give nothing.
+
+Tests: [together.rs](../../plugin/tests/together.rs), [folded.rs](../../plugin/tests/folded.rs), [gaps.rs](../../plugin/tests/gaps.rs), and the sheets `pictured`, `in-pieces` and `equal-plates` of [causes.py](../../tests/sheets/causes.py).
+
+**Cost to change.** Small: no file format, and the weights stand in one place.

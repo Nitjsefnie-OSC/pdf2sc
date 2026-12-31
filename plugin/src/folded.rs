@@ -1,6 +1,6 @@
 //! The views of one part put together the way they belong, when no part can be made (#360): the view from the front on the plane XZ, the one
 //! from above on XY and the one from the side on YZ, folded round one common corner. A further part stands beside the first.
-//! Provenance: original code; where the views stand on a sheet in first and in third-angle projection says ISO 5456-2.
+//! Provenance: original code; where views stand in first and in third angle is the rule of the builder (build/sides.rs).
 
 use crate::build::page::{Bounds, P};
 use crate::build::together::Together;

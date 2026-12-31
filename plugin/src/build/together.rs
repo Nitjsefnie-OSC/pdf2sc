@@ -1,8 +1,8 @@
 //! Which views are of one part (#360). No sign alone says it: two different plates can be equally wide and stand in line, and a view
 //! with a line too many is in line with none. So each sign is a witness with a weight, for one part or against it, and what they say
 //! together is one part, several parts, or "not sure" with the reason. The weights stand in docs/decisions/360-one-or-several.md.
-//! Provenance: original code; plane geometry, and what every book of drawing says about views: those of one part stand in line, an edge
-//! goes on from one into the next, a third view is as deep as the second, and no length is given twice.
+//! Provenance: original code; plane geometry. The signs are those that issue #360 names: views of one part stand in line, an edge goes on
+//! from one into the next, a third view is as deep as the second, and no length is given twice.
 
 use super::Given;
 use super::given::Turn;

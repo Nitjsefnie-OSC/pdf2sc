@@ -1,15 +1,16 @@
 //! Is a shape that touches the frame of the sheet nothing but the frame and its title block (#358)? A view that hangs on them is one
 //! shape with them. So each face between their lines has to be known: as a cell with a text that the reader found in a title block or a
 //! table, or with the sign of the projection, as an empty cell among such cells, as the margin of the sheet, or as the place where the views stand.
+//! A text proves no cell that sticks out: the cells that touch each other have to be one rectangle, in a corner of the frame or along a
+//! whole side of it. The lines of a view that hangs on a block make the block larger for the reader, and its texts are then in the block.
 //! Provenance: original code; plane geometry.
 
 use super::Given;
+use super::faces::{Face, Grid, holds, overlap};
 use super::left_lines::Shape;
 use super::page::{Bounds, P, TOUCH, View, near};
 use std::collections::BTreeSet;
 
-/// With more places than this between its lines nothing is known, and the shape stays a question.
-const MOST: usize = 40_000;
 /// Points: a mark of a size that is no farther away stands at the line.
 const AT: f64 = 1.0;
 
@@ -24,120 +25,6 @@ pub struct Block {
     pub counted: bool,
 }
 
-/// What lies between lines and has none in it.
-struct Face {
-    bounds: Bounds,
-    /// As [column, row].
-    places: Vec<[usize; 2]>,
-}
-
-/// A step from one field to the next one: along the paper's x or y, over which line, and to which field.
-type Step = (usize, usize, [usize; 2]);
-
-/// The lines as a grid: the places of all upright and of all level ones, and between which of its fields a line runs.
-struct Grid {
-    at: [Vec<f64>; 2],
-    /// The way across the line, its number there, and the field along it.
-    walls: BTreeSet<[usize; 3]>,
-}
-
-impl Grid {
-    /// None when a line is slanted or round, or when there are too many.
-    fn new(pieces: &[Bounds]) -> Option<Self> {
-        let straight = |b: &Bounds| (0..2).any(|k| b[k + 2] - b[k] < TOUCH);
-        if pieces.is_empty() || !pieces.iter().all(straight) {
-            return None;
-        }
-        let at = [0, 1].map(|k| {
-            let mut all: Vec<f64> = pieces.iter().flat_map(|b| [b[k], b[k + 2]]).collect();
-            all.sort_by(f64::total_cmp);
-            all.dedup_by(|b, a| *b - *a < TOUCH);
-            // A field more on each side: all of them together are what is outside.
-            let ends = [all[0] - 9.0, all[all.len() - 1] + 9.0];
-            [&ends[..1], &all, &ends[1..]].concat()
-        });
-        if at[0].len() * at[1].len() > MOST {
-            return None;
-        }
-        // The first of some that are nearly one stands for all of them.
-        let place = |k: usize, v: f64| at[k].iter().rposition(|a| *a <= v);
-        let mut walls = BTreeSet::new();
-        for b in pieces {
-            // The coordinate that is the same along it.
-            let k = usize::from(b[2] - b[0] >= b[3] - b[1]);
-            let line = place(k, b[k])?;
-            let (from, to) = (place(1 - k, b[1 - k])?, place(1 - k, b[3 - k])?);
-            walls.extend((from..to).map(|i| [k, line, i]));
-        }
-        Some(Grid { at, walls })
-    }
-
-    fn field(&self, p: [usize; 2]) -> Bounds {
-        let [x, y] = [0, 1].map(|k| [self.at[k][p[k]], self.at[k][p[k] + 1]]);
-        [x[0], y[0], x[1], y[1]]
-    }
-
-    fn around(&self, p: [usize; 2]) -> Vec<Step> {
-        let mut out = Vec::new();
-        for k in 0..2 {
-            let mut to = p;
-            if p[k] > 0 {
-                to[k] = p[k] - 1;
-                out.push((k, p[k], to));
-            }
-            if p[k] + 2 < self.at[k].len() {
-                to[k] = p[k] + 1;
-                out.push((k, p[k] + 1, to));
-            }
-        }
-        out
-    }
-
-    fn is_wall(&self, (k, line, p): &Step) -> bool {
-        self.walls.contains(&[*k, *line, p[1 - k]])
-    }
-
-    /// All faces, the one outside first, and the number of the face of each field.
-    fn faces(&self) -> (Vec<Face>, Vec<Vec<usize>>) {
-        let [wide, high] = [0, 1].map(|k| self.at[k].len() - 1);
-        let mut of = vec![vec![usize::MAX; high]; wide];
-        let mut out = Vec::new();
-        for first in (0..wide).flat_map(|x| (0..high).map(move |y| [x, y])) {
-            if of[first[0]][first[1]] != usize::MAX {
-                continue;
-            }
-            let (mut places, mut next) = (Vec::new(), vec![first]);
-            of[first[0]][first[1]] = out.len();
-            let mut bounds = self.field(first);
-            while let Some(p) = next.pop() {
-                let b = self.field(p);
-                for k in 0..2 {
-                    bounds[k] = bounds[k].min(b[k]);
-                    bounds[k + 2] = bounds[k + 2].max(b[k + 2]);
-                }
-                places.push(p);
-                for step in self.around(p) {
-                    let [x, y] = step.2;
-                    if !self.is_wall(&step) && of[x][y] == usize::MAX {
-                        of[x][y] = out.len();
-                        next.push([x, y]);
-                    }
-                }
-            }
-            out.push(Face { bounds, places });
-        }
-        (out, of)
-    }
-}
-
-fn overlap(a: &Bounds, b: &Bounds) -> bool {
-    (0..2).all(|k| a[k] < b[k + 2] && b[k] < a[k + 2])
-}
-
-fn holds(b: &Bounds, p: &P) -> bool {
-    (0..2).all(|k| b[k] <= p[k] && p[k] <= b[k + 2])
-}
-
 /// Whether a size is measured at this face: it has a mark in it or at its edge, or two in line with its two sides.
 fn is_measured(b: &Bounds, marks: &[&[P]]) -> bool {
     let wide = [b[0] - AT, b[1] - AT, b[2] + AT, b[3] + AT];
@@ -146,6 +33,65 @@ fn is_measured(b: &Bounds, marks: &[&[P]]) -> bool {
         points.iter().any(|p| holds(&wide, p))
             || (0..2).any(|k| level(k, b[k]) && level(k, b[k + 2]))
     })
+}
+
+/// Whether a rectangle stands in a corner of the frame, or outside of it along a whole side.
+fn is_at_home(b: &Bounds, frame: &Bounds) -> bool {
+    let same = |i: usize| near(b[i], frame[i], TOUCH);
+    let strip = |k: usize| {
+        let beside = near(b[k], frame[k + 2], TOUCH) || near(b[k + 2], frame[k], TOUCH);
+        beside && same(1 - k) && same(3 - k)
+    };
+    (0..2).all(|k| same(k) || same(k + 2)) || (0..2).any(strip)
+}
+
+/// Whether faces of `rest` that touch each other are not one rectangle, or stand where no title block and no table does.
+/// `of`: the number of the face of each field. A line of the frame parts what is on both sides of it.
+fn sticks_out(grid: &Grid, of: &[Vec<usize>], rest: &[bool], frame: &Bounds) -> bool {
+    let is_rest = |[x, y]: [usize; 2]| rest[of[x][y]];
+    let mut seen = BTreeSet::new();
+    for first in (0..of.len()).flat_map(|x| (0..of[x].len()).map(move |y| [x, y])) {
+        if !is_rest(first) || !seen.insert(first) {
+            continue;
+        }
+        let (mut its, mut next) = (vec![first], vec![first]);
+        while let Some(p) = next.pop() {
+            for (k, line, to) in grid.around(p) {
+                let at = grid.at[k][line];
+                let on_frame = near(at, frame[k], TOUCH) || near(at, frame[k + 2], TOUCH);
+                if !on_frame && is_rest(to) && seen.insert(to) {
+                    its.push(to);
+                    next.push(to);
+                }
+            }
+        }
+        let ends = [0, 1].map(|k| {
+            let all = || its.iter().map(|p| p[k]);
+            (all().min().unwrap_or(0), all().max().unwrap_or(0))
+        });
+        let [(x0, x1), (y0, y1)] = ends;
+        let (low, high) = (grid.field([x0, y0]), grid.field([x1, y1]));
+        let whole = its.len() == (x1 + 1 - x0) * (y1 + 1 - y0);
+        if !whole || !is_at_home(&[low[0], low[1], high[2], high[3]], frame) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether something stands out of the outline of the whole shape: a frame, with the strips around it, is a rectangle.
+fn has_step(grid: &Grid, faces: &[Face]) -> bool {
+    let all = faces.iter().skip(1).map(|f| f.bounds);
+    let whole = all.reduce(|a, b| {
+        [
+            a[0].min(b[0]),
+            a[1].min(b[1]),
+            a[2].max(b[2]),
+            a[3].max(b[3]),
+        ]
+    });
+    let in_it = |p: &[usize; 2]| whole.is_some_and(|w| overlap(&grid.field(*p), &w));
+    faces[0].places.iter().any(in_it)
 }
 
 impl Block {
@@ -176,17 +122,26 @@ impl Block {
             .filter(is_cell)
             .map(|n| faces[n].bounds)
             .collect();
+        // The strip between the two lines of a frame, and a field of it, which goes from one of them to the other.
+        let outer = [0, 1].map(|k| (grid.at[k][1], grid.at[k][grid.at[k].len() - 2]));
+        let is_margin = |f: &Face| {
+            let b = &f.bounds;
+            let same = |v: f64, at: f64| near(v, at, TOUCH);
+            let field = |k: usize| {
+                same(b[k], outer[k].0) && same(b[k + 2], frame[k])
+                    || same(b[k], frame[k + 2]) && same(b[k + 2], outer[k].1)
+            };
+            let goes_around = |v: &Bounds| (0..2).all(|k| b[k] < v[k] && v[k + 2] < b[k + 2]);
+            !has_room && (0..2).any(field) || !views.is_empty() && views.iter().all(goes_around)
+        };
+        let rest: Vec<bool> = (0..faces.len())
+            .map(|n| !open[n] && !is_margin(&faces[n]))
+            .collect();
+        if has_step(&grid, &faces) || sticks_out(&grid, &of, &rest, frame) {
+            return false;
+        }
         let known = |n: usize| {
             let (f, b) = (&faces[n], &faces[n].bounds);
-            let beyond = |k: usize| b[k + 2] < frame[k] + TOUCH || frame[k + 2] - TOUCH < b[k];
-            if !has_room && (0..2).any(beyond) {
-                return true;
-            }
-            // The strip between the two lines of a frame.
-            let goes_around = |v: &Bounds| (0..2).all(|k| b[k] < v[k] && v[k + 2] < b[k + 2]);
-            if !views.is_empty() && views.iter().all(goes_around) {
-                return true;
-            }
             if is_measured(b, &marks) {
                 return false;
             }
@@ -203,12 +158,13 @@ impl Block {
             };
             said[n] || cells.iter().any(same) || !cells.is_empty() && !f.places.iter().any(ends)
         };
-        (0..faces.len()).all(|n| open[n] || known(n))
+        (0..faces.len()).all(|n| !rest[n] || known(n))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::page::bounds;
     use super::*;
 
     const FRAME: Bounds = [20.0, 20.0, 780.0, 580.0];
@@ -216,6 +172,20 @@ mod tests {
 
     /// A frame with a block of two rows in its lower right corner, and more lines.
     fn sure(more: &[Bounds], words: &[P]) -> bool {
+        sure_in([false, false], more, words)
+    }
+
+    /// The same on a sheet that is turned over, from left to right or from above to below.
+    fn sure_in(turned: [bool; 2], more: &[Bounds], words: &[P]) -> bool {
+        let to = |p: P| {
+            [0, 1].map(|k| {
+                if turned[k] {
+                    [800.0, 600.0][k] - p[k]
+                } else {
+                    p[k]
+                }
+            })
+        };
         let own = [
             [20.0, 20.0, 780.0, 20.0],
             [780.0, 20.0, 780.0, 580.0],
@@ -231,12 +201,17 @@ mod tests {
                 bounds: FRAME,
                 around_a_view: true,
             },
-            pieces: [&own[..], more].concat(),
+            pieces: [&own[..], more]
+                .concat()
+                .iter()
+                .map(|b| bounds(&[to([b[0], b[1]]), to([b[2], b[3]])]))
+                .collect(),
             frame: (FRAME, false),
             counted: false,
         };
-        let view = View::new(vec![([100.0, 100.0], [300.0, 200.0])], &[]);
-        block.is_sure(words, &[view], [&[], &[]])
+        let view = View::new(vec![(to([100.0, 100.0]), to([300.0, 200.0]))], &[]);
+        let words: Vec<P> = words.iter().map(|p| to(*p)).collect();
+        block.is_sure(&words, &[view], [&[], &[]])
     }
 
     #[test]
@@ -276,6 +251,57 @@ mod tests {
         ];
         assert!(!sure(&on_the_frame, &WORDS));
         assert!(!sure(&[[560.0, 420.0, 600.0, 500.0]], &WORDS), "slanted");
+    }
+
+    /// Boxes with a text in each of them, in the frame with this block, in each of the four corners of the sheet.
+    fn sure_with(boxes: &[Bounds]) -> [bool; 4] {
+        let sides = |b: &Bounds| {
+            let [x0, y0, x1, y1] = *b;
+            [
+                [x0, y0, x1, y0],
+                [x0, y1, x1, y1],
+                [x0, y0, x0, y1],
+                [x1, y0, x1, y1],
+            ]
+        };
+        let middle = |b: &Bounds| [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+        let lines: Vec<Bounds> = boxes.iter().flat_map(sides).collect();
+        let words: Vec<P> = WORDS.into_iter().chain(boxes.iter().map(middle)).collect();
+        [[false, false], [true, false], [false, true], [true, true]]
+            .map(|turned| sure_in(turned, &lines, &words))
+    }
+
+    /// On top of the block, at each side and below, since the block stands in each corner.
+    #[test]
+    fn a_text_does_not_prove_a_face_that_sticks_out() {
+        for (place, b) in [
+            ("on it", [560.0, 420.0, 620.0, 500.0]),
+            ("on it, at its end", [500.0, 420.0, 560.0, 500.0]),
+            ("on it, at the frame", [720.0, 420.0, 780.0, 500.0]),
+            ("on it, as wide as a cell", [500.0, 460.0, 640.0, 500.0]),
+            ("beside it", [440.0, 510.0, 500.0, 535.0]),
+            ("beside it, at the frame", [440.0, 540.0, 500.0, 580.0]),
+            ("on the frame", [20.0, 300.0, 90.0, 360.0]),
+            ("below its upper side", [300.0, 20.0, 360.0, 60.0]),
+            ("outside of the frame", [300.0, 580.0, 360.0, 595.0]),
+        ] {
+            assert_eq!(sure_with(&[b]), [false; 4], "{place}");
+        }
+        // Two of them, one on the other, and two on both sides of a corner of the block.
+        let two = [[560.0, 420.0, 620.0, 460.0], [560.0, 460.0, 620.0, 500.0]];
+        assert_eq!(sure_with(&two), [false; 4]);
+        let two = [[440.0, 510.0, 500.0, 535.0], [560.0, 420.0, 620.0, 500.0]];
+        assert_eq!(sure_with(&two), [false; 4]);
+        // Rows of the block itself, and a table in another corner.
+        let rows = [[500.0, 460.0, 640.0, 500.0], [640.0, 460.0, 780.0, 500.0]];
+        assert_eq!(sure_with(&rows), [true; 4]);
+        assert_eq!(sure_with(&[[20.0, 20.0, 90.0, 60.0]]), [true; 4]);
+        // What hangs in the strip between the two lines of a frame does not reach the outer one, as the fields of the strip do.
+        let around = [10.0, 5.0, 790.0, 595.0];
+        let field = [300.0, 580.0, 360.0, 595.0];
+        assert_eq!(sure_with(&[around, field]), [true; 4]);
+        let hangs = [300.0, 580.0, 360.0, 590.0];
+        assert_eq!(sure_with(&[around, hangs]), [false; 4]);
     }
 
     #[test]

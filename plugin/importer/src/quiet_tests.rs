@@ -133,11 +133,8 @@ fn a_shape_beside_the_sign_of_the_projection_stays_red() {
     assert!(all.iter().any(|r| r.contains("2 lines")), "{all:#?}");
 }
 
-/// The shop sheet has a frame, and in its lower right corner a title block from 950 on and up to 143. What touches it is one shape with it
-/// and with the frame.
-#[test]
-fn a_view_that_hangs_on_the_title_block_stays_red() {
-    // Its lines are as wide as the edges of the part, and thinner in the second one.
+/// The shop sheet with thinner lines of its frame: its own are as wide as the edges of the part.
+fn thin() -> Vec<u8> {
     let mut thin = sheet();
     let pen = b"1.0 w [] 0 d 24.000 24.000 m";
     let from = thin.windows(pen.len()).position(|w| w == pen);
@@ -146,6 +143,60 @@ fn a_view_that_hangs_on_the_title_block_stays_red() {
             thin[i..i + 3].copy_from_slice(b"0.7");
         }
     }
+    thin
+}
+
+/// Views with this text in them, at each place of the title block and of the frame, in lines of each width.
+fn hang_with(word: &str) {
+    let thin = thin();
+    for (place, at) in [
+        ("on top", [980.0, 143.0, 1040.0, 185.0]),
+        ("on top, at its left end", [950.0, 143.0, 1010.0, 185.0]),
+        ("on top, at the frame", [1140.0, 143.0, 1200.0, 185.0]),
+        ("at its left side", [905.0, 50.0, 950.0, 80.0]),
+        ("at its left side, on the frame", [905.0, 24.0, 950.0, 60.0]),
+        ("at the left side of the frame", [24.0, 440.0, 70.0, 500.0]),
+        ("at its right side", [1150.0, 440.0, 1200.0, 500.0]),
+        ("below its upper side", [500.0, 720.0, 560.0, 768.0]),
+        ("below the frame", [500.0, 3.0, 560.0, 24.0]),
+    ] {
+        let [x, y] = [at[0] + 6.0, (at[1] + at[3]) / 2.0 - 3.0];
+        let words = format!("\nBT /F1 8 Tf 1 0 0 1 {x} {y} Tm ({word}) Tj ET");
+        let view = boxed(at) + &words;
+        let wide = view.replace("0.5 w", "1.0 w");
+        for (how, all) in [
+            ("thin", red_on(thin.clone(), &view)),
+            ("thin on wide", red(&view)),
+            ("wide", red(&wide)),
+        ] {
+            let is_told = all.iter().any(|r| r.contains("closed shape"));
+            assert!(is_told, "{place}, {how}, {word}: {all:#?}");
+        }
+    }
+}
+
+/// A text of a view proves nothing about it: the lines of a view that hangs on the block make the block larger for the reader, so that
+/// its text is one of the title block.
+#[test]
+fn a_view_with_a_word_that_hangs_on_the_title_block_or_the_frame_stays_red() {
+    hang_with("COVER");
+}
+
+#[test]
+fn a_view_with_a_number_that_hangs_on_the_title_block_or_the_frame_stays_red() {
+    hang_with("12");
+}
+
+#[test]
+fn a_view_with_a_letter_that_hangs_on_the_title_block_or_the_frame_stays_red() {
+    hang_with("A");
+}
+
+/// The shop sheet has a frame, and in its lower right corner a title block from 950 on and up to 143. What touches it is one shape with it
+/// and with the frame.
+#[test]
+fn a_view_that_hangs_on_the_title_block_stays_red() {
+    let thin = thin();
     assert!(red_on(thin.clone(), "").is_empty());
     let slanted = path(&[[980.0, 143.0], [1010.0, 185.0], [1040.0, 143.0]], "S");
     let level = |[x0, x1]: [f64; 2]| {

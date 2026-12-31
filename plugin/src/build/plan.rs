@@ -9,7 +9,6 @@ use super::aside::said_aside;
 use super::axis_holes::{either, side_of, turned_with_holes};
 use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
-use super::chamfer_note::Said;
 use super::chamfers::chamfers;
 use super::diameters::threads_inside;
 use super::drawn_holes::late_holes;
@@ -19,7 +18,7 @@ use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::given::{Sizes, Turn, sizes_of};
 use super::hatched::HATCH;
 use super::lack::with_lack;
-use super::levels::{Fits, levels};
+use super::levels::levels;
 use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::without_signs;
 use super::lost::no_shared_width;
@@ -38,71 +37,16 @@ use super::sheet::{Marked, Section, Sheet};
 use super::side_drill::all_threads;
 use super::side_holes;
 use super::sides::toward;
-use super::steps::Step;
 use super::tap_drill::tapped_holes;
-use super::threads::Tap;
 use super::turned::{hatching, turned_roles, without_marks};
 use super::turned_reading::{NOT_SO, another_way, reading};
 use super::unseen::no_word_against;
 use super::unused::{Left, each_depth_used, left_out};
 use super::views::Chosen;
-use super::which_end::Ends;
 use super::{Given, Res, Stop, known, stop, work};
 use crate::file::{File, Kind, Unit};
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
-pub use super::plan_told::Which;
-
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Plan {
-    pub kind: String,
-    pub will: Vec<String>,
-    pub not: Vec<String>,
-    /// What the drawing does not say and the builder took as it usually is.
-    pub assumed: Vec<String>,
-    /// The lines that are passed over, though they could be edges.
-    pub over: Vec<String>,
-    /// One of these inside of a view can be an edge (inside.rs).
-    #[serde(skip)]
-    pub can_be_edge: bool,
-    /// The diameters that are drawn in another size than their number says.
-    pub otherwise: Vec<usize>,
-    /// A closed shape in other lines is the frame of the sheet or its title block.
-    pub framed: bool,
-    /// A turned part that the drawing shows standing. The steps have it lying.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub stands: bool,
-    pub steps: Vec<Step>,
-    /// The sizes of the drawing that the builder went by.
-    pub sizes: Vec<usize>,
-    /// Those whose tolerance goes onto a dimension of a sketch. All others have theirs in the comment only.
-    pub tolerated: Vec<usize>,
-    /// Those whose tolerance would go there too, and does not, so that the plan is shorter.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub left_off: Vec<usize>,
-    pub sheet: Sheet,
-    /// The texts of the sheet that `not` names, whole.
-    #[serde(skip)]
-    pub texts: Vec<String>,
-    #[serde(skip)]
-    pub roles: BTreeMap<usize, String>,
-    /// The notes about a thread that became the size of a hole.
-    #[serde(skip)]
-    pub taps: Vec<(usize, Tap)>,
-    /// The notes about a chamfer that became a length.
-    #[serde(skip)]
-    pub chamfers: Vec<(usize, Said)>,
-    /// The edges that are seen from both ends of a turned part.
-    #[serde(skip)]
-    pub ends: Ends,
-    /// The sizes that differ from the sum of others as after rounding, and what is to say about each (rounding.rs).
-    #[serde(skip)]
-    pub rounded: Vec<(usize, String)>,
-    /// Which other parts these views fit too, when it was asked for one with places of different height (levels/).
-    #[serde(skip)]
-    pub levels: Option<Fits>,
-}
+pub use super::plan_told::{Plan, Which};
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
 /// room for only so many calls, and the part comes first.

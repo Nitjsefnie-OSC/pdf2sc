@@ -15,11 +15,19 @@
 | A finish sign | The two slanted legs of the sign, with their line |
 | The sign of the projection | The two circles and the cone that the reader already looks for. Each of its centre lines is a sign of its own when it ends near the symbol; a longer line, and what stands beside it, keeps its row |
 | A drawn sign in a size, such as Ø or the sign of a depth | It fills the gap in the text of that size |
-| The frame and the title block | Where it stands: around all views and along the edges of the page; or in a corner of the frame at two of its sides, or a strip along a whole side, with no view in it. And what it is made of ([title_block.rs](../../plugin/src/build/title_block.rs)): all that touches the frame is one shape with it, so each face between its lines has to be the place of the views, the margin of the sheet, a cell with a text of the title block, of a table or of the edge or with the sign of the projection, or an empty cell in line with such cells or closed in by them. A slanted or round line, a face that sticks out, or one at which a size is measured, and the whole shape keeps its row |
+| The frame and the title block | Where it stands: around all views and along the edges of the page; or in a corner of the frame at two of its sides, or a strip along a whole side, with no view in it. And what it is made of ([title_block.rs](../../plugin/src/build/title_block.rs)): all that touches the frame is one shape with it, so each face between its lines has to be the place of the views, the margin of the sheet, a cell with a text of the title block, of a table or of the edge or with the sign of the projection, or an empty cell in line with such cells or closed in by them. The cells that touch each other also have to be one rectangle, in a corner of the frame or in a strip along a whole side of it. A slanted or round line, a face that sticks out, also with a text in it, or one at which a size is measured, and the whole shape keeps its row |
 | A leader, an open arrow head, the line of a size | It runs into an arrow, or ends at the marks of the size |
 | A middle line | A chain line from one side of a view to the other, at its middle or along its side, also when it ends there |
 
 A stamp, a triangle or a circle is not taken for a sign when it is measured or an arrow points at it ([measured_at.rs](../../reader/src/sizes/measured_at.rs)): a point of a size stands at its edge, a length is just as wide and in line with both of its sides, an extension line with an arrow or a size on it begins beside it, or an extension line begins at each of its two sides. Then it can be a small view with a word in it. On a sheet with too many lines to look through, nothing is known, and all rows stay. The signs are taken away only after each closed shape was compared with the views.
+
+**A text alone proves no cell that sticks out.** The lines of a view that hangs on the title block make the block larger for the reader, and a word or a number in that view is then a text of the title block. So the outline decides first, and the texts only after it. The price: a title block with a step, or a table that hangs in the middle of a side of the frame, keeps its row too. In doubt a row stays: a row too many costs a look, a missing one may cost a part.
+
+**The limits of these proofs.** These are not seen, and give no row:
+
+- A view with a text in it that is exactly as wide or as high as the whole title block, stands flush on it and has no size: the two are one rectangle, and it looks like one more row of the block. Without a text it keeps its row, unless it is parted into cells as those of the block are. In the same way a box with a text in a corner of the frame, when the reader takes that text for one of a title block or a table.
+- An open shape on the title block or the frame, such as two sides of a box or a box with a gap, when its lines are as wide as the edges: it is counted with the lines of the frame. Only closed shapes are looked at there. In thinner lines it keeps its row.
+- A view that looks like a stamp, when its size was not read and its extension lines begin more than 12 points away from it, or when there is only one of them and nothing ends on it.
 
 **What still asks without need.** A logo, a line picture or strokes that stand alone have no shape that proves them. They keep their row, on purpose.
 
@@ -27,7 +35,7 @@ A stamp, a triangle or a circle is not taken for a sign when it is measured or a
 
 **When the name begins with `CHECK:`,** the first line says why, in every case: "The part is built, but check it: what the drawing does not say was assumed.", "The part is built, but check it. This drawing mixes inch and mm: 1 size was taken in mm.", or how many sizes are doubtful.
 
-**How it is counted.** [count_rows.py](../../plugin/importer/ci/count_rows.py) opens all made-up sheets and counts the red rows on those whose part is right. The tests that hold the rule are in [quiet_tests.rs](../../plugin/importer/src/quiet_tests.rs): a sheet with one more view and one with a loose edge keep their red row, and so does each shape that is almost one of the signs.
+**How it is counted.** [count_rows.py](../../plugin/importer/ci/count_rows.py) opens all made-up sheets and counts the red rows on those whose part is right. The tests that hold the rule are in [quiet_tests.rs](../../plugin/importer/src/quiet_tests.rs): a sheet with one more view and one with a loose edge keep their red row, and so does what almost looks like a stamp, a revision mark, the sign of the projection or a part of the title block. The finish sign and a drawn Ø have no test of their own there yet.
 
 ### The place of the report
 

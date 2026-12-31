@@ -44,6 +44,7 @@ pub mod enlarged;
 pub mod equal;
 pub mod equal_chamfers;
 pub mod explain;
+mod faces;
 pub mod far_side;
 pub mod flat;
 pub mod flat_holes;

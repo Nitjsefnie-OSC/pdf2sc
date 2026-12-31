@@ -1,25 +1,44 @@
 //! The grey of a picture under the lines that were found on it, for who has to know whether a round line goes on or is in dashes:
 //! pieces of a circle that are joined, or a few chords in its place, do not say it any more.
 //! Provenance: original code; the darkness across a line, added up, is the same wherever the line lies between the pixels, and a
-//! blur does not change it.
+//! blur across the line does not change it. Along the line a blur fills the gaps from both sides, so the limit follows the blur.
 
 use super::grey::Grey;
 use crate::shapes::Point;
 use std::f64::consts::TAU;
 
-/// A share of what the line has at its middle place: with less there is a gap.
-const GAP: f64 = 0.55;
+/// A share of what the line has at its middle place: with less there is a gap. This is for a sharp picture, where a line that goes
+/// on is uneven by its pixels, down to 0.76, and a gap is nearly empty.
+const SHARP: f64 = 0.72;
+/// So much more for each pixel that an edge is wider than one: a blur makes a line even, and a gap shallow.
+const SOFTER: f64 = 0.25;
+/// On the softest pictures a line that goes on has mostly 0.96 to 0.99, and in a gap of 0.5 points there is up to 0.94.
+const SOFTEST: f64 = 0.955;
+/// Points: where an edge is wider than this, a gap of 0.6 points is as shallow as a line that goes on is uneven.
+const TOO_SOFT: f64 = 1.35;
 
 pub struct Light {
     pub(super) pic: Grey,
     pub(super) paper: u8,
     /// How many points a pixel is.
     pub(super) scale: f64,
+    /// How wide an edge is, in pixels of the input picture: about 1 when it is sharp.
+    pub(super) edge: f64,
+    /// The same in points.
+    pub(super) blur: f64,
 }
 
 impl Light {
+    /// Less than this share of the line is a gap. `None`: the picture is too soft to tell.
+    fn limit(&self) -> Option<f64> {
+        let limit = SHARP + SOFTER * (self.edge - 1.0).max(0.0);
+        (self.blur <= TOO_SOFT).then_some(limit.min(SOFTEST))
+    }
+
     /// How many gaps this circle has, all in points. `slip`: so far the line may be from where the circle says.
-    pub fn gaps(&self, centre: Point, radius: f64, slip: f64) -> usize {
+    /// `None`: the picture is too soft to tell.
+    pub fn gaps(&self, centre: Point, radius: f64, slip: f64) -> Option<usize> {
+        let limit = self.limit()?;
         let [x, y] = centre.map(|v| v / self.scale - 0.5);
         let (r, slip) = (radius / self.scale, slip / self.scale);
         let across = (2.0 * slip).ceil().max(2.0) as usize;
@@ -35,11 +54,10 @@ impl Light {
         let all: Vec<f64> = (0..n).map(dark).collect();
         let mut sorted = all.clone();
         sorted.sort_by(f64::total_cmp);
-        let least = GAP * sorted[n / 2];
+        let least = limit * sorted[n / 2];
         // A gap begins where paper follows ink, all the way round.
-        (0..n)
-            .filter(|k| all[*k] < least && all[(k + n - 1) % n] >= least)
-            .count()
+        let begins = |k: &usize| all[*k] < least && all[(k + n - 1) % n] >= least;
+        Some((0..n).filter(begins).count())
     }
 }
 
@@ -62,14 +80,32 @@ mod tests {
             pic: Grey { w, h, g },
             paper: 255,
             scale: 0.5,
+            edge: 1.0,
+            blur: 0.5,
         }
     }
 
     #[test]
     fn a_line_that_goes_on_has_no_gap_and_dashes_have_theirs() {
         let gaps = |l: Light| l.gaps([9.9, 9.9], 6.0, 1.0);
-        assert_eq!(gaps(drawn(|_| true)), 0);
-        assert_eq!(gaps(drawn(|a| a > 0.4)), 1);
-        assert_eq!(gaps(drawn(|a| (a * 8.0 / TAU).fract() < 0.7)), 8);
+        assert_eq!(gaps(drawn(|_| true)), Some(0));
+        assert_eq!(gaps(drawn(|a| a > 0.4)), Some(1));
+        assert_eq!(gaps(drawn(|a| (a * 8.0 / TAU).fract() < 0.7)), Some(8));
+    }
+
+    #[test]
+    fn the_limit_follows_how_soft_the_picture_is() {
+        let of = |edge, blur| {
+            let l = Light {
+                edge,
+                blur,
+                ..drawn(|_| true)
+            };
+            l.limit()
+        };
+        assert_eq!(of(0.9, 0.6), Some(SHARP));
+        assert!(of(1.3, 0.6) > of(1.1, 0.6));
+        assert_eq!(of(2.3, 0.9), Some(SOFTEST));
+        assert_eq!(of(2.2, 1.4), None);
     }
 }

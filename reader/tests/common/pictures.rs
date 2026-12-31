@@ -1,8 +1,9 @@
 //! A made-up sheet as an exact PDF and as pictures of it: three resolutions, a light blur and a tilt of 1 degree (#360).
 //! Original code.
+#![allow(dead_code)] // each test file uses a part of it
 
 use pdf2sc_reader::scan::Shot;
-use pdf2sc_reader::{Drawing, Page, Turn};
+use pdf2sc_reader::{Drawing, Page, Refusal, Turn};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Quality {
@@ -12,6 +13,8 @@ pub enum Quality {
     Dpi100,
     Blur,
     Tilt1Deg,
+    /// So many dots to the inch, and blurred so many times.
+    Soft(f32, usize),
 }
 
 pub const QUALITIES: [Quality; 6] = [
@@ -32,6 +35,7 @@ impl Quality {
             Self::Dpi100 => "100dpi",
             Self::Blur => "blur",
             Self::Tilt1Deg => "1deg",
+            Self::Soft(..) => "soft",
         }
     }
 }
@@ -71,30 +75,32 @@ fn blur(w: usize, h: usize, src: &[u8]) -> Vec<u8> {
 }
 
 pub fn read_as(pdf: &[u8], quality: Quality) -> Page {
+    try_as(pdf, quality).unwrap()
+}
+
+/// The same for a picture that the reader may refuse.
+pub fn try_as(pdf: &[u8], quality: Quality) -> Result<Page, Refusal> {
     let drawing = Drawing::open(pdf.to_vec()).unwrap();
-    if matches!(quality, Quality::Pdf) {
-        return drawing.read_upright(0).unwrap().0;
-    }
-    let (dpi, turn) = match quality {
-        Quality::Dpi200 => (200.0_f32, None),
-        Quality::Dpi150 | Quality::Blur => (150.0, None),
-        Quality::Dpi100 => (100.0, None),
-        Quality::Tilt1Deg => (
-            150.0,
-            Some(Turn {
-                quarters: 0,
-                askew: 1.0_f64.to_radians(),
-            }),
-        ),
-        Quality::Pdf => unreachable!(),
+    let tilt = Turn {
+        quarters: 0,
+        askew: 1.0_f64.to_radians(),
+    };
+    let (dpi, turn, blurs) = match quality {
+        Quality::Pdf => return Ok(drawing.read_upright(0)?.0),
+        Quality::Dpi200 => (200.0, None, 0),
+        Quality::Dpi150 => (150.0, None, 0),
+        Quality::Dpi100 => (100.0, None, 0),
+        Quality::Blur => (150.0, None, 1),
+        Quality::Tilt1Deg => (150.0, Some(tilt), 0),
+        Quality::Soft(dpi, blurs) => (dpi, None, blurs),
     };
     let painted = drawing.paint_at(0, turn, dpi / 72.0).unwrap().unwrap();
-    let png = if matches!(quality, Quality::Blur) {
+    let png = if blurs > 0 {
         let [w, h] = painted.pixels().map(|n| n as usize);
         let grey: Vec<u8> = painted.rows().flatten().map(|[r, _, _]| r).collect();
-        to_png(w, h, &blur(w, h, &grey))
+        to_png(w, h, &(0..blurs).fold(grey, |g, _| blur(w, h, &g)))
     } else {
         painted.packed().unwrap().png
     };
-    Shot::open(&png).unwrap().read().unwrap()
+    Shot::open(&png)?.read()
 }

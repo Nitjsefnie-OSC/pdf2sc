@@ -112,14 +112,16 @@ impl Piece {
 }
 
 /// Is this circle of a picture in dashes? Its pieces come joined and all of them as seen, so only the picture still says it. A
-/// hidden small circle is that of a cone seen from its wide end, and read as a seen one it says the wrong way.
+/// hidden small circle is that of a cone seen from its wide end, and read as a seen one it says the wrong way. On a picture that is
+/// too soft to tell, it counts as dashed.
 pub(super) fn is_dashed(page: &Page, c: &Circle, limits: Limits) -> bool {
     let slip = 1.5 * limits.pixel + 0.04 * c.radius;
-    let gaps = page
-        .light
-        .as_ref()
-        .map(|l| l.gaps(c.centre, c.radius, slip));
-    gaps.is_some_and(|n| n >= GAPS)
+    let Some(light) = &page.light else {
+        return false;
+    };
+    light
+        .gaps(c.centre, c.radius, slip)
+        .is_none_or(|n| n >= GAPS)
 }
 
 /// On a picture, a small inner circle cut by dash-dot centre lines often traces as short chords, sometimes alongside partial arcs.

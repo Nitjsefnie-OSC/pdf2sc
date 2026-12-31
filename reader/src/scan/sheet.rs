@@ -222,6 +222,8 @@ impl Trace {
             pic,
             paper,
             scale: q,
+            edge: self.edge_blur,
+            blur: self.edge_blur * pixel,
         });
         page
     }

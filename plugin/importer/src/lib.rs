@@ -35,6 +35,7 @@ mod component;
 mod count_tests;
 mod cutters;
 mod design;
+mod dimensioned;
 mod doubts;
 #[cfg(test)]
 mod drawn_tests;

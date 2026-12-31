@@ -4,6 +4,7 @@
 //! Provenance: original code; how the views are found and how large they are stands in `plugin/src/sketches.rs`.
 
 use crate::choice::Choice;
+use crate::dimensioned;
 use crate::kept::Kept;
 use crate::part::review;
 use crate::sheet::all_lines;
@@ -11,7 +12,7 @@ use crate::sizes::{Read, Source, read_in};
 use crate::tried::Doubt;
 use crate::unit::{self, Taken, word};
 use pdf2sc_plugin::file::{self, File, Kind};
-use pdf2sc_plugin::sketches::Sketches;
+use pdf2sc_plugin::sketches::{Called, Sketches};
 use pdf2sc_plugin::unit::is_known;
 use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_reader::Page;
@@ -49,11 +50,19 @@ impl Without {
     pub fn new(read: Read) -> Self {
         // Such a question is only about the unit.
         let unit_doubt = read.doubts.values().flatten().any(|q| q.of_unit);
-        let sketches = Sketches::new(&read.file, unit_doubt);
+        let file = read.file.clone();
         // Without a size nothing is as large as the unit says.
-        let has_sizes = read.file.dimensions.iter().any(|d| d.value.is_some());
+        let has_sizes = file.dimensions.iter().any(|d| d.value.is_some());
         let unit = read.unit.clone();
         let unit = unit.or_else(|| (!is_known(&read.file)).then(|| not_said(&read.file)));
+        let named = read.unit_named();
+        let reviewed = review(read).ok();
+        let called = reviewed.as_ref().map(|(params, _)| Called {
+            names: params.names.clone(),
+            asked: params.asked.clone(),
+        });
+        let sketches = Sketches::new(&file, unit_doubt);
+        let sketches = sketches.map(|s| s.with_sizes(&file, called.unwrap_or_default()));
         let mut out = Without {
             kept: Kept {
                 views: sketches.as_ref().map_or(0, Sketches::count),
@@ -63,17 +72,29 @@ impl Without {
                 ..Kept::default()
             },
             sketches,
-            unit: read.unit_named(),
+            unit: named,
             ..Without::default()
         };
-        let kinds: Vec<Kind> = read.file.dimensions.iter().map(|d| d.kind).collect();
-        if let Ok((params, not)) = review(read) {
+        if let Some((params, not)) = reviewed {
             // Those that are not there, each with its reason. A note is no size.
-            let gone = params.names.iter().zip(&kinds).filter(|(n, _)| n.is_none());
-            let not = gone.zip(not).filter(|((_, kind), _)| **kind != Kind::Note);
+            let kinds = file.dimensions.iter().map(|d| d.kind);
+            let gone = params.names.iter().zip(kinds).filter(|(n, _)| n.is_none());
+            let not = gone.zip(not).filter(|((_, kind), _)| *kind != Kind::Note);
             out.kept.there = params.all.len();
             out.kept.doubtful = params.asked.len();
             out.kept.not = not.map(|(_, text)| text).collect();
+            // As it stands in Parameters: with its unit.
+            let size = |i: usize| {
+                let its = |p: &&Value| p["name"].as_str() == params.names[i].as_deref();
+                let its = params.all.iter().find(its);
+                its.and_then(|p| p["expr"].as_str())
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            let inch = file.drawing.unit == Some(file::Unit::Inch);
+            let told = out.sketches.as_ref().map(Sketches::told);
+            let rows = told.map(|t| dimensioned::rows(&t, &size, inch));
+            out.kept.dimensions = rows.unwrap_or_default();
             out.params = params.all;
         }
         out

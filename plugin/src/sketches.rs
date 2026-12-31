@@ -10,7 +10,7 @@ mod solve;
 mod ties;
 mod written;
 
-pub use said::rows;
+pub use said::{as_written, go_on, rows};
 pub use sized::{Off, Told};
 pub use written::Called;
 

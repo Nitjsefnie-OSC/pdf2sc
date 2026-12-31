@@ -5,7 +5,7 @@ mod common;
 
 use common::sheet::{Drawing, L, P, across, box_of, down};
 use pdf2sc_plugin::file::read;
-use pdf2sc_plugin::sketches::{Called, Sketches, rows};
+use pdf2sc_plugin::sketches::{Called, Sketches, go_on, rows};
 use serde_json::Value;
 use std::f64::consts::TAU;
 use std::time::{Duration, Instant};
@@ -26,8 +26,9 @@ fn seen(sheet: &Drawing) -> Seen {
     let all = Sketches::new(&file, false).unwrap();
     let all = all.with_sizes(&file, called);
     let size = |i: usize| format!("{} mm", sheet.sizes[i].value);
+    let told = all.told();
     Seen {
-        rows: rows(&all.told(), &size, false),
+        rows: [rows(&told, &size, false), go_on(&told).into_iter().collect()].concat(),
         sketches: all.features(5).0,
     }
 }

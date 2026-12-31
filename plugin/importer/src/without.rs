@@ -11,7 +11,7 @@ use crate::sizes::{Read, Source, read_in};
 use crate::tried::Doubt;
 use crate::unit::{self, Taken, word};
 use pdf2sc_plugin::file::{self, File, Kind};
-use pdf2sc_plugin::sketches::{Called, Sketches, rows};
+use pdf2sc_plugin::sketches::{Called, Sketches, as_written, go_on, rows};
 use pdf2sc_plugin::unit::is_known;
 use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_reader::Page;
@@ -82,18 +82,12 @@ impl Without {
             out.kept.there = params.all.len();
             out.kept.doubtful = params.asked.len();
             out.kept.not = not.map(|(_, text)| text).collect();
-            // As it stands in Parameters: with its unit.
-            let size = |i: usize| {
-                let its = |p: &&Value| p["name"].as_str() == params.names[i].as_deref();
-                let its = params.all.iter().find(its);
-                its.and_then(|p| p["expr"].as_str())
-                    .unwrap_or_default()
-                    .to_string()
-            };
+            let size = |i: usize| as_written(&params.names, &params.all, i);
             let inch = file.drawing.unit == Some(file::Unit::Inch);
-            let told = out.sketches.as_ref().map(Sketches::told);
-            let rows = told.map(|t| rows(&t, &size, inch));
-            out.kept.dimensions = rows.unwrap_or_default();
+            if let Some(told) = out.sketches.as_ref().map(Sketches::told) {
+                out.kept.dimensions = rows(&told, &size, inch);
+                out.kept.dimensions.extend(go_on(&told));
+            }
             out.params = params.all;
         }
         out

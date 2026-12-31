@@ -94,7 +94,7 @@ use pdf2sc_plugin::build::turned_reading::{NO_SIGN, Round};
 use pdf2sc_plugin::build::unseen::ONLY_END;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::measure::tidy;
-use pdf2sc_plugin::sketches::{Called, Sketches, title};
+use pdf2sc_plugin::sketches::{Called, Sketches, as_written, rows, title};
 use pdf2sc_plugin::unit_named::Named;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -149,6 +149,8 @@ pub struct Without {
     pub views: usize,
     pub sizes: usize,
     pub unsure: usize,
+    /// Which sizes and places of the sketches do not move or do not agree: each row, and what stands behind it.
+    pub told: Vec<[String; 2]>,
 }
 
 type Doubts = BTreeMap<usize, Vec<String>>;
@@ -208,11 +210,17 @@ pub fn without(mut file: File, mut doubts: Doubts, against: bool) -> Option<With
         }
     }
     let sketches = sketches.map(|s| s.with_sizes(&file, called));
+    let inch = file.drawing.unit == Some(Unit::Inch);
+    let told = sketches.as_ref().zip(params.as_ref()).map(|(s, p)| {
+        let size = |i: usize| as_written(&p.names, &p.all, i);
+        rows(&s.told(), &size, inch)
+    });
     let params = params.map_or(Vec::new(), |p| p.all);
     let out = Without {
         views: sketches.as_ref().map_or(0, Sketches::count),
         unsure: sketches.as_ref().map_or(0, Sketches::unsure),
         sizes: params.len(),
+        told: told.unwrap_or_default(),
         title,
         sketches,
         params,

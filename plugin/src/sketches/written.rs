@@ -199,8 +199,16 @@ pub fn sketch(held: &Held, edges: usize, called: &Called, n: &mut usize) -> (Val
         one["id"] = json!(format!("g{}", i + 1));
     }
     let mut params = Vec::new();
+    // A person can call a size d1 too.
+    let is_taken = |n: usize| {
+        let own = ["", LOOK].map(|look| format!("{look}d{n}"));
+        called.names.iter().flatten().any(|name| own.contains(name))
+    };
     for dim in &held.dims {
         *n += 1;
+        while is_taken(*n) {
+            *n += 1;
+        }
         if let Some((one, param)) = dimension(dim, *n, called) {
             constraints.push(one);
             params.extend(param);

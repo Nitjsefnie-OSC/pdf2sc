@@ -319,7 +319,7 @@ fn instead(bytes: &[u8], said: &Value) -> Option<Without> {
 /// - `open`: there is no size yet.
 ///
 /// With the last two, `instead` says what can be saved all the same: how many `views` as sketches, how many of them with a scale
-/// that is not sure, and how many `sizes`.
+/// that is not sure, how many `sizes`, and what does not move or does not agree there (`told`: a row, and what stands behind it).
 pub fn look(bytes: &[u8]) -> Value {
     match made(bytes) {
         Ok(r) => {
@@ -337,7 +337,7 @@ pub fn look(bytes: &[u8]) -> Value {
         }
         Err(mut said) => {
             if let Some(w) = instead(bytes, &said) {
-                said["instead"] = json!({"views": w.views, "unsure": w.unsure, "sizes": w.sizes});
+                said["instead"] = json!({"views": w.views, "unsure": w.unsure, "sizes": w.sizes, "told": w.told});
                 said["mark"] = json!({"words": mark::words(false), "color": mark::COLOR});
             }
             said

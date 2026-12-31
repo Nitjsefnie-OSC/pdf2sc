@@ -4,11 +4,26 @@
 
 use super::sized::Told;
 use crate::measure::tidy;
+use serde_json::Value;
 
 /// So many sizes that do not fit get a row of their own.
 const EACH: usize = 6;
 
-/// `size`: how a size is written, by its number in the file. `inch`: the unit of the drawing. Each row, and what stands behind it.
+/// A size as it stands in Parameters, with its unit. `names`: how each size of the file is called there.
+pub fn as_written(names: &[Option<String>], params: &[Value], size: usize) -> String {
+    let name = names.get(size).and_then(Option::as_deref);
+    let its = |p: &&Value| name.is_some() && p["name"].as_str() == name;
+    let its = params.iter().find(its).and_then(|p| p["expr"].as_str());
+    its.unwrap_or_default().to_string()
+}
+
+fn views(all: &[usize]) -> String {
+    let all: Vec<String> = all.iter().map(|n| format!("view {n}")).collect();
+    all.join(", ")
+}
+
+/// What does not move or does not agree. `size`: how a size is written, by its number in the file. `inch`: the unit of the drawing.
+/// Each row, and what stands behind it.
 pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[String; 2]> {
     let mut out = Vec::new();
     let listed = |all: &[usize]| all.iter().map(|i| size(*i)).collect::<Vec<_>>().join(", ");
@@ -41,6 +56,24 @@ pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[Str
             format!("They follow from the other sizes, so in the sketch they only measure: {}.", listed(all)),
         ]),
     }
+    if !told.still.is_empty() {
+        let row = match told.still.as_slice() {
+            [one] => format!("View {one} stays as it is drawn: a change of a size does not move it"),
+            all => format!(
+                "{} views stay as they are drawn: a change of a size moves none",
+                all.len()
+            ),
+        };
+        let its = match told.idle.as_slice() {
+            [] => String::new(),
+            all => format!(" These sizes only measure there: {}.", listed(all)),
+        };
+        let more = format!(
+            "In {} there are too many places and lines to work out what follows a size, or the sizes do not fit together, or they say nothing that the lines do not.{its} In the sketch each point is fixed.",
+            views(&told.still)
+        );
+        out.push([row, more]);
+    }
     for (view, n) in &told.loose {
         let row = match n {
             1 => format!("1 place of view {view} has no size: it stays as it is drawn"),
@@ -48,6 +81,20 @@ pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[Str
         };
         let more = "When you change a size, the rest of the outline moves, and what no size holds does not. In the sketch such a point is fixed: give it a dimension, and take the fixing away.";
         out.push([row, more.into()]);
+    }
+    if !told.bare.is_empty() {
+        let row = match told.bare.as_slice() {
+            [one] => format!("View {one} has no dimension: it stays when a size is changed"),
+            all => format!(
+                "{} views have no dimension: they stay when a size is changed",
+                all.len()
+            ),
+        };
+        let more = format!(
+            "No size of the drawing is a dimension in {}. When a change of a size moves another view, the two no longer agree: change this one by hand too.",
+            views(&told.bare)
+        );
+        out.push([row, more]);
     }
     if !told.without.is_empty() {
         let row = match told.without.as_slice() {
@@ -61,20 +108,30 @@ pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[Str
             ),
         };
         let more = format!(
-            "The two places that it measures were not found, or it does not fit the scale of its view: {}.",
+            "It has no marks on the drawing, or the two places that it measures were not found, or it does not fit the scale of its view: {}.",
             listed(&told.without)
         );
         out.push([row, more]);
     }
-    if told.there == 0 {
-        return out;
-    }
-    let more = "Its dimensions are the sizes in Parameters. Change a size there, and the outline follows. To make a part, choose Extrude and the outline.";
-    out.push([
-        "Or extrude the sketch: it has the dimensions of the drawing".into(),
-        more.into(),
-    ]);
     out
+}
+
+/// How to go on in SolidCraft, when a sketch has a dimension. That the outline follows is said only when a size moves one.
+pub fn go_on(told: &Told) -> Option<[String; 2]> {
+    let all_move = told.still.is_empty() && told.loose.is_empty() && told.bare.is_empty();
+    let more = match (told.drives, all_move) {
+        (0, _) => {
+            "To make a part, choose Extrude and the outline. Its dimensions only measure: a change of a size in Parameters does not move it."
+        }
+        (_, true) => {
+            "Its dimensions are the sizes in Parameters. Change a size there, and the outline follows. To make a part, choose Extrude and the outline."
+        }
+        (_, false) => {
+            "Its dimensions are the sizes in Parameters. Change a size there, and the outline follows, but for what the rows here say of places and views that stay. To make a part, choose Extrude and the outline."
+        }
+    };
+    let row = "Or extrude the sketch: it has the dimensions of the drawing";
+    (told.there > 0).then(|| [row.into(), more.into()])
 }
 
 #[cfg(test)]
@@ -88,26 +145,37 @@ mod tests {
     #[test]
     fn each_row_can_be_read_whole() {
         let size = |i: usize| ["1234.56 mm", "\u{d8}123.456 in"][i % 2].to_string();
+        let off = |i| Off {
+            size: i,
+            is_angle: i == 3,
+            now: 1234.5678,
+        };
         let told = Told {
             there: 20,
-            off: (0..9)
-                .map(|i| Off {
-                    size: i,
-                    is_angle: i == 3,
-                    now: 1234.5678,
-                })
-                .collect(),
+            drives: 5,
+            off: (0..9).map(off).collect(),
             follow: vec![1],
+            still: vec![12],
+            idle: vec![1, 2],
+            bare: vec![14],
             without: vec![1],
             loose: vec![(12, 1), (13, 99)],
         };
-        let rows = rows(&told, &size, true);
-        assert_eq!(rows.len(), 6 + 1 + 1 + 2 + 1 + 1);
-        for [row, _] in &rows {
+        let all = rows(&told, &size, true);
+        assert_eq!(all.len(), 6 + 1 + 1 + 1 + 2 + 1 + 1);
+        assert!(all[0][0].contains("the sketch has 48.605 in there"));
+        assert!(all[3][0].contains("1234.57 deg"), "{}", all[3][0]);
+        let more = Told {
+            follow: (0..99).collect(),
+            still: (0..99).collect(),
+            bare: (0..99).collect(),
+            without: (0..99).collect(),
+            ..Told::default()
+        };
+        for [row, _] in all.iter().chain(&rows(&more, &size, true)) {
             assert!(row.chars().count() <= ROW, "{row}");
         }
-        assert!(rows[0][0].contains("the sketch has 48.605 in there"));
-        assert!(rows[3][0].contains("1234.57 deg"), "{}", rows[3][0]);
-        assert!(super::rows(&Told::default(), &size, false).is_empty());
+        assert!(rows(&Told::default(), &size, false).is_empty());
+        assert!(go_on(&Told::default()).is_none());
     }
 }

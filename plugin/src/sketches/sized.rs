@@ -2,7 +2,7 @@
 //! Provenance: original code.
 
 use super::held::{Exact, Held, How};
-use super::solve::{Rule, Shape, System, miss};
+use super::solve::{Rule, Shape, System, Work, miss};
 use super::ties::{Finder, Size};
 use super::written::{Called, Pen};
 use super::{NEAR, SLIP, Sketches};
@@ -17,6 +17,9 @@ use crate::holds::role;
 /// Units of the page: how far a mark can be from its place, and how level a line is in a file that was drawn.
 const MARK: f64 = 0.5;
 const LEVEL: f64 = 0.05;
+/// So much work goes into the sizes of one view, and into those of all views together (solve.rs).
+const VIEW: u64 = 400_000_000;
+const SHEET: u64 = 1_000_000_000;
 
 /// A size that the sketch does not have as the drawing says it.
 pub struct Off {
@@ -31,12 +34,19 @@ pub struct Off {
 pub struct Told {
     /// How many sizes are dimensions.
     pub there: usize,
+    /// How many of them move something.
+    pub drives: usize,
     pub off: Vec<Off>,
-    /// A change of these changes nothing.
+    /// A change of these changes nothing, because the others say them.
     pub follow: Vec<usize>,
+    /// The numbers of the views that have dimensions, none of which moves anything, and the sizes that fit there all the same.
+    pub still: Vec<usize>,
+    pub idle: Vec<usize>,
+    /// The numbers of the views without a dimension, when another view has one.
+    pub bare: Vec<usize>,
     /// These have no place in a sketch.
     pub without: Vec<usize>,
-    /// The number of a view, and how many of its places no size holds.
+    /// The number of a view that a size moves, and how many of its places no size holds.
     pub loose: Vec<(usize, usize)>,
 }
 
@@ -77,6 +87,17 @@ impl Sketches {
             (last, self.called.asked.contains_key(&s.size), s.size)
         });
         out
+    }
+
+    /// The sizes that are in Parameters and have no marks on the drawing.
+    fn unmarked(&self, file: &File, marked: &[Size]) -> Vec<usize> {
+        let is_there = |i: &usize| matches!(self.called.names.get(*i), Some(Some(_)));
+        let all = file.dimensions.iter().enumerate();
+        let sizes = all.filter(|(_, d)| d.kind != Kind::Note && d.value.is_some());
+        let sizes = sizes.map(|(i, _)| i).filter(is_there);
+        sizes
+            .filter(|i| !marked.iter().any(|s| s.size == *i))
+            .collect()
     }
 
     /// The view of a size: the nearest one that has its two places. When it does not fit the lines there, it can be of another
@@ -130,19 +151,27 @@ impl Sketches {
         };
         let shapes: Vec<(Shape, usize)> = self.views.iter().map(shape).collect();
         let mut each: Vec<Vec<Size>> = vec![Vec::new(); shapes.len()];
-        for s in self.sizes(file) {
+        let sizes = self.sizes(file);
+        self.without = self.unmarked(file, &sizes);
+        for s in sizes {
             match self.view_of(&s, &shapes, exact) {
                 Some(i) => each[i].push(s),
                 None => self.without.push(s.size),
             }
         }
         let fits = |is: f64, wanted: f64| self.fits(is, wanted);
-        let held: Vec<Held> = shapes
-            .into_iter()
-            .zip(&each)
-            .map(|((shape, outline), sizes)| Held::new(shape, outline, sizes, exact, &fits))
-            .collect();
-        for (v, held) in self.views.iter_mut().zip(held) {
+        // The simple views first: a full one never takes the work that they need.
+        let mut all: Vec<_> = shapes.into_iter().zip(&each).enumerate().collect();
+        all.sort_by_key(|(_, ((shape, _), _))| shape.curves.len());
+        let (mut held, mut left) = (Vec::new(), SHEET);
+        for (i, ((shape, outline), sizes)) in all {
+            let work = Work::new(VIEW.min(left));
+            let its = Held::new(shape, outline, sizes, exact, &fits, &work);
+            held.push((i, its));
+            left = left.saturating_sub(work.done());
+        }
+        held.sort_by_key(|(i, _)| *i);
+        for (v, (_, held)) in self.views.iter_mut().zip(held) {
             let long = |r: Rule| !matches!(r, Rule::Turn(..));
             let long = held.dims.iter().filter(|d| long(d.tie.rule)).count();
             let same = held.dims.iter().all(|d| !matches!(d.how, How::Off(_)));
@@ -163,9 +192,21 @@ impl Sketches {
             let Some(held) = &v.held else { continue };
             out.there += held.dims.len();
             out.without.extend(&held.untied);
+            if held.dims.is_empty() {
+                out.bare.push(v.number);
+                continue;
+            }
+            let drives = held.dims.iter().filter(|d| d.how == How::Drives).count();
+            out.drives += drives;
+            if drives == 0 {
+                out.still.push(v.number);
+            } else if held.loose > 0 {
+                out.loose.push((v.number, held.loose));
+            }
             for dim in &held.dims {
                 match dim.how {
                     How::Drives => {}
+                    How::Follows if drives == 0 => out.idle.push(dim.size),
                     How::Follows => out.follow.push(dim.size),
                     How::Off(now) => {
                         let is_angle = matches!(dim.tie.rule, Rule::Turn(..));
@@ -179,9 +220,10 @@ impl Sketches {
                     }
                 }
             }
-            if held.loose > 0 && !held.dims.is_empty() {
-                out.loose.push((v.number, held.loose));
-            }
+        }
+        // A sheet without any dimension promises nothing.
+        if out.there == 0 {
+            out.bare.clear();
         }
         out
     }

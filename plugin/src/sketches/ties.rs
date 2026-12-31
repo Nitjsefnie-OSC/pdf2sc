@@ -9,6 +9,8 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 
 /// The sine between two ways that are one.
 const SAME_WAY: f64 = 0.02;
+/// Of the places at one end of a slanted size only so many, the nearest, are compared with those at the other end.
+const NEAREST: usize = 100;
 
 /// A size of the drawing. A length in mm, an angle in radians.
 #[derive(Clone, Debug)]
@@ -160,15 +162,18 @@ impl Finder<'_> {
         let way = [(q[0] - p[0]) / long, (q[1] - p[1]) / long];
         let middle = [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0];
         let shape = &self.system.shape;
+        let far = |(i, s): &(usize, P)| cross(way, sub(*s, p)).abs() + self.hidden_by(*i);
         let level = |mark: P| -> Vec<(usize, P)> {
             let all = shape.spots.iter().copied().enumerate();
-            all.filter(|(_, s)| dot(sub(*s, mark), way).abs() < self.off)
-                .collect()
+            let there = all.filter(|(_, s)| dot(sub(*s, mark), way).abs() < self.off);
+            let mut there: Vec<(usize, P)> = there.collect();
+            there.sort_by(|a, b| far(a).total_cmp(&far(b)));
+            there.truncate(NEAREST);
+            there
         };
         let (from, to) = (level(p), level(q));
         let pairs = from.iter().flat_map(|a| to.iter().map(move |b| (*a, *b)));
         let corners = pairs.filter(|(a, b)| cross(way, sub(b.1, a.1)).abs() < self.off);
-        let far = |(i, s): &(usize, P)| cross(way, sub(*s, p)).abs() + self.hidden_by(*i);
         if let Some((a, b)) = least(corners.map(|(a, b)| (far(&a).max(far(&b)), (a, b)))) {
             let its = sub(b.1, a.1);
             let its = [its[0] / dist(a.1, b.1), its[1] / dist(a.1, b.1)];

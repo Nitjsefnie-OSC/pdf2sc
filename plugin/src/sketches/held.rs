@@ -2,10 +2,11 @@
 //! it does not agree with the lines, and which places no size holds, so that they stay where they are drawn.
 //! Provenance: original code.
 
-use super::solve::{Curve, Rule, Shape, System, miss};
+use super::solve::{Curve, Rule, Shape, System, Work, miss};
 use super::ties::{Finder, Size, Tie};
 use crate::build::page::{P, bounds, dist};
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 /// More places than this stay as they are drawn, and the sizes only measure them: to work them out would take too long.
 const MOST: usize = 100;
@@ -19,7 +20,7 @@ const MOVED: f64 = 0.03;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum How {
     Drives,
-    /// The others say it already.
+    /// The others say it already, or no size moves the view.
     Follows,
     /// It says something else than the lines or than the others. What the sketch has: mm or radians.
     Off(f64),
@@ -68,6 +69,10 @@ fn rules(shape: &Shape, exact: Exact) -> Vec<Rule> {
         }
     }
     let curves = || shape.curves.iter().enumerate();
+    let ends: BTreeSet<usize> = curves()
+        .filter(|(_, c)| !matches!(c, Curve::Circle(_)))
+        .flat_map(|(_, c)| places(c))
+        .collect();
     let arcs = curves().filter(|(_, c)| matches!(c, Curve::Arc(..)));
     out.extend(arcs.map(|(i, _)| Rule::Closed(i)));
     // An edge that ends on another one.
@@ -78,11 +83,7 @@ fn rules(shape: &Shape, exact: Exact) -> Vec<Rule> {
             let off = shape.off(s[*p], i).is_some_and(|o| o.abs() < exact.level);
             off && dist(s[*p], s[a]).max(dist(s[*p], s[b])) < long && !places(c).contains(p)
         };
-        let ends: BTreeSet<usize> = curves()
-            .filter(|(_, c)| !matches!(c, Curve::Circle(_)))
-            .flat_map(|(_, c)| places(c))
-            .collect();
-        out.extend(ends.into_iter().filter(on).map(|p| Rule::On(p, i)));
+        out.extend(ends.iter().copied().filter(on).map(|p| Rule::On(p, i)));
     }
     for (i, c) in curves() {
         let Curve::Arc(_, a, b) = *c else { continue };
@@ -142,7 +143,9 @@ fn take(system: &mut System, rule: Rule, wanted: f64) -> bool {
         return system.add(rule, wanted);
     }
     // Only where all rules hold it is seen whether a bent one says something new.
-    let mut with = system.clone();
+    let Some(mut with) = system.copy() else {
+        return false;
+    };
     if with.settle() && with.add(rule, wanted) && with.settle() {
         *system = with;
         return true;
@@ -173,16 +176,18 @@ impl Held {
     }
 
     /// `outline`: how many of the first places belong to the edges. `fits`: whether a length in mm is so long as the lines say.
-    /// `sizes`: those that are to drive first come first.
+    /// `sizes`: those that are to drive first come first. `work`: when it is over, the view stays as it is drawn, because few places
+    /// can have thousands of lines between them.
     pub fn new(
         shape: Shape,
         outline: usize,
         sizes: &[Size],
         exact: Exact,
         fits: &dyn Fn(f64, f64) -> bool,
+        work: &Rc<Work>,
     ) -> Self {
         let drawn = shape.clone();
-        let mut system = System::new(shape);
+        let mut system = System::within(shape, work.clone());
         let low = |i: &usize| drawn.spots[*i][0] + drawn.spots[*i][1];
         let corner = (0..outline).min_by(|a, b| low(a).total_cmp(&low(b)));
         if let Some(corner) = corner {
@@ -266,6 +271,9 @@ impl Held {
             }
         }
         let loose = hold_the_rest(&mut system, &before.spots, exact.level);
+        let Some(loose) = loose.filter(|_| !work.is_over()) else {
+            return Held::still(before, dims, untied);
+        };
         Held {
             system,
             dims,
@@ -277,8 +285,8 @@ impl Held {
 }
 
 /// What no size gives: a place that is drawn level with one that is held follows it, as in a finished part, and what is left
-/// stays where it is. How many places that are, with the rounds whose width nothing says.
-fn hold_the_rest(system: &mut System, drawn: &[P], level: f64) -> usize {
+/// stays where it is. How many places that are, with the rounds whose width nothing says. None when the places do not come together.
+fn hold_the_rest(system: &mut System, drawn: &[P], level: f64) -> Option<usize> {
     let mut held = 0;
     loop {
         let open = |system: &System| -> Vec<(usize, usize)> {
@@ -306,14 +314,14 @@ fn hold_the_rest(system: &mut System, drawn: &[P], level: f64) -> usize {
             }
             held += 1;
         } else if !system.settle() {
-            break;
+            return None;
         }
     }
     let circles = 0..system.shape.curves.len();
     let open = circles.filter(|c| {
         matches!(system.shape.curves[*c], Curve::Circle(_)) && system.is_new(Rule::Wide(*c, false))
     });
-    held + open.count()
+    Some(held + open.count())
 }
 
 #[cfg(test)]

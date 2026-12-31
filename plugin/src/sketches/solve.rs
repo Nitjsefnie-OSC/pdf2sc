@@ -3,7 +3,9 @@
 //! Provenance: original code; schoolbook linear algebra (rows made square to each other one by one, and Newton's steps).
 
 use crate::build::page::{P, dist};
+use std::cell::Cell;
 use std::f64::consts::{PI, TAU};
+use std::rc::Rc;
 
 /// A row that lies in the others but for so little says nothing new.
 const NEW: f64 = 1e-3;
@@ -182,25 +184,70 @@ fn length(v: &[f64]) -> f64 {
     v.iter().map(|x| x * x).sum::<f64>().sqrt()
 }
 
+/// How many numbers were worked through, by a system and all its copies, and how many it may be. It counts and does not look at a
+/// clock, so that a drawing gives the same sketch on each computer.
+pub struct Work {
+    done: Cell<u64>,
+    most: u64,
+}
+
+impl Work {
+    pub fn new(most: u64) -> Rc<Self> {
+        let done = Cell::new(0);
+        Rc::new(Work { done, most })
+    }
+
+    pub fn done(&self) -> u64 {
+        self.done.get()
+    }
+
+    /// Then no rule is taken any more, and nothing settles.
+    pub fn is_over(&self) -> bool {
+        self.done.get() > self.most
+    }
+
+    fn add(&self, rows: usize, long: usize) {
+        let more = (rows as u64 + 1).saturating_mul(long as u64);
+        self.done.set(self.done.get().saturating_add(more));
+    }
+}
+
 /// The shape with the rules that hold in it, each of which says something new.
 #[derive(Clone)]
 pub struct System {
     pub shape: Shape,
     pub rules: Vec<(Rule, f64)>,
     rows: Vec<Row>,
+    work: Rc<Work>,
 }
 
 impl System {
+    /// Without a limit: for a few rules.
     pub fn new(shape: Shape) -> Self {
+        System::within(shape, Work::new(u64::MAX))
+    }
+
+    pub fn within(shape: Shape, work: Rc<Work>) -> Self {
         System {
             shape,
             rules: Vec::new(),
             rows: Vec::new(),
+            work,
         }
+    }
+
+    /// To try a rule in it. None when the work is over.
+    pub fn copy(&self) -> Option<Self> {
+        self.work.add(self.rows.len(), self.shape.many());
+        (!self.work.is_over()).then(|| self.clone())
     }
 
     /// The row of this rule beside those that are there. None when it says nothing new.
     fn row(&self, rule: Rule) -> Option<Row> {
+        self.work.add(self.rows.len(), self.shape.many());
+        if self.work.is_over() {
+            return None;
+        }
         let mut clean = vec![0.0; self.shape.many()];
         let mut at = self.shape.clone();
         let is = at.measure(rule)?;
@@ -248,7 +295,7 @@ impl System {
         self.row(rule).is_some()
     }
 
-    /// False when the others say it already, so that it was not taken.
+    /// False when the others say it already, so that it was not taken, or when the work is over.
     pub fn add(&mut self, rule: Rule, wanted: f64) -> bool {
         let Some(row) = self.row(rule) else {
             return false;

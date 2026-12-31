@@ -162,7 +162,7 @@ def test_workflows(_):
     assert before.count("cancel-in-progress:") == 1 and "\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n" in before
     assert "--draft" in jobs["draft"] and "--verify-tag" in jobs["draft"]
     assert not re.search(r"secrets\.|gh release (edit|delete|upload)|git (tag|push)", text)
-    for file in ("plugin-release.yml", "ci.yml", "changes.yml", "page-tests.yml", "reader.yml", "signs.yml"):
+    for file in ("plugin-release.yml", "ci.yml", "changes.yml", "page-tests.yml", "reader.yml", "rust.yml", "signs.yml"):
         for used in re.findall(r"uses: (\S+)", (WORKFLOWS / file).read_text(encoding="utf-8")):
             assert used.startswith("./") or re.search(r"@[0-9a-f]{40}$", used), (file, used)
 

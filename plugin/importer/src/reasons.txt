@@ -156,3 +156,14 @@ one line that does not fit the others | one line does not fit the others | other
 it has a shape that cannot be checked | its shape cannot be compared with the drawing | yourself
 what its sizes make does not look like the drawing | its sizes make another shape than the drawing shows | there: check each size
 SolidCraft makes something else from its sizes | SolidCraft made another shape than the drawing shows | yourself
+views that fit parts with other heights too | its views fit more than one shape | other: open this file again and choose "Build it, and mark each guess", and compare the heights
+no more parts that fit these views | its views fit no part that can be made | yourself
+a slanted face between places of different height | it has a slanted face that is not made yet | yourself
+a shape that is not made of places of different height | its views show a shape that is not known here | yourself
+more places of different height than can be tried | it has more steps and pockets than can be tried | yourself
+a place that is wider below than above | it has a place that is wider below than above | yourself
+a hole or a pocket from the side that ends inside | a hole or pocket from the side ends inside | yourself
+a round or slanted edge where two walls meet | it has a round or slanted edge where two walls meet | yourself
+a thread beside places of different height | it has a thread beside steps or pockets | yourself
+a hole with a depth that the views show going through | one hole has a depth, but the views show it through | there: check the depth of the hole
+a hole that is THRU and that the views show ending inside | one hole is THRU, but the views show its end | there: check the depth of the hole

@@ -9,6 +9,7 @@ use crate::choice::Choice;
 use crate::guesses::Guesses;
 use crate::holes;
 use crate::nothing;
+use crate::one_or_several;
 use crate::one_size::{is_doubtful, kind_of, words};
 pub use crate::opened::Source;
 use crate::pages::not_read;
@@ -376,6 +377,9 @@ pub fn read_in(
         about.push(out_of_line(&moved));
         guesses.of_the_sheet = true;
     }
+    let several = one_or_several::look(&mut file, page, sizes);
+    guesses.of_the_sheet |= several.is_some();
+    about.extend(several);
     Ok(Read {
         file,
         doubts: list.doubts,

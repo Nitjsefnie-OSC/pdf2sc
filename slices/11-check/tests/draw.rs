@@ -214,6 +214,26 @@ fn a_section_shows_the_walls_of_a_hole_as_seen_lines() {
     assert_eq!(count(&d), (6, 0, 0, 0), "{:?}", d.pieces);
 }
 
+/// A seat for a screw, 2 wide around its mouth: cut through its axis, the mouth is two lines aslant. Beside the axis it is a curve.
+#[test]
+fn a_section_through_the_axis_of_a_cone_shows_two_lines_aslant() {
+    let solid = Part {
+        bodies: vec![
+            block(30.0, 20.0, 10.0),
+            rod(2, [10.0, 8.0], [6.0, 6.0], 0.0, 10.0, true),
+            rod(2, [10.0, 8.0], [6.0, 10.0], 8.0, 10.0, true),
+        ],
+    }
+    .made(&[]);
+    let at = |y: f64| draw(&cut_open(&solid, &Frame::FRONT, -y), &Frame::FRONT);
+    let d = at(8.0);
+    assert!(!d.cannot, "{:?}", d.pieces);
+    let slope = 2.0 * 2f64.sqrt();
+    let aslant = |l: &&f64| (**l - slope).abs() < 1e-3;
+    assert_eq!(lengths(&d, true).iter().filter(aslant).count(), 2);
+    assert!(at(7.0).cannot);
+}
+
 #[test]
 fn a_hole_across_a_round_bar_is_refused() {
     let d = view(

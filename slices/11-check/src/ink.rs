@@ -24,6 +24,8 @@ pub struct Ink {
 const TICK: f64 = 12.0;
 /// Nor one that stands aslant across its thin line where a size has its arrow. Not elsewhere: hatching ends at edges like that.
 const LONG_TICK: f64 = 20.0;
+/// How near to another line the end of an edge is that joins it, in points.
+const JOINED: f64 = 0.05;
 
 fn inside(look: &Look, p: P2, grow: f64) -> bool {
     let a = look.area;
@@ -227,8 +229,18 @@ pub fn ink(strokes: &[Stroke], sizes: &[Size], look: &Look, thick: f64) -> Ink {
                         || along.is_some_and(aslant) && sizes.iter().any(|s| arrow_at(s, *e)))
             })
     };
+    // A tick stands free. What joins thick lines at both of its ends is an edge, also where a leader points at its middle.
+    let joined = |path: &Path| {
+        let on = |p: P2| {
+            let full = |s: &&Stroke| s.dash.is_empty() && s.width >= 0.8 * thick;
+            let mut all = strokes.iter().filter(full);
+            all.any(|s| s.path != *path && s.path.off(p) < JOINED)
+        };
+        on(path.at(0.0)) && on(path.at(1.0))
+    };
     for s in strokes.iter().filter(|s| in_view(look, &s.path, 2.0)) {
-        if s.dash.is_empty() && s.width >= 0.8 * thick && !tick(&s.path) {
+        let is_thick = s.dash.is_empty() && s.width >= 0.8 * thick;
+        if is_thick && (!tick(&s.path) || joined(&s.path)) {
             out.thick.push(s.path);
             continue;
         }
@@ -311,5 +323,26 @@ mod tests {
         assert_eq!(ink.dashed.len(), 7, "{:?}", ink.dashed);
         assert!((ink.gap - 2.0).abs() < 1e-9);
         assert_eq!(ink.thin.len(), 2 + 18);
+    }
+
+    #[test]
+    fn a_short_edge_that_a_leader_points_at_is_no_tick() {
+        let look = Look {
+            area: Area::of([0.0, 0.0, 100.0, 50.0]),
+            frame: Frame::FRONT,
+            scale: 1.0,
+            cut: Cut::Plain,
+        };
+        // A chamfer of 3 at a corner, a leader to its middle; and a tick that stands free at the end of another thin line.
+        let strokes = [
+            stroke([0.0, 0.0], [97.0, 0.0], 1.0, &[]),
+            stroke([97.0, 0.0], [100.0, 3.0], 1.0, &[]),
+            stroke([100.0, 3.0], [100.0, 50.0], 1.0, &[]),
+            stroke([98.5, 1.5], [110.0, -10.0], 0.25, &[]),
+            stroke([20.0, 25.0], [60.0, 25.0], 0.25, &[]),
+            stroke([18.0, 27.0], [22.0, 23.0], 1.0, &[]),
+        ];
+        let ink = ink(&strokes, &[], &look, 1.0);
+        assert_eq!(ink.thick, [0, 1, 2].map(|i: usize| strokes[i].path));
     }
 }

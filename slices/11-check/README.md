@@ -16,7 +16,7 @@ The check of [#301](https://github.com/mkinney/pdf2sc/issues/301): [#319](https:
 | Is each number as long as its line, as far as the sheet is exact? | "The size 24 does not fit its line, which is 26 long: check the number." |
 | Has each number a second witness, its line or *other* sizes that can tell it from the next number? | "Nothing but its number says the size 3.000: no line of the sheet shows it to scale. Compare it with the sheet." |
 
-A line that rounds to the number itself speaks for it. A round may be read a little too wide where a file draws it with curves (`Fine.round`). A size may stand at no line: `Place::Thick` is a note of how thick the part is, and `Place::NoWord` something that the check has no word for, such as a thread; no doubt about that one is closed.
+A line that rounds to the number itself speaks for it. A short thick stroke at the end of a thin line is the tick of an arrow, unless it joins thick lines at both of its ends: then it is an edge that a leader points at. A round may be read a little too wide where a file draws it with curves (`Fine.round`). A size may stand at no line: `Place::Thick` is a note of how thick the part is, and `Place::NoWord` something that the check has no word for, such as a thread; no doubt about that one is closed.
 
 What it could not ask it hands on as a mark: a size in a detail that could not be laid on the part, and dashes that a section draws and the part has not. A section may leave out what is hidden, so the other way round there is only the note that hidden lines were not compared.
 
@@ -116,7 +116,7 @@ Before, 7643 of 77 585 broken sheets are wrong without a mark, and 117 of the sh
 
 `tests/charts` has no part, so it is no input of this slice.
 
-**Real sheets.** Looked at, in private, for what they do; counts only. Of 150 real PDF files, 97 are drawn with strokes; 92 of those have more than one width of line and 5 have one; 38 use dashes of the pen. So the one rule that tells an edge from a line of a size, by the pen, has its ground on most of them, and on the few with one width the check says that it compares less. Counted before the last merge of `main`, and only what the strokes look like: that count is of the pens and not of the check. The check itself has since run on 11 real parts, through the importer: 8 got a verdict (3 fit, 2 marked, 3 asked) and 3 none.
+**Real sheets.** Looked at, in private, for what they do; counts only. Of 150 real PDF files, 97 are drawn with strokes; 92 of those have more than one width of line and 5 have one; 38 use dashes of the pen. So the one rule that tells an edge from a line of a size, by the pen, has its ground on most of them, and on the few with one width the check says that it compares less. Counted before the last merge of `main`, and only what the strokes look like: that count is of the pens and not of the check. The check itself has since run on 11 real parts, through the importer: it says something new on 4 of them, and on 2 of these that a place differs. All 11 had a mark before.
 
 ## A case file
 
@@ -145,4 +145,4 @@ stroke arc x y r <from> <sweep> <width> <dash|->
 
 ## Before it can take the place of `look.rs`
 
-`look.rs` looks at the part that SolidCraft has built, from the plan of the builder. The importer makes a `Given` from that plan, and the check runs beside `look.rs`. But this slice has no word yet for what `look.rs` judges beside the edges: centre lines, threads, slight bends, and the mouth of a counterbore whose drill is drawn through it. Put in its place today, it would lose those checks. With few sizes on a sheet, how exact it is can also come out too fine. Only when that is done, and counted on real drawings, does one of the two go. No mark that `main` sets goes away with it unless a second witness closes it.
+`look.rs` looks at the part that SolidCraft has built, from the plan of the builder. The importer makes a `Given` from that plan, and the check runs beside `look.rs`. But this slice has no word yet for what `look.rs` judges beside the edges: centre lines and slight bends. A thread, and a drill that is drawn on through its counterbore, the importer puts into the lines that the part has (`again_drawn.rs`). Put in its place today, it would lose those checks. With few sizes on a sheet, how exact it is can also come out too fine. Only when that is done, and counted on real drawings, does one of the two go. No mark that `main` sets goes away with it unless a second witness closes it.

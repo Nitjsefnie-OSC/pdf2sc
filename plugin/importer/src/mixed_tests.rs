@@ -119,6 +119,10 @@ fn the_choice_of_the_person_leaves_a_size_with_its_own_unit_alone() {
         all.contains("mixes inch and mm: 2 sizes were taken in inch"),
         "{all}"
     );
+    let [[_, more]] = rows.as_slice() else {
+        panic!("{rows:#?}");
+    };
+    assert_eq!(more.matches("mixes inch and mm").count(), 1, "{more}");
 }
 
 /// The plate is in inches, and its length stands there as 101,6 mm: the part has the right size, and it is said once.
@@ -185,8 +189,8 @@ fn a_fraction_gets_its_unit_and_a_mark_in_the_file() {
     }
 }
 
-/// The one word on the sheet and its numbers do not agree, so its unit is a guess. A size that names its own unit has that one all the same,
-/// whichever of the two is taken. The lines are not to scale, so that they say no unit.
+/// The one word on the sheet and its numbers do not agree, so its unit is a guess. A size that names its own unit has that one all
+/// the same, whichever of the two is taken, also one that the report leaves out, such as a reamed hole. The lines are not to scale, so that they say no unit.
 #[test]
 fn a_size_with_its_own_unit_keeps_it_when_the_unit_of_the_sheet_is_a_guess() {
     let decimals = [".875", "1.125", "2.375", "3.625"];
@@ -196,6 +200,8 @@ fn a_size_with_its_own_unit_keeps_it_when_the_unit_of_the_sheet_is_a_guess() {
         ("METRIC", decimals, "1.375\"", 34.925),
         ("METRIC", fractions, "20 mm", 20.0),
         ("INCH", whole, "1.375\"", 34.925),
+        ("METRIC", fractions, "\\3308 mm REAM", 8.0),
+        ("INCH", whole, "\\3301.375\" REAM", 34.925),
     ] {
         let what = format!("{own} under {word} beside {}", numbers[0]);
         let mut sizes: Vec<_> = numbers.into_iter().zip([30.0, 70.0, 50.0, 95.0]).collect();
@@ -212,7 +218,9 @@ fn a_size_with_its_own_unit_keeps_it_when_the_unit_of_the_sheet_is_a_guess() {
         assert_eq!(sizes.unit, None, "{what}");
         let read = read(&page, &sizes, &source, None, Doubt::Build);
         let read = read.unwrap_or_else(|w| panic!("{what}: {}: {}", w.rule, w.about));
-        let its = |d: &&Dimension| d.text.as_deref().is_some_and(|t| t.starts_with(own));
+        // REAM stands among the words of the size, not in its text.
+        let own = own.replace("\\330", "Ø").replace(" REAM", "");
+        let its = |d: &&Dimension| d.text.as_deref().is_some_and(|t| t.starts_with(&own));
         let its: Vec<_> = read.file.dimensions.iter().filter(its).collect();
         let [size] = its[..] else {
             panic!("{what}: {} sizes", its.len());

@@ -1,5 +1,4 @@
 # name | alone | on the sheet | why
-std-running-two-ways | asked | asked | 0: its number has no value; 22: Not joined to a line of the drawing.; 15: Not joined to a line of the drawing.
 std-hole-table-x-y | missed | missed | Ø5: left out: in a table; Ø5: left out: in a table; 8: left out: in a table
 std-hole-table-z | missed | missed | Ø5: not found; Ø5: not found; 8: left out: in a table
 std-hole-table-sides | missed | missed | Ø4: left out: in a table; Ø4: left out: in a table; 8: left out: in a table

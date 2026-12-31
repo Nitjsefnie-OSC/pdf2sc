@@ -11,6 +11,7 @@ use super::beyond::no_line_beyond;
 use super::chamfer_note::Said;
 use super::chamfers::chamfers;
 use super::diameters::threads_inside;
+use super::drawn_holes::late_holes;
 use super::flat::{is_flat, no_thickness};
 use super::flat_plan::flat_plan;
 use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
@@ -21,6 +22,7 @@ use super::look_hidden::{ASSUMED, bare};
 use super::lost::no_shared_width;
 use super::mouths::restored;
 use super::not_to_scale::by_sizes_alone;
+use super::noted_turns::strange;
 use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
@@ -138,8 +140,9 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         }
     }
     if is_flat {
-        let per_mm = scale(d).map(|by| 1.0 / by);
-        return flat_plan(file, chosen, &all, per_mm);
+        let by = scale(d);
+        let strange = strange(&chosen.groups, &all.threads, by.or_else(|| all.scale()));
+        return flat_plan(file, chosen, &all, (by.map(|by| 1.0 / by), strange));
     }
     let other = chosen.reading.is_some();
     no_thickness(file, &chosen.groups, &all)
@@ -167,7 +170,8 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
 
 fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     let d = &file.drawing;
-    let mut groups = chosen.groups.as_slice();
+    let again = late_holes(chosen, &all.used);
+    let mut groups = again.as_deref().unwrap_or(&chosen.groups);
     let by = if chosen.by_person {
         all.scale()
     } else {
@@ -223,6 +227,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let is_section = |i: &usize| file.plate.is_none() && hatching(groups, &views[*i]) >= HATCH;
     let hatched = (0..views.len()).find(is_section);
     let by = by.or_else(|| all.scale());
+    left.strange = strange(groups, &all.threads, by);
     let drawn = views.clone();
     let edges = chamfers(file, &chosen.skip, &mut views, side, by)
         .map_err(|why| with_lack(why, file, turn, &views, &all, side))?;
@@ -313,7 +318,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     not.extend(draft.not);
     let marked: Vec<Given> = known.into_iter().chain(chosen.others.clone()).collect();
     let beside = beside_the_views(&left.loose, &marked, &views, &threads, page);
-    let framed = left.framed();
+    let (framed, strange) = (left.framed(), left.strange);
     let left = left.told(page).into_iter().chain(beside);
     not.extend(left.map(|text| on_part(&text, d)));
     let otherwise = by.map_or_else(Vec::new, |by| {
@@ -345,7 +350,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         not,
         texts,
         over,
-        can_be_edge: inside.can_be_edge,
+        can_be_edge: inside.can_be_edge || strange,
         otherwise: otherwise.into_iter().map(|o| o.size).collect(),
         assumed,
         taps: taps.collect(),

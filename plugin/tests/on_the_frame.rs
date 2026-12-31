@@ -53,6 +53,17 @@ fn a_title_block_is_counted_with_the_frame() {
     assert!(!told(&file).contains("beside the views"));
 }
 
+/// A diameter that is measured from the side has three marks on a circle that nobody drew, and one of them can be outside of the
+/// frame (#367): the frame is the frame all the same.
+#[test]
+fn a_mark_of_a_round_outside_of_the_frame_is_no_view_there() {
+    let mut file = framed(page()[1] - 20.0, &block());
+    let sizes = file["dimensions"].as_array_mut().unwrap();
+    let round = sizes.iter_mut().find(|s| s["kind"] == "diameter").unwrap();
+    round["points"] = serde_json::json!([[100.0, 300.0], [50.0, 350.0], [0.0, 300.0]]);
+    built(&file, "7 lines of the sheet (its frame");
+}
+
 #[test]
 fn a_view_whose_side_is_the_frame_is_a_question() {
     let low = page()[1] - 20.0;

@@ -116,7 +116,9 @@ fn the_circles_stand_at_the_end_that_they_are_seen_from_or_at_the_other() {
         (0, [36.0, 16.0], "first"),
         (0, [-36.0, -16.0], "first"),
         (1, [16.0, 36.0], "third"),
+        (1, [-16.0, -36.0], "third"),
         (1, [36.0, 16.0], "first"),
+        (1, [-36.0, -16.0], "first"),
     ] {
         assert_eq!(symbol(&page(&[(k, cone)])), Some(says), "{k} {cone:?}");
     }
@@ -283,4 +285,47 @@ fn what_is_not_clear_says_nothing() {
     open.lines.remove(0);
     assert_eq!(symbol(&open), None);
     assert_eq!(symbol(&page(&[(0, [-16.0, 36.0])])), None);
+    // An arrow head pointing at the outer circle along its centre line (as a diameter leader on a tapered pin).
+    let mut pin = page(&[THIRD]);
+    path(&mut pin, &[[192.0, 200.0], [160.0, 200.0]]);
+    pin.fills
+        .push(vec![[192.0, 200.0], [185.0, 201.2], [185.0, 198.8]]);
+    assert_eq!(symbol(&pin), None);
+}
+
+#[test]
+fn exact_pdf_stays_strict_and_picture_limits_follow_quality() {
+    // Perturb one cone corner by 0.85 pt: too sloppy for an exact PDF and for a crisp 200 dpi picture,
+    // accepted only when the picture's measured uncertainty justifies it.
+    let mut p = page(&[THIRD]);
+    p.arcs[0].0.centre[0] += 0.85;
+    assert_eq!(symbol(&p), None, "exact PDF stays strict at 0.3 pt");
+
+    p.quality = Some(crate::scan::Quality {
+        pixel: 0.32,
+        blur: 0.33,
+        fit: 0.05,
+        skew: 0.0,
+    });
+    assert_eq!(symbol(&p), None, "crisp 200 dpi stays tighter than 0.85 pt");
+
+    p.quality = Some(crate::scan::Quality {
+        pixel: 0.67,
+        blur: 0.80,
+        fit: 0.09,
+        skew: 0.0,
+    });
+    assert_eq!(symbol(&p), Some("third"), "blurry/coarse picture adapts");
+
+    // Exact PDF still rejects a 0.5 pt slant-end gap; a picture accepts a corner trimmed by thinning.
+    let mut trimmed = page(&[THIRD]);
+    trimmed.lines[0].0[1][0] -= 0.5;
+    assert_eq!(symbol(&trimmed), None, "exact PDF rejects 0.5 pt gap");
+    trimmed.quality = Some(crate::scan::Quality {
+        pixel: 0.44,
+        blur: 0.44,
+        fit: 0.07,
+        skew: 0.0,
+    });
+    assert_eq!(symbol(&trimmed), Some("third"));
 }

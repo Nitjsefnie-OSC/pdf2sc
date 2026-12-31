@@ -64,6 +64,22 @@ fn wholes<'a>(
     one.chain(two)
 }
 
+/// The next row of a table: a line beside this one, from one end of it to the other or farther, not beyond the place where the lines at
+/// its ends stop. Past a dimension line they stop free. `past`: how far they go, below zero to the left.
+fn is_row(lines: &[Drawn], [p, q]: [Point; 2], past: f64, cap: f64) -> bool {
+    let way = way_of([p, q]);
+    let slip = SLIP * cap;
+    lines.iter().any(|l| {
+        let [a, b] = l.ends.map(|e| dot(minus(e, p), way));
+        let [c, d] = l.ends.map(|e| cross(way, minus(e, p)) * past.signum());
+        let beside = slip.min(past.abs() / 2.0)..past.abs() + slip;
+        a.min(b) < slip
+            && a.max(b) > distance(p, q) - slip
+            && beside.contains(&c)
+            && beside.contains(&d)
+    })
+}
+
 /// The two ends of each. `tips`: where arrows, slashes and dots are.
 pub fn bare(lines: &[Drawn], tips: &[Point], said: &[Said], cap: f64) -> Vec<[Point; 2]> {
     let mut out = Vec::new();
@@ -83,7 +99,8 @@ pub fn bare(lines: &[Drawn], tips: &[Point], said: &[Said], cap: f64) -> Vec<[Po
             continue;
         };
         let has_arrow = |p: Point| tips.iter().any(|t| distance(*t, p) < 0.6 * cap);
-        if (one - two).abs() < UNLIKE * cap && !has_arrow(p) && !has_arrow(q) {
+        let is_like = (one - two).abs() < UNLIKE * cap && !is_row(lines, [p, q], one, cap);
+        if is_like && !has_arrow(p) && !has_arrow(q) {
             out.push([p, q]);
         }
     }
@@ -131,5 +148,18 @@ mod tests {
         assert_eq!(seen(84.0, far), 1);
         assert_eq!(seen(100.0, far), 0, "the corner of a part");
         assert_eq!(seen(84.0, [100.0, 100.0]), 0, "an arrow is there");
+    }
+
+    #[test]
+    fn a_row_of_a_table_has_another_line_where_the_lines_at_its_ends_stop() {
+        let end = |x: f64| line([x, 60.0], [x, 200.0]);
+        let row = |y: f64, to: f64| line([100.0, y], [to, y]);
+        let next = |other: Drawn| {
+            let lines = [row(100.0, 300.0), end(100.0), end(300.0), other];
+            is_row(&lines, [[100.0, 100.0], [300.0, 100.0]], -40.0, 24.0)
+        };
+        assert!(next(row(60.0, 300.0)) && next(row(60.0, 500.0)));
+        // The edge of the part on the other side, a line that is shorter, and one that is farther away.
+        assert!(!next(row(140.0, 300.0)) && !next(row(60.0, 200.0)) && !next(row(20.0, 300.0)));
     }
 }

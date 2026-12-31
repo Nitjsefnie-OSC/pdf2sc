@@ -163,6 +163,33 @@ fn lines_that_end_without_slim_arrows_have_their_sizes() {
     }
 }
 
+/// The rows of a title block go from line to line with a text over their middle, as a dimension line without arrows does. Taken for one,
+/// a row was a size without a number, and a part whose last length no size says was not built for it.
+#[test]
+fn the_rows_of_a_table_are_no_dimension_lines() {
+    for cells in [["OUTLINE", "MM", "PART"], ["12", "40", "7"]] {
+        let mut sheet = made("bare").sheet();
+        for y in [20.0, 37.0, 54.0, 71.0] {
+            sheet.content += &format!("300 {y} m 550 {y} l S\n");
+        }
+        for x in [300.0, 425.0, 550.0] {
+            sheet.content += &format!("{x} 20 m {x} 71 l S\n");
+        }
+        for (k, cell) in cells.into_iter().enumerate() {
+            sheet.content += &print("NOTE", 304.0, 24.0 + 17.0 * k as f64, 8.0);
+            sheet.content += &print(cell, 429.0, 24.0 + 17.0 * k as f64, 8.0);
+        }
+        let shot = Shot::open(&painted(sheet.bytes(), 170.0).png());
+        let page = shot.and_then(|s| s.read()).unwrap();
+        // The rows are longer than each size of this sheet.
+        let long = 220.0 * page.width / 600.0;
+        let in_table = |ends: &&[[f64; 2]; 2]| (ends[0][0] - ends[1][0]).abs() > long;
+        let rows: Vec<_> = page.bare.iter().filter(in_table).collect();
+        assert!(rows.is_empty(), "{cells:?}: {rows:?}");
+        assert!(page.bare.len() >= 9, "{:?}", page.bare);
+    }
+}
+
 /// At 100 dpi the point of small letters has a pixel or two. It is read, or the size asks: 95.6 is never a plain 956.
 #[test]
 fn a_small_decimal_point_is_read_or_asked_about() {

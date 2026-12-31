@@ -2,7 +2,7 @@
 //! Provenance: port of `second`, `rounded` and their patterns in `web/page/read-twice.js`, of this repository.
 
 use super::Unit;
-use super::convert::{INCH, Two, Written};
+use super::convert::{Two, Written};
 use super::doubt::Doubt;
 use super::measure::{limits_form, size, unit_of};
 use super::pattern::{Found, patterns};
@@ -135,7 +135,7 @@ fn is_rounded(two: &Two) -> bool {
         off.abs() <= written.last / 2.0 + 1e-9
             || (written.last < 1.0 && off < 0.0 && -off < written.last)
     };
-    is(two.mm, INCH * two.inch.value) || is(two.inch, two.mm.value / INCH)
+    is(two.mm, 25.4 * two.inch.value) || is(two.inch, two.mm.value / 25.4)
 }
 
 /// In which unit is the first one of two numbers, and are they the same size? By the names of their units, else by the sum, also with

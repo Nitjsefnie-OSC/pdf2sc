@@ -24,6 +24,8 @@
 - nothing but its own centre lines touches it or stands between its halves. The walls and the face of a hole go on from the cone, and the outline of its view stands between;
 - no extension line, slanted line, diameter or bare number is close to it, and no other view is in line with it.
 
+**On a picture** the traced lines are not exact ([#360](https://github.com/mkinney/pdf2sc/issues/360)), so "complete" means there: a side of the cone may lack up to 35 % of its length at its corners, and a circle may come in short pieces that cover 5 of its 6.28 radians or more. The picture itself must then show both circles without a gap: a hidden small circle, in dashes, is that of a cone seen from its wide end, and it would say the wrong way.
+
 When one of these is not sure, the symbol says nothing. A word always wins over a symbol, also when they do not agree. When only the symbol says the projection, the report names it as assumed.
 
 **The look at the built part stays the judge.** All lines of the drawing are compared with the part, those of the chamfer too.

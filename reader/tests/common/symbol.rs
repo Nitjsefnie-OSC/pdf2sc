@@ -135,6 +135,28 @@ fn dash_dot(scale: f64) -> String {
 
 /// One sheet with a projection symbol centered in the open field of the frame.
 pub fn symbol_sheet(layout: Layout, radius: f64, pen: [f64; 2], middle: bool) -> Sheet {
+    cone_sheet(layout, radius, pen, middle, None)
+}
+
+/// The same shape with its small circle in dashes `[dash, gap]`, in points: a tapered pin seen from its wide end. The small
+/// circle is hidden there, so what the rule for a symbol says is the opposite of the truth, and the only right answer is none.
+pub fn hidden_sheet(
+    layout: Layout,
+    radius: f64,
+    pen: [f64; 2],
+    middle: bool,
+    dash: [f64; 2],
+) -> Sheet {
+    cone_sheet(layout, radius, pen, middle, Some(dash))
+}
+
+fn cone_sheet(
+    layout: Layout,
+    radius: f64,
+    pen: [f64; 2],
+    middle: bool,
+    hidden: Option<[f64; 2]>,
+) -> Sheet {
     let r = 0.5 * radius;
     let mid = [124.0, 130.0];
     let mut c = mid;
@@ -151,7 +173,11 @@ pub fn symbol_sheet(layout: Layout, radius: f64, pen: [f64; 2], middle: bool) ->
         (4.5 * radius, 2.0 * radius)
     };
     let mut out = format!("{:.2} w [] 0 d\n", pen[0]);
+    if let Some([dash, gap]) = hidden {
+        out += &format!("[{dash} {gap}] 0 d\n");
+    }
     out += &round(c[0], c[1], r);
+    out += "[] 0 d\n";
     out += &round(c[0], c[1], radius);
     out += &polygon(&[
         pt(at_narrow, -r),

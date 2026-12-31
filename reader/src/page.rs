@@ -68,6 +68,8 @@ pub struct Page {
     pub scanned: Option<Vec<crate::scan::Doubtful>>,
     /// How sure the lines traced from a picture are. `None`: it is a page of a PDF.
     pub quality: Option<crate::scan::Quality>,
+    /// The grey of that picture.
+    pub light: Option<crate::scan::Light>,
     /// A picture with too many pieces of lines: so many short ones were left out.
     pub lines_left: usize,
     /// Such a picture had a watermark, or wide faces in one pale grey, which were taken out before it was read (scan/wash.rs).

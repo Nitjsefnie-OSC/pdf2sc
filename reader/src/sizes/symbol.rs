@@ -26,7 +26,12 @@ pub(super) const MOST: f64 = 5.0;
 /// The cone is so many times as long as each of its sides comes in. For a chamfer of 45 degrees this is 1, for a countersink
 /// of 60 degrees 1.73, and for a wider one less.
 pub(super) const SLENDER: f64 = 2.0;
+/// Lines that are compared each with each: more pieces than this in the place of one cone, or of its small circle, are not joined.
+pub(super) const CROWD: usize = 200;
+/// Each pair of ends, or of sides, is looked up in all lines of the page: with more of them in one place there is no cone.
+pub(super) const ENDS: usize = 40;
 
+#[derive(Clone, Copy)]
 pub(super) struct Circle {
     pub(super) centre: Point,
     pub(super) radius: f64,
@@ -48,16 +53,20 @@ pub(super) fn sub(a: Point, b: Point) -> Point {
 /// The circles that are drawn as seen, also those in pieces.
 fn circles(page: &Page, limits: Limits) -> Vec<Circle> {
     let mut out: Vec<Circle> = Vec::new();
+    // What each of them covers: a piece that was traced twice counts once.
+    let mut parts: Vec<Vec<(f64, f64)>> = Vec::new();
     for (a, _) in page.arcs.iter().filter(|(_, pen)| pen.dash == "none") {
         if !(0.2 * RADII[0]..RADII[1]).contains(&a.radius) {
             continue;
         }
         let slip = limits.slip(a.radius);
-        let same = |c: &&mut Circle| {
-            distance(c.centre, a.centre) < slip && (c.radius - a.radius).abs() < slip
-        };
-        match out.iter_mut().find(same) {
-            Some(known) => {
+        let piece = (a.from, a.from + a.sweep);
+        let same =
+            |c: &Circle| distance(c.centre, a.centre) < slip && (c.radius - a.radius).abs() < slip;
+        match out.iter().position(same) {
+            Some(i) => {
+                parts[i].push(piece);
+                let known = &mut out[i];
                 let w = known.sweep + a.sweep;
                 if limits.traced && w > 0.0 {
                     known.centre =
@@ -66,12 +75,18 @@ fn circles(page: &Page, limits: Limits) -> Vec<Circle> {
                 }
                 known.sweep = w;
             }
-            None => out.push(Circle {
-                centre: a.centre,
-                radius: a.radius,
-                sweep: a.sweep,
-            }),
+            None => {
+                parts.push(vec![piece]);
+                out.push(Circle {
+                    centre: a.centre,
+                    radius: a.radius,
+                    sweep: a.sweep,
+                });
+            }
         }
+    }
+    for (c, own) in out.iter_mut().zip(&parts) {
+        c.sweep = pic::covered(own);
     }
     out.retain(|c| c.sweep > MOST);
     out
@@ -120,19 +135,20 @@ fn beside(page: &Page, centre: Point, radii: [f64; 2], k: usize, limits: Limits)
         })
         .collect();
     if limits.traced {
-        let n = raw.len();
-        for i in 0..n {
-            for j in i + 1..n {
-                let (a, b) = (raw[i], raw[j]);
+        // Only what lies on the way of the cone can be a half of its end. In a crowd none are joined, and whole ends still count.
+        let on_way = |l: &&[Point; 2]| l.iter().all(|p| v(*p).abs() < 1.3 * radii[1]);
+        let mut halves: Vec<[Point; 2]> = raw.iter().filter(on_way).copied().collect();
+        if halves.len() > CROWD {
+            halves.clear();
+        }
+        for (i, a) in halves.iter().enumerate() {
+            for b in &halves[i + 1..] {
                 let ua = (u(a[0]) + u(a[1])) / 2.0;
                 let ub = (u(b[0]) + u(b[1])) / 2.0;
-                if (ua - ub).abs() < limits.pos
-                    && v(a[0]).abs().max(v(a[1]).abs()) < 1.3 * radii[1]
-                    && v(b[0]).abs().max(v(b[1]).abs()) < 1.3 * radii[1]
-                {
+                if (ua - ub).abs() < limits.pos {
                     let lo = if v(a[0]) < v(b[0]) { a[0] } else { b[0] };
                     let hi = if v(a[1]) > v(b[1]) { a[1] } else { b[1] };
-                    if (v(hi) - v(lo)) > long(&a).max(long(&b)) + 0.3 {
+                    if (v(hi) - v(lo)) > long(a).max(long(b)) + 0.3 {
                         raw.push([lo, hi]);
                     }
                 }
@@ -151,6 +167,9 @@ fn beside(page: &Page, centre: Point, radii: [f64; 2], k: usize, limits: Limits)
     };
     let (narrow, wide) = (ends(radii[0]), ends(radii[1]));
     let mut out = Vec::new();
+    if narrow.len().max(wide.len()) > ENDS {
+        return out;
+    }
     for w in &wide {
         let mut matched = false;
         for n in &narrow {
@@ -206,20 +225,22 @@ pub fn symbol(page: &Page) -> Option<&'static str> {
             distance(c.centre, large.centre) < limits.pos + 0.02 * large.radius
                 && (0.2..0.9).contains(&share)
         };
-        let mut inner: Vec<f64> = circles
-            .iter()
-            .filter(within)
-            .map(|small| small.radius)
-            .collect();
+        let mut inner: Vec<Circle> = circles.iter().filter(within).copied().collect();
         if inner.is_empty()
             && limits.traced
             && let Some(small) = pic::chord_circle(page, large, limits)
         {
-            inner.push(small.radius);
+            inner.push(small);
         }
-        for small_r in inner {
+        for small in inner {
+            if [&small, large]
+                .into_iter()
+                .any(|c| pic::is_dashed(page, c, limits))
+            {
+                continue;
+            }
             for k in 0..2 {
-                let all = beside(page, large.centre, [small_r, large.radius], k, limits);
+                let all = beside(page, large.centre, [small.radius, large.radius], k, limits);
                 said.extend(all.iter().filter(|s| s.alone(page)).map(Shape::says));
             }
         }

@@ -18,6 +18,7 @@ mod heavy;
 mod is_text;
 mod joined;
 mod leader;
+mod light;
 mod lines;
 #[cfg(test)]
 mod looks;
@@ -54,6 +55,7 @@ mod ways;
 mod words;
 mod worn;
 
+pub use light::Light;
 pub use open::{Format, format_of};
 pub use sheet::{Doubtful, Quality};
 
@@ -108,9 +110,11 @@ impl Shot {
             let large = pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            traced(&large, ink, all, paper, k, edge_blur)?.page()
+            let trace = traced(&large, ink, all, paper, k, edge_blur)?;
+            trace.page(large, paper)
         } else {
-            traced(pic, ink, all, paper, 1.0, edge_blur)?.page()
+            let trace = traced(pic, ink, all, paper, 1.0, edge_blur)?;
+            trace.page(pic.clone(), paper)
         };
         page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {

@@ -2,10 +2,13 @@
 //! arcs, acute cone corners trimmed by thinning, and tiny narrow ends split by a centre line or rounded into an arc.
 //! Provenance: original code; plane geometry.
 
-use super::symbol::{Circle, FAR, MOST, RADII, SLENDER, WIDE, cross, dot, sub};
+use super::symbol::{CROWD, Circle, ENDS, FAR, MOST, RADII, SLENDER, WIDE, cross, dot, sub};
 use crate::Page;
 use crate::shapes::{Arc, Point, distance};
 use std::f64::consts::{PI, TAU};
+
+/// A circle with so many gaps is in dashes, or not whole: both are no symbol.
+const GAPS: usize = 1;
 
 /// Geometric limits derived from how sure the lines of the page are: exact PDF constants when `traced` is false,
 /// or scaled from `Page::quality` on a traced picture.
@@ -63,7 +66,7 @@ impl Limits {
 }
 
 /// Angular union (in radians) of intervals `[a, b]` on `[0, TAU)`.
-fn covered(intervals: &[(f64, f64)]) -> f64 {
+pub(super) fn covered(intervals: &[(f64, f64)]) -> f64 {
     let mut parts: Vec<(f64, f64)> = Vec::new();
     for &(from, to) in intervals {
         let a = from.rem_euclid(TAU);
@@ -108,6 +111,17 @@ impl Piece {
     }
 }
 
+/// Is this circle of a picture in dashes? Its pieces come joined and all of them as seen, so only the picture still says it. A
+/// hidden small circle is that of a cone seen from its wide end, and read as a seen one it says the wrong way.
+pub(super) fn is_dashed(page: &Page, c: &Circle, limits: Limits) -> bool {
+    let slip = 1.5 * limits.pixel + 0.04 * c.radius;
+    let gaps = page
+        .light
+        .as_ref()
+        .map(|l| l.gaps(c.centre, c.radius, slip));
+    gaps.is_some_and(|n| n >= GAPS)
+}
+
 /// On a picture, a small inner circle cut by dash-dot centre lines often traces as short chords, sometimes alongside partial arcs.
 pub(super) fn chord_circle(page: &Page, large: &Circle, limits: Limits) -> Option<Circle> {
     let big = large.radius;
@@ -143,7 +157,7 @@ pub(super) fn chord_circle(page: &Page, large: &Circle, limits: Limits) -> Optio
             pieces.push(Piece::Arc(a.radius, a.from, a.from + a.sweep));
         }
     }
-    if pieces.len() < 3 {
+    if !(3..=CROWD).contains(&pieces.len()) {
         return None;
     }
     let mut best: Option<(f64, f64)> = None;
@@ -307,6 +321,9 @@ pub(super) fn tiny_narrow(
             .collect()
     };
     let (lows, highs) = (side_from(wide[0], -1.0), side_from(wide[1], 1.0));
+    if lows.len().max(highs.len()) > ENDS {
+        return None;
+    }
     let span_w = (v(wide[1]) - v(wide[0])).abs();
     for &lo in &lows {
         for &hi in &highs {

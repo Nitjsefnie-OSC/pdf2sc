@@ -5,6 +5,8 @@
 use super::arrows::Arrow;
 use super::dots::Dot;
 use super::fit::{Circle, minus};
+use super::grey::Grey;
+use super::light::Light;
 use super::lines::{Bow, Stroke};
 use super::pens::{Drawn, Pens};
 use super::text::Said;
@@ -134,7 +136,8 @@ impl Trace {
         EM * CAPITAL / self.cap
     }
 
-    pub fn page(&self) -> Page {
+    /// `pic`: the picture that the lines were found on, and the grey of its paper.
+    pub fn page(&self, pic: Grey, paper: u8) -> Page {
         let q = self.scale();
         let to = |p: Point| p.map(|v| (v + 0.5) * q);
         let [w, h] = self.size.map(|n| n as f64 * q);
@@ -214,6 +217,11 @@ impl Trace {
             blur: self.edge_blur * pixel,
             fit: self.fit_px * q,
             skew: self.skew,
+        });
+        page.light = Some(Light {
+            pic,
+            paper,
+            scale: q,
         });
         page
     }

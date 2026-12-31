@@ -1,8 +1,9 @@
 //! What a person has to know of the dimensions in the sketches of a sheet without a part (#359), and how to go on with them.
-//! Provenance: original code; which size drives a sketch is decided in `plugin/src/sketches/held.rs`.
+//! The importer says it in its report and the page before it saves, with the same words.
+//! Provenance: original code; which size drives a sketch is decided in held.rs beside it.
 
-use pdf2sc_plugin::measure::tidy;
-use pdf2sc_plugin::sketches::Told;
+use super::sized::Told;
+use crate::measure::tidy;
 
 /// So many sizes that do not fit get a row of their own.
 const EACH: usize = 6;
@@ -79,8 +80,10 @@ pub fn rows(told: &Told, size: &dyn Fn(usize) -> String, inch: bool) -> Vec<[Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::points::ROW;
-    use pdf2sc_plugin::sketches::Off;
+    use crate::sketches::Off;
+
+    /// So many signs of a row are seen in SolidCraft (plugin/importer/src/points.rs).
+    const ROW: usize = 68;
 
     #[test]
     fn each_row_can_be_read_whole() {

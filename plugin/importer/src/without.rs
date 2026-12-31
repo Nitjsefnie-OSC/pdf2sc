@@ -4,7 +4,6 @@
 //! Provenance: original code; how the views are found and how large they are stands in `plugin/src/sketches.rs`.
 
 use crate::choice::Choice;
-use crate::dimensioned;
 use crate::kept::Kept;
 use crate::part::review;
 use crate::sheet::all_lines;
@@ -12,7 +11,7 @@ use crate::sizes::{Read, Source, read_in};
 use crate::tried::Doubt;
 use crate::unit::{self, Taken, word};
 use pdf2sc_plugin::file::{self, File, Kind};
-use pdf2sc_plugin::sketches::{Called, Sketches};
+use pdf2sc_plugin::sketches::{Called, Sketches, rows};
 use pdf2sc_plugin::unit::is_known;
 use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_reader::Page;
@@ -93,7 +92,7 @@ impl Without {
             };
             let inch = file.drawing.unit == Some(file::Unit::Inch);
             let told = out.sketches.as_ref().map(Sketches::told);
-            let rows = told.map(|t| dimensioned::rows(&t, &size, inch));
+            let rows = told.map(|t| rows(&t, &size, inch));
             out.kept.dimensions = rows.unwrap_or_default();
             out.params = params.all;
         }

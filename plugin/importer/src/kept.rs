@@ -23,7 +23,7 @@ pub struct Kept {
     pub other_unit: bool,
     /// Of a file in which a view was set in line: all views as they are drawn, with the numbers to choose them by.
     pub drawn: Option<String>,
-    /// The rows about the dimensions in the sketches (dimensioned.rs).
+    /// The rows about the dimensions in the sketches (plugin/src/sketches/said.rs).
     pub dimensions: Vec<[String; 2]>,
 }
 

@@ -4,11 +4,13 @@
 //! Provenance: original code; the fields of a sketch are those of SolidCraft's design format (crates/doc, v0.75.0).
 
 mod held;
+mod said;
 mod sized;
 mod solve;
 mod ties;
 mod written;
 
+pub use said::rows;
 pub use sized::{Off, Told};
 pub use written::Called;
 

@@ -109,6 +109,9 @@ pub struct File {
     /// The lines in the pen of the edges that belong to a size by their form (size_lines.rs). Never in a file.
     #[serde(skip)]
     pub size_lines: crate::size_lines::SizeLines,
+    /// Which part of those with places of different height is asked for, from 0 (build/levels/). Never in a file.
+    #[serde(skip)]
+    pub levels: Option<usize>,
 }
 
 #[derive(Clone, Deserialize, PartialEq)]

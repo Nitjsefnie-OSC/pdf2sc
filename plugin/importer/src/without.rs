@@ -62,6 +62,7 @@ impl Without {
                 of_sizes: sketches.as_ref().map_or(Counted::default(), |s| s.of_sizes),
                 unit: unit.filter(|_| has_sizes),
                 unit_doubt,
+                circles: read.guesses.circles.clone(),
                 ..Kept::default()
             },
             sketches,

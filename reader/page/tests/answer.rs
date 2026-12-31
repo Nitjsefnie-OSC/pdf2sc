@@ -4,8 +4,9 @@
 #[path = "../../tests/common/mod.rs"]
 mod common;
 
+use common::drawn::{length, round, two};
 use common::holes::{HEADS, ROWS, sheet};
-use common::{Sheet, drawn::two, text, with};
+use common::{Sheet, text, with};
 use pdf2sc_reader_page::answer::answer;
 use serde_json::{Value, json};
 
@@ -110,6 +111,25 @@ fn a_round_on_a_coarse_grid_is_one_arc() {
     let found = arcs(&format!("{path} S"));
     assert_eq!(found.len(), 1);
     assert!((found[0][2].as_f64().expect("a radius") - 40.0).abs() < 0.2);
+}
+
+/// #366: the lines that the page saves have no circle of an inspection beside a size around the view. One inside of the view can be a hole:
+/// it stays, and the builder asks for its size.
+#[test]
+fn the_saved_lines_have_no_circle_of_an_inspection() {
+    let view =
+        "60 200 200 100 re S 8 8 584 384 re S\n".to_string() + &length("40", 80.0, 240.0, 80.0);
+    let marked = |x: f64, y: f64| {
+        let more = round(x, y, 5.8) + &text("7", x - 2.78, y - 3.5);
+        let all = answer(with(&(two() + &view + &more)).bytes(), 0);
+        let told = all["tell"].to_string();
+        assert!(told.contains("inspection plan"), "{told}");
+        let kinds = all["lines"].as_array().expect("lines").iter();
+        let arcs = kinds.map(|k| k["arcs"].as_array().map_or(0, Vec::len));
+        arcs.sum::<usize>()
+    };
+    assert_eq!(marked(180.0, 346.5), 0, "beside the 100, above the view");
+    assert_eq!(marked(136.0, 246.5), 1, "beside the 40, inside of it");
 }
 
 /// #201: a table of holes gives sizes. What was assumed for it is said, and so is a row that gives none.

@@ -208,13 +208,14 @@ FORMS = {
 
 
 def made(words, seed, form, must_ask, hidden=True):
-    """(the sheet, the truth of its part) of this form, a function that takes a Plate."""
+    """(the sheet, the truth of its part) of this form, a function that takes a Plate. It gives a part, or the one that is drawn and the one that is meant."""
     luck = Luck(words)
     look, plate = looks("tidy", luck), Plate("inch" if seed % 2 else "mm", luck)
     look["sheet"], look["hidden"] = words, hidden
-    part = form(plate)
+    given = form(plate)
+    part, meant = given if isinstance(given, tuple) else (given, given)
     part = dataclasses.replace(part, views=("front", "side", "above") if seed % 4 > 1 else ("front", "above"))
-    truth = {**part.truth(), **({"must_ask": must_ask} if must_ask else {})}
+    truth = {**meant.truth(), **({"must_ask": must_ask} if must_ask else {})}
     for paper in PAPERS[part.unit]:
         for scale in SCALES[part.unit]:
             if scale[0] < 1 and paper == PAPERS[part.unit][0]:

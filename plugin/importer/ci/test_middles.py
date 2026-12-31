@@ -1,8 +1,8 @@
-"""Made-up plates whose sizes run to a middle line (#383), through the importer and SolidCraft.
-python3 test_middles.py <package folder> <empty folder> [solidcraft-cli] [--seeds 4] [--least 0]
+"""Made-up plates whose sizes run to a middle line (#383), or with chain lines that are no axis (#384), through the importer and SolidCraft.
+python3 test_middles.py <package folder> <empty folder> [solidcraft-cli] [--of middles] [--seeds 4] [--least 0]
 
 A sheet gives the part of its truth: volume, box, middle of mass and the place of each hole, as SolidCraft measures them in the part that it
-built. One with something a little off the middle gives a question or a part with a mark. A wrong part is a failure, also with a mark, unless
+built. One with something a little off the middle, or with a hole that is not drawn, gives a question or a part with a mark. A wrong part is a failure, also with a mark, unless
 the sheet must ask. `--least`: so many of the sheets that need no question have to give the right part without one. Original code."""
 
 import argparse
@@ -16,14 +16,15 @@ import time
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[2] / "tests/sheets")]
+import chains  # noqa: E402
 import middles  # noqa: E402
 from test_styles import WORKERS, one, ready  # noqa: E402
 
-MAKERS = {"middles": middles}
+MAKERS = {"middles": middles, "chains": chains}
 
 
 def main():
-    ask = argparse.ArgumentParser(description="Opens the sheets of middles.py with the importer.")
+    ask = argparse.ArgumentParser(description="Opens the sheets of middles.py or chains.py with the importer.")
     ask.add_argument("package")
     ask.add_argument("scratch")
     ask.add_argument("cli", nargs="?", default="solidcraft-cli")

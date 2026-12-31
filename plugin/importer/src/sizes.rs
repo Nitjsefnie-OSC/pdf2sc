@@ -355,6 +355,7 @@ pub fn read_in(
     file.unread = Some(sizes.bare.clone());
     file.arrows.clone_from(&sizes.arrows);
     file.by_color = page.by_color;
+    file.drawing.pixel = page.pixel;
     file.drawing.general_open = general_open(sizes);
     // The depth in the note of a thread is as sure as the note, and as the unit.
     for i in 0..file.dimensions.len() {

@@ -5,7 +5,8 @@ use crate::choice::Choice;
 use crate::part::{Built, Why};
 use crate::sizes::{Read, Source, read};
 use crate::tried::{AT_FIRST, Answers, tried};
-use pdf2sc_reader::scan::Doubtful;
+use pdf2sc_plugin::build::true_scale::limit;
+use pdf2sc_reader::scan::{Doubtful, Shot};
 use pdf2sc_reader::sizes::{Doubt, Says, Sizes, Topic, Unit};
 use pdf2sc_reader::{Drawing, Page, Text};
 
@@ -237,4 +238,23 @@ fn an_unclear_general_tolerance_is_asked_and_not_written() {
         open.contains("TOLERANCE ±0.1") && open.contains("not clear on the picture"),
         "{open}"
     );
+}
+
+/// A line on a picture is as exact as its pixels: the picture says how many points one is, and the builder goes by that.
+#[test]
+fn a_picture_says_how_large_its_pixels_are() {
+    let path = format!(
+        "{}/../../tests/pictures/plate.png",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let shot = Shot::open(&std::fs::read(path).expect("a file")).expect("a picture");
+    let page = shot.read().expect("a page");
+    let pixel = page.pixel.expect("its pixels");
+    let wide = shot.picture().0[0] as f64;
+    assert!((pixel * wide - page.width).abs() < 1e-6 * page.width);
+    let half = limit(&as_read(&page, Unit::Mm).file.drawing);
+    assert!((half - pixel / 2.0).abs() < 1e-9, "{half} {pixel}");
+    // A PDF is as exact as before.
+    let page = self::page("unit/mm-by-tolerance");
+    assert_eq!(limit(&as_read(&page, Unit::Mm).file.drawing), 0.2);
 }

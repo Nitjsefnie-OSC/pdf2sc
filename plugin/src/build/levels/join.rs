@@ -53,16 +53,21 @@ impl Search<'_> {
     /// The first box in which a part with a slanted face on this line differs from the one that is built.
     pub fn with_line(&mut self, cut: &Cut) -> Result<Option<usize>, TooMany> {
         let long = self.net.n[self.along];
-        let mut all = Vec::new();
-        for slice in 0..long {
-            let found = self.slices(cut, slice)?;
-            if found.is_empty() {
+        let mut all: Vec<Vec<Bits>> = vec![Vec::new(); long];
+        // First where the views leave room for a slanted face: mostly there is none, and then nothing else has to be tried.
+        let room: Vec<bool> = (0..long).map(|s| self.has_room(cut, s)).collect();
+        let mut is_slanted = false;
+        for first in [true, false] {
+            for slice in (0..long).filter(|s| room[*s] == first) {
+                all[slice] = self.slices(cut, slice)?;
+                if all[slice].is_empty() {
+                    return Ok(None);
+                }
+                is_slanted |= all[slice].iter().any(|b| cut.is_slanted(b));
+            }
+            if !is_slanted {
                 return Ok(None);
             }
-            all.push(found);
-        }
-        if !all.iter().flatten().any(|b| cut.is_slanted(b)) {
-            return Ok(None);
         }
         let old: Vec<Bits> = (0..long).map(|s| self.built(cut, s)).collect();
         let (none, sides) = (vec![false; cut.many()], cut.neighbours());

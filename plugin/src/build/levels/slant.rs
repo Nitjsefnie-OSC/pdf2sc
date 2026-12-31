@@ -106,6 +106,17 @@ impl Search<'_> {
         })
     }
 
+    /// Whether a slanted face could begin and end on the line in this slice: the views allow an edge at two of its corners.
+    pub fn has_room(&self, cut: &Cut, slice: usize) -> bool {
+        let may = self.edges(cut, slice, &self.built(cut, slice));
+        let corners = cut.corners();
+        corners
+            .iter()
+            .filter(|c| may[0][c[0]] && may[1][c[1]])
+            .count()
+            > 1
+    }
+
     /// All ways to fill a slice that show what the views show there.
     pub fn slices(&mut self, cut: &Cut, slice: usize) -> Result<Vec<Bits>, TooMany> {
         self.tries(cut.many())?;

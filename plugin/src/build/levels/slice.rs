@@ -137,6 +137,17 @@ impl Cut {
         self.line.iter().enumerate().filter_map(cell)
     }
 
+    /// The corners of the cells that the line goes through, each once.
+    pub fn corners(&self) -> Vec<[usize; 2]> {
+        let (from, to) = (usize::from(!self.rising), usize::from(self.rising));
+        let mut out: Vec<[usize; 2]> = self
+            .passed()
+            .flat_map(|[i, j]| [[i, j + from], [i + 1, j + to]])
+            .collect();
+        out.dedup();
+        out
+    }
+
     /// Whether somewhere the line is the skin of the part.
     pub fn is_slanted(&self, bits: &Bits) -> bool {
         self.passed().any(|c| {

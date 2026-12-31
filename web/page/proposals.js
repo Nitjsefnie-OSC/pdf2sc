@@ -316,7 +316,7 @@ async function confirmAll({ list: shown, next }) {
 export const isPlace = ({ why }) => ["tolerance", "line", "comment"].includes(why) || (why === "absent" && Boolean(app.reading.moved));
 export const otherPlaces = () => [...(app.reading?.result.others ?? []), ...(app.reading?.absent ?? [])];
 
-const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimension lines without a number", comment: "Comments, stamps and form fields", absent: "Read here, but not in your list", second: "The same size in another unit", frame: "Tolerance frames", title: "Title block", scale: "Scales", letter: "Letters and item numbers", flag: "Numbers of notes, in a hexagon", finish: "Surface signs", note: "Notes and words", table: "Tables", zone: "Edge of the sheet", outside: "Outside of the frame of the sheet", strange: "Text that cannot be read" };
+const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimension lines without a number", comment: "Comments, stamps and form fields", absent: "Read here, but not in your list", second: "The same size in another unit", frame: "Tolerance frames", title: "Title block", scale: "Scales", letter: "Letters and item numbers", flag: "Numbers of notes, in a hexagon", finish: "Surface signs", note: "Notes and words", table: "Tables", zero: "The zero of a row of sizes", zone: "Edge of the sheet", outside: "Outside of the frame of the sheet", strange: "Text that cannot be read" };
 
 // The texts that were not taken as sizes, by their reason; a press shows the place.
 export function showOthers() {

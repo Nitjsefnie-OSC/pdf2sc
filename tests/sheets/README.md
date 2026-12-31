@@ -29,7 +29,7 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 |---|---|
 | `views` | its name, from where it is seen, and the box around its outline. A `detail` also has the view that it is `of`, and how many `times` larger it is |
 | `sizes` | its words, value, kind (`length`, `diameter`, `radius`, `depth`), how many it counts for, its view (the number in `views`, from 0), the box and the turn of its words, the ends of its dimension line, and what it measures: two `points` or a `circle` `[x, y, radius]` of the view. `broken`: a piece of what it measures is not on the paper. `drawn`: what it measures, where another number stands. `letter`: it stands there and no number does. `crossed`: the old number beside it that is crossed out, with its words, value and box. `lost`: nobody can read this size; the word says why (`blot`, `hole`, `rubbed`) |
-| `others` | what is no view and no size, with its kind and box: the frame, the title block, notes, a logo, a stamp, a small symbol (`form` says which: `surface`, `balloon`, `revision`, `datum`), a picture of the part, a `table` with its rows, the words below a view (`caption`), the letters of a section or a detail. The symbol of the projection has no words; `means` says which it is |
+| `others` | what is no view and no size, with its kind and box: the frame, the title block, notes, a logo, a stamp, a small symbol (`form` says which: `surface`, `balloon`, `revision`, `datum`), the `zero` of a row of sizes, a picture of the part, a `table` with its rows, the words below a view (`caption`), the letters of a section or a detail. The symbol of the projection has no words; `means` says which it is |
 
 ## The styles
 
@@ -64,6 +64,7 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | `unreadable` | an old scan on which a blot, a hole or rubbing took one size. **No part may come from it without a question** |
 | `one-pen` | the lines of the sizes are drawn with the pen of the edges: no width tells them apart |
 | `large-arrows` | arrows as long as those of a large sheet that was printed small |
+| `zero-edge` | each length is counted from one zero edge: a row of numbers along a side of a view, each at the end of a thin line without arrows, and one of them is `0`. Where two places are close, a line steps aside. The 0 is at the low or at the high end of the row. The part is the same as in `tidy` |
 
 ## Troubles of pictures
 
@@ -76,6 +77,7 @@ A trouble that keeps the reader of pictures from finding the lines of real pictu
 | `wide-heads` | a clean picture of the screen, 150 or 200 dots per inch: the arrow heads are filled, short, and as wide as 80 to 90 degrees |
 | `watermark` | a clean picture of the screen, 130 to 200 dots per inch: the black drawing lies over large, pale words in wide strokes, from corner to corner |
 | `worn-heads` | a clean picture of the screen, 130 to 200 dots per inch: each second arrow head is worn to a lump that has grown together with the line at its tip |
+| `zero-edge-seen` | a clean picture of the screen of a sheet as in `zero-edge`. The `0` is not read there, because a hole looks like one: see [zero_edge_seen.rs](../../reader/tests/zero_edge_seen.rs) |
 
 On an old scan a person must be able to read each size that the truth needs, and the title block. So [aged.py](aged.py) looks at each of them after all the damage and gives back ink where too much is gone, and `test_old.py` measures it. Only `unreadable` has a size that is gone, and its truth says `must_ask`.
 
@@ -121,6 +123,35 @@ python3 -I tests/sheets/levels.py --edge 3 --slanted front-above --holes  # a bl
 
 The parts are in [heights.py](heights.py). Of nine sheets nobody can know the solid, and for them no part may come without a mark: two hidden walls, a step along an edge or a slanted corner there, and a floor or a pad that no line shows. [slants.py](slants.py) cuts one edge slanted: each of the 12 edges of a block, in each pair of views with the front view and in all three, and one edge of the parts by chance. Such a part may be right, marked or a question, and never wrong without a mark. Four have a shape that the builder leaves out: a slanted floor, an undercut, a hole from the side that ends inside, and a rib with round roots. There a question has to come. [areas.py](areas.py) draws the views; it shares only the rays with `solid.py`, and `test_levels.py` compares the two. [test_levels.py](../../plugin/importer/ci/test_levels.py) of the importer opens them with SolidCraft.
 
+## Sheets with far more lines than the part has
+
+[crowded.py](crowded.py) makes sheets of a turned part and of a plate, each with one crowd of lines that are no edges ([#367](https://github.com/mkinney/pdf2sc/issues/367)), with the same three files:
+
+```sh
+python3 -I tests/sheets/crowded.py --list                      # the crowds, and what has to come out
+python3 -I tests/sheets/crowded.py turns sleeve --seed 3       # crowd-turns-sleeve-3.pdf and its two files, in target/sheets
+```
+
+| Crowd | What it is | What has to come out |
+|---|---|---|
+| `plain` | nothing but the views and their sizes | the part |
+| `hatch` | a view is cut, with close hatching | the part |
+| `turns` | the turns of a thread, drawn one by one | the part, with `CHECK:`: no note says that they are a thread |
+| `noted` | the same, and a note that names the thread | the part, and the turns are no question; the note itself still gives `CHECK:`, for the part has no thread |
+| `words` | a long note inside of a view, its letters in strokes | the plate; on the turned part a question that says what the lines are |
+| `picture` | a picture of the part at an angle, its curves in fine steps | the part |
+| `logo` | a logo of many short strokes at the title block | the part |
+| `frame` | a rule along the frame, marks of its zones, a table of changes | the part |
+| `steps` | each edge is written as many short pieces | the part |
+| `all` | all from `hatch` to `steps`, without the two notes | the part, with `CHECK:` |
+| `too-full` | a view full of strokes | a question that says what the lines are |
+| `arcs` | a view full of short rounds, thousands of them | the same, in seconds |
+| `circles` | a view with thousands of small circles in another width of line | the same, in seconds |
+
+With `--hole large` or `--hole small` the plate has one more hole, without a size and in another width of line ([decision](../../docs/decisions/201-drawn-holes.md)). On each of these sheets it has to be the same question as on `plain`.
+
+The pictures and the logo are made from our own parts. [test_crowded.py](../../plugin/importer/ci/test_crowded.py) opens two of each with SolidCraft, and one with each hole.
+
 ## Blocks that look like a flat plate from above
 
 [plates.py](plates.py) makes blocks with a slope, a channel or a step that a view from above does not show, or only in dashed lines, and real plates beside them ([#382](https://github.com/mkinney/pdf2sc/issues/382)), with the same three files:
@@ -153,6 +184,64 @@ python3 -I tests/sheets/chains.py gone-corner --seed 1     # chain-gone-corner-1
 ```
 
 In half of the seeds the lines go on beyond the view, in the others they end inside of it: the builder has looked at the two in different places. [test_middles.py](../../plugin/importer/ci/test_middles.py) opens them with `--of chains`; a sheet of a `gone-` form is right there when it asks or says "check this".
+
+## Sheets whose holes end in a curve
+
+[meeting.py](meeting.py) makes sheets of blocks with a hole through a slanted face (`slant`), a row of holes over a V groove (`groove`), a blind hole that ends in a cross hole (`into`), and two holes that cross, one wider (`across`) or both equal (`alike`), in mm and in inch ([#373](https://github.com/mkinney/pdf2sc/issues/373)). Even seeds are in third angle, odd ones in first:
+
+```sh
+python3 -I tests/sheets/meeting.py --list                  # the sheets, and what has to come out
+python3 -I tests/sheets/meeting.py slant-mm-drawn          # meeting-slant-mm-drawn-0.pdf and its two files, in target/sheets
+```
+
+| How | The curve at which the hole ends | What has to come out |
+|---|---|---|
+| `drawn` | is drawn as it is, as curves of the PDF or as many short lines | the part |
+| `simple` | is a straight line, or a part of a circle | the part |
+| `none` | is left out | the part |
+| `lacks` | is left out, and one straight edge of the hole too | a question |
+| `wrong` | is drawn, and one straight edge stands at another place | a question |
+| `slot` | is left out, and a narrow slot without a size is drawn between the walls of the hole. The sheet is not to scale, so nobody compares the part with its lines (only `slant`) | a question |
+
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
+
+## Sheets that leave hidden lines out
+
+[leftout.py](leftout.py) makes sheets of a turned part with a blind bore from the back (`shaft`) and of a plate with a blind threaded hole, whose outside is a dashed circle (`plate`), in mm and in inch ([#374](https://github.com/mkinney/pdf2sc/issues/374)):
+
+```sh
+python3 -I tests/sheets/leftout.py --list                  # the sheets, and what has to come out
+python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-none-0.pdf and its two files, in target/sheets
+```
+
+| How | The hidden lines | What has to come out |
+|---|---|---|
+| `all` | all are there | the part |
+| `view` | one view has none, and another one shows the same place | the part, and which view has none |
+| `none` | no view has any, and the note at the thread says how wide and how deep its hole is (only `plate`) | the part |
+| `line` | a single one is missing in a view that has others | a question |
+
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
+
+## Sheets that do not name their projection
+
+[eitherway.py](eitherway.py) makes sheets without a word or a sign for first or third angle, in mm and in inch ([#375](https://github.com/mkinney/pdf2sc/issues/375)): a block with a groove on one side (`groove`), one with a slanted end (`slanted`), one that is the same from both sides (`even`), one whose two readings are mirror images (`mirrored`), one with two holes that cross in its middle (`middle`) or 0.04 mm beside it (`beside`), and two whose view from the side is a section: one that is the same from above and from below (`cut`), and one whose mirror image is another part (`saddle`). Even seeds are drawn in third angle, odd ones in first:
+
+```sh
+python3 -I tests/sheets/eitherway.py --list                # the sheets, and what has to come out
+python3 -I tests/sheets/eitherway.py groove-mm-fits        # eitherway-groove-mm-fits-0.pdf and its two files, in target/sheets
+```
+
+| How | The sheet | What has to come out |
+|---|---|---|
+| `fits` | as it is drawn | the part; of `mirrored`, `beside`, `cut` and `saddle` the question about the projection |
+| `neither` | one line of the view from the side is wrong, so neither projection fits | a question that says what does not fit |
+| `unsized` | the hole has no size | a question about the hole |
+| `behind` | the section does not show the step behind the cut (only `cut`) | the question about the projection |
+| `half-…`, `larger-…`, `double-…` | the section is 0.5, 1.5 or 2 times as large as the other views (only `saddle`). It stands `beside` the front view, `elsewhere` in line with nothing, or there with a size (`sized`); with `-bare` no view has hidden lines | a question, as if the section were a view |
+| `uncut` | the section is not there (only `saddle`) | the part: so it is the section that keeps the question |
+
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft, and looks that `mirrored`, `beside`, `cut` and `saddle` are asked about their projection, and no other one. Where the section in another scale has a size, or is in line with a view by chance, the question can be about the views. One sheet of `slanted` is a question because the reader does not use its 12.
 
 ## Sheets whose note is easily misread
 
@@ -223,6 +312,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [styles.py](styles.py) | the styles as data: `BASE` is what is usual, a style is what it changes of it. A pair is a range, a list is a choice, and the seed takes one |
 | [drawn.py](drawn.py), [title.py](title.py), [paper.py](paper.py) | a view with its sizes; the frame, title block and notes; the pen and the labels |
 | [cuts.py](cuts.py) | a section, a detail, a broken view |
+| [zero_edge.py](zero_edge.py) | the sizes of one side of a view as a row from one zero edge |
 | [raster.py](raster.py) | paints a sheet as a picture: a screenshot or a scan |
 | [full.py](full.py) | the full sheet: a base with as many ribs as you say, in place of a part and a style |
 | [letters.py](letters.py), [font.py](font.py) | letters of our own as strokes of a pen, plain or by hand; the TrueType font that is made of them |
@@ -236,7 +326,11 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [middles.py](middles.py), [test_middles.py](test_middles.py) | the sheets with sizes to a middle line, and their test |
 | [chains.py](chains.py), [test_chains.py](test_chains.py) | the sheets with chain lines that are no axis, and their test |
+| [eitherway.py](eitherway.py), [test_eitherway.py](test_eitherway.py) | the sheets that do not name their projection, and their test |
+| [leftout.py](leftout.py), [test_leftout.py](test_leftout.py) | the sheets that leave hidden lines out, and their test |
+| [laid.py](laid.py), [meeting.py](meeting.py), [test_meeting.py](test_meeting.py) | how a sheet with views of its own is laid out; the sheets whose holes end in a curve, and their test |
 | [heights.py](heights.py), [areas.py](areas.py), [slants.py](slants.py), [levels.py](levels.py), [test_levels.py](test_levels.py) | parts whose places have different heights, or one slanted edge, how they look from a side, their sheets, and their test |
+| [crowded.py](crowded.py), [test_crowded.py](test_crowded.py) | the sheets with far more lines than their part has, and their test |
 | [notes.py](notes.py), [unsigned.py](unsigned.py), [test_notes.py](test_notes.py) | the sheets whose note is easily misread, and their test |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

@@ -85,22 +85,14 @@ fn has_size(h: &Heap, sizes: &[Given]) -> bool {
         .any(|s| at_end(s) || s.points.len() == 3 && at_places(s, h))
 }
 
-/// Takes the letters from the lines of the outlines into the loose ones.
-pub fn without_letters(groups: &mut Vec<Group>, sizes: &[Given]) {
-    let Ok(outline) = outlines(groups, sizes) else {
-        return;
-    };
-    let width = outline.width;
-    let Some(at) = groups.iter().position(|g| !g.dash && g.width == width) else {
-        return;
-    };
+/// The lines of this group that are letters, as a group of their own.
+fn letters_of(outline: &Group, sizes: &[Given]) -> Option<Group> {
     let is_small = |l: &Line| dist(l.0, l.1) < HIGH;
-    let (lines, long): (Vec<Line>, Vec<Line>) =
-        groups[at].lines.iter().copied().partition(is_small);
-    let arcs = groups[at].arcs.iter().copied();
+    let (lines, long): (Vec<Line>, Vec<Line>) = outline.lines.iter().copied().partition(is_small);
+    let arcs = outline.arcs.iter().copied();
     let (arcs, wide): (Vec<_>, Vec<_>) = arcs.partition(|c| !c.whole() && 2.0 * c.radius < HIGH);
     if lines.len() + arcs.len() > MOST || long.is_empty() {
-        return;
+        return None;
     }
     let group = |lines: Vec<Line>, arcs| Group {
         lines,
@@ -135,19 +127,35 @@ pub fn without_letters(groups: &mut Vec<Group>, sizes: &[Given]) {
     letters.sort_unstable();
     letters.dedup();
     if letters.is_empty() {
-        return;
+        return None;
     }
     let of = |i: &usize| &small[*i];
-    let taken_lines: Vec<Line> = letters.iter().flat_map(|i| of(i).lines.clone()).collect();
-    let taken_arcs: Vec<_> = letters.iter().flat_map(|i| of(i).arcs.clone()).collect();
-    groups[at].lines.retain(|l| !taken_lines.contains(l));
-    groups[at].arcs.retain(|c| !taken_arcs.contains(c));
-    let arcs = groups[at].arcs.iter_mut().enumerate();
-    arcs.for_each(|(id, c)| c.id = id);
-    groups.push(Group {
+    let lines = letters.iter().flat_map(|i| of(i).lines.clone()).collect();
+    let arcs = letters.iter().flat_map(|i| of(i).arcs.clone()).collect();
+    Some(Group {
         width: LETTERS,
-        ..group(taken_lines, taken_arcs)
-    });
+        ..group(lines, arcs)
+    })
+}
+
+/// Takes the letters out of this group. None when it has none.
+pub fn take_letters(outline: &mut Group, sizes: &[Given]) -> Option<Group> {
+    let letters = letters_of(outline, sizes)?;
+    outline.lines.retain(|l| !letters.lines.contains(l));
+    outline.arcs.retain(|c| !letters.arcs.contains(c));
+    let arcs = outline.arcs.iter_mut().enumerate();
+    arcs.for_each(|(id, c)| c.id = id);
+    Some(letters)
+}
+
+/// Takes the letters from the lines of the outlines into the loose ones.
+pub fn without_letters(groups: &mut Vec<Group>, sizes: &[Given]) {
+    let Ok(width) = outlines(groups, sizes).map(|o| o.width) else {
+        return;
+    };
+    let outline = groups.iter_mut().find(|g| !g.dash && g.width == width);
+    let letters = outline.and_then(|o| take_letters(o, sizes));
+    groups.extend(letters);
 }
 
 /// How many lines and arcs inside of this view were taken for letters.

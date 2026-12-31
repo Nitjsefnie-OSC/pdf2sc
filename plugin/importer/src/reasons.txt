@@ -62,6 +62,7 @@ a place without a size, and a count that does not show which places it is for | 
 a count that fits the equal ribs or gaps, and also the equal straight sides of the outline | it is not clear which places one size is for | there: mark each place that has the size
 a diameter without a size | one diameter was not found on the drawing | there: add the missing size
 a circle without a size | the size of one circle was not found | there: add the missing size
+a circle with a number in it that can be a hole | a circle with a number in it can be a hole | other: look at that circle. If it is no hole, open this file again and choose "Build it, and mark each guess"
 a round without a size | the size of one round corner was not found | there: add the missing size
 a round that is not drawn as large as the wall makes it | the outer round of a bend does not fit its wall | there: check the sizes that are named below
 a corner without a size | the size of one corner was not found | there: add the missing size

@@ -138,6 +138,7 @@ mod unit_scale;
 mod unit_signs;
 mod unit_word;
 mod unsaid;
+mod untoleranced;
 mod value;
 mod whole;
 mod word_behind;
@@ -184,6 +185,7 @@ pub use works::Work;
 
 pub(crate) use asides::asides;
 pub(crate) use hole_rows::read;
+pub(crate) use untoleranced::call_basic;
 
 use crate::shapes::Point;
 use std::fmt;
@@ -247,7 +249,7 @@ pub struct Size {
     pub fits: Option<bool>,
     /// Only for reference, by brackets or by REF.
     pub reference: bool,
-    /// In a box: its tolerance stands in a frame.
+    /// In a box: its tolerance stands in a frame. Or a note calls each plain size so (`General::basic`).
     pub basic: bool,
     pub doubts: Vec<Doubt>,
     /// What a person can want to know, and that asks nothing.

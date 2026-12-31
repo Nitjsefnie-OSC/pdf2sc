@@ -125,5 +125,27 @@ pub fn assumed(page: &Page, sizes: &Sizes, choice: Option<&Choice>) -> Vec<[Stri
             "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
         ]);
     }
+    about.extend(basic(sizes));
     about
+}
+
+/// One quiet row: why no size has the general tolerance.
+fn basic(sizes: &Sizes) -> Option<[String; 2]> {
+    let note = sizes.general.basic.as_ref()?;
+    let text = &sizes.general.text;
+    let row = match text.is_empty() {
+        true => "Sizes without a tolerance are basic: a note says so".into(),
+        false => format!(
+            "No size has \"{}\": a note calls them basic",
+            short(text, 24)
+        ),
+    };
+    let more = format!(
+        "The drawing says \"{note}\". So a size without a tolerance of its own is an exact one, and gets none{}.",
+        match text.is_empty() {
+            true => String::new(),
+            false => format!(", also not \"{}\"", short(text, 120)),
+        }
+    );
+    Some([row, more])
 }

@@ -356,6 +356,7 @@ pub fn read_in(
     file.arrows.clone_from(&sizes.arrows);
     file.by_color = page.by_color;
     file.drawing.general_open = general_open(sizes);
+    file.drawing.all_basic = sizes.general.basic.is_some();
     // The depth in the note of a thread is as sure as the note, and as the unit.
     for i in 0..file.dimensions.len() {
         let note = file.dimensions[i].note_of(&file);

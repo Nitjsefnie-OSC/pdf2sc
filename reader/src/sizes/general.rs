@@ -10,12 +10,13 @@ use super::limited::{Around, is_of_a_kind};
 use super::rows::Changes;
 use super::run::Run;
 use super::statement::{For, LONG, Rule, Statement, statement};
+use super::untoleranced::{note_of, settled};
 use super::{Note, Size, Unit};
 use std::collections::HashSet;
 use std::fmt;
 
 /// Questions that a person gets.
-const ASKED: usize = 6;
+pub(super) const ASKED: usize = 6;
 
 /// Why a text about tolerances is not taken.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +79,9 @@ pub struct General {
     pub angles: Vec<String>,
     /// ANGLES ±1° far from each other word about tolerances: taken for all angles, and a person has to look if it is of one place.
     pub alone: Vec<String>,
+    /// The note that makes each plain size a basic one, UNTOLERANCED DIMENSIONS ARE BASIC. Then no rule holds, and `text` is what the
+    /// sheet says all the same, or empty.
+    pub basic: Option<String>,
     pub questions: Vec<Question>,
     /// The texts that it was read from, or that it asks about, by their number on the page.
     pub(super) from: Vec<usize>,
@@ -113,6 +117,24 @@ fn asked(questions: &[Question]) -> Vec<usize> {
 /// `others`: why a text is no size, so that no size at a line of its own is ever asked here. `units`: those that the drawing names.
 /// `sizes`, `notes`: what was read.
 pub fn general_of(
+    runs: &[Run],
+    ground: &Ground,
+    others: &[Option<Why>],
+    units: &[Unit],
+    sizes: &[Size],
+    notes: &[Note],
+) -> General {
+    let Some(note) = note_of(runs, others) else {
+        return stated(runs, ground, others, units, sizes, notes);
+    };
+    // Its own words limit no value beside it: they are looked at here, and `is_never` has this reason.
+    let mut others = others.to_vec();
+    note.from.iter().for_each(|i| others[*i] = Some(Why::Flag));
+    settled(stated(runs, ground, &others, units, sizes, notes), note)
+}
+
+/// What the sheet says about the general tolerance, whatever a note makes of the plain sizes.
+fn stated(
     runs: &[Run],
     ground: &Ground,
     others: &[Option<Why>],

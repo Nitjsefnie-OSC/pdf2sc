@@ -205,6 +205,8 @@ It is what holds for all sizes without a tolerance of their own. The page looks 
 
 Below each size in step 2 stands what it gets and why: "General tolerance ±0.005 inch, from .XXX in the title block". A tolerance of its own always wins. None gets one: a basic size (in a box), a size for reference, one with a fit, `MAX` or `MIN`. When there is no value for a size, the page says that too. The size and its own tolerance stay as they are.
 
+**A note can take it away** ([#430](https://github.com/mkinney/pdf2sc/issues/430)): with `UNTOLERANCED DIMENSIONS ARE BASIC`, also with `ALL` in front or over two lines, no size gets the general tolerance, also not the one of the title block. Each size without a tolerance of its own is a basic one then, and one row says why. Another sentence that calls plain sizes basic (`SIZES WITHOUT A TOLERANCE ARE BASIC`), a line behind the note such as `EXCEPT HOLES`, or a tolerance for some sizes only (`HOLES ±0.1`) beside it is asked. `BASIC DIMENSIONS ARE IN BOXES` changes nothing. This is read in a PDF (`reader/src/sizes/untoleranced.rs`), and not on scans and photos.
+
 The number of decimals is that of the drawing: `.500` stays `.500` in the list, in the file and in the plugin.
 
 **A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. The same goes for a table that is only half understood: `.XXX` without a value, a value whose name stands on its right, `.XX = .01` without a ±. `ALL DIMENSIONS ±0.1` and `ISO 2768-2-K` are asked, too.

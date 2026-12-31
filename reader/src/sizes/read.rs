@@ -228,8 +228,9 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         }
         let (mut size, round_at) = finish(item, got.as_ref(), &whole);
         doubt_file(page, &mut size);
-        let mut twins = item.twin.iter().flat_map(|t| &ground.texts[*t].unclear);
-        signs.retain(|d| !twins.any(|t| t == *d));
+        let twins = item.twin.iter().flat_map(|t| &ground.texts[*t].unclear);
+        let twins: Vec<_> = twins.collect();
+        signs.retain(|d| !twins.contains(d));
         if is_aside(page, &mut size, &signs) {
             loose.push((item.id, size));
             continue;
@@ -268,7 +269,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     inspected::pair(&mut numbered, &mut sizes, &mut notes);
     inspected::set_outside(&mut numbered, &sizes, &ground);
     let general = general_of(&runs, &ground, &sheet.others, &units, &sizes, &notes);
-    let title = title_of(&runs, &sheet, &ground);
+    let title = title_of(&runs, &sheet, &ground, page.scanned);
     let used: HashSet<usize> = general.from.iter().chain(&title.from).copied().collect();
     let left = runs.iter().zip(&sheet.others).enumerate();
     let left = left.filter_map(|(i, (r, why))| {

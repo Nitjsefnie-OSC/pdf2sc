@@ -5,29 +5,10 @@ mod common;
 
 use common::drawn::sizes_of;
 use common::holes::{HEADS, ROWS, sheet};
-use common::page::{arc, blank, dim, head, line, one, scaled, text};
+use common::page::{arc, blank, dim, head, line, one, scaled, text, unclear};
 use common::zero::{LEFT, LOW, plate, row, sheet_in};
-use pdf2sc_reader::scan::Doubtful;
 use pdf2sc_reader::sizes::{Doubt, Open, Sizes, Unit};
 use pdf2sc_reader::{Drawing, Page};
-
-/// The first sign `sign` of the text `said` was not clear; `second`: only the second reader saw that text.
-fn unclear(page: &mut Page, said: &str, sign: char, other: char, second: bool) {
-    let text = page.texts.iter_mut().find(|t| t.text == said);
-    let text = text.expect("its text");
-    let all = text.text.chars().count() as f64;
-    let before = text.text.chars().take_while(|c| *c != sign).count() as f64;
-    let at = [
-        text.at[0] + text.width * (before + 0.5) / all,
-        text.at[1] - 0.35 * text.height,
-    ];
-    text.unclear.push(Doubtful {
-        at,
-        sign,
-        other: Some(other),
-        second,
-    });
-}
 
 fn read(page: &Page) -> Sizes {
     page.sizes().map_err(|e| e.to_string()).expect("its sizes")
@@ -154,6 +135,8 @@ fn a_count_from_the_size_in_the_other_unit_has_its_doubt() {
     text(&mut page, "[4X Ø.394]", [420.0, 212.0], 10.0);
     unclear(&mut page, "[4X Ø.394]", '4', '1', false);
     unclear(&mut page, "[4.72]", '7', '1', false);
+    unclear(&mut page, "70.0", '7', '1', false);
+    unclear(&mut page, "[2.76]", '6', '8', false);
     let all = read(&page);
     let hole = one(&all, "Ø10.0");
     assert_eq!(hole.count, 4, "{all:#?}");
@@ -161,6 +144,10 @@ fn a_count_from_the_size_in_the_other_unit_has_its_doubt() {
     assert!(hole.doubts.contains(&doubt), "{all:#?}");
     let is_sign = |d: &Doubt| matches!(d, Doubt::Sign(..));
     assert!(!one(&all, "120.0").doubts.iter().any(is_sign), "{all:#?}");
+    // One with an unclear sign of its own keeps that one alone.
+    let its = one(&all, "70.0").doubts.iter().filter(|d| is_sign(d));
+    let its: Vec<&Doubt> = its.collect();
+    assert_eq!(its, [&Doubt::Sign('7', Some('1'))]);
 }
 
 /// A row of numbers from a zero edge gives each of them another place (zero_edge.rs), also one behind a minus, which was set aside before.

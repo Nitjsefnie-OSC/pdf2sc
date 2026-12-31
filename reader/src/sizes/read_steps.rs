@@ -104,7 +104,7 @@ fn in_rows(
 }
 
 /// `behind`: the sizes among the lines of a crowded view, and those that only the second reader of a picture saw, by their text. The
-/// others find their lines and the scale first.
+/// others find their lines and the scale first. Not so in the rows from a zero edge: there all numbers are tied together (`in_rows`).
 pub fn join(
     mut items: Vec<Item>,
     behind: &HashSet<usize>,

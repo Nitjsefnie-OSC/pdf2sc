@@ -39,7 +39,7 @@ fn is_second(text: &Text) -> bool {
 }
 
 /// Has it a text that only the second reader saw? It finds its line when the others have theirs: it takes none from a number that was
-/// read.
+/// read. Only the rows from a zero edge are tied all at once (read_steps.rs).
 pub fn has_second(r: &Run, ground: &Ground) -> bool {
     r.from.iter().any(|t| is_second(&ground.texts[*t]))
 }

@@ -8,6 +8,7 @@ use super::budget::Budget;
 use super::callouts::callouts;
 use super::doubt::Doubt;
 use super::dual_text::part_rows;
+use super::glued::spaced;
 use super::ground::Ground;
 use super::guard::unknown_beside;
 use super::inspected::Numbered;
@@ -62,6 +63,9 @@ pub fn texts_of<'a>(page: &'a Page, known: &HashSet<usize>) -> Texts<'a> {
     let budget = Budget::begin();
     let (mut runs, ground, numbered) = without_numbers(page, known);
     apart(&mut runs);
+    if page.scanned {
+        runs.iter_mut().for_each(|r| r.text = spaced(&r.text));
+    }
     let arrows = arrows_of(&ground);
     let unknown = unknown_beside(&ground, &arrows, &runs);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();

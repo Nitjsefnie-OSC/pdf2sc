@@ -5,11 +5,12 @@ use super::agree::{Common, agreed, is_nothing, together};
 use super::areas::Why;
 use super::gather::{Finder, LONE_X, NAMED, Said, TABLE, Used, is_strong, is_whole, short};
 use super::ground::Ground;
-use super::letters::tidy;
+use super::letters::{readable, tidy};
 use super::limited::{Around, is_of_a_kind};
 use super::rows::Changes;
 use super::run::Run;
 use super::statement::{For, LONG, Rule, Statement, statement};
+use super::title_values::can_be;
 use super::unclear::doubts_of;
 use super::{Note, Size, Unit};
 use std::collections::HashSet;
@@ -336,6 +337,21 @@ pub fn general_of(
         };
         questions.insert(0, one);
     }
+    // On a picture a rule with a sign that was not read can say something else than the one that is taken.
+    let unread = |i: &usize| {
+        let text = tidy(&runs[*i].text);
+        let s = statement(&readable(&text));
+        let is_rule = s.speaks || !s.rules.is_empty() || NAMED.is(&text);
+        let is_same = || (sure.iter()).any(|u| can_be(&text, &tidy(&runs[u.id].text)));
+        ground.pictured && others[*i] == Some(Why::Strange) && is_rule && !is_same()
+    };
+    let unread = (0..runs.len()).filter(|i| is_short(i) && unread(i) && !changes.has(runs, *i));
+    questions.extend(unread.map(|i| Question {
+        text: short(&readable(&tidy(&runs[i].text))),
+        why: Open::Unclear,
+        says: None,
+        from: vec![i],
+    }));
     questions.truncate(ASKED);
     out.from.extend(asked(&questions));
     out.questions = questions;

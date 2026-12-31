@@ -5,7 +5,7 @@ python3 -I tests/sheets/score_dual.py <example program "sizes" of reader/> [--se
 
 right: all of it, and nothing asks. marked: all of it, and something asks. asked: something is not right or not there, and something asks.
 left out: no round is read there, and the note stands in the list of what was left out. WRONG, NO MARK: something is not right or not
-there, and nothing says so; of a note with two numbers that do not agree, also each answer without a mark. Worse than in one unit: the
+there, and nothing says so; of a note with two numbers that do not agree, also each answer that takes one of them and does not say that they differ. Worse than in one unit: the
 same note on the same sheet with one number for each size does better. `--strict` ends with an error when a sheet is one of the last two.
 The judge shares no code with what it judges. Original code, no packages.
 """
@@ -58,7 +58,9 @@ def judged(truth, got):
     if not rounds and any(FIRST.search(text) for text, _ in got.get("left", [])):
         return "left out", ""
     if "must_ask" in truth:
-        return ("asked" if asks else WRONG), "; ".join(said)
+        differ = any(doubt[0] == "NotTheSame" for one in [*rounds, *depths] for doubt in one["doubts"])
+        is_taken = note["not_sure"] in [one["value"] for one in rounds] + [n for numbers in deep for n in numbers]
+        return ("asked" if differ or (asks and not is_taken) else WRONG), "; ".join(said)
     return (("marked" if asks else "right") if right else "asked" if asks else WRONG), "; ".join(said)
 
 

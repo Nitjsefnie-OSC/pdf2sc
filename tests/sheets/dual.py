@@ -101,7 +101,8 @@ def forms():
                         some += [(f"{what}-{unit}-alone{tail}{more}", ("[]", lines, times)) for times, more in ((1, ""), (4, "-four"))]
                     for name, how in some:
                         out[name] = form_of(what, unit, "alone" if "-alone" in name else first, *how)
-                        notes[name] = {"diameters": has(ROUND), "depths": has(DEPTHS), "angle": 90 if DEG in there else None, "count": out[name].times}
+                        notes[name] = {"diameters": has(ROUND), "depths": has(DEPTHS), "angle": 90 if DEG in there else None, "count": out[name].times,
+                                       "not_sure": size.get(name.split("-wrong-")[-1])}
     return out, notes
 
 

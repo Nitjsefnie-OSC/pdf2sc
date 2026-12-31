@@ -11,8 +11,13 @@ use super::synonyms::{BORE, SINK};
 
 patterns! {
     /// Where the second part begins: at its sign, at its word, or at the number before its word.
-    SECOND = any_case(r#"(?<s>[⌴⌵]) ?|(?:(?:Ø ?)?(?<d>{NUMBER}(?: ?(?:MM|IN|INCH|"))?)(?: ?DIA\b\.?)? ?)?(?:(?<b>{BORE})|{SINK})\b[ ,:]*"#);
+    /// The number can have the one of the other unit behind it, .55 [14] C'BORE (#418).
+    SECOND = any_case(r#"(?<s>[⌴⌵]) ?|(?:(?:Ø ?)?(?<d>{NUMBER}(?: ?(?:MM|IN|INCH|"))?{OTHER})(?: ?DIA\b\.?)? ?)?(?:(?<b>{BORE})|{SINK})\b[ ,:]*"#);
 }
+
+/// A number in brackets behind another one. A whole one in round brackets can be a count.
+const OTHER: &str =
+    r#"(?: ?(?:\[[\d.,/ ]+(?:MM|INCH|IN|")?\]|\(\d*[.,]\d+ ?(?:MM|INCH|IN|")?\)))?"#;
 
 /// How far the second line stands below the first, in heights of its letters.
 const BELOW: f64 = 1.25;
@@ -97,6 +102,16 @@ mod tests {
                 "⌴Ø9 X 6 DEEP",
             ),
             ("Ø6 THRU CSK Ø12 X 90°", "Ø6 THRU", "⌵Ø12 X 90°"),
+            (
+                "Ø.35[9] THRU Ø.55[14] C'BORE X .24[6] DEEP",
+                "Ø.35[9] THRU",
+                "⌴Ø.55[14] X .24[6] DEEP",
+            ),
+            (
+                "Ø9 (.354) THRU 14 (.551) CBORE",
+                "Ø9 (.354) THRU",
+                "⌴Ø14 (.551)",
+            ),
         ] {
             let got = parts(text).unwrap_or_else(|| panic!("{text}"));
             assert_eq!(got, [hole, bore], "{text}");

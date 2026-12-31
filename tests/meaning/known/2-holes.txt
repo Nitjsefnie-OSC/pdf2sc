@@ -29,6 +29,7 @@ marked | mm | Ø5.5 THRU, CBORE Ø20 X 6,5 DEEP ¦ Ø3.3 THRU CBORE Ø11 X 6 DP 
 marked | mm | Ø3.3 THRU, CBORE Ø14,5 X 6 DP ¦ Ø4,2 THRU CBORE Ø14,5 X 4.5 DEEP ¦ Ø5.5 THRU, C'BORE Ø20 X 4.5 DEEP ¦ Ø4.5 THRU C'BORE Ø15 X 6,5 DP
 asked | mm | ⌴ Ø15 ↧ 7 ⌴ Ø20 ↧ 2.5
 marked | mm | Ø6.6 THRU, CBORE Ø11 X 4.5 DEEP
+marked | mm | Ø.35[9] THRU ⌴Ø.55[14] ↧.24[6] ¦ Ø.35[9] THRU Ø.55[14] C'BORE X .24[6] DEEP
 
 == A countersink in words, or with its angle
 why: ⌵ Ø.500 X 82° has its angle in the pattern for a chamfer only, and CSK, CSINK, C'SINK, COUNTERSINK and SENKUNG are no words for a hole.

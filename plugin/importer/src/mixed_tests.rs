@@ -221,3 +221,68 @@ fn a_size_with_its_own_unit_keeps_it_when_the_unit_of_the_sheet_is_a_guess() {
         assert!((is - mm).abs() < 1e-6, "{what}: {is} mm");
     }
 }
+
+#[test]
+fn probe_327() {
+    let words = ["PLATE", "METRIC", "INCH", "MM AND INCHES", "THREADS M6", "THREADS 1/4-20 UNC", "ALL DIMENSIONS IN MM", "ALL DIMENSIONS IN INCHES"];
+    let sets: [(&str, [&str; 4]); 5] = [
+        ("inch3", [".875", "1.125", "2.375", "3.625"]),
+        ("inch4", [".8750", "1.1250", "2.3750", "3.6250"]),
+        ("frac", ["7/8", "1 1/8", "2 3/8", "3 5/8"]),
+        ("mm", ["22", "31", "47", "90"]),
+        ("mm1", ["22.5", "31.5", "47.5", "90.5"]),
+    ];
+    let owns: [(&str, f64); 4] = [("20 mm", 20.0), ("\\3318 mm", 8.0), ("1.375 IN", 34.925), ("1.375\"", 34.925)];
+    let odd = [30.0, 70.0, 50.0, 95.0];
+    let mut all = std::collections::BTreeMap::new();
+    for word in words {
+        for (set, numbers) in &sets {
+            for lines in ["inch", "mm", "none"] {
+                for (own, mm) in owns {
+                    for own_line in [mm, 41.0] {
+                        let value = |t: &str| -> f64 {
+                            t.split(' ').map(|p| match p.split_once('/') {
+                                Some((a, b)) => a.parse::<f64>().unwrap() / b.parse::<f64>().unwrap(),
+                                None => p.parse::<f64>().unwrap(),
+                            }).sum()
+                        };
+                        let mut sizes: Vec<(&str, f64)> = numbers.iter().zip(odd).map(|(t, o)| (*t, match lines {
+                            "inch" => (value(t) * 25.4).min(130.0),
+                            "mm" => value(t),
+                            _ => o,
+                        })).collect();
+                        sizes.push((own, own_line));
+                        let what = format!("{word} | {set} | lines {lines} | {own} at {own_line}");
+                        let page = Drawing::open(sheet(&sizes, word)).expect("a PDF");
+                        let page = page.read(0).expect("a page");
+                        let source = Source { name: "x.pdf", sha256: &"a".repeat(64), pages: 1, kind: "pdf" };
+                        let Ok(sizes) = page.sizes() else { *all.entry("refused".to_string()).or_insert(0) += 1; continue };
+                        let said = sizes.unit.is_some();
+                        let read = match read(&page, &sizes, &source, None, Doubt::Build) {
+                            Ok(read) => read,
+                            Err(w) => { *all.entry(format!("no part: {}", w.rule)).or_insert(0) += 1; continue }
+                        };
+                        let begin: String = own.trim_start_matches("\\331").chars().take(3).collect();
+                        let its: Vec<_> = read.file.dimensions.iter().filter(|d| d.text.as_deref().is_some_and(|t| t.contains(begin.trim()) && (t.contains("mm") || t.contains("IN") || t.contains('"')))).collect();
+                        let unit = format!("{:?}", its.first().and_then(|d| d.unit));
+                        let key = match its.first().and_then(|d| Some((d.value?, d.unit?))) {
+                            None => "its size is not in the file".to_string(),
+                            Some((v, u)) => {
+                                let k = if format!("{u:?}") == "Inch" { 25.4 } else { 1.0 };
+                                let right = (v * k - mm).abs() < 1e-3;
+                                if !right {
+                                    println!("WRONG {what} | value {v} {unit} said {said} | {:?}", read.unit.as_ref().map(|r| &r[0]));
+                                }
+                                format!("taken in {unit}, named {said}, right {right}")
+                            }
+                        };
+                        *all.entry(key).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+    }
+    for (key, n) in all {
+        println!("COUNT {n} {key}");
+    }
+}

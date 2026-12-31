@@ -52,6 +52,11 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             continue;
         };
         let (mut odd, unasked) = compare(&drawn.pieces, &ink, look, laid.at, fine, !thinner);
+        let dashes = odd.split_off(odd.len() - unasked.dashes);
+        findings.extend(dashes.iter().take(MOST_LINES).map(|o| Finding::Dashes {
+            view: v,
+            round: o.round,
+        }));
         if one_pen && odd.iter().any(|o| o.which == Which::SheetSeen) {
             odd.retain(|o| o.which != Which::SheetSeen);
             one_width = true;
@@ -111,7 +116,7 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             Tie::NoPlace => findings.push(Finding::NoPlace { size: n }),
             Tie::NoNumber => findings.push(Finding::NoNumber { size: n }),
             Tie::Aslant => findings.push(Finding::Aslant { size: n }),
-            Tie::NoView => {}
+            Tie::NoView => findings.push(Finding::NotLaid { size: n }),
         }
     }
     let steps: Vec<f64> = given.sizes.iter().map(|s| s.step).collect();

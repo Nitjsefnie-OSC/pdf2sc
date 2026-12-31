@@ -185,6 +185,9 @@ pub struct Unasked {
     pub hidden: bool,
     /// The sheet has one width of line: "each thick line of the sheet is an edge" was not asked.
     pub sheet_seen: bool,
+    /// How many of the lines that differ are dashes of a section that the part does not have, the last ones of the list: a
+    /// mark and no question, because a section can also show with dashes what stands before its cut.
+    pub dashes: usize,
 }
 
 /// The four questions for one view that is laid at `at`.
@@ -242,6 +245,17 @@ pub fn compare(
     }
     if matches!(look.cut, Cut::Section { .. }) || ink.dashed.is_empty() {
         unasked.hidden = !hidden.is_empty() || !ink.dashed.is_empty();
+        // A section may leave out what is hidden. What it draws with dashes, the part has to have.
+        let before = out.len();
+        missing(
+            &of_sheet(&ink.dashed),
+            &[&hidden_paths, &seen_paths],
+            fine.near,
+            Which::SheetHidden,
+            in_box,
+            &mut out,
+        );
+        unasked.dashes = out.len() - before;
     } else {
         // A dot of the part may fall into the gap between two dashes.
         let reach = fine.near.max(ink.gap / 2.0 + 0.2);

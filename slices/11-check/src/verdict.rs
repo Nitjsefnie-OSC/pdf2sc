@@ -45,6 +45,10 @@ pub enum Finding {
     CannotDraw,
     /// The others say this size in another way, and closer than half of its last digit: its second witness.
     Twice { size: usize, with: Vec<usize> },
+    /// The size stands in a view that could not be laid on the part, such as a detail: nothing was asked about it.
+    NotLaid { size: usize },
+    /// A section has dashes that the part does not have.
+    Dashes { view: usize, round: bool },
     /// The hidden lines of this view were not compared: it draws none, or it is a section.
     HiddenNotCompared { view: usize },
 }
@@ -92,8 +96,18 @@ impl Finding {
             | Finding::Unproved { size }
             | Finding::NoNumber { size }
             | Finding::Aslant { size }
+            | Finding::NotLaid { size }
             | Finding::Twice { size, .. } => Some(size),
             _ => None,
+        }
+    }
+
+    /// Whether it says something about this size, also where it names several and any of them may be the wrong one.
+    pub fn is_at(&self, size: usize) -> bool {
+        match self {
+            Finding::Another { size: s, other } => *s == size || *other == size,
+            Finding::Contradict { sizes, .. } => sizes.contains(&size),
+            _ => self.size() == Some(size),
         }
     }
 
@@ -138,6 +152,8 @@ impl Finding {
             Finding::Unproved { size: s } => format!("Nothing but its number says the size {}: no line of the sheet shows it to scale. Compare it with the sheet.", size(*s)),
             Finding::NoNumber { size: s } => format!("The size {} is a letter without a number.", size(*s)),
             Finding::Aslant { size: s } => format!("The size {} runs aslant and was not checked.", size(*s)),
+            Finding::NotLaid { size: s } => format!("The size {} stands in a view that could not be compared: compare it with the sheet.", size(*s)),
+            Finding::Dashes { view: v, round } => format!("The {} view has a dashed {} that the part does not have.", view(*v), if *round { "circle or arc" } else { "line" }),
             Finding::Unseen { body } => format!("No view shows {} with a full line, and its hidden lines could not be compared.", given.part.named(*body, &values)),
             Finding::OneWidth => "The sheet has one width of line: only whether each edge of the part is drawn was checked.".to_string(),
             Finding::CannotDraw => "The part has a shape that the check cannot draw again: it was not compared in full.".to_string(),
@@ -173,7 +189,7 @@ impl Verdict {
 
     /// Whether something at this size itself is a mark or a question.
     pub fn marked_at(&self, size: usize) -> bool {
-        let at = |f: &Finding| f.weight() >= Weight::Mark && f.size() == Some(size);
+        let at = |f: &Finding| f.weight() >= Weight::Mark && f.is_at(size);
         self.findings.iter().any(at)
     }
 

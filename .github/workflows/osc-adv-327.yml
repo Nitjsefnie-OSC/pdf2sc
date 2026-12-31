@@ -1,4 +1,4 @@
-name: OSC bolt circle and several parts 327
+name: OSC own unit on a guessed sheet 327
 on:
   workflow_dispatch:
     inputs:
@@ -20,19 +20,19 @@ jobs:
           - {name: with the change, ref: "${{ inputs.target_ref }}"}
           - {name: only the tests, ref: "${{ inputs.red_ref }}"}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ matrix.ref }}
           persist-credentials: false
       - run: git rev-parse HEAD
-      - run: cargo test --locked --package pdf2sc-reader-page --test answer
+      - run: cargo test --locked --package pdf2sc-importer --lib --no-fail-fast -- mixed_tests not_to_scale_tests unit_word_tests unit_tests guessed_unit_tests both_tests
       - if: ${{ !cancelled() }}
-        working-directory: plugin
-        run: cargo test --locked --lib --test bolt_circle --no-fail-fast
+        run: python3 -I tests/charts/test_cases.py
       - if: ${{ !cancelled() }}
-        run: cargo clippy --locked --package pdf2sc-reader-page --all-targets -- -D warnings
+        run: |
+          cargo build --release --package pdf2sc-reader --example read --example sizes
+          python3 -I tests/charts/run_cases.py 'std-*' | tail -60
       - if: ${{ !cancelled() }}
-        working-directory: plugin
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --package pdf2sc-importer --all-targets -- -D warnings

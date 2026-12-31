@@ -136,8 +136,8 @@ impl Trace {
         EM * CAPITAL / self.cap
     }
 
-    /// `pic`: the picture that the lines were found on, and the grey of its paper.
-    pub fn page(&self, pic: Grey, paper: u8) -> Page {
+    /// `pic`: the picture that the lines were found on, and the grey of its paper. `no_grey`: the input was in pure black and white.
+    pub fn page(&self, pic: Grey, paper: u8, no_grey: bool) -> Page {
         let q = self.scale();
         let to = |p: Point| p.map(|v| (v + 0.5) * q);
         let [w, h] = self.size.map(|n| n as f64 * q);
@@ -224,6 +224,7 @@ impl Trace {
             scale: q,
             edge: self.edge_blur,
             blur: self.edge_blur * pixel,
+            no_grey,
         });
         page
     }

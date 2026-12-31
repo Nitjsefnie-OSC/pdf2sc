@@ -7,9 +7,12 @@ use super::grey::Grey;
 use crate::shapes::Point;
 use std::f64::consts::TAU;
 
-/// A share of what the line has at its middle place: with less there is a gap. This is for a sharp picture, where a line that goes
-/// on is uneven by its pixels, down to 0.76, and a gap is nearly empty.
+/// A share of what the line has at its middle place: with less there is a gap. This is for a sharp picture with grey edges, where a
+/// line that goes on is uneven by its pixels, down to 0.76, and a gap is nearly empty.
 const SHARP: f64 = 0.72;
+/// The same in pure black and white: a line is a whole number of pixels wide there, so one that goes on is
+/// down to 0.50 where it jumps from two pixels to one. In a gap of 0.5 points there was at most 0.11.
+const NO_GREY: f64 = 0.45;
 /// So much more for each pixel that an edge is wider than one: a blur makes a line even, and a gap shallow.
 const SOFTER: f64 = 0.25;
 /// On the softest pictures a line that goes on has mostly 0.96 to 0.99, and in a gap of 0.5 points there is up to 0.94.
@@ -26,12 +29,18 @@ pub struct Light {
     pub(super) edge: f64,
     /// The same in points.
     pub(super) blur: f64,
+    /// The input picture is in pure black and white. A narrow edge does not say so: with grey it can be 1, too.
+    pub(super) no_grey: bool,
 }
 
 impl Light {
     /// Less than this share of the line is a gap. `None`: the picture is too soft to tell.
     fn limit(&self) -> Option<f64> {
-        let limit = SHARP + SOFTER * (self.edge - 1.0).max(0.0);
+        let limit = if self.no_grey {
+            NO_GREY
+        } else {
+            SHARP + SOFTER * (self.edge - 1.0).max(0.0)
+        };
         (self.blur <= TOO_SOFT).then_some(limit.min(SOFTEST))
     }
 
@@ -82,6 +91,7 @@ mod tests {
             scale: 0.5,
             edge: 1.0,
             blur: 0.5,
+            no_grey: false,
         }
     }
 
@@ -107,5 +117,10 @@ mod tests {
         assert!(of(1.3, 0.6) > of(1.1, 0.6));
         assert_eq!(of(2.3, 0.9), Some(SOFTEST));
         assert_eq!(of(2.2, 1.4), None);
+        let no_grey = Light {
+            no_grey: true,
+            ..drawn(|_| true)
+        };
+        assert_eq!(no_grey.limit(), Some(NO_GREY));
     }
 }

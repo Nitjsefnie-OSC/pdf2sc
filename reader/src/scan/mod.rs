@@ -103,6 +103,7 @@ impl Shot {
         }
         let pic = washed.as_ref().unwrap_or(&self.pic);
         let edge_blur = pic.edge_blur(&ink, paper);
+        let no_grey = pic.has_no_grey();
         let most = (MOST_PIXELS / pic.g.len() as f64).sqrt();
         let k = (CAP / seen).min(3.0).min(most).max(1.0);
         let mut page = if k > 1.05 {
@@ -111,10 +112,10 @@ impl Shot {
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
             let trace = traced(&large, ink, all, paper, k, edge_blur)?;
-            trace.page(large, paper)
+            trace.page(large, paper, no_grey)
         } else {
             let trace = traced(pic, ink, all, paper, 1.0, edge_blur)?;
-            trace.page(pic.clone(), paper)
+            trace.page(pic.clone(), paper, no_grey)
         };
         page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {

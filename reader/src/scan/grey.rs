@@ -63,6 +63,11 @@ impl Grey {
         seen
     }
 
+    /// Is it in two tones only, as a scan in pure black and white?
+    pub fn has_no_grey(&self) -> bool {
+        self.histogram().iter().filter(|n| **n > 0).count() <= 2
+    }
+
     /// Is it light on dark, as many screens of CAD programs are? A shadow or a dark table around a sheet stands in few tiles.
     pub fn is_dark(&self) -> bool {
         let size = (self.w.max(self.h) / 60).max(16);

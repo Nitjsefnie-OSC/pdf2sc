@@ -56,10 +56,7 @@ fn on_a_soft_picture_a_hidden_circle_is_none_and_a_seen_one_is_still_read() {
         }
     }
     none_is_read(&dashed);
-    let read = said(&seen);
-    let wrong: Vec<_> = read.iter().filter(|(n, says)| !n.contains(says)).collect();
-    assert!(wrong.is_empty(), "{wrong:?}");
-    assert!(read.len() >= 18, "{} of {}", read.len(), seen.len());
+    seen_are_read(&seen, 18);
 }
 
 #[test]
@@ -90,6 +87,65 @@ fn no_hidden_small_circle_is_a_symbol_on_any_soft_picture() {
         }
     }
     none_is_read(&cases);
+}
+
+#[test]
+fn in_black_and_white_a_hidden_circle_is_none_and_a_seen_one_is_still_read() {
+    black_and_white(&[150.0, 200.0], 22);
+}
+
+#[test]
+#[ignore = "all 144 cases: cargo test --release --all-features --test symbol_hidden -- --ignored"]
+fn in_black_and_white_at_any_resolution_too() {
+    black_and_white(&[150.0, 200.0, 300.0, 400.0], 44);
+}
+
+#[test]
+fn a_sharp_picture_with_grey_is_not_taken_for_black_and_white() {
+    let mut dashed = Vec::new();
+    for layout in LAYOUTS.into_iter().filter(|l| l.name == "right-wide") {
+        for radius in [5.5, 8.0, 12.0, 18.0] {
+            for pen in [0.5, 0.9, 1.5] {
+                for dash in [[2.5, 0.5], [3.0, 0.8]] {
+                    let name = format!("{}/{pen}/{radius}/{dash:?}", layout.name);
+                    let sheet = hidden_sheet(layout, radius, [pen, 0.3], false, dash);
+                    dashed.push((name, sheet.bytes(), Quality::Soft(120.0, 0)));
+                }
+            }
+        }
+    }
+    none_is_read(&dashed);
+}
+
+/// Without grey a line is a whole number of pixels wide, so a seen circle is uneven, but a gap is empty.
+fn black_and_white(dpis: &[f32], at_least: usize) {
+    let (mut dashed, mut seen) = (Vec::new(), Vec::new());
+    for layout in LAYOUTS.into_iter().filter(|l| l.name == "right-narrow") {
+        for radius in [5.5, 8.4, 14.0] {
+            for pen in [0.5, 0.7, 1.0, 1.4] {
+                for look in dpis.iter().map(|dpi| Quality::BlackWhite(*dpi)) {
+                    let name = format!("{}/{pen}/{radius}", layout.name);
+                    for dash in [[2.5, 0.5], [3.5, 0.6]] {
+                        let sheet = hidden_sheet(layout, radius, [pen, 0.3], false, dash);
+                        dashed.push((format!("{name}/{dash:?}"), sheet.bytes(), look));
+                    }
+                    let sheet = symbol_sheet(layout, radius, [pen, 0.3], false);
+                    seen.push((format!("{name}/{}", layout.truth), sheet.bytes(), look));
+                }
+            }
+        }
+    }
+    none_is_read(&dashed);
+    seen_are_read(&seen, at_least);
+}
+
+/// None says the wrong way, and so many say the right one.
+fn seen_are_read(seen: &[Case], at_least: usize) {
+    let read = said(seen);
+    let wrong: Vec<_> = read.iter().filter(|(n, says)| !n.contains(says)).collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+    println!("{} of {} seen ones are read", read.len(), seen.len());
+    assert!(read.len() >= at_least, "{} of {}", read.len(), seen.len());
 }
 
 fn hidden(layouts: impl Iterator<Item = Layout>, dashes: &[[f64; 2]]) -> Vec<Case> {

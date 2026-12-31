@@ -15,6 +15,8 @@ pub enum Quality {
     Tilt1Deg,
     /// So many dots to the inch, and blurred so many times.
     Soft(f32, usize),
+    /// So many dots to the inch, each of them black or white, as many scanners save a drawing.
+    BlackWhite(f32),
 }
 
 pub const QUALITIES: [Quality; 6] = [
@@ -36,6 +38,7 @@ impl Quality {
             Self::Blur => "blur",
             Self::Tilt1Deg => "1deg",
             Self::Soft(..) => "soft",
+            Self::BlackWhite(_) => "black/white",
         }
     }
 }
@@ -93,11 +96,17 @@ pub fn try_as(pdf: &[u8], quality: Quality) -> Result<Page, Refusal> {
         Quality::Blur => (150.0, None, 1),
         Quality::Tilt1Deg => (150.0, Some(tilt), 0),
         Quality::Soft(dpi, blurs) => (dpi, None, blurs),
+        Quality::BlackWhite(dpi) => (dpi, None, 0),
     };
     let painted = drawing.paint_at(0, turn, dpi / 72.0).unwrap().unwrap();
-    let png = if blurs > 0 {
+    let no_grey = matches!(quality, Quality::BlackWhite(_));
+    let png = if blurs > 0 || no_grey {
         let [w, h] = painted.pixels().map(|n| n as usize);
-        let grey: Vec<u8> = painted.rows().flatten().map(|[r, _, _]| r).collect();
+        let mut grey: Vec<u8> = painted.rows().flatten().map(|[r, _, _]| r).collect();
+        if no_grey {
+            grey.iter_mut()
+                .for_each(|g| *g = if *g < 128 { 0 } else { 255 });
+        }
         to_png(w, h, &(0..blurs).fold(grey, |g, _| blur(w, h, &g)))
     } else {
         painted.packed().unwrap().png

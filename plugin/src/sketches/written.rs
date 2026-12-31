@@ -28,6 +28,8 @@ pub struct Pen {
     /// mm for one unit of it.
     by: f64,
     spots: Vec<P>,
+    /// Which of them are in a square of the page as wide as `CORNER`.
+    cells: BTreeMap<[i64; 2], Vec<usize>>,
     pub shape: Shape,
 }
 
@@ -37,6 +39,7 @@ impl Pen {
             page,
             by,
             spots: Vec::new(),
+            cells: BTreeMap::new(),
             shape: Shape::default(),
         }
     }
@@ -50,8 +53,13 @@ impl Pen {
     }
 
     fn spot(&mut self, p: P) -> usize {
-        let there = self.spots.iter().position(|q| dist(*q, p) < CORNER);
-        there.unwrap_or_else(|| {
+        let [x, y] = p.map(|v| (v / CORNER).floor() as i64);
+        let near = |v: i64| [v.saturating_sub(1), v, v.saturating_add(1)];
+        let cells = near(x).into_iter().flat_map(|x| near(y).map(|y| [x, y]));
+        let here = cells.filter_map(|c| self.cells.get(&c)).flatten();
+        let there = here.filter(|i| dist(self.spots[**i], p) < CORNER).min();
+        there.copied().unwrap_or_else(|| {
+            self.cells.entry([x, y]).or_default().push(self.spots.len());
             self.spots.push(p);
             self.shape.spots.push(self.at(p));
             self.spots.len() - 1

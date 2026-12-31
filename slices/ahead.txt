@@ -221,3 +221,5 @@ reader/src/sizes/unit_word.rs reader/src/sizes/scale.rs 1  # whether the lines a
 reader/src/sizes/unit_word.rs reader/src/sizes/unit.rs 2  # the one list of words that name a unit
 reader/src/sizes/unsaid.rs reader/src/sizes/join.rs 1
 reader/src/sizes/unsaid.rs reader/src/sizes/kinds.rs 1
+reader/src/sizes/zero_edge.rs reader/src/sizes/scale.rs 1  # whether a number fits its length is one rule for all sizes, and finish.rs takes it from there too
+reader/src/sizes/zero_meant.rs reader/src/sizes/scale.rs 1  # as zero_edge.rs: whether a number fits its length is one rule for all sizes

@@ -5,7 +5,7 @@
 use super::angles::fans_of;
 use super::areas::{Sheet, Why};
 use super::arrows::Arrows;
-use super::assign::{Done, assign, key};
+use super::assign::{Done, Got, assign, key};
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
 use super::geometry::middle;
@@ -15,9 +15,11 @@ use super::leaders::{circle_at, circles_of, leaders_of};
 use super::pairs::pairs_of;
 use super::places::at_lines;
 use super::run::Run;
-use super::scale::{Lines, lengths_say};
+use super::scale::{Lines, is_off, lengths_say};
 use super::swapped::swapped;
 use super::twin::twins;
+use super::zero_edge::{self, Tie};
+use super::zero_rows::Rows;
 use super::{Unit, none};
 use crate::shapes::distance;
 use std::collections::HashSet;
@@ -64,30 +66,68 @@ pub struct Joined {
     pub lines: Option<Lines>,
 }
 
+/// The numbers at the arrows and those of the rows from a zero, first without the scale and then with it.
+fn in_rows(
+    items: &mut Vec<Item>,
+    sheet: &mut Sheet,
+    list: &[Candidate],
+    rows: &Rows,
+    drawn: &mut Drawn,
+) -> (Done, Option<Lines>) {
+    let without = |ties: &[Tie]| -> Vec<Candidate> {
+        let is_free = |c: &&Candidate| !ties.iter().any(|t| t.item == c.item);
+        list.iter().filter(is_free).copied().collect()
+    };
+    let mut ties = rows.tie(rows.scale(), drawn);
+    let mut done = assign(items, &without(&ties), drawn, None, &[]);
+    done.extend(ties.iter().map(|t| (t.item, t.got)));
+    let lines = lengths_say(items, &done, drawn);
+    let Some(scale) = lines.as_ref().map(|l| l.per_point) else {
+        rows.close(items, sheet, &mut ties);
+        done.retain(|i, _| *i < rows.before);
+        zero_edge::put(ties, items, &mut done, false);
+        return (done, lines);
+    };
+    let mut ties = rows.tie(Some(scale), drawn);
+    let at_arrows = assign(items, list, drawn, Some(scale), &[]);
+    let fits = |i: usize, got: &Got| {
+        let long = drawn.length_of(items[i].main.sort, &got.place);
+        items[i].main.value.is_some_and(|v| !is_off(v, long, scale))
+    };
+    // What stands at arrows and fits there stays there.
+    ties.retain(|t| !at_arrows.get(&t.item).is_some_and(|g| fits(t.item, g)));
+    rows.close(items, sheet, &mut ties);
+    done = assign(items, &without(&ties), drawn, Some(scale), &[]);
+    zero_edge::put(ties, items, &mut done, true);
+    let lines = lengths_say(items, &done, drawn).or(lines);
+    (done, lines)
+}
+
 /// `crowded`: the sizes among the lines of a crowded view, by their text. The others find their lines and the scale first.
 pub fn join(
     mut items: Vec<Item>,
     crowded: &HashSet<usize>,
     runs: &[Run],
     sheet: &mut Sheet,
-    drawn: &Drawn,
+    drawn: &mut Drawn,
     ground: &Ground,
     unit: Option<Unit>,
 ) -> Joined {
+    let rows = Rows::new(&mut items, runs, sheet, (ground, &drawn.arrows), unit);
     let notes: Vec<&Run> = (0..runs.len())
         .filter(|i| sheet.others[*i] == Some(Why::Note))
         .map(|i| &runs[i])
         .collect();
-    let Candidates { list, head } = candidates(&items, Some(&notes), drawn, ground);
+    let Candidates { list, head } = candidates(&items[..rows.before], Some(&notes), drawn, ground);
     let is_late = |c: &Candidate| crowded.contains(&items[c.item].id);
     let (late, list): (Vec<_>, Vec<_>) = list.into_iter().partition(is_late);
-    let mut done = assign(&items, &list, drawn, None, &[]);
-    let mut lines = lengths_say(&items, &done, drawn);
-    if let Some(first) = &lines {
-        done = assign(&items, &list, drawn, Some(first.per_point), &[]);
-        lines = lengths_say(&items, &done, drawn).or(lines);
-    }
+    let (mut done, lines) = in_rows(&mut items, sheet, &list, &rows, drawn);
+    let drawn = &*drawn;
     let per_point = lines.as_ref().map(|l| l.per_point);
+    let late: Vec<_> = late
+        .into_iter()
+        .filter(|c| !done.contains_key(&c.item))
+        .collect();
     let before: Vec<_> = done.values().map(|got| key(drawn, &got.place)).collect();
     done.extend(assign(&items, &late, drawn, per_point, &before));
     for (item, got) in at_lines(runs, sheet, unit, drawn, ground, &done, per_point) {

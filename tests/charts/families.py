@@ -270,6 +270,8 @@ def ordinates(b, places, wide, words, turn=90, bend=None):
         s.path(some, THIN)
         box = b.write(*at, said, turn, how)
         zero = b.on((0, 0))
+        if places[i] == 0:
+            continue  # the 0 is a place and no size
         b.know(said, box, places[i], "length", {"points": [s.shown(*zero), s.shown(x, y)]}, None, turn, ordinate=True)
 
 
@@ -321,7 +323,8 @@ def _(b):
             s.line(b.on((STEPS[i - 1], 0))[0] + (2.6 if i == 1 else 0), y, x, y, THIN)
             b.end(x, y, 0)
         box = b.write(x, y - 9, f"{q}", 90, "right")
-        b.know(f"{q}", box, q, "length", {"points": [s.shown(*b.on((0, 0))), s.shown(*b.on((q, 0)))]}, [s.shown(*(b.on((0, 0))[0], y)), s.shown(x, y)], 90, running=True)
+        if i:  # the 0 is a place and no size
+            b.know(f"{q}", box, q, "length", {"points": [s.shown(*b.on((0, 0))), s.shown(*b.on((q, 0)))]}, [s.shown(*(b.on((0, 0))[0], y)), s.shown(x, y)], 90, running=True)
     b.end(b.on((0, 0))[0], y, 0, "origin")
 
 

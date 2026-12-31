@@ -302,7 +302,9 @@ def ordinates(b, *places, bent=(), zero=0, say=""):
         b.s.path([(x, y - 3), (x, y - 12), (x + off, y - 24), (x + off, y - 34)] if off else [(x, y - 3), (x, y - 34)], THIN)
         text = parts_of(said)
         box = b.write(x + off, y - 38, text, 90, "right")
-        value, kind, more = told(b, i)
+        if u == zero:
+            continue  # the 0 is a place and no size
+        value, kind, more = told(b, i - (zero in places[:i]))
         if abs(abs(u - zero) - value) > 0.02:
             raise ValueError(f"{b.case.name}: {said} is not where it says")
         cnt = more.pop("count")

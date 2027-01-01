@@ -24,6 +24,7 @@ use super::seams::{Seen, Statements, Taken, Texts};
 use super::second::second_units;
 use super::two_lines::apart;
 use super::unclear::has_second;
+use super::unit_rule::Heard;
 use super::words::read_drawn;
 use super::words_of::conversions;
 use super::works::set_aside;
@@ -112,6 +113,8 @@ pub struct Try {
     pub is_deaf: bool,
     /// The unit of the general tolerance, when the words name the other one.
     pub against: Option<Unit>,
+    /// Which words name the unit.
+    pub heard: Heard,
 }
 
 pub(super) fn statements_as(texts: Texts<'_>, chosen: Option<Unit>, tried: Try) -> Statements<'_> {

@@ -2,15 +2,11 @@
 //! Provenance: port of `web/page/read-unit.js`, of this repository. What does not agree is no answer.
 
 use super::Unit;
-use super::amounts::{
-    can_carry_on, is_bought, is_cut_at_a_thing, is_of_amount, is_of_sheet, is_unit_due,
-};
 use super::join::Item;
 use super::kinds::is_torn;
 use super::letters::{tidy, upper};
 use super::pattern::patterns;
 use super::phrases::places;
-use std::slice::from_ref;
 
 const NAME: &str = r"(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|IN\.?)";
 const FIRST: &str = r"(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|(?<=(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?|\bIN )IN\.?)";
@@ -29,14 +25,17 @@ patterns! {
     PART = new(r"[,;]|\. | [-—] |\b(?:AND|WITH|UNLESS|EXCEPT)\b|\((?=[A-Z]+ )|(?<= [A-Z]{{1,20}})\)");
 }
 
-const MM: [&str; 5] = [
+pub const MM: [&str; 5] = [
     "MM",
     "MILLIMETER",
     "MILLIMETERS",
     "MILLIMETRE",
     "MILLIMETRES",
 ];
-const INCH: [&str; 2] = ["INCH", "INCHES"];
+pub const INCH: [&str; 2] = ["INCH", "INCHES"];
+/// Of these the words that name a unit wherever they stand.
+pub const LONG_MM: [&str; 2] = ["MILLIMETERS", "MILLIMETRES"];
+pub const LONG_INCH: [&str; 1] = ["INCHES"];
 const CM: [&str; 5] = [
     "CM",
     "CENTIMETER",
@@ -78,12 +77,8 @@ pub const NAMES_ELSEWHERE: [&str; 18] = [
     "JEDNOSTKA",
 ];
 
-/// The words that name a unit wherever they stand.
-const LONG_MM: [&str; 2] = ["MILLIMETERS", "MILLIMETRES"];
-const LONG_INCH: [&str; 1] = ["INCHES"];
-
 /// Do these texts say one of these words as the unit: DIMENSIONS IN INCHES, ALL MM, (MM)?
-fn says(texts: &[String], words: &[&str]) -> bool {
+pub fn says(texts: &[String], words: &[&str]) -> bool {
     texts.iter().any(|text| {
         let inner = text.strip_prefix('(').unwrap_or(text);
         let inner = inner.strip_suffix(')').unwrap_or(inner);
@@ -111,12 +106,14 @@ fn says(texts: &[String], words: &[&str]) -> bool {
     })
 }
 
-fn has(texts: &[String], words: &[&str], is: impl Fn(&str, (usize, usize)) -> bool) -> bool {
+/// Does one of these words stand at a place that counts? `is`: a text, and from where to where the word goes in it.
+pub fn has(texts: &[String], words: &[&str], is: impl Fn(&str, (usize, usize)) -> bool) -> bool {
     let is_there = |t: &str, w: &str| places(t, w).into_iter().any(|at| is(t, at));
     texts.iter().any(|t| words.iter().any(|w| is_there(t, w)))
 }
 
-fn first(text: &str) -> String {
+/// A text without the second unit of a sheet that has both.
+pub fn first(text: &str) -> String {
     let mut out = text.to_string();
     if IN_BRACKETS.is(text) {
         let parts = PART.replaced(text, |_| "\n".into());
@@ -133,72 +130,19 @@ pub fn says_both(text: &str) -> bool {
     found.is_some_and(|f| f.group(1).as_deref() == Some("HYBRID"))
 }
 
-fn long_words(unit: Unit) -> &'static [&'static str] {
-    if unit == Unit::Mm {
-        &LONG_MM
-    } else {
-        &LONG_INCH
-    }
-}
-
-/// Is the word for this unit there at all, also at an amount?
-fn has_long(texts: &[String], unit: Unit) -> bool {
-    has(texts, long_words(unit), |_, _| true)
-}
-
-fn is_system(texts: &[String], word: &str) -> bool {
+/// Is this the word for the system of units?
+pub fn is_system(texts: &[String], word: &str) -> bool {
     let mut found = texts.iter().filter_map(|t| SYSTEM.find(t.trim()));
     found.any(|f| f.group(1).as_deref() == Some(word))
 }
 
-/// Can each word that names this unit speak of one thing alone, as FILM THICKNESS IN MM and SCREW SIZES IN MM do (#46)? A note
-/// can be broken over two lines at any word, and the unit that begins the second one is then that of the thing in the first. So it
-/// counts only when a line of the sheet waits for it, as DIMENSIONS ARE IN does. How the other lines end does not matter.
-fn is_weak(texts: &[String], unit: Unit) -> bool {
-    let is_due = is_unit_due(texts);
-    let (words, is_said): (&[&str], bool) = match unit {
-        Unit::Mm => {
-            let is_bare = |t: &&String| t.trim() == "METRIC";
-            let (bare, more): (Vec<_>, Vec<_>) = texts.iter().partition(is_bare);
-            let is_said = more.into_iter().any(|t| is_system(from_ref(t), "METRIC"));
-            (&MM, is_said || (is_due && !bare.is_empty()))
-        }
-        Unit::Inch => (&INCH, texts.iter().any(|t| is_in_of_sheet(t))),
-    };
-    let is_named = |t: &str, at| is_of_sheet(t, at, false);
-    let is_own = |t: &str, at| is_of_sheet(t, at, true) && !can_carry_on(t, at);
-    let is_bare = |t: &str, at| is_of_sheet(t, at, true) && can_carry_on(t, at);
-    let is_long = has(texts, long_words(unit), is_own) || (is_due && has(texts, words, is_bare));
-    !(is_said || has(texts, words, is_named) || (is_long && !is_cut_at_a_thing(texts)))
-}
-
-/// UNITS: IN, and not PIPE SIZES: IN.
-fn is_in_of_sheet(text: &str) -> bool {
-    let found = IN.find(text);
-    let at = found.and_then(|f| Some(f.before().len() + f.all().rfind("IN")?));
-    at.is_some_and(|at| is_of_sheet(text, (at, at + 2), false))
-}
-
-/// Does the only unit that the words name leave room for `other`, the one of the general tolerance? DIMENSIONS ARE IN INCHES
-/// holds beside ±0.1 MM, and not beside the long word, ±0.1 MILLIMETERS.
-pub fn gives_way(texts: &[String], named: Unit, other: Unit) -> bool {
-    let texts: Vec<String> = texts.iter().map(|t| first(t)).collect();
-    named != other && (has_long(&texts, other) || is_weak(&texts, named))
-}
-
-/// The units that the words of a drawing name: none, one, or both. `texts`: in capital letters.
+/// The units that the words of a drawing name: none, one, or both. Each word counts (unit_rule.rs). `texts`: in capital letters.
 pub fn units_of(texts: &[String]) -> Vec<Unit> {
     let texts: Vec<String> = texts.iter().map(|t| first(t)).collect();
     let (metric, hybrid) = (is_system(&texts, "METRIC"), is_system(&texts, "HYBRID"));
-    let is_free = |t: &str, at| !is_of_amount(t, at);
-    let mm = says(&texts, &MM) || has(&texts, &LONG_MM, is_free) || metric;
-    let inch =
-        says(&texts, &INCH) || has(&texts, &LONG_INCH, is_free) || texts.iter().any(|t| IN.is(t));
-    // Beside a weak name, a word for the other unit counts at an amount too.
-    let is_weak_mm = mm && is_weak(&texts, Unit::Mm);
-    let is_weak_inch = inch && is_weak(&texts, Unit::Inch);
-    let mm = mm || (is_weak_inch && has_long(&texts, Unit::Mm));
-    let inch = inch || (is_weak_mm && has_long(&texts, Unit::Inch));
+    let has = |words: &[&str]| has(&texts, words, |_, _| true);
+    let mm = says(&texts, &MM) || has(&LONG_MM) || metric;
+    let inch = says(&texts, &INCH) || has(&LONG_INCH) || texts.iter().any(|t| IN.is(t));
     // HYBRID says less than words that name the units: INCH [mm] beside it says which one is first.
     let (mm, inch) = if hybrid && !mm && !inch {
         (true, true)
@@ -221,26 +165,20 @@ fn number_with(text: &str, ends: &[&str], more: &str) -> bool {
     })
 }
 
-/// A unit that this library does not have, in words or at a size. On a picture a speck beside a number, or the end of a line, looks
-/// like the mark of a foot: there a third of the numbers have to have it.
-pub fn foreign_of(texts: &[String], items: &[Item], is_picture: bool) -> Option<&'static str> {
+/// A unit that this library does not have, in words or at a size. `in_feet`: one of so many numbers has to have the mark of a foot
+/// (`Heard::in_feet`), because something else can look like it.
+pub fn foreign_of(texts: &[String], items: &[Item], in_feet: usize) -> Option<&'static str> {
     let at: Vec<String> = items.iter().map(|i| upper(&tidy(&i.run.text))).collect();
     let cm = |t: &String| number_with(t.trim_start_matches(['Ø', 'R', ' ']), &["CM"], ".,");
-    let feet = |t: &String| {
-        number_with(t, &["'"], "./ ") || number_with(t, &["FEET", "FT.", "FT"], ".,/ -")
-    };
-    // One of many can be the minutes of an angle, or a slip of the pen. Inches need a quarter of the sizes too (unit_signs.rs).
-    let in_feet = at.iter().filter(|t| feet(t)).count();
-    let sizes = items.iter().zip(&at);
-    let sizes = sizes.filter(|(i, t)| i.main.is_size() || feet(t)).count();
-    let least = if is_picture { 3 } else { 4 };
-    let are_feet = in_feet > 0 && least * in_feet >= sizes;
+    let feet = |t: &String| number_with(t, &["FEET", "FT.", "FT"], ".,/ -");
+    let marked = at.iter().filter(|t| number_with(t, &["'"], "./ ")).count();
+    let has_marks = marked > 0 && marked.saturating_mul(in_feet) >= at.len();
     if says(texts, &CM) || at.iter().any(cm) {
         Some("centimeters")
     } else if says(texts, &["METERS", "METRES"]) {
         Some("meters")
     } else {
-        (says(texts, &["FEET", "FT"]) || are_feet).then_some("feet")
+        (says(texts, &["FEET", "FT"]) || at.iter().any(feet) || has_marks).then_some("feet")
     }
 }
 
@@ -276,6 +214,20 @@ fn measures(text: &str) -> bool {
         let before = &text[..at];
         let cuts = before.match_indices(['X', '×', ',']).map(|(i, _)| i);
         before.ends_with(' ') && cuts.chain([at]).any(|i| ends_in_number(&before[..i]))
+    })
+}
+
+/// A thread or a pipe has inches on a drawing in millimeters too.
+pub fn is_bought(text: &str) -> bool {
+    const WHOLE: [&str; 17] = [
+        "NC", "NF", "NS", "PIPE", "TUBE", "THREAD", "THREADS", "THD", "THDS", "TAP", "TAPPED",
+        "BOLT", "BOLTS", "SCREW", "SCREWS", "NPT", "BSP",
+    ];
+    text.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| {
+        WHOLE.contains(&w)
+            || ["UN", "NPT", "BSP"]
+                .iter()
+                .any(|start| w.starts_with(start))
     })
 }
 

@@ -1,8 +1,8 @@
 //! Where a unit belongs to an amount or to a thing that is bought, and not to the drawing: 0.005 MILLIMETERS, 1/2" PIPE.
-//! Provenance: `is_bought` is from the port of `web/page/read-unit.js`, of this repository; the rest is original code (#46).
+//! Provenance: original code (#46).
 
 use super::pattern::patterns;
-use super::unit::NAMES_ELSEWHERE;
+use super::unit::{NAMES_ELSEWHERE, is_bought};
 
 patterns! {
     /// A number before the unit that is no amount: the one of a note, 1. INCHES, and the one or the year of a standard,
@@ -28,7 +28,7 @@ pub fn is_of_amount(text: &str, (from, to): (usize, usize)) -> bool {
     let before = &text[..from];
     let is_amount = last_word(before).is_some_and(is_number) && !NO_AMOUNT.is(before);
     let behind = text[to..].strip_prefix(' ').unwrap_or_default();
-    is_amount || MEASURE.is(before) || behind.split(' ').next().is_some_and(is_bought)
+    is_amount || MEASURE.is(before) || behind.split(' ').next().is_some_and(is_thing)
 }
 
 /// What the unit of a whole sheet is said of. SIZES is not enough: PIPE can stand on the line above it.
@@ -124,61 +124,30 @@ pub fn is_cut_at_a_thing(texts: &[String]) -> bool {
     !of_sheet.is_empty() && !of_sheet.contains(&true)
 }
 
-/// Can the unit in `text[from..to]` be the end of a note that began on another line: MILLIMETERS., (MM) or INCHES AND POLISH?
-/// Nothing stands before it in its text. Behind 1. INCHES a note of its own begins, and INCHES UNLESS OTHERWISE SPECIFIED is
-/// what a sheet says of itself.
-pub fn can_carry_on(text: &str, (from, to): (usize, usize)) -> bool {
-    let mut behind = text[to..].split(|c: char| !c.is_alphanumeric());
-    let next = behind.find(|word| !word.is_empty());
-    !text[..from].contains(char::is_alphanumeric) && next != Some("UNLESS")
-}
-
-/// Does a line speak of the sheet and end where its unit is due: DIMENSIONS ARE IN, UNITS:, DIMENSIONS (? A name without a sign
-/// is not enough: UNIT is the head of a column in a list of parts too.
-pub fn is_unit_due(texts: &[String]) -> bool {
-    const TAKE_A_UNIT: [&str; 6] = ["DIMENSIONS", "DIMENSION", "DIMS", "DIM", "UNITS", "UNIT"];
-    texts.iter().any(|text| {
-        let text = text.trim_end();
-        let line = text.trim_end_matches([' ', ':', '：', '=', '(', '（', '[']);
-        let last = last_word(line).unwrap_or_default().trim_end_matches('.');
-        let is_name = TAKE_A_UNIT.contains(&last) || NAMES_ELSEWHERE.contains(&last);
-        let is_due = last == "IN" || (is_name && line.len() < text.len());
-        is_due && is_of_sheet(line, (line.len(), line.len()), false)
-    })
-}
-
-/// A thread or a pipe has inches on a drawing in millimeters too.
-pub fn is_bought(text: &str) -> bool {
-    const WHOLE: [&str; 17] = [
-        "NC", "NF", "NS", "PIPE", "TUBE", "THREAD", "THREADS", "THD", "THDS", "TAP", "TAPPED",
-        "BOLT", "BOLTS", "SCREW", "SCREWS", "NPT", "BSP",
-    ];
-    // UNC, UNF-2A and UNEF2B, and not UNLESS or UNITS.
+/// Is this word one for a thread or a pipe: UNC, UNF-2A and UNEF2B, and not UNLESS or UNITS?
+fn is_thing(word: &str) -> bool {
     const UNIFIED: [&str; 14] = [
         "", "C", "F", "EF", "S", "M", "J", "JC", "JF", "JEF", "R", "RC", "RF", "REF",
     ];
-    let is_unified = |w: &str| {
+    let is_other = |w: &str| {
         let series = w.strip_prefix("UN");
         let series = series.and_then(|s| s.split(|c: char| c.is_ascii_digit()).next());
         // UNCX.75: the depth stands right behind it.
-        series.is_some_and(|s| UNIFIED.contains(&s.strip_suffix('X').unwrap_or(s)))
+        series.is_some_and(|s| !UNIFIED.contains(&s.strip_suffix('X').unwrap_or(s)))
     };
-    text.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| {
-        WHOLE.contains(&w)
-            || is_unified(w)
-            || ["NPT", "BSP"].iter().any(|start| w.starts_with(start))
-    })
+    let mut words = word.split(|c: char| !c.is_ascii_alphanumeric());
+    words.any(|w| is_bought(w) && !is_other(w))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{can_carry_on, is_bought, is_cut_at_a_thing, is_of_sheet, is_unit_due};
+    use super::{is_cut_at_a_thing, is_of_sheet, is_thing};
     use crate::sizes::Unit;
     use crate::sizes::letters::upper;
-    use crate::sizes::unit::units_of;
+    use crate::sizes::unit_rule::Heard;
 
     fn named(text: &str) -> Vec<Unit> {
-        units_of(&[upper(text)])
+        Heard::OfSheet.units_of(&[upper(text)])
     }
 
     /// #46: the unit of an amount, of a pipe or of a torque.
@@ -306,50 +275,6 @@ mod tests {
     }
 
     #[test]
-    fn a_unit_that_begins_its_text_can_end_a_note_of_the_line_above() {
-        let is = |text: &str| {
-            let at = text.find("INCHES").unwrap();
-            can_carry_on(text, (at, at + 6))
-        };
-        for text in ["INCHES", "(INCHES)", ": INCHES.", "INCHES, THEN POLISH"] {
-            assert!(is(text), "{text}");
-        }
-        for text in ["INCHES UNLESS NOTED", "INCHES, UNLESS NOTED", "1. INCHES"] {
-            assert!(!is(text), "{text}");
-        }
-    }
-
-    #[test]
-    fn a_line_of_the_sheet_ends_where_its_unit_is_due() {
-        let is = |text: &str| is_unit_due(&[upper(text)]);
-        for text in [
-            "3. DIMENSIONS ARE IN",
-            "ALL DIMENSIONS IN:",
-            "UNITS:",
-            "UNIT =",
-            "DIMENSIONS (",
-            "DIM.:",
-            "单位：",
-            "Einheit:",
-        ] {
-            assert!(is(text), "{text}");
-        }
-        for text in [
-            "SCREW SIZES ARE IN",
-            "PLATING THICKNESS 0.005",
-            "SIZES:",
-            "THREAD DIMENSIONS:",
-            "UNIT",
-            "DRAWING:",
-            "NOTES:",
-            "CUT TO 2.5 IN",
-            "DIMENSIONS ARE IN MM",
-        ] {
-            assert!(!is(text), "{text}");
-        }
-    }
-
-    #[test]
     fn a_word_that_begins_as_a_thread_does_is_none() {
         for text in [
             "1/4-20 UNC",
@@ -360,10 +285,10 @@ mod tests {
             "NPTF",
             "BSPP",
         ] {
-            assert!(is_bought(text), "{text}");
+            assert!(is_thing(text), "{text}");
         }
         for text in ["UNLESS", "UNITS", "UNDER", "UNTOLERANCED", "UNKNOWN"] {
-            assert!(!is_bought(text), "{text}");
+            assert!(!is_thing(text), "{text}");
         }
     }
 }

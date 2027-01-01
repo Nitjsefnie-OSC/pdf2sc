@@ -121,7 +121,7 @@ fn colored_sizes_on_thin_black_edges() {
 
 #[test]
 fn black_sizes_on_colored_edges() {
-    for all in brackets("bracket-coloured-edges-1", [10, 12]) {
+    for all in brackets("bracket-coloured-edges-1", [10, 11]) {
         assert_eq!(split(&all, |l| has(l, Hue::Red)), (16, 0));
         assert_eq!(split(&all, |l| has(l, Hue::Black)).1, 36);
     }

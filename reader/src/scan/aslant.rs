@@ -98,6 +98,7 @@ fn one_side(seen: [Option<(Said, f32)>; 2]) -> Option<Said> {
                 at: [own.at[0] + a * u + b * v, own.at[1] + b * u - a * v],
                 sign,
                 other: Some(other),
+                lost: false,
                 second: false,
             }
         });
@@ -111,6 +112,7 @@ fn one_side(seen: [Option<(Said, f32)>; 2]) -> Option<Said> {
                 at: [own.at[0] + a * u + b * v, own.at[1] + b * u - a * v],
                 sign,
                 other: None,
+                lost: false,
                 second: false,
             });
         }
@@ -162,7 +164,7 @@ fn strips(arrows: &[Arrow], cap: f64) -> Vec<(Point, Point, f64)> {
 }
 
 /// What one strip says.
-fn read(reader: &Reader, strip: &Strip, paper: u8, cap: f64) -> Vec<Slanted> {
+fn read(reader: &Reader, strip: &Strip, (paper, specked): (u8, bool), cap: f64) -> Vec<Slanted> {
     let ink = strip
         .pic
         .ink(paper, (REACH * cap).round().max(1.0) as usize);
@@ -173,8 +175,9 @@ fn read(reader: &Reader, strip: &Strip, paper: u8, cap: f64) -> Vec<Slanted> {
         pic: &strip.pic,
         id: &all.id,
         paper,
+        specked,
     };
-    let words = words_of(&all.list, cap).words;
+    let words = words_of(&all.list, cap, None).words;
     let is_near = |w: &&Word| {
         let middle = (w.y0 + w.y1) as f64 / 2.0;
         !w.up && (middle - strip.half).abs() < NEAR * cap
@@ -220,13 +223,14 @@ fn stays(level: &Said, own: &Slanted) -> bool {
 pub fn aslant(
     reader: &Reader,
     (pic, paper, cap): (&Grey, u8, f64),
+    specked: bool,
     arrows: &[Arrow],
     said: &mut Vec<Said>,
 ) -> Vec<Slanted> {
     let mut out: Vec<Slanted> = Vec::new();
     for (from, way, long) in strips(arrows, cap) {
         let strip = Strip::new(pic, from, way, long, HALF * cap);
-        for own in read(reader, &strip, paper, cap) {
+        for own in read(reader, &strip, (paper, specked), cap) {
             let middle = own.middle();
             if out.iter().any(|o| o.holds(middle, 0.0)) {
                 continue;
@@ -274,6 +278,7 @@ mod tests {
             at: [0.0; 2],
             sign: '6',
             other: Some('9'),
+            lost: false,
             second,
         };
         let own = |unsure| Slanted {

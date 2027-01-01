@@ -5,27 +5,33 @@
 mod arrows;
 mod aslant;
 mod axes;
-mod barb;
+mod bare;
 mod beside;
 mod blunt;
 mod closed;
 mod colored;
 mod continued;
 mod crowd;
+mod cut;
 mod dots;
+mod ends;
 mod fit;
 mod floors;
 mod grey;
 mod head;
 mod heavy;
+mod heights;
 mod is_text;
 mod joined;
 mod leader;
 mod leftover;
+mod letters;
 mod light;
 mod lines;
 #[cfg(test)]
 mod looks;
+mod marks;
+mod meant;
 mod meet;
 mod mirror;
 mod net;
@@ -33,9 +39,12 @@ mod on_lines;
 mod open;
 #[cfg(feature = "picture")]
 mod paint;
+mod passes;
 mod pens;
+mod points;
 mod profile;
 mod rejoined;
+mod round_arrows;
 mod rounds;
 mod second;
 mod shade;
@@ -43,8 +52,12 @@ mod sharp;
 mod sheet;
 mod signs;
 mod slim;
+mod small;
+mod specks;
+mod spent;
 mod split;
 mod square;
+mod tail;
 #[doc(hidden)]
 pub mod teach;
 mod text;
@@ -56,6 +69,7 @@ mod tint;
 mod tips;
 mod tones;
 mod twofold;
+mod unread;
 mod walls;
 mod wash;
 mod ways;
@@ -67,25 +81,27 @@ pub use open::{Format, format_of};
 pub use sheet::{Doubtful, Quality};
 
 use crate::{Page, Refusal};
-use grey::{Grey, Ink, Pieces};
+use grey::{Grey, Ink};
+use letters::Lettered;
+use sheet::Trace;
+use spent::{ANEW, PIXELS, Spent};
+use tint::Tint;
 
-/// So many pieces like a square bracket stand on a sheet whose sizes have a second unit in brackets.
-const BRACKETS: usize = 8;
 /// Pixels: letters are made at least this high before they are looked at.
 const CAP: f64 = 24.0;
 /// Pixels of the picture as it came: so far a pale line is seen beside a black one.
 const REACH: usize = 3;
-/// Heights of a capital: no stroke of a letter is so long.
-const LINE: f64 = 1.7;
+/// The picture is only made larger when that is so many times.
+const ENLARGED: f64 = 1.05;
 const MOST_PIXELS: f64 = 12.5e6;
-/// Pieces of letters: each one is looked at alone, and 34 000 took 22 of the 30 seconds that the plugin has.
-const MOST_LETTERS: usize = 8000;
+/// Pieces of ink: with more of them a first look, only to know how much larger the picture is to be, takes too long.
+const FIRST_LOOK: usize = 2000;
 
 /// A picture that is open.
 pub struct Shot {
     pic: Grey,
     /// None: it is all in black and grey.
-    tint: Option<tint::Tint>,
+    tint: Option<Tint>,
     /// It was light on dark.
     pub dark: bool,
 }
@@ -104,36 +120,57 @@ impl Shot {
 
     /// The page as the rules for the sizes know it, in points.
     pub fn read(&self) -> Result<Page, Refusal> {
+        self.look().map_err(|why| match why {
+            Refusal::TooMuch => Refusal::FullPicture,
+            why => why,
+        })
+    }
+
+    fn look(&self) -> Result<Page, Refusal> {
         let paper = self.pic.paper().ok_or(Refusal::Photo)?;
-        let (mut ink, mut all, mut seen) = looked(&self.pic, paper)?;
-        let washed = wash::washed(&self.pic, paper, seen);
+        let (mut inked, mut heights, mut first) = looked(&self.pic, paper)?;
+        let washed = wash::washed(&self.pic, paper, first);
         if let Some(pic) = &washed {
-            (ink, all, seen) = looked(pic, paper)?;
+            (inked, heights, first) = looked(pic, paper)?;
         }
         let pic = washed.as_ref().unwrap_or(&self.pic);
-        let edge_blur = pic.edge_blur(&ink, paper);
-        let no_grey = pic.has_no_grey();
+        let least = heights.iter().copied().fold(first, f64::min);
         let most = (MOST_PIXELS / pic.g.len() as f64).sqrt();
-        let k = (CAP / seen).min(3.0).min(most).max(1.0);
-        let told = |mut trace: sheet::Trace, k: f64, traced_on: Grey| {
-            // The color of a watermark is still in the tint, and would be that of each line over it.
-            if let Some(tint) = self.tint.as_ref().filter(|_| washed.is_none()) {
-                tint.tell(&mut trace, &self.pic, paper, k);
-            }
-            trace.page(traced_on, paper, no_grey)
+        let by = |cap: f64| (CAP / cap).min(3.0).min(most).max(1.0);
+        let mut spent = Spent::default();
+        let soft = (pic.edge_blur(&inked.ink, paper), pic.has_no_grey());
+        // The color of a watermark is still in the tint, and would be that of each line over it.
+        let tint = self.tint.as_ref().filter(|_| washed.is_none());
+        let as_it_came = |seen: Lettered| -> Result<Page, Refusal> {
+            let trace = traced(pic, seen, paper, (pic, 1.0), tint.is_some(), soft.0)?;
+            let trace = told(trace, tint, (pic, 1.0), paper);
+            Ok(trace.page(pic.clone(), paper, soft.1))
         };
-        // Nobody builds from the colors of a picture without them, so only then the ink that nothing explains is asked for.
-        let is_colored = self.tint.is_some() && washed.is_none();
-        let mut page = if k > 1.05 {
-            drop((ink, all));
-            let large = pic.enlarged(k);
-            let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
-            let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            let trace = traced(&large, ink, all, paper, (pic, k), is_colored, edge_blur)?;
-            told(trace, k, large)
+        // The letters of the sizes are to be large enough. With several heights, which ones those are is known when they are read.
+        let is_quick = inked.all.list.len() <= FIRST_LOOK;
+        let mut page = if heights.len() > 1 && by(least) > ENLARGED && is_quick {
+            let seen = letters::lettered(pic, inked, paper, &mut spent)?;
+            let k = by(seen.cap);
+            if k > ENLARGED {
+                larger((pic, tint), k, paper, &mut spent.of_first_look(), soft)?
+            } else {
+                as_it_came(seen)?
+            }
+        } else if by(first) > ENLARGED {
+            drop(inked);
+            match larger((pic, tint), by(first), paper, &mut spent, soft) {
+                // It can still be read as it came: each speck of a larger one is a larger piece of ink.
+                Err(Refusal::TooMuch) if !is_quick => {
+                    let inked = specks::inked(pic, paper, REACH).ok_or(Refusal::TooMuch)?;
+                    spent.lines += ANEW * pic.g.len() / PIXELS;
+                    let seen = letters::lettered(pic, inked, paper, &mut spent)?;
+                    as_it_came(seen)?
+                }
+                page => page?,
+            }
         } else {
-            let trace = traced(pic, ink, all, paper, (pic, 1.0), is_colored, edge_blur)?;
-            told(trace, 1.0, pic.clone())
+            let seen = letters::lettered(pic, inked, paper, &mut spent)?;
+            as_it_came(seen)?
         };
         page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {
@@ -148,12 +185,38 @@ impl Shot {
     }
 }
 
-/// The ink of a picture, its pieces, and how high its letters are.
-fn looked(pic: &Grey, paper: u8) -> Result<(Ink, Pieces, f64), Refusal> {
-    let ink = pic.ink(paper, REACH);
-    let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-    let seen = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
-    Ok((ink, all, seen))
+/// The page from a picture that is made `k` times larger. `spent`: what was done before, and then this too. `soft`: how wide its edges
+/// are, and whether it has no grey.
+fn larger(
+    (pic, tint): (&Grey, Option<&Tint>),
+    k: f64,
+    paper: u8,
+    spent: &mut Spent,
+    soft: (f64, bool),
+) -> Result<Page, Refusal> {
+    let large = pic.enlarged(k);
+    let reach = (REACH as f64 * k).round() as usize;
+    let inked = specks::inked(&large, paper, reach).ok_or(Refusal::TooMuch)?;
+    let seen = letters::lettered(&large, inked, paper, spent)?;
+    let trace = traced(&large, seen, paper, (pic, k), tint.is_some(), soft.0)?;
+    let trace = told(trace, tint, (pic, k), paper);
+    Ok(trace.page(large, paper, soft.1))
+}
+
+/// The trace with the color of each line. `first`: the picture as it came, and how many times as large the traced one is.
+fn told(mut trace: Trace, tint: Option<&Tint>, first: (&Grey, f64), paper: u8) -> Trace {
+    if let Some(tint) = tint {
+        tint.tell(&mut trace, first.0, paper, first.1);
+    }
+    trace
+}
+
+/// The ink of a picture in pieces, how high its letters are, and the most common one of these heights.
+fn looked(pic: &Grey, paper: u8) -> Result<(specks::Inked, Vec<f64>, f64), Refusal> {
+    let inked = specks::inked(pic, paper, REACH).ok_or(Refusal::TooMuch)?;
+    let heights = heights::heights(&inked.all.list);
+    let first = *heights.first().ok_or(Refusal::NoNumbers)?;
+    Ok((inked, heights, first))
 }
 
 #[derive(Clone, Copy)]
@@ -177,68 +240,38 @@ impl<'a> Look<'a> {
     }
 }
 
-/// `first`: the picture as it came, but without its watermark, and how many times as large `pic` is. `marks`: is the ink that nothing
-/// explains asked for (leftover.rs)?
+/// `first`: the picture as it came, but without its watermark, and how many times as large `pic` is. `is_colored`: it has
+/// colors, which are told (colored.rs).
 fn traced(
     pic: &Grey,
-    mut ink: Ink,
-    mut all: Pieces,
+    seen: Lettered,
     paper: u8,
     first: (&Grey, f64),
-    marks: bool,
+    is_colored: bool,
     edge_blur: f64,
-) -> Result<sheet::Trace, Refusal> {
-    let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
-    let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
-    let frame = crowd::frame(&all, [pic.w, pic.h]);
-    let tones = tones::Tones::of(pic, &ink, paper, cap);
-    let gone = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
-    let (mut all, mut dropped, erased) = gone;
-    if let Some(t) = &tones {
-        dropped.extend(t.without_mixed(&mut all));
-    }
-    let mut words = words::words_of(&all.list, cap);
-    if words.taken.len() > MOST_LETTERS {
-        return Err(Refusal::TooMuch);
-    }
-    let chains = |ink: &Ink| thin::thinned(ink, |_| true).chains();
-    let chains = match &tones {
-        Some(t) => chains(&t.pale)
-            .into_iter()
-            .chain(chains(&t.black))
-            .collect(),
-        None => chains(&ink),
-    };
-    let mut load = crowd::Load::of(&chains, &all.id, ink.w, &words.taken);
-    if load.is_too_much() {
-        return Err(Refusal::TooMuch);
-    }
-    let view = signs::Sheet {
-        pic,
-        id: &all.id,
-        paper,
-    };
-    let reader = text::Reader::new().ok_or(Refusal::BadPicture)?;
-    let mut said = Vec::new();
-    let rows = reader.rows(&view, &words.words, cap, &mut load)?;
-    for (w, own) in words.words.iter().zip(rows) {
-        // What says nothing was lines.
-        for p in &w.items {
-            if !own.as_ref().is_some_and(|s| s.ids.contains(&p.id)) {
-                words.taken.remove(&p.id);
-            }
-        }
-        said.extend(own);
-    }
-    twofold::told(&mut said, &all.list, &mut words.taken);
-    beside::doubted(&mut said, &[&all.list[..], &erased].concat(), &dropped);
-    let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
+) -> Result<Trace, Refusal> {
+    let Lettered {
+        ink,
+        lines,
+        tones,
+        mut said,
+        bars,
+        cap,
+        shaded,
+        lies,
+        mut unread,
+        frame,
+        has_time,
+        specked,
+    } = seen;
+    lies.upright()?;
     // Behind all that says what is a letter and what is a line: a number from here changes nothing of the drawing.
-    if load.leaves_time() {
+    if has_time {
         let more = second::rows(first, &said, paper);
         second::added(&mut said, &more, first.1);
+        unread.retain(|place| !second::has_read(&said, place));
     }
-    let is_line = |i: usize| !words.taken.contains(&all.id[i]);
+    let is_line = |i: usize| lines[i] != 0;
     let look = Look {
         pic,
         paper,
@@ -281,15 +314,16 @@ fn traced(
     let mut arrows = arrows::arrows_on(layers, &mut found.strokes, &round);
     worn::second(ink, cap, &mut found.strokes, &mut arrows);
     leader::reached(&mut found.strokes, &arrows, &sight);
-    arrows.extend(arrows::arrows_on_bows(layers, &mut found.bows));
+    arrows.extend(round_arrows::arrows_on_bows(layers, &mut found.bows));
     if let Some(p) = part {
         found.strokes.extend(p.strokes);
         found.bows.extend(p.bows);
     }
     leader::unweighed(&mut found.strokes, &arrows);
+    let places = unread::places(&unread, &found.strokes, &found.bows, &arrows, cap);
     let (fit_px, skew) = sheet::measure_strokes(&found.strokes, [pic.w, pic.h], cap);
     let slack = tidy::Slack::of(cap);
-    tidy::levelled(&mut found, &slack);
+    tidy::levelled(&mut found, &slack, &sight);
     tidy::cornered(&mut found.strokes, &slack);
     meet::joined(&mut found, &slack);
     tidy::to_circles(&mut found.strokes, &found.bows, &slack);
@@ -297,12 +331,28 @@ fn traced(
     // What the thinning makes of a wide head looks like a sign before the number.
     let of_head = |s: &lines::Stroke| arrows.iter().any(|a| a.has_barb([s.a, s.b]));
     found.strokes.retain(|s| !of_head(s));
-    let slanted = aslant::aslant(&reader, (pic, paper, cap), &arrows, &mut said);
+    let reader = text::Reader::new().ok_or(Refusal::BadPicture)?;
+    let slanted = aslant::aslant(&reader, (pic, paper, cap), specked, &arrows, &mut said);
+    let unread = unread::not_aslant(places, &unread, &slanted);
     let pens = pens::Pens::of(&found);
     let mut lines = pens::drawn(&found.strokes, &pens, cap);
     axes::centered(&mut lines, &found.bows, cap);
     walls::walls(&mut lines, cap);
-    let mut trace = sheet::Trace {
+    let mut tips = marks::slashed(&mut lines, &mut found.bows, &mut arrows, &said, ink, cap);
+    tips.extend(arrows.iter().map(|a| a.tip));
+    tips.extend(dots.iter().map(|d| d.centre));
+    let bare = bare::bare(&lines, &tips, &said, cap);
+    // The bar of a fraction was taken out with its numbers, and the rules look for it. A sheet with no other line is no drawing.
+    let width = lines.iter().map(|l| l.width).min_by(f64::total_cmp);
+    let bars = bars.into_iter().filter_map(|ends| {
+        Some(pens::Drawn {
+            ends,
+            width: width?,
+            dash: "none",
+        })
+    });
+    lines.extend(bars.collect::<Vec<_>>());
+    let mut trace = Trace {
         size: [pic.w, pic.h],
         cap,
         enlarged: first.1,
@@ -316,76 +366,19 @@ fn traced(
         bows: found.bows,
         arrows,
         dots,
+        bare,
         said,
         slanted,
         outside,
         pens,
         shaded,
         unexplained: Vec::new(),
+        unread,
     };
-    if marks {
+    // Nobody builds from the colors of a picture without them, so only then the ink that nothing explains is asked for.
+    if is_colored {
         trace.unexplained =
             leftover::leftover((pic, paper), whole, &trace, |i| !is_line(i), first.1);
     }
     Ok(trace)
-}
-
-/// The pieces that can be letters. A number that touches its line stands free when the long lines are out; of what is cut so, only
-/// pieces as large as a letter are taken, as the rest are ends of lines. Behind them those that are as large as a letter and were
-/// taken for the barb of an arrow or the edge of a line: one of them can be a digit all the same (beside.rs). And so can one that went
-/// whole as a line: where the title block has small letters, a 1 of a size is as long as a line. These have no number of their own.
-fn letters(
-    ink: &Ink,
-    whole: Pieces,
-    cap: f64,
-) -> Option<(Pieces, Vec<grey::Piece>, Vec<grey::Piece>)> {
-    let mut cut = ink.without_lines((LINE * cap) as usize).pieces()?;
-    let mut from = vec![0_u16; cut.list.len() + 1];
-    for (own, old) in cut.id.iter().zip(&whole.id) {
-        from[usize::from(*own)] = *old;
-    }
-    let id = &cut.id;
-    // 40 [1.575in] stands on its line with the brackets. There an n is a letter too, and so is a bracket.
-    let brackets = cut.list.iter().filter(|p| is_bracket(p, cap)).count();
-    let sizes = if brackets >= BRACKETS {
-        0.65..1.45
-    } else {
-        0.8..1.25
-    };
-    let mut barbs = Vec::new();
-    cut.list.retain(|p| {
-        let old = usize::from(from[usize::from(p.id)]).checked_sub(1);
-        let same = old
-            .and_then(|k| whole.list.get(k))
-            .is_some_and(|o| o.n == p.n);
-        let [w, h] = [p.wide(), p.high()].map(|n| n as f64 / cap);
-        let is_letter = |v: f64| sizes.contains(&v);
-        // A point is small.
-        if same || w.max(h) < 0.3 {
-            return true;
-        }
-        let large = is_letter(w.max(h)) || is_letter(w.min(h));
-        let barb = large && barb::is_barb(ink, id, p);
-        if barb {
-            barbs.push(*p);
-        }
-        large && !barb
-    });
-    let left = cut.list.iter().map(|p| from[usize::from(p.id)]);
-    let left: std::collections::HashSet<u16> = left.collect();
-    let erased = whole.list.iter().filter(|p| !left.contains(&p.id));
-    let erased = erased.map(|p| grey::Piece {
-        id: beside::ERASED,
-        ..*p
-    });
-    let erased = erased.collect();
-    Some((cut, barbs, erased))
-}
-
-/// Higher than a capital, slim, and not one plain stroke.
-fn is_bracket(p: &grey::Piece, cap: f64) -> bool {
-    let (w, h) = (p.wide() as f64, p.high() as f64);
-    let (long, short) = (w.max(h) / cap, w.min(h) / cap);
-    let share = p.n as f64 / (w * h);
-    (1.22..1.5).contains(&long) && (0.15..0.42).contains(&short) && (0.25..0.75).contains(&share)
 }

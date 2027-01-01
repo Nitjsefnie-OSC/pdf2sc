@@ -50,6 +50,7 @@ fn a_number_of_the_second_reader_alone_takes_no_line() {
         at: [60.0, 95.0],
         sign: '1',
         other: None,
+        lost: false,
         second,
     };
     assert_eq!(taken(&[(0.0, PI)], vec![doubt(false)]), 1);

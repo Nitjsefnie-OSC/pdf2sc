@@ -268,7 +268,7 @@ mod tests {
     /// A level line in row 20 of a picture of 200 x 40, in this color up to a place and then in that one; blurred over three rows
     /// when it is so.
     fn steps(from: [u8; 4], to: [u8; 4], blurred: bool) -> Option<Vec<Says>> {
-        let mut cells = Cells::new(200, 1);
+        let mut cells = Cells::new(200, 1.0);
         let mut pic = Grey {
             w: 200,
             h: 40,

@@ -91,7 +91,17 @@ impl Without {
             let inch = file.drawing.unit == Some(file::Unit::Inch);
             if let Some(told) = out.sketches.as_ref().map(Sketches::told) {
                 out.kept.dimensions = rows(&told, &size, inch);
-                out.kept.dimensions.extend(go_on(&told));
+                let mut next = go_on(&told);
+                // What is sure needs no row of its own: it stands behind the one that says how to go on (#360).
+                let is_one = out.sketches.as_ref().is_some_and(Sketches::is_one);
+                if let Some([_, more]) = next
+                    .as_mut()
+                    .filter(|_| is_one && !out.kept.of_views.is_empty())
+                {
+                    let [row, weighed] = out.kept.of_views.remove(0);
+                    *more = format!("{more} {row}. {weighed}");
+                }
+                out.kept.dimensions.extend(next);
             }
             out.params = params.all;
         }

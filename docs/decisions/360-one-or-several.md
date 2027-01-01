@@ -39,7 +39,7 @@ The weights are chosen: a view in line is enough when nothing speaks against it,
 ## What the person sees
 
 - **A part is built as before.** When two of its views are in line and not joined, the row "Assumed: all views are of one part" gives the reason and what was weighed, and the name begins with `CHECK:`.
-- **No part:** a row says that the views were taken as those of one part, that the sheet seems to show several, or that it is not sure.
+- **No part:** a row says that the sheet seems to show several parts, or that it is not sure. When all views are of one part and nothing speaks against it, that and what was weighed stand behind the row "Or extrude the sketch", and have a row of their own only without it: the report is short.
 - **Each view is one sketch on its own plane:** from the front on XZ, from above on XY, from the side on YZ, folded round one corner. With several parts, the name of a sketch begins with its part, and the parts stand side by side. The design format has no folder for sketches.
 - **When it is not sure,** views that are not joined stay beside each other, as on the sheet.
 - **A sheet that does not say its projection:** of three views or more, the one above or below the front is taken as seen from above, not from below. Else it is third angle for inches and first for mm. A row says so. This is only for the sketches. No part is built from it. The rules: [folded.rs](../../plugin/src/sketches/folded.rs) and [views_told.rs](../../plugin/src/sketches/views_told.rs).

@@ -114,6 +114,7 @@ pub struct Sketches {
     flat: Place,
     begins: Option<f64>,
     of_views: Vec<[String; 2]>,
+    is_one: bool,
     /// Two sizes or more, or the title block, say how large the views are, in a unit that is known.
     is_known: bool,
     can_be_known: bool,
@@ -302,6 +303,7 @@ impl Sketches {
             views,
             by,
             begins: folded.as_ref().map(|all| begins(all, &boxes)),
+            is_one: together.answer == Answer::One,
             of_views: told(&together, folded.is_some().then_some(projection), is_said),
             flat,
             is_known,
@@ -345,6 +347,11 @@ impl Sketches {
     /// What was found out about the views: which are of one part, and from where they are seen. Each row with what stands behind it.
     pub fn of_views(&self) -> &[[String; 2]] {
         &self.of_views
+    }
+
+    /// All views are of one part, and nothing speaks against it: the first row of `of_views` is then no doubt.
+    pub fn is_one(&self) -> bool {
+        self.is_one
     }
 
     /// One sketch for each view, with the ids from `first` on, and the parameters of their dimensions.

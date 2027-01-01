@@ -32,6 +32,7 @@ mod depth;
 mod doubt;
 mod doubt_plain;
 mod drawn;
+mod drawn_flat;
 mod drawn_numbers;
 mod drawn_words;
 mod dual;
@@ -173,6 +174,7 @@ pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use assembly::{Sign, are_several};
 pub use doubt::{Doubt, Taken, Word};
+pub use drawn_flat::FlatRound;
 pub use facts::{
     About as FactAbout, Asked, Fact, GeneralSaid, PartsSaid, Projection, ScaleSaid, SheetFacts,
     SheetsSaid, Sure, UnitKind, UnitSaid, sheet_facts, unit_that_fits,
@@ -389,6 +391,9 @@ pub struct Sizes {
     pub way: f64,
     pub frames: Vec<InFrame>,
     pub joined: Vec<[Point; 4]>,
+    /// The rings a little flatter than round that were taken as circles without a size, and the middles of those that are none.
+    pub flat: Vec<FlatRound>,
+    pub(crate) ovals: Vec<Point>,
     /// The table that some of the sizes are from.
     pub holes: Option<Holes>,
 }

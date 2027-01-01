@@ -7,7 +7,7 @@
     "mixed": "A plate in inches with one size in mm. The page asks for the unit of the sheet. The library sees that all lines fit in inches at the scale of the size that names its unit, takes inches and converts that size (#301).",
     "drawn": "Letters that are drawn as lines stand beside this size. The library asks about it, once for the letters (#50) and once for what stands in the place of a sign (#301), and the page does not know either. The library only asks more: no size is changed.",
     "hole": "A plate drawn at home: `6mm HOLE`, `6 mm` or `DRILL 6MM THRU` at a leader that ends at a circle, without the sign of a diameter. The page takes a length or asks about the word. The library sees that the leader ends at one circle and takes its diameter; DRILL and HOLE at a round hole say nothing more (#301).",
-    "tip": "A leader drawn by hand, whose tip does not point at the middle of the circle. The page finds no line for it. The library takes the one circle that the tip touches (#301).",
+    "tip": "A leader at a slant: it touches the circle and does not point at its middle, drawn by hand (#301) or by a program (#501). The page finds no line for it. The library takes the circle that the tip touches. Such a size may be sure only when the truth of the sheet has it at this place (web/tests/tip.mjs).",
     "date": "A date in a table of changes, such as 2026-01-10. The page takes its year for a length without a line. The library knows a date by its form and takes no size from it (#311).",
     "alone": "`ANGLES ±0.5°` with no other word about tolerances. The page says nothing about it. The library takes it for all angles, with a mark: it is never sure of it (#311).",
     "word": "One word alone names the unit: MM, INCH. The page believes it, or does not see it. The library takes it only when the numbers, the tolerances and the lines do not speak for the other unit (#311).",
@@ -78,6 +78,11 @@
       {"size":"length 0.4 at 494,381","what":"fits true, not null","why":"small"},
       {"size":"length 0.4 at 494,381","what":"another line","why":"small"},
       {"size":"a line without a number at 404,381","what":"only the library has it","why":"small"}
+    ],
+    "draftforge/eyebolt-1500195-d0.pdf": [
+      {"size":"diameter Ø22 at 309,271","what":"fits true, not null","why":"tip"},
+      {"size":"diameter Ø22 at 309,271","what":"a line, the page has none","why":"tip"},
+      {"size":"diameter Ø22 at 309,271","what":"does not say NotJoined","why":"tip"}
     ],
     "drawings/05-angles.pdf": [
       {"size":"the general tolerance","what":"state marked, not none","why":"alone"},

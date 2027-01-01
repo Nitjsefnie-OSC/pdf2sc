@@ -130,7 +130,8 @@ pub(super) fn in_cell(r: &Run, runs: &[Run], i: usize) -> String {
         let [u, v] = r.local(o.middle());
         o.same_way(r) && u > f.posts[i] && u < f.posts[i + 1] && v > f.low && v < f.high
     });
-    own.map(|o| o.text.as_str()).collect()
+    let own: Vec<&str> = own.map(|o| o.text.as_str()).collect();
+    own.join(" ")
 }
 
 /// Is the frame around this run surely one of a tolerance: no words in the first cell, and a number in the second one?

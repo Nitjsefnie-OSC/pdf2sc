@@ -128,6 +128,16 @@ fn a_tolerance_in_a_ruled_row_leaves_no_size_basic() {
     assert!(is_basic(""));
     let holes = row(140.0, ["HOLES", "\\2610.05"]);
     let block = common::text("TOLERANCES: \\2610.1", 400.0, 40.0);
+    // A word of form, or nothing, in the first cell makes no frame of it either.
+    for cells in [
+        ["SQUARE HOLE", "\\2610.05"],
+        ["CIRCULAR HOLE", "H7"],
+        ["HOLE POSITION", "\\2610.1"],
+        ["FLAT", "\\2610.05"],
+        ["", "\\2610.05"],
+    ] {
+        assert!(!is_basic(&row(140.0, cells)), "{cells:?}");
+    }
     for rows in [
         holes.clone(),
         row(140.0, ["HOLES", "H7"]),

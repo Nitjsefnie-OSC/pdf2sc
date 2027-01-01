@@ -52,6 +52,10 @@ patterns! {
     LONE = any_case(r#"^(?:Ø|[A-Z]{{0,2}}) ?({N}) ?(?:MM|IN\.?|")? ?(?:MAX|MIN)(?:IMUM)?\.?$"#);
     /// The first cell of a row of a table: HOLES, OD, Ø. That of a tolerance frame has a symbol, or a number below a shared one.
     KIND = any_case(r"(?<![A-ZÄÖÜß])[A-ZÄÖÜß]{{2}}|^Ø$");
+    /// What can stand around a tolerance that fills its cell: (H7), +0.02/0 MM.
+    UNIT = any_case(r#"^[ ()\[\].]*(?:MM|IN|INCH|")?[ ()\[\].]*$"#);
+    WITHIN = any_case(r"(?<![A-Z])WITHIN(?![A-Z])");
+    ONE_LENGTH = any_case(r"(?<![A-Z])LENGTH(?![A-Z])");
     DECIMAL = new(r"^\d*[.,]\d+$");
     NUMBER_OF_NOTE = new(r"^\d{{1,2}}[.)] ");
 }
@@ -175,25 +179,39 @@ impl Texts<'_> {
     }
 
     /// Is this in a ruled row such as HOLES | ±0.05, which has the lines of a tolerance frame? In a real one the first cell is a symbol
-    /// or names a form or a place, and no cell has a ± or is a fit. TOLERANCES | ±0.1 and .XX | ±0.1 are the general tolerance.
+    /// or names a form or a place, and no cell has a ± or is a fit: such a cell counts whatever stands in the first one.
     fn is_in_row(&self, i: usize) -> bool {
         let (first, own) = (tidy(&in_cell(&self.runs[i], self.runs, 0)), self.text(i));
-        let is_whole = || {
-            values_in(&own)
-                .iter()
-                .any(|(m, can)| *can && m.all() == own)
-        };
-        let is_value =
-            || !first.is_empty() && (own.contains('±') || SEVERAL.is(&own) || is_whole());
         // SQUARES and CIRCULAR HOLES are features, SQUARENESS is not.
         let is_form = FORM.is(&first) && !SEVERAL.is(&first);
-        let is_general = || {
-            let s = statement(&first);
-            let is_places = matches!(s.label, Some(For::Decimals(Some(_))));
-            let is_known = s.unknown == 0 && (s.speaks || s.unless || is_places);
-            is_known && !statement(&own).turns.is_empty()
-        };
-        !is_form && (KIND.is(&first) || is_value()) && !is_general()
+        // FLATNESS | WITHIN 0.05 and POSITION | 0.1 MAX are real ones, in words.
+        let is_of_form = || (is_form && WITHIN.is(&own)) || MOST.is(&own);
+        let is_whole = |(m, _): &(Found, bool)| UNIT.is(&own.replacen(&m.all(), "", 1));
+        let is_sure =
+            || own.contains('±') || (!is_of_form() && values_in(&own).iter().any(is_whole));
+        let is_kind = || !is_form && (KIND.is(&first) || SEVERAL.is(&own));
+        (is_kind() || is_sure()) && !self.is_general(i) && !self.is_called(i, &own)
+    }
+
+    /// TOLERANCES | ±0.1, LINEAR | ±0.1 and .XX | ±0.1 are the general tolerance, when no cell has another word. LENGTH can be the name of
+    /// one size.
+    fn is_general(&self, i: usize) -> bool {
+        let r = &self.runs[i];
+        let cells = 0..r.frame.as_ref().map_or(0, |f| f.cells());
+        let cells: Vec<String> = cells.map(|k| in_cell(r, self.runs, k)).collect();
+        let row = tidy(&cells.join(" "));
+        let s = statement(&row);
+        s.unknown == 0 && s.free.is_none() && !s.rules.is_empty() && !ONE_LENGTH.is(&row)
+    }
+
+    /// ZONE | H7 is a place on the sheet, and TEMPER | T6 a metal.
+    fn is_called(&self, i: usize, own: &str) -> bool {
+        let before = self.before(i).map(|k| self.text(k)).unwrap_or_default();
+        match before.to_uppercase().as_str() {
+            "ZONE" => FIT.is(own),
+            "TEMPER" => METAL.is(own),
+            _ => false,
+        }
     }
 
     /// HOLES | TOL 0.05: such a cell is in no other list, so it is asked here.

@@ -59,14 +59,43 @@ def second_line():
     meta = sheet(("Ø5 THRU, C'BORE Ø10 X 4", 5))
     hole, bore = size("Ø5", "diameter", 5, at=(50, 10)), size("Ø10", "diameter", 10, at=(50, 16))
     found, more = reading(meta, {"sizes": [hole, bore], "notes": []})
-    assert found[0]["now"] == "right" and found[0]["lost"] == [4] and not more
+    assert found[0]["now"] == "right" and found[0]["lost"] == [[4, False]] and not more
     _, more = reading(meta, {"sizes": [hole, bore | {"text": "Ø11", "value": 11}], "notes": []})
     assert [m["text"] for m in more] == ["Ø11"]
     assert more_of(meta["annotations"][0], [hole]) == [10, 4]
     thread = size("M12 x1.7", "thread", 12, at=(50, 15))
     del thread["value"]
     found, more = reading(sheet(("M12 x 1.75", 12)), {"sizes": [], "notes": [thread]})
-    assert found[0]["now"] == "right" and found[0]["lost"] == [1.75] and not found[0]["doubt"] and not more
+    assert found[0]["now"] == "right" and found[0]["lost"] == [[1.75, False]] and not more
+    assert found[0]["more"] == [["M12 x1.7", [1.7], False]]
+
+
+def beside_a_right_one():
+    """A wrong number in the box of a right one is seen, with its own mark or none."""
+    right, wrong = size("12", "length", 12, at=(49, 10)), size("3", "length", 3, at=(51, 10))
+
+    def more(text, value, *sizes):
+        (found,), invented = reading(sheet((text, value)), {"sizes": list(sizes), "notes": []})
+        assert found["now"].startswith("right") and not invented
+        return found["more"]
+
+    assert more("12", 12, right) == []
+    assert more("12", 12, right, wrong) == more("12", 12, wrong, right) == [["3", [3], False]]
+    assert more("12", 12, right | {"doubts": ["?"]}, wrong) == [["3", [3], False]]
+    assert more("12", 12, right, wrong | {"doubts": ["?"]}) == [["3", [3], True]]
+    # Once more than the callout has it, a wrong word, a wrong count; and a word that repeats the text, and the count, are none.
+    assert more("12", 12, right, right) == [["12", [12], False]]
+    assert more("12", 12, right | {"words": ["X 4"]}) == [["12", [4], False]]
+    assert more("Ø5, C'BORE Ø10", 5, size("Ø5", "diameter", 5, at=(45, 10)), size("Ø10", "diameter", 10, count=3, at=(55, 10)))[0][1:] == [[3], False]
+    assert more("4X 12", 12, right | {"count": 4, "words": ["12"]}) == []
+
+
+def mark_of_the_lost():
+    """A lost number has the mark of the reading that should have it, not one from elsewhere in the callout."""
+    meta = sheet(("Ø5 THRU, C'BORE Ø10 X 4", 5))
+    hole, bore = size("Ø5", "diameter", 5, at=(45, 10)), size("Ø10", "diameter", 10, at=(55, 10))
+    for its, marked in (((hole | {"doubts": ["?"]}, bore), False), ((hole, bore | {"doubts": ["?"]}), True)):
+        assert reading(meta, {"sizes": list(its), "notes": []})[0][0]["lost"] == [[4, marked]]
 
 
 def parts():
@@ -81,6 +110,6 @@ def parts():
 
 
 if __name__ == "__main__":
-    for test in (callouts, verdicts, invented, second_line, parts):
+    for test in (callouts, verdicts, invented, second_line, beside_a_right_one, mark_of_the_lost, parts):
         test()
-    print("5 tests, all as they should be")
+    print("7 tests, all as they should be")

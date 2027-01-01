@@ -4,10 +4,10 @@
 
 **In short**, counted on 2026-12-31 with `main` at `acc3963b`:
 
-- **Sizes: good on PDFs.** 1967 of 2029 are right (97 %). None is wrong without a mark. On the clean pictures 1621 of 2029 are right (80 %), on the dirty ones 146 of 442 (33 %).
+- **Sizes: good on PDFs.** 1967 of 2029 are right (97 %). On the clean pictures 1621 of 2029 are right (80 %), on the dirty ones 146 of 442 (33 %).
 - **Parts: nearly none.** Of 200 clean sheets 11 become a part from the PDF and 1 from the picture. 9 of these 12 parts are right; 3 have the right shape and stand turned. Of 40 dirty pictures none becomes a part.
 - **No part is wrong without a mark.** All 12 have a mark, the right ones too.
-- **One number is wrong without a mark:** on a dirty picture `M12 x 1.75` is read as `M12 x1.7`, because the outline of the part runs through the 5. No part was made of it.
+- **One number is wrong without a mark:** on a dirty picture `M12 x 1.75` is read as `M12 x1.7`, because the outline of the part runs through the 5 ([#530](https://github.com/mkinney/pdf2sc/issues/530)). It is the only one in the callouts of all 440 opened files, also when a wrong number beside a right one in the same callout is counted. No part was made of it.
 - **It is our fault, not that of the sheets.** I looked at 10 of the sheets that give no part: all 10 are complete and right.
 
 So the letters are not what stops us on a clean PDF. It is joining a size to its line, and building.
@@ -55,7 +55,8 @@ What counts is in [judge.py](../tools/draftforge/judge.py), which shares no code
 - Of the 55 that were not found on PDFs, 52 are named in the report as text that was not used.
 - "Invented" is a number that is no size of the part. 14 of the 24 on PDFs are the sheet number `1/1` ([#506](https://github.com/mkinney/pdf2sc/issues/506)); the others are revisions and the like, such as `01`.
 - 224 of the 272 that were not found on dirty pictures stand on the 19 sheets that were refused as a whole.
-- **More numbers in one callout,** such as a depth or a pitch: where the first number is right and another one is lost or wrong, the size counts as right above. That happened 5 times on PDFs and 11 times on clean pictures, each time with a mark, and once on a dirty picture **without a mark**: the `M12 x1.7` of wingnut-1100016-d0-x.
+- **More numbers in one callout,** such as a depth or a pitch: where the first number is right and another one is lost or wrong, the size counts as right above. That happened 5 times on PDFs and 11 times on clean pictures, each time with a mark at the reading that should have the number, and once on a dirty picture **without a mark**: the `M12 x1.7` of wingnut-1100016-d0-x.
+- **A number too many beside a right one,** in the same callout: 10 readings on PDFs, 50 on clean pictures and 10 on dirty ones. Each has its own mark but one, the same `M12 x1.7`. On the PDFs all 10 are words that stand nearby, such as `C1.5` at `Ø70`; on the pictures most are the `. 0` of a number that fell in two. The size still counts as right in the table.
 - **Tables of holes** are not counted above. On PDFs all 138 numbers in them are kept as text; on pictures 122 are, and 16 are lost.
 
 ## Parts

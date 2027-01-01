@@ -104,6 +104,44 @@ def more_of(a, its):
     return [n for n in left if n != count_of(a["text"], a["value"])]
 
 
+def numbers_of(r):
+    """The numbers that one reading says. A word that only repeats its text is not counted twice."""
+    said = [n for w in (r["text"], *(w for w in r.get("words", ()) if w != r["text"])) for n in numbers(w)]
+    value = r.get("value")
+    return said if value is None or any(same(n, value) for n in said) else [value, *said]
+
+
+def lost_of(a, its):
+    """[[a number that no reading has, is that marked]]. The mark is that of the reading that should have it: the one with the number
+    before it in the callout, else with the one after it. A mark at the Ø says nothing of the depth beside it."""
+    written = numbers(a["text"])
+
+    def marked(at):
+        for n in written[:at][::-1] + written[at + 1:]:
+            if having := [r for r in its if n in numbers_of(r)]:
+                return all(map(is_marked, having))
+        return all(map(is_marked, its))
+
+    return [[n, all(marked(at) for at, m in enumerate(written) if m == n)] for n in more_of(a, its)]
+
+
+def too_many(a, its):
+    """[[text, its numbers that the callout does not have or has less often, is this reading marked]], also beside a right reading."""
+    left, count, out = numbers(a["text"]), count_of(a["text"], a["value"]), []
+    for r in sorted(its, key=lambda r: not is_right(a, r)):  # the right one takes its numbers first
+        more = []
+        for n in numbers_of(r):
+            if n in left:
+                left.remove(n)
+            else:
+                more.append(n)
+        if r["count"] not in (1, count):
+            more.append(float(r["count"]))
+        if more:
+            out.append([r["text"], more, is_marked(r)])
+    return out
+
+
 def reading(meta, read):
     """(the verdict for each size of the sheet, with what was read there; what was read where the sheet has no size)"""
     wide, high, annotations = meta["drawing"]["image"]["width"], meta["drawing"]["image"]["height"], meta["annotations"]
@@ -122,7 +160,7 @@ def reading(meta, read):
         verdicts.append({
             "kind": kind_of(a["text"], a["value"]) or a["kind"], "text": a["text"], "now": now,
             "said": any(re.sub(r"\s", "", line) in unused for line in a["text"].split("\n")),
-            "lost": more_of(a, its) if right else [], "doubt": any(map(is_marked, its)),
+            "lost": lost_of(a, its) if right else [], "more": too_many(a, its),
             "read": [[r["text"], r.get("value"), r["count"], r.get("words", []), r["doubts"]] for r in its],
         })
     invented = [{"text": r["text"], "marked": is_marked(r), "other": i in owner} for i, r in enumerate(readings)

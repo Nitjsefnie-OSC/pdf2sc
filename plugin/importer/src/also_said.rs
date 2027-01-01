@@ -5,6 +5,7 @@
 use crate::brief::brief;
 use crate::sizes::Read;
 use crate::thick::{has_a_number, is_size, names_stock, pieces, says_how_thick, speaks_of_it};
+use pdf2sc_plugin::ASKED;
 use pdf2sc_plugin::assume::{NO_SIZE, is_measured};
 use pdf2sc_plugin::build::all_through::{Note, note};
 use pdf2sc_plugin::build::plan::{Which, plan_with};
@@ -15,8 +16,6 @@ use pdf2sc_reader::sizes::{Aside, IN_TABLE, Topic, Work, counts_sheets};
 /// of the report.
 const MOST: usize = 3;
 const LETTERS: usize = 90;
-/// Letters of all that is asked about a size, in its comment (params.rs).
-pub const ASKED: usize = 600;
 
 /// Which is named first.
 fn turn(text: &str) -> u8 {

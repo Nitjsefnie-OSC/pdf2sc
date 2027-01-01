@@ -1,12 +1,11 @@
 //! The sizes of the drawing as parameters of the design, each with what is asked about it, or why that is not asked any more.
 //! Provenance: original code.
 
-use crate::also_said::ASKED;
 use crate::ask::Question;
 use crate::part::{Doubts, Why};
 use pdf2sc_plugin::kept::Kept;
 use pdf2sc_plugin::row::Row;
-use pdf2sc_plugin::{CHECK, short};
+use pdf2sc_plugin::{ASKED, CHECK, short};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 

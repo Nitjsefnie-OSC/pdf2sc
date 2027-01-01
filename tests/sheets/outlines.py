@@ -27,6 +27,24 @@ def one(face, c):
     return letters.strokes(c)[0], letters.shapes(c, None, PEN)
 
 
+def word_of(face, words, long, size, place, narrow=1.0):
+    """The same words as one filled path in the units of the page, as other programs write them: no matrix, and each line of text at once."""
+    out = []
+    for shape in shapes_of(face, words, long, size, place, narrow):
+        a, b, c, d, e, f = (float(v) for v in shape.split()[1:7])
+        numbers = []
+        for token in shape.split()[8:-2]:
+            try:
+                numbers.append(float(token))
+            except ValueError:
+                if numbers:
+                    p, q = numbers
+                    out.append(f"{a * p + c * q + e:.3f} {b * p + d * q + f:.3f}")
+                    numbers = []
+                out.append(token)
+    return [f"{' '.join(out)} f"] if out else []
+
+
 def path(line):
     return " ".join(f"{1000 * p:.1f} {1000 * q:.1f} {'l' if i else 'm'}" for i, (p, q) in enumerate(line)) + " h"
 

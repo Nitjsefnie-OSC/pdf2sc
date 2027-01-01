@@ -11,6 +11,7 @@ sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import pairs  # noqa: E402
+import pairs_draftforge as draftforge  # noqa: E402
 
 SHOWS = re.compile(rb"\((?:[^()\\]|\\.)*\) Tj")
 
@@ -38,6 +39,26 @@ class Pairs(unittest.TestCase):
             for path in pathlib.Path(out).glob("*.text.truth.json"):
                 others = path.parent.glob(path.name.split(".")[0] + ".*.truth.json")
                 self.assertEqual({p.read_bytes() for p in others}, {path.read_bytes()})
+
+    def test_a_sheet_of_draftforge_keeps_all_but_its_text(self):
+        for path in draftforge.SHEETS.glob("*.pdf"):
+            objects, page, fonts = draftforge.parts_of(path.read_bytes())
+            before = draftforge.stream(objects[page]).decode("ascii")
+            after = draftforge.drawn(before, fonts, draftforge.outlines.face_of("Arimo"), 1.0)
+            # Outlines stand between "q ... rg" and a line with Q alone; the sheet itself has no such line.
+            kept = re.sub(r"q \S+ \S+ \S+ rg\n(?:q [^\n]* f\*? Q\n)*Q(?=\n|$)", "", after)
+            self.assertEqual(kept, draftforge.LINE.sub("", before), path.name)
+            self.assertNotIn(" Tj", after)
+
+    def test_a_line_of_text_is_one_path_at_the_same_place(self):
+        face, where = draftforge.outlines.face_of("Arimo"), (100.0, 50.0, 0.6, 0.8)
+        apart, [word] = (f(face, "R1.5", 30.0, 10.0, where, 0.8) for f in (draftforge.outlines.shapes_of, draftforge.outlines.word_of))
+        self.assertEqual((len(apart), word.count(" m "), word[-2:]), (4, sum(s.count(" m ") for s in apart), " f"))
+        a, b, c, d, e, f = (float(v) for v in apart[0].split()[1:7])
+        p, q = (float(v) for v in apart[0].split()[8:10])
+        x, y = (float(v) for v in word.split()[:2])
+        self.assertAlmostEqual(x, a * p + c * q + e, delta=0.001)
+        self.assertAlmostEqual(y, b * p + d * q + f, delta=0.001)
 
     def test_the_judge_tells_a_wrong_size_with_a_mark_from_one_without(self):
         said = pairs.compare([size(5), size(6, at=(200, 0)), size(7, at=(400, 0)), size(8, at=(600, 0))],

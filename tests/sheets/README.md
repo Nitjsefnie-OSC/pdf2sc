@@ -96,6 +96,8 @@ python3 -I tests/sheets/pairs.py --out target/pairs --judge target/release/examp
 
 `outlines` are those of eight typefaces of `tests/charts/fonts` ([outlines.py](outlines.py)), in their own width, at 0.8 and at 0.6 of it, since many CAD programs write narrow letters. `filled` and `lines` are the letters of `letters.py`. CI makes 48 and stops when fewer than 95 % of the sizes are the same, or when one differs without a mark of its own (`--strict`). One pair is kept in [../drawn-letters](../drawn-letters).
 
+[pairs_draftforge.py](pairs_draftforge.py) does the same with the eight sheets of [DraftForge](../draftforge/README.md), a style that is not ours: each line of their text becomes the outlines of each of the eight typefaces, and everything else in the file stays. That gives 64 pairs in `target/draftforge-pairs`, for the same judge and the same limit in CI. In `outlines` each letter is a path of its own, in `words` each line of text is one, in the units of the page, as SolidCraft writes it. `words` leaves the stencil out: its letters are in pieces, and a path that is a whole word does not say which pieces belong together, so most of its sizes are not read, or are wrong with a mark.
+
 ## Sheets on which not each shape is a view
 
 [causes.py](causes.py) makes sheets with one trouble each ([#301](https://github.com/mkinney/pdf2sc/issues/301)), with the same three files:

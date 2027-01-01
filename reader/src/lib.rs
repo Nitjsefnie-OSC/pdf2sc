@@ -25,6 +25,7 @@ mod pen;
 pub mod picture;
 pub mod scan;
 mod shape;
+mod shape_parts;
 pub mod shapes;
 mod sight;
 mod sign_shape;

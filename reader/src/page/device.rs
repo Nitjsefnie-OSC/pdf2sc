@@ -28,8 +28,13 @@ impl<'a> Device<'a> for Page {
         }
         let sight = self.sight(&props);
         let runs = shapes::runs(path, props.transform);
-        let shape = fill.then(|| self.shape_of(&runs, &props, mode)).flatten();
+        let letters = self.shapes_of(&runs, &props, mode);
+        let is_outlined = fill && stroke.is_some();
+        let mut marks = Vec::new();
         for run in runs {
+            if !letters.is_empty() {
+                marks.push(self.mark(is_outlined));
+            }
             self.draw(
                 run,
                 fill,
@@ -37,7 +42,10 @@ impl<'a> Device<'a> for Page {
                 sight,
             );
         }
-        self.keep(shape);
+        if !letters.is_empty() {
+            marks.push(self.mark(is_outlined));
+            self.keep(letters, &marks);
+        }
         self.too_much = self.is_too_much();
     }
 

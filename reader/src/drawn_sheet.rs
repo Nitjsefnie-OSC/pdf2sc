@@ -7,6 +7,7 @@
 
 use crate::scan::drawn;
 use crate::shape::Shape;
+use crate::shape_parts::letters;
 use crate::{Page, Text};
 
 impl Page {
@@ -16,6 +17,7 @@ impl Page {
         if shapes.is_empty() || !self.can_have_drawn_numbers() {
             return;
         }
+        let shapes = letters(shapes);
         // Words alone, as of a logo, say nothing of a size: the page stays as it is.
         let has_number = |t: &Text| t.text.contains(|c: char| c.is_ascii_digit());
         let Some(read) = drawn::read(&shapes).filter(|r| r.texts.iter().any(has_number)) else {

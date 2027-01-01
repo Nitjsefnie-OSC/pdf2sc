@@ -21,6 +21,7 @@ mod bores;
 mod boxes;
 mod brackets;
 mod budget;
+mod called_basic;
 mod callouts;
 mod captions;
 mod circled;
@@ -77,6 +78,7 @@ mod named;
 mod near;
 mod no_sizes;
 mod none;
+mod not_clear;
 mod notation;
 mod note;
 mod note_places;
@@ -146,7 +148,9 @@ mod unit_lean;
 mod unit_scale;
 mod unit_signs;
 mod unit_word;
+mod unowned;
 mod unsaid;
+mod untoleranced;
 mod value;
 mod whole;
 mod word_behind;
@@ -196,6 +200,7 @@ pub use value::Tolerance;
 pub use works::Work;
 
 pub(crate) use asides::asides;
+pub(crate) use called_basic::call_basic;
 pub(crate) use hole_rows::read;
 
 use crate::shapes::Point;
@@ -260,7 +265,7 @@ pub struct Size {
     pub fits: Option<bool>,
     /// Only for reference, by brackets or by REF.
     pub reference: bool,
-    /// In a box: its tolerance stands in a frame.
+    /// In a box: its tolerance stands in a frame. Or a note calls each plain size so (`General::basic`).
     pub basic: bool,
     /// Measured from the place with the 0 of a row of numbers (zero_edge.rs). How many places a count such as 2X says stands in its words.
     pub from_zero: bool,
@@ -307,26 +312,6 @@ pub struct Left {
     pub used: bool,
     /// The lines of the title block go around it.
     pub lined: bool,
-}
-
-impl Left {
-    /// Whether it is read as something else than a length of the part: it stands between the lines of the title block, all of it is the scale, it went
-    /// into the size beside it, it is the number of the sheet or a date at its edge, or it is a few letters or digits at the edge, in a circle or at a surface. One with a decimal point can
-    /// be a length, but at the sign of a surface it says how smooth that is. No word of a note makes it one of these.
-    pub fn is_of_the_sheet(&self) -> bool {
-        let whole = !self.text.contains(['.', ',']) || self.why == Why::Finish;
-        match self.why {
-            Why::Title => self.lined,
-            Why::Second => true,
-            Why::Scale => asides::is_only_scale(&self.text),
-            Why::Zone if asides::is_sheet_or_date(&self.text) => true,
-            why => why.is_mark() && whole && self.text.chars().count() <= 4,
-        }
-    }
-
-    pub fn middle(&self) -> Point {
-        [0, 1].map(|k| self.corners.iter().map(|p| p[k]).sum::<f64>() / 4.0)
-    }
 }
 
 /// One size of the sheet in both units, as it is written there.

@@ -4,6 +4,7 @@
 use super::Left;
 use super::apart::is_size;
 use super::areas::Why;
+use super::asides;
 use super::doubt::Doubt;
 use super::geometry::round;
 use super::ground::Ground;
@@ -12,6 +13,27 @@ use super::run::Run;
 use crate::shapes::Point;
 use crate::{Page, Text};
 use std::collections::HashSet;
+
+impl Left {
+    /// Whether it is read as something else than a length of the part: it stands between the lines of the title block, all of it is
+    /// the scale, it went into the size beside it, it is the number of the sheet or a date at its edge, or it is a few letters or
+    /// digits at the edge, in a circle or at a surface. One with a decimal point can be a length, but at the sign of a surface it
+    /// says how smooth that is. No word of a note makes it one of these.
+    pub fn is_of_the_sheet(&self) -> bool {
+        let whole = !self.text.contains(['.', ',']) || self.why == Why::Finish;
+        match self.why {
+            Why::Title => self.lined,
+            Why::Second => true,
+            Why::Scale => asides::is_only_scale(&self.text),
+            Why::Zone if asides::is_sheet_or_date(&self.text) => true,
+            why => why.is_mark() && whole && self.text.chars().count() <= 4,
+        }
+    }
+
+    pub fn middle(&self) -> Point {
+        [0, 1].map(|k| self.corners.iter().map(|p| p[k]).sum::<f64>() / 4.0)
+    }
+}
 
 /// A box at the first letter.
 fn corners(t: &Text) -> [Point; 4] {

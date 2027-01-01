@@ -65,6 +65,7 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | `one-pen` | the lines of the sizes are drawn with the pen of the edges: no width tells them apart |
 | `large-arrows` | arrows as long as those of a large sheet that was printed small |
 | `zero-edge` | each length is counted from one zero edge: a row of numbers along a side of a view, each at the end of a thin line without arrows, and one of them is `0`. Where two places are close, a line steps aside. The 0 is at the low or at the high end of the row. The part is the same as in `tidy` |
+| `one-pen-strokes` | `one-pen` and `strokes` at once, as simple CAD programs draw: each dash of a hidden line or a centre line is a line of its own, and its pen, which draws the sizes too, is 0.82 of the edges, 0.9 of them, or just as wide |
 
 ## Troubles of pictures
 
@@ -83,13 +84,7 @@ A trouble that keeps the reader of pictures from finding the lines of real pictu
 | `red-stamp` | thin black edges, blue sizes, and a red stamp that lies over the edges of a view |
 | `zero-edge-seen` | a clean picture of the screen of a sheet as in `zero-edge`. The `0` is not read there, because a hole looks like one: see [zero_edge_seen.rs](../../reader/tests/zero_edge_seen.rs) |
 
-[aslant.py](aslant.py) draws one more trouble, which no part of the styles has: a plate that stands aslant, with its numbers along its sides, where `60` from the other side is a clean `09`. The tests of all these are in [reader/tests/colored_pictures.rs](../../reader/tests/colored_pictures.rs), each as a PNG and as a JPEG.
-
-On an old scan a person must be able to read each size that the truth needs, and the title block. So [aged.py](aged.py) looks at each of them after all the damage and gives back ink where too much is gone, and `test_old.py` measures it. Only `unreadable` has a size that is gone, and its truth says `must_ask`.
-
-Not each part can have each style: a solid pin has no section, a washer is not long enough to be broken, and one hole needs no count. The table has a `–` there.
-
-Widths of lines, arrows, letters, gaps and the title block differ from seed to seed in every style, also in `tidy`.
+On an old scan a person must be able to read each size that the truth needs, and the title block. So [aged.py](aged.py) looks at each of them after all the damage and gives back ink where too much is gone, and `test_old.py` measures it. Only `unreadable` has a size that is gone, and its truth says `must_ask`. Not each part can have each style: a solid pin has no section, a washer is not long enough to be broken, and one hole needs no count. The table has a `–` there. Widths of lines, arrows, letters, gaps and the title block differ from seed to seed in every style, also in `tidy`.
 
 ## Sheets on which not each shape is a view
 
@@ -257,6 +252,23 @@ python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-no
 
 [test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
 
+## Sheets with round bites at the rim
+
+[rims.py](rims.py) makes sheets of a turned part with a hub (`knob`) and of a round plate (`disc`) with 3, 4, 6 or 8 equal round bites around the rim, in mm and in inch ([#475](https://github.com/mkinney/pdf2sc/issues/475)). The note stands at one bite and says how many there are. The bites are arcs and no whole circles. `python3 -I tests/sheets/rims.py --list` names the sheets, and `rims.py knob-mm-8` makes one:
+
+| How | The sheet | What has to come out |
+|---|---|---|
+| none | as it is drawn | the part |
+| `rows` | the note has three rows, and its leader ends at the middle of a bite, beside the part | the part |
+| `behind` | one bite is not drawn in the view of the end | a question |
+| `larger` | one bite is a little larger | a question |
+| `off` | one bite stands a little off the circle | a question |
+| `aside` | one bite stands a little aside | a question |
+| `more` | the note says one more than there are | a question |
+| `ring` | as many holes as wide stand on a second circle | a question |
+
+Some `knob` sheets have as many whole holes between the bites and the hub: in one flange (`holes`, and `holes-bare` without any hidden line: the part), or before a second flange that the bites do not reach (`two`, with the walls of the holes drawn in both: the part; `two-bare`, where the holes can go through one flange or both: a question). [test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft. Of the 64 without whole holes that have to become a part, 4 are still a question: a short length between slashes, with its number in the line, is not read as one. Of the 24 with whole holes one is still a question: a round is not found where its size is marked.
+
 ## Sheets that do not name their projection
 
 [eitherway.py](eitherway.py) makes sheets without a word or a sign for first or third angle, in mm and in inch ([#375](https://github.com/mkinney/pdf2sc/issues/375)): a block with a groove on one side (`groove`), one with a slanted end (`slanted`), one that is the same from both sides (`even`), one whose two readings are mirror images (`mirrored`), one with two holes that cross in its middle (`middle`) or 0.04 mm beside it (`beside`), and two whose view from the side is a section: one that is the same from above and from below (`cut`), and one whose mirror image is another part (`saddle`). Even seeds are drawn in third angle, odd ones in first:
@@ -367,7 +379,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [script.py](script.py) | writing by hand: a few shapes for each sign as strokes, drawn anew each time |
 | [ruler.py](ruler.py) | lines, circles, dashes and arrows as a ruling pen, a compass and a hand leave them |
 | [wording.py](wording.py), [byhand.py](byhand.py) | how an old sheet says a size and what its title block says; where the words stand, and a size that is crossed out |
-| [aslant.py](aslant.py) | a plate that stands aslant, as a picture |
+| [aslant.py](aslant.py) | one more trouble of pictures, which no part of the styles has: a plate that stands aslant, with its numbers along its sides, where `60` from the other side is a clean `09`. Its test and those of the pictures in color are in [colored_pictures.rs](../../reader/tests/colored_pictures.rs), each as a PNG and as a JPEG |
 | [aged.py](aged.py), [wear.py](wear.py) | an old scan: what happens to the ink, the paper and the picture; folds, stains, a torn corner, a stamp over a size |
 | [asides.py](asides.py) | what is no view: logos, stamps, symbols, pictures, aslant notes |
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
@@ -375,6 +387,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [eitherway.py](eitherway.py), [test_eitherway.py](test_eitherway.py) | the sheets that do not name their projection, and their test |
 | [leftout.py](leftout.py), [test_leftout.py](test_leftout.py) | the sheets that leave hidden lines out, and their test |
+| [rims.py](rims.py), [test_rims.py](test_rims.py) | the sheets with round bites at the rim, and their test |
 | [laid.py](laid.py), [meeting.py](meeting.py), [test_meeting.py](test_meeting.py) | how a sheet with views of its own is laid out; the sheets whose holes end in a curve, and their test |
 | [heights.py](heights.py), [areas.py](areas.py), [slants.py](slants.py), [levels.py](levels.py), [test_levels.py](test_levels.py) | parts whose places have different heights, or one slanted edge, how they look from a side, their sheets, and their test |
 | [tapped.py](tapped.py), [test_tapped.py](test_tapped.py) | the sheets with a tapped hole from the side, and their test |

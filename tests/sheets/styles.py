@@ -135,6 +135,8 @@ STYLES = {
     "one-pen": {"about": "the lines of the sizes are drawn with the pen of the edges: no width tells them apart", "thin_share": (1.0, 1.0)},
     "large-arrows": {"about": "arrows as long as those of a large sheet that was printed small", "arrow": (16.5, 19)},
     "zero-edge": {"about": "each length is counted from one zero edge: a row of numbers at thin lines without arrows, and one of them is 0", "zero_edge": ["low", "low", "high"]},
+    "one-pen-strokes": {"about": "one-pen and strokes at once: each dash is a line of its own, in a pen as wide as the edges or nearly so, which draws the sizes too",
+                        "strokes": True, "thin_share": [0.82, 0.9, 1.0, 1.0]},
 }
 
 COLOURED = {"picture": "screen", "dpi": [130, 150, 200], **PAINTED, "colours": True, "arrows": "fill", "thick": (0.5, 0.7), "thin_share": (1.0, 1.0)}

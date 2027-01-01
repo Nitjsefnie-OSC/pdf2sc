@@ -2,6 +2,22 @@
 //! design with the part that its sizes make, and the sheet as a hidden picture; or without a part, the sheet with its lines.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
+mod again;
+#[cfg(test)]
+mod again_dashes_tests;
+mod again_drawn;
+mod again_loops;
+mod again_marks;
+#[cfg(test)]
+mod again_middles_tests;
+mod again_num;
+mod again_part;
+mod again_sheet;
+mod again_strokes;
+#[cfg(test)]
+mod again_strokes_tests;
+#[cfg(test)]
+mod again_tests;
 #[cfg(test)]
 mod all_outputs;
 mod answers;
@@ -23,6 +39,7 @@ mod bite_tests;
 mod boss_tests;
 #[cfg(test)]
 mod both_tests;
+mod built;
 #[cfg(test)]
 mod by_shape_tests;
 #[cfg(test)]
@@ -105,6 +122,7 @@ mod opened;
 #[cfg(test)]
 mod over_round_tests;
 mod pages;
+mod params;
 mod part;
 mod path;
 #[cfg(test)]
@@ -186,10 +204,10 @@ mod words;
 #[cfg(test)]
 mod work_tests;
 
+use built::built;
 use choice::{Choice, in_each_unit};
-use compare::{Host, compare};
-use design::{FIRST, More, design};
-use features::written;
+use compare::Host;
+use design::{More, design};
 use opened::{End, Seen, by_one_pen, seen};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
@@ -197,7 +215,7 @@ use pdf2sc_reader::Refusal;
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
-use tried::{Doubt, Tried, tried};
+use tried::{Doubt, tried};
 pub use want::{Then, Want};
 use without::Without;
 
@@ -205,34 +223,6 @@ use without::Without;
 pub struct Opened {
     pub design: String,
     pub report: Value,
-}
-
-/// The design of this part, once SolidCraft has built it as its sizes say. `whole`: the design with it, for that look. `name`: that
-/// of the drawing.
-fn built(
-    tried: &Tried,
-    name: Option<&str>,
-    whole: &dyn Fn(&More) -> String,
-    host: &mut dyn Host,
-) -> Result<More, Why> {
-    let built = &tried.built;
-    let body = tried.guesses.body(built);
-    let made = written(&built.features, &built.params.names, &body, FIRST);
-    let params = [built.params.all.as_slice(), &made.params].concat();
-    let more = More {
-        params,
-        unit: tried.unit.clone(),
-        features: made.features,
-        body: Some(body.clone()),
-        from: Some(built.ends()[0][0]),
-        title: tried.guesses.title(built, name),
-        ..More::default()
-    };
-    compare(host, &whole(&more), &body, (&built.solid, built.stood)).map_err(|why| Why {
-        more: format!("What it made was not kept: {why}."),
-        ..Why::new("SolidCraft makes something else from its sizes")
-    })?;
-    Ok(more)
 }
 
 /// `name`: that of the file.

@@ -845,7 +845,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(null) }}
+        part: ${{ fromJSON('["1", "2", "3"]') }}
     name: part ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ 20 }}

@@ -4,7 +4,7 @@
 
 use super::arrows::Arrow;
 use super::fit::{Circle, cross, dot, minus};
-use super::lines::{Bow, Found, Sight, Stroke, alike};
+use super::lines::{Bow, Found, MOVED, Sight, Stroke, alike};
 use crate::shapes::{Point, distance};
 
 /// How far things may move, in pixels.
@@ -138,7 +138,7 @@ pub fn on_circle(c: &Circle, [a, b]: [Point; 2], p: Point) -> Option<Point> {
 }
 
 /// The ends of lines go to the lines that they touch. At a corner where a pen began and ended there is a notch, and both lines end short
-/// of the place where they cross.
+/// of the place where they cross. The ends are those of the thinned pixels, and a level line may have moved away from them.
 pub fn cornered(strokes: &mut [Stroke], slack: &Slack) {
     let old: Vec<([Point; 2], Option<f64>)> =
         strokes.iter().map(|s| ([s.a, s.b], s.weight)).collect();
@@ -148,7 +148,7 @@ pub fn cornered(strokes: &mut [Stroke], slack: &Slack) {
             let near = old.iter().enumerate().filter(|(k, _)| *k != i);
             let met = near.filter_map(|(_, (l, its))| {
                 let q = crossing(mine, *l)?;
-                let is_near = |p: Point| distance(p, q) < 1.6 * slack.end;
+                let is_near = |p: Point| distance(p, q) < 1.6 * slack.end + MOVED;
                 let notch = || l.iter().any(|p| is_near(*p)) && alike(weight, *its);
                 (is_near(p) && (off(*l, p) < slack.end || notch())).then_some(q)
             });

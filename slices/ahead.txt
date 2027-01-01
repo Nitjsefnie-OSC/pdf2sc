@@ -132,7 +132,8 @@ plugin/src/build/which_end.rs plugin/src/build/look.rs 1
 plugin/src/build/which_side.rs plugin/src/build/explain.rs 1
 plugin/src/build/which_side.rs plugin/src/build/sheet.rs 1
 reader/src/lib.rs reader/src/linework.rs 1
-reader/src/page.rs reader/src/numbered.rs 2
+reader/src/page.rs reader/src/numbered.rs 1
+reader/src/page/device.rs reader/src/numbered.rs 1  # moved with its code out of page.rs, which was too long: the same use as before
 reader/src/page.rs reader/src/own_letters.rs 1
 reader/src/scan/sheet.rs reader/src/scan/text.rs 1
 reader/src/sizes/areas.rs reader/src/sizes/arrows.rs 1  # only hands the arrows on to blocks.rs, which asks them whether a rectangle is the frame of the sheet (#163)
@@ -192,6 +193,8 @@ reader/src/sizes/second.rs reader/src/sizes/dual.rs 2
 reader/src/sizes/second.rs reader/src/sizes/join.rs 1
 reader/src/sizes/second.rs reader/src/sizes/levels.rs 1
 reader/src/sizes/second.rs reader/src/sizes/main_unit.rs 1
+reader/src/sizes/sheet_signs.rs reader/src/sizes/said.rs 1  # a box around the name of a view is no stamp; said.rs reads one text by itself
+reader/src/sizes/sheet_signs.rs reader/src/sizes/symbol.rs 1  # the drawn sign of the projection is one of the signs of the sheet, and one file alone knows it
 reader/src/sizes/sign.rs reader/src/sizes/boxes.rs 1
 reader/src/sizes/sign.rs reader/src/sizes/run.rs 1
 reader/src/sizes/sign_beside.rs reader/src/sizes/level.rs 1

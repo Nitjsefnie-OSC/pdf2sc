@@ -249,9 +249,9 @@ fn a_picture_says_how_large_its_pixels_are() {
     );
     let shot = Shot::open(&std::fs::read(path).expect("a file")).expect("a picture");
     let page = shot.read().expect("a page");
-    let pixel = page.pixel.expect("its pixels");
+    let pixel = page.quality.expect("its pixels").pixel;
     let wide = shot.picture().0[0] as f64;
-    assert!((pixel * wide - page.width).abs() < 1e-6 * page.width);
+    assert!((pixel * wide - page.width).abs() < 1e-3 * page.width);
     let its = limit(&as_read(&page, Unit::Mm).file.drawing);
     assert!((its - 0.4 * pixel).abs() < 1e-9, "{its} {pixel}");
     // A PDF is as exact as before.

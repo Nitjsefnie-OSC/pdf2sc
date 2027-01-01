@@ -6,6 +6,7 @@
 use crate::loose::{Blank, Gap, Loose, no_blanks};
 use crate::scan::Doubtful;
 use crate::shapes::{Point, distance};
+use hayro_interpret::Paint;
 use hayro_interpret::kurbo::{Point as KPoint, Rect};
 
 /// Less than this part of a letter in its clip path: nobody sees it. Less than the second one: not for sure.
@@ -15,6 +16,11 @@ const ENOUGH: f64 = 0.6;
 const SMALL: f64 = 0.7;
 /// Digits of one number differ less than this.
 const NUMBER: f64 = 0.85;
+
+/// Nobody sees what is painted with a color that lets all through.
+pub fn is_clear(paint: &Paint<'_>) -> bool {
+    matches!(paint, Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Text {
@@ -327,9 +333,4 @@ fn is_twin(a: &Text, b: &Text) -> bool {
         && (a.height - b.height).abs() < 0.1 * a.height
         && a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.99
         && a.text == b.text
-}
-
-/// Nobody sees what is painted with a color that lets all through.
-pub fn is_clear(paint: &hayro_interpret::Paint<'_>) -> bool {
-    matches!(paint, hayro_interpret::Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
 }

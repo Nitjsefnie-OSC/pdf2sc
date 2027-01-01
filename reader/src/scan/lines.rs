@@ -60,6 +60,9 @@ impl Bow {
     }
 }
 
+/// Pixels: so far at most the middle of the ink of a level line is from its thinned pixels (`Sight::row_of`).
+pub const MOVED: f64 = 1.0;
+
 /// How dark the ink is and how far it reaches across a line at one place, up to `reach` pixels to each side; and how far its middle
 /// is from that place, along `normal`.
 fn ink_across(pic: &Grey, paper: f64, at: Point, normal: Point, reach: f64) -> [f64; 2] {
@@ -182,7 +185,7 @@ impl Sight<'_> {
         let inner = &all[all.len() / 4..all.len() - all.len() / 4];
         let off = inner.iter().sum::<f64>() / inner.len().max(1) as f64;
         middle[k]
-            + if inner.len() > 2 && off.abs() < 1.0 {
+            + if inner.len() > 2 && off.abs() < MOVED {
                 off
             } else {
                 0.0

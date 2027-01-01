@@ -23,6 +23,7 @@ mod is_text;
 mod joined;
 mod leader;
 mod letters;
+mod light;
 mod lines;
 #[cfg(test)]
 mod looks;
@@ -70,8 +71,9 @@ mod ways;
 mod words;
 mod worn;
 
+pub use light::Light;
 pub use open::{Format, format_of};
-pub use sheet::Doubtful;
+pub use sheet::{Doubtful, Quality};
 
 use crate::{Page, Refusal};
 use grey::{Grey, Ink};
@@ -127,34 +129,38 @@ impl Shot {
         let most = (MOST_PIXELS / pic.g.len() as f64).sqrt();
         let by = |cap: f64| (CAP / cap).min(3.0).min(most).max(1.0);
         let mut spent = Spent::default();
+        let soft = (pic.edge_blur(&inked.ink, paper), pic.has_no_grey());
+        let as_it_came = |seen: Lettered| -> Result<Page, Refusal> {
+            let trace = traced(pic, seen, paper, (pic, 1.0), soft.0)?;
+            Ok(trace.page(pic.clone(), paper, soft.1))
+        };
         // The letters of the sizes are to be large enough. With several heights, which ones those are is known when they are read.
         let is_quick = inked.all.list.len() <= FIRST_LOOK;
         let mut page = if heights.len() > 1 && by(least) > ENLARGED && is_quick {
             let seen = letters::lettered(pic, inked, paper, &mut spent)?;
             let k = by(seen.cap);
             if k > ENLARGED {
-                larger(pic, k, paper, &mut spent.of_first_look())?
+                larger(pic, k, paper, &mut spent.of_first_look(), soft)?
             } else {
-                traced(pic, seen, paper, (pic, 1.0))?.page()
+                as_it_came(seen)?
             }
         } else if by(first) > ENLARGED {
             drop(inked);
-            match larger(pic, by(first), paper, &mut spent) {
+            match larger(pic, by(first), paper, &mut spent, soft) {
                 // It can still be read as it came: each speck of a larger one is a larger piece of ink.
                 Err(Refusal::TooMuch) if !is_quick => {
                     let inked = specks::inked(pic, paper, REACH).ok_or(Refusal::TooMuch)?;
                     spent.lines += ANEW * pic.g.len() / PIXELS;
                     let seen = letters::lettered(pic, inked, paper, &mut spent)?;
-                    traced(pic, seen, paper, (pic, 1.0))?.page()
+                    as_it_came(seen)?
                 }
                 page => page?,
             }
         } else {
             let seen = letters::lettered(pic, inked, paper, &mut spent)?;
-            traced(pic, seen, paper, (pic, 1.0))?.page()
+            as_it_came(seen)?
         };
         page.washed = washed.is_some();
-        page.pixel = Some(page.width / pic.w as f64);
         if page.lines.is_empty() && page.arcs.is_empty() {
             let shaded = page.images > 0;
             return Err(if shaded {
@@ -167,13 +173,21 @@ impl Shot {
     }
 }
 
-/// The page from a picture that is made `k` times larger. `spent`: what was done before, and then this too.
-fn larger(pic: &Grey, k: f64, paper: u8, spent: &mut Spent) -> Result<Page, Refusal> {
+/// The page from a picture that is made `k` times larger. `spent`: what was done before, and then this too. `soft`: how wide its edges
+/// are, and whether it has no grey.
+fn larger(
+    pic: &Grey,
+    k: f64,
+    paper: u8,
+    spent: &mut Spent,
+    soft: (f64, bool),
+) -> Result<Page, Refusal> {
     let large = pic.enlarged(k);
     let reach = (REACH as f64 * k).round() as usize;
     let inked = specks::inked(&large, paper, reach).ok_or(Refusal::TooMuch)?;
     let seen = letters::lettered(&large, inked, paper, spent)?;
-    Ok(traced(&large, seen, paper, (pic, k))?.page())
+    let trace = traced(&large, seen, paper, (pic, k), soft.0)?;
+    Ok(trace.page(large, paper, soft.1))
 }
 
 /// The ink of a picture in pieces, how high its letters are, and the most common one of these heights.
@@ -211,6 +225,7 @@ fn traced(
     seen: Lettered,
     paper: u8,
     first: (&Grey, f64),
+    edge_blur: f64,
 ) -> Result<sheet::Trace, Refusal> {
     let Lettered {
         ink,
@@ -281,6 +296,7 @@ fn traced(
     }
     leader::unweighed(&mut found.strokes, &arrows);
     let unread = unread::places(&unread, &found.strokes, &found.bows, &arrows, cap);
+    let (fit_px, skew) = sheet::measure_strokes(&found.strokes, [pic.w, pic.h], cap);
     let slack = tidy::Slack::of(cap);
     tidy::levelled(&mut found, &slack, &sight);
     tidy::cornered(&mut found.strokes, &slack);
@@ -311,6 +327,10 @@ fn traced(
     Ok(sheet::Trace {
         size: [pic.w, pic.h],
         cap,
+        enlarged: first.1,
+        edge_blur,
+        fit_px,
+        skew,
         lines,
         left: found.left,
         bows: found.bows,

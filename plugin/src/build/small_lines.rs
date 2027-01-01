@@ -11,6 +11,7 @@ use super::look_thread::Threaded;
 use super::of_a_size::{from_line, goes_on};
 use super::over::{drawn_for_not_edge, joins_edges, leads_to_thread, length_inside, round_thread};
 use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, dist, near};
+use super::signs::leaders;
 use crate::file::{File, Kind};
 
 /// Points: what is shorter has no direction, as a dot.
@@ -103,6 +104,9 @@ pub fn can_be_edges(
         ..Group::default()
     };
     let heads = heads::take(&mut lines).unwrap_or_default();
+    // A longer line that comes into the view can be a leader. A short one is not asked: the sides of a small shape on a leader would
+    // go with it.
+    let led = leaders(of.arrows, of.lines).unwrap_or_default();
     let is_explained = |line: &Line| {
         // The same edge once more.
         let on = |edge: &Line| from_line(line.0, *edge).0 < 0.3 && from_line(line.1, *edge).0 < 0.3;
@@ -119,6 +123,7 @@ pub fn can_be_edges(
         };
         v.lines.iter().any(on)
             || heads.contains(line)
+            || dist(line.0, line.1) > short && led.contains(line)
             || is_middle(of, *line)
             || is_cut && is_hatching(of, *line)
             || of_a_size()
@@ -206,6 +211,31 @@ mod tests {
             assert_eq!(left(&square(s), &[], &[]), 4, "{s}");
         }
         assert_eq!(left(&[], &[round([130.0, 60.0], 0.7)], &[]), 1);
+    }
+
+    #[test]
+    fn a_leader_that_ends_just_inside_of_the_view_is_none_and_a_short_line_is() {
+        let with = |line: Line| {
+            let p = [[0.0, 0.0], [200.0, 0.0], [200.0, 100.0], [0.0, 100.0]];
+            let sides = (0..4).map(|i| (p[i], p[(i + 1) % 4])).collect();
+            let view = View::new(sides, &[]);
+            let lines = [line];
+            let group = Group {
+                lines: lines.to_vec(),
+                ..Group::default()
+            };
+            let of = Known {
+                arrows: &[[[196.0, 60.0], [195.0, 60.0]]],
+                view: &view,
+                turned: false,
+                lines: &lines,
+                arcs: &[],
+            };
+            can_be_edges(&[&group], &of, &[], &[], (6.0, false))
+        };
+        assert_eq!(with(([196.0, 60.0], [240.0, 60.0])), 0, "into the arrow");
+        assert_eq!(with(([196.0, 50.0], [240.0, 50.0])), 1, "beside it");
+        assert_eq!(with(([196.0, 60.0], [199.5, 60.0])), 1, "a short one");
     }
 
     #[test]

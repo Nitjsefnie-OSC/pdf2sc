@@ -310,6 +310,8 @@ python3 -I tests/sheets/score_dual.py target/release/examples/sizes --seeds 3 --
 | in each pull request that changes more than text | a small set: each part once and each style once, about 23 sheets |
 | once a day, [made-up-sheets.yml](../../.github/workflows/made-up-sheets.yml) | each part in each style, with a table of part by style; and the same in five looks that no day had before, where only a wrong part without a mark fails |
 
+Each test of the importer in SolidCraft has a line in [ci_jobs.py](../../plugin/importer/ci/ci_jobs.py): it says which job runs it, and prints how long each one took.
+
 After a change of the reader or the builder, start the daily run for your branch too (Actions > Made-up sheets > Run workflow), or on your computer:
 
 ```sh

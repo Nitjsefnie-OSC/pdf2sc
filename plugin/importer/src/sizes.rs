@@ -356,6 +356,10 @@ pub fn read_in(
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
     file.arrows.clone_from(&sizes.arrows);
+    file.signs.clone_from(&sizes.signs);
+    let cells = sizes.left.iter().filter(|l| l.why.is_in_cell());
+    let cells = cells.map(|l| l.middle());
+    file.in_cells = Some(cells.chain(sizes.projections.iter().copied()).collect());
     file.by_color = page.by_color;
     file.unexplained = unexplained(page, sizes);
     file.size_lines = size_lines(page);

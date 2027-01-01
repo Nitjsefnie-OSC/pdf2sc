@@ -60,6 +60,8 @@ python3 tools/roundtrip/look_trip.py <package folder pdf2sc-open> target/looks -
 | judge | `look_trip.py`, `step_judge.py` | right, marked, wrong with a mark, WRONG without one, asked, no part, left out |
 | test | `test_looks.py`, `look-known.json` | 21 sheets on each merge against the list of what is not right yet; about 300 sheets a day with looks by chance, where only a wrong part without a mark is red |
 
+Two ends that SolidCraft does not draw, a thick slash and an open arrow of 90 degrees, are tried with `wide_ends.py <package folder> target/wide-ends`: it draws only the ends of SolidCraft's sheets anew, as CADCraft draws them, and counts the same 30 parts ([#577](https://github.com/mkinney/pdf2sc/issues/577), [#578](https://github.com/mkinney/pdf2sc/issues/578)). It is no part of CI.
+
 With limits at each size the importer takes the larger one and says so. That part counts as wrong with a mark, although each size lies inside its limits. Hole notes, threads, sections and details by SolidCraft's own commands are not drawn yet.
 
 ## The same parts, drawn by CADCraft

@@ -9,10 +9,11 @@ use super::counts::is_counted;
 use super::diameters::from_edge_to_edge;
 use super::from_lines::{length, round};
 use super::given::{Sizes, Turn};
+use super::other_scale::{InLine, lent};
 use super::page::{Arc, P, View, circle, dist, near};
 use super::places::Solver;
 use super::sides::{page_at, place_on, runs};
-use super::sure_scale::{Scale, can_be_stretched, scale_with, stated};
+use super::sure_scale::{Scale, Sure, borrowed, can_be_stretched, scale_with, stated};
 use super::true_scale::{against, mm_per_point};
 use super::unplaced::own;
 use super::{Given, Stop};
@@ -25,6 +26,9 @@ use crate::unusable::{Unusable, unusable};
 const EVEN: f64 = 0.2;
 /// mm: a length that can be off by more is not measured. A whole mm could not be told from the next one.
 pub const COARSE: f64 = 0.25;
+
+const NO_NUMBER: &str = "the number of a dimension line there could not be read";
+const UNREAD: &str = " The number of a dimension line there could not be read: look for it on the drawing, it counts.";
 
 /// What has no size, in the view with this number.
 #[derive(Clone, Debug, PartialEq)]
@@ -101,6 +105,8 @@ pub struct Lines {
     pub off: f64,
     /// Which way it runs in which view, or in which view the round is, in words for behind "measured".
     pub way: String,
+    /// What else the person has to know about it, as sentences that each begin with a blank.
+    pub more: String,
 }
 
 pub struct Sheet<'a> {
@@ -181,6 +187,7 @@ impl Stop {
             ) = &mut lack
             {
                 l.way.clear();
+                l.more.clear();
             }
             lack.filter(|l| !matches!(l, Lack::Not(_)))
         };
@@ -215,7 +222,7 @@ impl Sheet<'_> {
             | Open::Bare { view, .. } => view,
         };
         let v = &self.views[*view];
-        let scale = self.scale(*view);
+        let (scale, by_other) = self.scale_or_other(*view, open);
         // What looks even or equal there proves nothing. An angle has no scale, but it is another one when the view is stretched one way.
         if let Scale::Wrong(why) = &scale
             && (!matches!(open, Open::Point { .. }) || self.by_sizes(*view, can_be_stretched))
@@ -261,8 +268,10 @@ impl Sheet<'_> {
                 }
             },
         };
-        if self.unread.iter().flatten().any(|l| is_about(l, &about, v)) {
-            return Err("the number of a dimension line there could not be read".into());
+        let unread = self.unread.iter().flatten().any(|l| is_about(l, &about, v));
+        // Who wants the part with its guesses marked gets this one too, with a mark that says so (#469).
+        if unread && (self.file.despite.is_none() || self.file.lettered) {
+            return Err(NO_NUMBER.into());
         }
         if let Some(u) = self.can_be_about(&about, v) {
             return Err(format!(
@@ -276,12 +285,34 @@ impl Sheet<'_> {
                 s.name()
             ));
         }
-        found
+        let mut found = found?;
+        match &mut found {
+            Lack::Lines(l) | Lack::Round(_, l) => {
+                l.more = by_other + if unread { UNREAD } else { "" }
+            }
+            _ if unread => return Err(NO_NUMBER.into()),
+            _ => {}
+        }
+        Ok(found)
     }
 
     /// The scale of a view. In the view of a turned part from its side the diameters run from edge to edge, up and down only.
     pub fn scale(&self, view: usize) -> Scale {
         self.by_sizes(view, |v, sizes| scale_with(v, sizes, stated(self.file)))
+    }
+
+    /// The same, or that of a view in line with this one, and what to say about that.
+    fn scale_or_other(&self, view: usize, open: &Open) -> (Scale, String) {
+        let own = self.scale(view);
+        let lacks = match (&own, open) {
+            (Scale::Sure(s), Open::Place { k, .. } | Open::Drill { k, .. }) => !s.runs(*k),
+            (own, _) => matches!(own, Scale::Unknown(_)),
+        };
+        let may = self.file.other_scale && lacks;
+        let try_one =
+            |from: &Sure, l: &InLine| self.by_sizes(view, |v, all| borrowed(v, all, from, l));
+        let lent = may.then(|| lent(self.views, view, |w| self.scale(w), try_one));
+        lent.flatten().unwrap_or((own, String::new()))
     }
 
     /// Asks the sizes that can say the scale of this view.

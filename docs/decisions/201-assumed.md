@@ -26,7 +26,7 @@ Each of these makes it a question again:
 - **Another size.** A size of the drawing always wins, also one for reference. When one for reference does not fit the others, so that it cannot be used, and the missing place can follow from it, that is a question which names it. A round with a size of its own keeps it.
 - **Another width of line:** one of the equal rounds is drawn in another width than the others. It [can be only a mark](201-drawn-holes.md). For the same reason a round without a size that is drawn in another width than the edges is never measured.
 - **A count at the size:** `1X Ø6` is not for all of them. The reader says that it read a count, also when that is 1.
-- **A dimension line whose number could not be read,** when it can be about what is missing. The drawing gives a size there, and only the program does not know it. One to the middle of the view stops the first assumption, and one across one of the equal rounds the second. One that runs along the view stops all measuring that way, because the place can follow from it. This holds for each view that shows the same axis of the part: depth runs up and down in the view from above, and from left to right in the view from the right.
+- **A dimension line whose number could not be read,** when it can be about what is missing. The drawing gives a size there, and only the program does not know it. (With "Build it, and mark each guess" a length or a round is measured all the same, [below](#when-one-size-is-missing).) One to the middle of the view stops the first assumption, and one across one of the equal rounds the second. One that runs along the view stops all measuring that way, because the place can follow from it. This holds for each view that shows the same axis of the part: depth runs up and down in the view from above, and from left to right in the view from the right.
 - **A size that was seen and could not be used,** in the same way. One at another place is not about it. One without a line can be about anything of its kind, but a number that is surely larger than the whole view is no place and no round in it. An angle never is.
 - **A file of sizes without its drawing.** It does not say what else stands on the sheet, so nothing is assumed from it.
 
@@ -52,9 +52,21 @@ Each size of a view, also one for reference, is compared with the lines that it 
 - no size of the view disagrees, whichever way it runs;
 - the sizes that prove it have one reading only. A number that was read with doubt can speak against the scale, not for it.
 
-The scale of another view, or the one in the title block, proves nothing here: a detail often has a scale of its own.
+The scale of another view, or the one in the title block, proves nothing here: a detail often has a scale of its own. One exception is proposed [below](#when-one-size-is-missing).
 
 **The limit is 0.2 points of the paper** (0.07 mm), and in proportion more for a length, compared with the longest size that proves the scale the same way. It was chosen from 141 comparisons of a size with its lines on real drawings: 120 were within 0.12 points, one was at 0.25, one at 0.7, and 19 were off by more than 15. So 0.2 lies in the gap between how exactly CAD programs draw and what is not drawn to scale. A limit in per cent would let a long size be off by more than a small step is long.
+
+### When one size is missing
+
+*Proposed for [#469](https://github.com/mkinney/pdf2sc/issues/469), not decided.* One missing size stopped the whole part, although the lines show it. Three rules more:
+
+- **A size with two limits** (or one that may be off one way only) is drawn by a CAD program at either limit, or at the plain size, which can lie outside of both ([#376](https://github.com/mkinney/pdf2sc/issues/376)). When the sizes of a view do not agree, the plain ones have to agree without those with limits. A size with limits whose line fits its number is a witness as before. The line of any other one has to lie between its limits, or outside of them by no more than they are apart. Else the scale is not sure, as before ([sure_scale.rs](../../plugin/src/build/sure_scale.rs)).
+- **The scale of another view,** only with "Build it, and mark each guess", and only for a view whose own sizes do not say the scale that way. The two views show the same axis of the part, are drawn as long along it within 0.4 points, and stand in line when they lie side by side. The sizes of the other view have to prove its scale along that axis. A size of the view itself that does not fit forbids it ([other_scale.rs](../../plugin/src/build/other_scale.rs)). It is not used when the person typed a thickness or a note speaks of one: what is written or typed wins.
+- **A dimension line whose number could not be read** no longer stops a length or a round from being measured there with "Build it, and mark each guess". The mark says that there is a number on the drawing, and that it counts. What only looks even or equal stays a question, and so does everything with "Stop and tell me". So does a sheet that names its sizes by letters and has their numbers in a table: they are often for several parts, and the lines are true for one of them at most. Such a sheet gets no scale from another view either.
+
+`NOT TO SCALE` and the like forbid all three.
+
+**What can go wrong:** a view that was stretched one way, without a size of its own and without a word about it, is measured by the scale of its neighbour. The size has its mark, and the mark names the view that the scale is from.
 
 ## The number that is taken
 

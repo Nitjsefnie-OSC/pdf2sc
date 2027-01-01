@@ -251,6 +251,19 @@ python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-no
 
 [test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
 
+## Sheets on which one size is missing
+
+[missing.py](missing.py) makes sheets of a plate with round corners and two holes (`plate`), of a turned part with a collar (`turned`), of one with a tapped hole (`shoulder`) and of a block with two chamfers (`chamfer`), in mm and in inch ([#469](https://github.com/mkinney/pdf2sc/issues/469)):
+
+```sh
+python3 -I tests/sheets/missing.py --list                  # the sheets, and what has to come out
+python3 -I tests/sheets/missing.py plate-mm-round          # missing-plate-mm-round-0.pdf and its two files, in target/sheets
+```
+
+The part and a mark have to come out when a size is not there (`round`, `place`, `corner`, `across`, `long`), when it has a line and no number (`lost`), when the view from the front has no size and lines up with the one from above (`other`), when another size has two limits and is drawn at one of them or beside both (`upper`, `lower`, `plain`), and when a drill ends at the shoulder of the part (`point`). Of `5 X 45.00°` the size is read and not measured (`angle`). A question has to come out when a size does not fit its line (`beyond`, `off`), and when the sheet says NOT TO SCALE (`forbidden`, `other-forbidden`).
+
+[test_missing.py](../../plugin/importer/ci/test_missing.py) opens two of each with SolidCraft.
+
 ## Sheets that do not name their projection
 
 [eitherway.py](eitherway.py) makes sheets without a word or a sign for first or third angle, in mm and in inch ([#375](https://github.com/mkinney/pdf2sc/issues/375)): a block with a groove on one side (`groove`), one with a slanted end (`slanted`), one that is the same from both sides (`even`), one whose two readings are mirror images (`mirrored`), one with two holes that cross in its middle (`middle`) or 0.04 mm beside it (`beside`), and two whose view from the side is a section: one that is the same from above and from below (`cut`), and one whose mirror image is another part (`saddle`). Even seeds are drawn in third angle, odd ones in first:
@@ -367,6 +380,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [eitherway.py](eitherway.py), [test_eitherway.py](test_eitherway.py) | the sheets that do not name their projection, and their test |
 | [leftout.py](leftout.py), [test_leftout.py](test_leftout.py) | the sheets that leave hidden lines out, and their test |
+| [missing.py](missing.py), [test_missing.py](test_missing.py) | the sheets on which one size is missing, and their test |
 | [laid.py](laid.py), [meeting.py](meeting.py), [test_meeting.py](test_meeting.py) | how a sheet with views of its own is laid out; the sheets whose holes end in a curve, and their test |
 | [heights.py](heights.py), [areas.py](areas.py), [slants.py](slants.py), [levels.py](levels.py), [test_levels.py](test_levels.py) | parts whose places have different heights, or one slanted edge, how they look from a side, their sheets, and their test |
 | [tapped.py](tapped.py), [test_tapped.py](test_tapped.py) | the sheets with a tapped hole from the side, and their test |

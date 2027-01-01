@@ -85,12 +85,18 @@ pub struct File {
     /// The person has said to build the part all the same, though one line does not fit the others (look_odd.rs). Never in a file.
     #[serde(skip)]
     pub despite: Option<crate::build::look_odd::Yes>,
+    /// A view that says no scale may be measured by the scale of another one that lines up with it (build/lack.rs). Never in a file.
+    #[serde(skip)]
+    pub other_scale: bool,
     /// What else stands on the sheet and is in no size, as the importer or the page has read it. Never in a file.
     #[serde(skip)]
     pub texts: Vec<String>,
     /// The ends of dimension lines whose number nobody could read. None: the sheet is not there, as with a saved file.
     #[serde(skip)]
     pub unread: Option<Vec<[[f64; 2]; 2]>>,
+    /// The sheet names sizes by letters, and a table has their numbers: nothing is measured in their place. Never in a file.
+    #[serde(skip)]
+    pub lettered: bool,
     /// The tip of each arrow on the sheet, and a place one point before it, out of the arrow (build/inside.rs). Never in a file.
     #[serde(skip)]
     pub arrows: Vec<[[f64; 2]; 2]>,

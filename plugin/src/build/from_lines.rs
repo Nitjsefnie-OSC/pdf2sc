@@ -26,6 +26,7 @@ pub fn length(v: &View, k: usize, part: Option<P>, scale: &Scale) -> Result<Lack
         mm,
         off,
         way: format!("{} {}", way[k], v.called()),
+        more: String::new(),
     }))
 }
 
@@ -47,6 +48,7 @@ pub fn round(v: &View, arc: &Arc, scale: &Scale, side: bool) -> Result<Lack, Str
         mm,
         off,
         way: format!("in {}", v.called()),
+        more: String::new(),
     };
     Ok(Lack::Round(kind, lines))
 }

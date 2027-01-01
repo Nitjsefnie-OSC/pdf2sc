@@ -197,6 +197,12 @@ fn texts(material: Option<&String>, asides: &[Aside]) -> Vec<(String, String)> {
     out
 }
 
+/// Whether a note of the sheet speaks of a thickness, also when nobody can tell which.
+pub fn speaks(asides: &[Aside]) -> bool {
+    let mut every = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
+    every.any(|t| is_thickness(t))
+}
+
 /// The one thickness that the notes of the sheet say. None when a note that speaks of a thickness for sure cannot be read so,
 /// when two notes differ, or when a bare number beside a word for stock says another one: then the person says it.
 pub fn noted(file: &File, asides: &[Aside]) -> Option<Noted> {

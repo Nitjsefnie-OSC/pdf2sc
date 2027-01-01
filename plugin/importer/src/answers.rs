@@ -9,7 +9,7 @@ use crate::one_plate::{one_plate, says_thickness};
 use crate::part::{Why, refusal};
 use crate::sizes::Read;
 use crate::thick::in_order;
-use crate::thick_note::noted;
+use crate::thick_note::{noted, speaks};
 use crate::tried::Way;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
@@ -34,7 +34,7 @@ use pdf2sc_plugin::build::unseen::ONLY_END;
 use pdf2sc_plugin::file::{File, Kind, Unit};
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::Aside;
+use pdf2sc_reader::sizes::{Aside, Topic};
 
 /// The reasons of the importer itself (reasons.txt).
 const SIGNS: &str = "lengths across a round part, and no sign for a diameter";
@@ -239,6 +239,11 @@ pub fn answered(
 ) -> (Vec<[String; 2]>, Result<Read, Why>) {
     let mut read = read;
     read.file.despite = (way != Way::Ask).then_some(Yes::Any);
+    // What the person typed or a note says wins over a thickness that only another view gives the scale for (#469).
+    let is_said = thickness.is_some() || speaks(asides) || noted(&read.file, asides).is_some();
+    // The numbers of a table are for several parts, and the lines are true for one of them at most.
+    read.file.lettered = asides.iter().any(|a| a.topic == Topic::Tables);
+    read.file.other_scale = way == Way::Views && !is_said && !read.file.lettered;
     let mut rows = Vec::new();
     let again = thickness.map(|mm| again(mm, &read.file));
     let has = has_thickness(&read.file);

@@ -67,9 +67,10 @@ fn measured(file: &mut File, kind: Kind, lines: Lines, from: Option<&str>) -> Ta
         _ => "length",
     };
     let whole = format!(
-        "No size was read for this {what}, {place}. The lines measure {} \u{b1} {} {sign}, and {taken} {sign} was taken.",
+        "No size was read for this {what}, {place}. The lines measure {} \u{b1} {} {sign}, and {taken} {sign} was taken.{}",
         tidy(value, digits),
         tidy(off, digits),
+        lines.more,
     );
     let d = add(file, kind, &taken.to_string());
     d.points = lines.points;

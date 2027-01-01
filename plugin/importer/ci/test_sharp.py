@@ -67,10 +67,17 @@ def test_list(every):
 
 
 def test_wrong_once(every):
-    """The table of the decision file: `levels: unseen-floor 0, unseen-floor 3`, or `crowded: logo cover 0 large`."""
+    """The table of the decision file, `levels: unseen-floor 0, unseen-floor 3` in each row: one without names would be guarded by nothing."""
     text = WRONG_ONCE.read_text(encoding="utf-8").split("\n## Wrong once\n")[1].split("\n## ")[0]
-    stay = {group: on_a_merge(group, sheets) for group, sheets in every.items()} | {"bars": said_by("tests/bars/run.py", "its['small']()"), "hunt": said_by("tests/hunt/run.py", "its['CASES']")}
-    rows = re.findall(r"`(\w+): ([^`]+)`", text)
+    runs = {g["name"]: g["merge"]["run"] for g in json.loads((ROOT / "tests/groups.json").read_text(encoding="utf-8"))["groups"] if "merge" in g}
+    floors = re.search(r"--floors (\d+)", runs["floors"])[1]
+    stay = {group: on_a_merge(group, sheets) for group, sheets in every.items()} | {
+        "bars": said_by("tests/bars/run.py", "its['small']()" if "--small" in runs["bars"] else "its['make'].names()"),
+        "floors": said_by("tests/bars/floors.py", f"its['names']({floors})"), "hunt": said_by("tests/hunt/run.py", "its['CASES']")}
+    table = [line for line in text.splitlines() if line.startswith("|")][2:]
+    rows = [row for line in table for row in re.findall(r"`(\w+): ([^`]+)`", line)]
+    bare = [line for line in table if not re.search(r"`\w+: [^`]+`", line)]
+    assert table and not bare, f"wrong once, and no sheet has its name there: {bare}"
     assert {group for group, _ in rows} == set(stay), "each of these groups had a repair"
     for group, names in rows:
         lacks = set(names.split(", ")) - stay[group]

@@ -1,4 +1,6 @@
-"""Tests of groups.py, of the list tests/groups.json and of the workflows that run it (#458): python3 scripts/test_groups.py. Original code."""
+"""Tests of groups.py, of the list tests/groups.json and of the workflows that run it (#458): python3 scripts/test_groups.py [commit]
+
+The commit is the one whose groups may not be lost, HEAD^1 without a word: in CI that is main without the pull request. Original code."""
 
 import contextlib
 import io
@@ -6,6 +8,7 @@ import json
 import os
 import pathlib
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -68,6 +71,37 @@ def test_nothing_is_lost(_):
             assert (groups.ROOT / file).exists(), (group["name"], file)
         for path in group.get("paths", ()):
             assert any(groups.ROOT.glob(path)), f"{group['name']}: nothing is at {path}"
+
+
+def tried_by(commands):
+    """{(the program, its choices)} of some commands. --small is left out: a group may be whole on a merge, or small there and whole once a day."""
+    found = re.findall(r"((?:plugin|tests|tools|web|scripts|slices)/[\w/.-]+\.(?:py|mjs)|solidcraft-cli plugin test|cargo test)(.*)", "\n".join(commands))
+    return {(program, *sorted(set(re.findall(r"(?<= )--[\w-]+", rest)) - {"--small"})) for program, rest in found}
+
+
+def of_list(listed):
+    return {g["name"] for g in listed["groups"]}, [g[when]["run"] for g in listed["groups"] for when in ("merge", "daily") if when in g]
+
+
+def run_at(commit):
+    """(the names of the groups, their commands) at a commit: of its list, or of ci_jobs.py, which main had before the list and which has no names."""
+    def read(path):
+        return subprocess.run(["git", "show", f"{commit}:{path}"], cwd=groups.ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
+    old = "plugin/importer/ci/ci_jobs.py"
+    there = subprocess.run(["git", "ls-tree", "--name-only", commit, "tests/groups.json", old], cwd=groups.ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout.split()
+    assert there, f"{commit} has no list of groups"
+    if old not in there:
+        return of_list(json.loads(read("tests/groups.json")))
+    its = {"__name__": "ci_jobs", "__file__": str(groups.ROOT / old)}
+    exec(read(old), its)  # a file of main, which CI ran there
+    return set(), [words for part in its["PARTS"].values() for _, words in part]
+
+
+def test_main_loses_nothing(_):
+    """Each group that main's CI runs, and each program with each of its choices, is in the list still. What goes on purpose stands under "gone", with its reason."""
+    (names, commands), (names_now, commands_now) = run_at(sys.argv[1] if len(sys.argv) > 1 else "HEAD^1"), of_list(LISTED)
+    lost = (names - names_now | {" ".join(one) for one in tried_by(commands) - tried_by(commands_now)}) - set(LISTED.get("gone", {}))
+    assert not lost, f"main runs this, and tests/groups.json does not: {sorted(lost)}. On purpose? Then write there: \"gone\": {{\"what this line names\": \"why\"}}"
 
 
 def test_workflows(_):

@@ -134,7 +134,8 @@ plugin/src/build/which_side.rs plugin/src/build/sheet.rs 1
 reader/src/drawn_sheet.rs reader/src/sizes/no_sizes.rs 1  # when a page can have drawn numbers is asked where the person is told that its numbers are lines: one rule for both (#492)
 reader/src/lib.rs reader/src/drawn_sheet.rs 1  # the one call that makes texts of drawn letters, before the page is handed on (#492)
 reader/src/lib.rs reader/src/linework.rs 1
-reader/src/page.rs reader/src/numbered.rs 2
+reader/src/page.rs reader/src/numbered.rs 1
+reader/src/page/device.rs reader/src/numbered.rs 1  # moved with its code out of page.rs, which was too long: the same use as before
 reader/src/page.rs reader/src/own_letters.rs 1
 reader/src/scan/sheet.rs reader/src/scan/text.rs 1
 reader/src/sizes/areas.rs reader/src/sizes/arrows.rs 1  # only hands the arrows on to blocks.rs, which asks them whether a rectangle is the frame of the sheet (#163)

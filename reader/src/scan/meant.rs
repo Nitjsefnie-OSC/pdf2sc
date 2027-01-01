@@ -4,13 +4,17 @@
 
 use super::net::NONE;
 use super::signs::{Known, Span};
-use super::text::{LEAST, SURE, Sign, is_mark};
+use super::text::{LEAST, SURE, Sign};
 
 /// Of a capital: a digit behind a point stands nearer than this, also where each letter has the same room.
 const BEHIND_POINT: f64 = 0.9;
 
+fn is_mark(c: char) -> bool {
+    ".,±Ø°+-/x×".contains(c)
+}
+
 /// What no sign explains, at the ends of a row and apart from it, is no part of it: an arrow or the end of a line.
-pub fn trim(signs: &mut Vec<Sign>, cap: f64, known: Option<&Known>) {
+pub(super) fn trim(signs: &mut Vec<Sign>, cap: f64, known: Option<&Known>) {
     let gap = |a: &Sign, b: &Sign| b.span.u0 as f64 - a.span.u1 as f64;
     // A letter that nobody can read is still one: 41 without its 4 is another number.
     let is_letter = |s: &Sign| known.is_some_and(|k| s.ids.iter().any(|id| k.letters.contains(id)));
@@ -30,7 +34,7 @@ pub fn trim(signs: &mut Vec<Sign>, cap: f64, known: Option<&Known>) {
 }
 
 /// Two strokes beside each other are one inch sign.
-pub fn inches(signs: &mut Vec<Sign>, cap: f64) {
+pub(super) fn inches(signs: &mut Vec<Sign>, cap: f64) {
     let mut k = 0;
     while k + 1 < signs.len() {
         let near = (signs[k + 1].span.u0 as f64 - signs[k].span.u1 as f64) < 0.35 * cap;
@@ -47,7 +51,7 @@ pub fn inches(signs: &mut Vec<Sign>, cap: f64) {
 }
 
 /// An O beside digits is a 0, and a stroke beside them a 1; beside letters they are letters.
-pub fn meant(signs: &mut [Sign]) {
+pub(super) fn meant(signs: &mut [Sign]) {
     // Once from the left and once from the right: in 100 the last 0 stands beside a 0 that stands beside a 1.
     for turn in 0..2 * signs.len() {
         let k = if turn < signs.len() {
@@ -79,7 +83,7 @@ pub fn meant(signs: &mut [Sign]) {
 }
 
 /// Is each sign of this row for sure no line and no hole?
-pub fn are_letters(signs: &[Sign], known: &Known) -> bool {
+pub(super) fn are_letters(signs: &[Sign], known: &Known) -> bool {
     (signs.iter().flat_map(|s| &s.ids)).any(|id| known.letters.contains(id))
         && signs
             .iter()
@@ -87,7 +91,7 @@ pub fn are_letters(signs: &[Sign], known: &Known) -> bool {
 }
 
 /// 11 in a plain font is two strokes.
-pub fn bars(signs: &mut [Sign]) {
+pub(super) fn bars(signs: &mut [Sign]) {
     // One alone can be a dash as well.
     if signs.len() > 1 && signs.iter().all(|s| "|1".contains(s.c)) {
         for s in signs.iter_mut().filter(|s| s.c == '|') {
@@ -129,7 +133,7 @@ pub fn spaced(text: &str) -> String {
 }
 
 /// Before the Ø of a hole no letter stands: a U is the sign of a counterbore there, and a V that of a countersink.
-pub fn hole_signs(signs: &mut [Sign]) {
+pub(super) fn hole_signs(signs: &mut [Sign]) {
     for k in 1..signs.len() {
         if signs[k].c == 'Ø' {
             signs[k - 1].c = match signs[k - 1].c {
@@ -142,7 +146,7 @@ pub fn hole_signs(signs: &mut [Sign]) {
 }
 
 /// 06 is no number: a 0 at its start whose stroke goes out of the row is an Ø.
-pub fn diameters(signs: &mut [Sign], cap: f64) {
+pub(super) fn diameters(signs: &mut [Sign], cap: f64) {
     for k in 0..signs.len() {
         let is_digit = |k: usize| signs.get(k).is_some_and(|s| s.c.is_ascii_digit());
         let is_first = k == 0 || signs[k - 1].c.is_alphabetic() || {
@@ -169,7 +173,7 @@ pub fn is_point(span: Span, [head, foot]: [f64; 2]) -> bool {
 }
 
 /// Is this digit lower than the one before it? Then it is the next text, a tolerance say, and not of the same number.
-pub fn is_lower(signs: &[Sign], k: usize) -> bool {
+pub(super) fn is_lower(signs: &[Sign], k: usize) -> bool {
     let digit = |k: usize| signs.get(k).filter(|s| s.c.is_ascii_digit());
     let before = k.checked_sub(1).and_then(digit);
     let high = |s: &Sign| s.span.high() as f64;
@@ -180,7 +184,7 @@ pub fn is_lower(signs: &[Sign], k: usize) -> bool {
 
 /// Is the gap before this sign one around the point of a number? A font in which each letter has the same room leaves much beside a
 /// point. As much before it as behind it is no space.
-pub fn is_point_of_number(signs: &[Sign], k: usize, cap: f64) -> bool {
+pub(super) fn is_point_of_number(signs: &[Sign], k: usize, cap: f64) -> bool {
     let gap = |k: usize| match signs.get(k.wrapping_sub(1)..=k) {
         Some([a, b]) => b.span.u0 as f64 - a.span.u1 as f64 - 1.0,
         _ => f64::MAX,

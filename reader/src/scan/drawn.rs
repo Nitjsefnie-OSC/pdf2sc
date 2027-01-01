@@ -10,12 +10,14 @@ use self::alike::{compared, outlines};
 use self::heights::{FINE, Heights};
 use self::ink::{Letters, Patch};
 use super::CAP;
-use super::crowd::Load;
+use super::crowd::{Load, Pass};
 use super::grey::Piece;
 use super::meant::spaced;
 use super::sheet::{CAPITAL, Doubtful};
 use super::signs::{Known, Sheet};
+use super::spent::Spent;
 use super::text::{Reader, Said};
+use super::ways::Lies;
 use super::words::{Word, words_of};
 use crate::Text;
 use crate::shape::{Shape, area_of};
@@ -270,7 +272,7 @@ impl Sheets<'_> {
                     patches[&id].piece(id, self.own[*i].area, k)
                 })
                 .collect();
-            let words = words_of(&pieces, CAP);
+            let words = words_of(&pieces, CAP, None);
             let sheet = Letters::of(&words.words, |id| &patches[&id]);
             let Some(sheet) = sheet else { continue };
             let known = self.known(&words.words);
@@ -279,11 +281,21 @@ impl Sheets<'_> {
                 id: &sheet.id,
                 paper: Letters::PAPER,
                 known: Some(&known),
+                specked: false,
             };
-            let mut load = Load::of(&[], &[], 0, &words.taken);
-            let (rows, _) = self
+            let pass = Pass {
+                w: 0,
+                left: &[],
+                id: &[],
+                taken: &words.taken,
+                later: &HashSet::new(),
+            };
+            let mut load = Load::of(&[], &pass, Spent::default());
+            // How each row stands is known from its letters, and not one way for the sheet.
+            let mut lies = Lies::default();
+            let rows = self
                 .reader
-                .rows_any(&view, &sheet.words, CAP, &mut load)
+                .rows(&view, &sheet.words, CAP, &mut load, &mut lies)
                 .ok()?;
             let rows = rows.into_iter().enumerate();
             let (of, mut said): (Vec<usize>, Vec<Said>) =
@@ -328,6 +340,7 @@ fn doubted(texts: &mut [Text], [x0, y0, x1, y1]: [f64; 4]) {
                 at,
                 sign: '.',
                 other: None,
+                lost: false,
                 second: false,
             });
         }

@@ -42,7 +42,7 @@ pub struct Reader {
 
 /// One sign of a row.
 #[derive(Clone, Debug)]
-pub struct Sign {
+pub(super) struct Sign {
     pub c: char,
     pub sure: f32,
     /// What else it can be.
@@ -74,9 +74,19 @@ impl Said {
         let sign = if first { all.next() } else { all.last() };
         // Before the point of .500 a 1 can be lost, and behind that of 2.
         let is_of_number = |c: &char| c.is_ascii_digit() || ".,".contains(*c);
-        let Some(sign) = sign.filter(is_of_number) else {
-            return;
-        };
+        if let Some(sign) = sign.filter(is_of_number) {
+            self.unsure_at(first, sign);
+        }
+    }
+
+    /// The text ends with a point, and a digit behind it is lost.
+    pub fn doubt_end(&mut self) {
+        if let Some(sign) = self.text.chars().last() {
+            self.unsure_at(false, sign);
+        }
+    }
+
+    fn unsure_at(&mut self, first: bool, sign: char) {
         let u = 0.2 * self.cap;
         let u = if first { u } else { self.long - u };
         let [a, b] = self.way.map(|n| n as f64);
@@ -85,13 +95,10 @@ impl Said {
             at: [self.at[0] + a * u - b * v, self.at[1] + b * u + a * v],
             sign,
             other: None,
+            lost: false,
             second: false,
         });
     }
-}
-
-pub fn is_mark(c: char) -> bool {
-    ".,±Ø°+-/x×".contains(c)
 }
 
 fn median(mut all: Vec<usize>) -> Option<usize> {
@@ -100,17 +107,17 @@ fn median(mut all: Vec<usize>) -> Option<usize> {
 }
 
 /// The row as it is read, while its signs are looked at.
-struct Row<'a> {
-    sheet: &'a Sheet<'a>,
+pub(super) struct Row<'a> {
+    pub sheet: &'a Sheet<'a>,
     frame: Frame,
     /// Where the letters end and where they stand.
-    line: [f64; 2],
-    cap: f64,
+    pub line: [f64; 2],
+    pub cap: f64,
 }
 
 impl Row<'_> {
     /// A place on the row in the picture.
-    fn place(&self, u: f64, v: f64) -> [f64; 2] {
+    pub fn place(&self, u: f64, v: f64) -> [f64; 2] {
         let [a, b] = self.frame.way.map(|n| n as f64);
         let (x, y) = (self.frame.x as f64, self.frame.y as f64);
         [x + a * u - b * v, y + b * u + a * v]
@@ -341,17 +348,22 @@ fn said(signs: &[Sign], row: &Row, are_letters: bool) -> Option<Said> {
                 text.push(' ');
                 ends.push((s.span.u0 - start) as f64);
             }
+            if digits && row.sheet.known.is_none() && row.has_room(b, s) {
+                unsure.push(row.lost_point(b, s));
+            }
         }
         let c = if s.sure < LEAST { NONE } else { s.c };
         text.push(c);
         ends.push((s.span.u1 + 1 - start) as f64);
-        if s.sure < sure && c != NONE {
+        let can_be_speck = row.sheet.specked && ".,:".contains(c);
+        if (s.sure < sure || can_be_speck) && c != NONE {
             let u = s.span.u0 as f64 + s.span.wide() as f64 / 2.0;
             let v = (row.line[0] + row.line[1]) / 2.0;
             unsure.push(Doubtful {
                 at: row.place(u, v),
                 sign: c,
                 other: s.other,
+                lost: false,
                 second: false,
             });
         }

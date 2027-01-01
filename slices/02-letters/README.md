@@ -304,7 +304,7 @@ Many programs write no text into a PDF but draw each letter as one filled shape 
 |---|---|---|---|---|---|
 | outlines of eight typefaces, also narrow: 48 pairs, by which it was made | 0 of 290 | **284 of 290** | 4 | 2 | **0** |
 | the same: 64 pairs more | 0 of 395 | **382 of 395** | 6 | 7 | **0** |
-| our own lettering as filled shapes: both | 0 of 238 | **237 of 238** | 0 | 1 | **0** |
+| our own lettering as filled shapes: both | 0 of 238 | **238 of 238** | 0 | 0 | **0** |
 | single strokes: both | 0 of 238 | 0 of 238 | 0 | 238 | **0** |
 
 Not done: single strokes, letters whose outline is one path for a whole word, and a name for one or two letters alone that could not be read (three or more in a row are named with their place).

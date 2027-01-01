@@ -103,6 +103,8 @@ pub struct Sheet<'a> {
     pub paper: u8,
     /// None: it is a picture, and nothing is known.
     pub known: Option<&'a Known>,
+    /// The picture had specks, so a point is never sure.
+    pub specked: bool,
 }
 
 impl Sheet<'_> {

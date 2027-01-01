@@ -112,6 +112,7 @@ pub fn compared(said: &mut [Said], known: impl Fn(u16) -> Option<(usize, Point)>
                     at,
                     sign,
                     other,
+                    lost: false,
                     second: false,
                 });
             }
@@ -141,6 +142,7 @@ mod tests {
                 at: out.place_of(*k),
                 sign: text.chars().nth(*k).unwrap(),
                 other: None,
+                lost: false,
                 second: false,
             });
         }

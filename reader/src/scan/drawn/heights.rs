@@ -3,7 +3,7 @@
 //! Provenance: original code.
 
 use super::ink::Patch;
-use crate::scan::words::letter_height;
+use crate::scan::heights::heights;
 
 /// Pixels for a point while the heights are looked for: letters of 1 to 30 points are 8 to 240 high.
 pub const FINE: f64 = 8.0;
@@ -60,7 +60,7 @@ impl Heights {
         }
         let mut caps: Vec<f64> = Vec::new();
         while caps.len() < HEIGHTS
-            && let Some(cap) = letter_height(&pieces)
+            && let Some(cap) = heights(&pieces).first().copied()
         {
             caps.push(cap / FINE);
             pieces.retain(|p| {

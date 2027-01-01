@@ -30,7 +30,6 @@ mod sight;
 mod sign_shape;
 pub mod sizes;
 mod stairs;
-mod strokes;
 mod unpack;
 mod upright;
 mod work;
@@ -84,6 +83,8 @@ pub enum Refusal {
     BadPicture,
     /// With more pixels than are read.
     LargePicture,
+    /// More lines, letters or specks than are read on a picture.
+    FullPicture,
     /// It is no drawing: no paper with lines on it.
     Photo,
     /// Its words stand on their side or on their head.
@@ -129,6 +130,7 @@ impl fmt::Display for Refusal {
             }
             Self::Turned => "the drawing lies on its side or stands on its head. Turn the picture until its words can be read, and open that",
             Self::NoNumbers => "it has no numbers that can be read. Open a larger picture of the drawing, with its views and sizes",
+            Self::FullPicture => "it has more lines, letters or specks than a drawing of one part. Scan it again from a clean sheet, or cut out the views of one part with their sizes",
             Self::Photo => "it is a photo or a shaded picture, and no drawing with lines on plain paper. Open a picture of the drawing, with its views and sizes",
         })
     }

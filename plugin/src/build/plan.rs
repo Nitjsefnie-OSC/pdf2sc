@@ -43,7 +43,7 @@ use super::turned_reading::{NOT_SO, another_way, reading};
 use super::unseen::no_word_against;
 use super::unused::{Left, each_depth_used, left_out};
 use super::views::Chosen;
-use super::{Given, Res, Stop, known, stop, work};
+use super::{Given, Res, Stop, fine_sides, known, stop, work};
 use crate::file::{File, Kind, Unit};
 
 pub use super::plan_told::{Plan, Which};
@@ -253,10 +253,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     }
     assumed.extend(draft.assumed);
     if side.is_some() {
-        // On a turned part the word places nothing.
-        for s in &mut sizes {
-            s.other = s.other.take().or(s.centered.take());
-        }
+        sizes.iter_mut().for_each(Given::on_a_turned_part);
     }
     let aside = said_aside(&views, &all.aside, side.is_some())?;
     let set_aside: Vec<&Given> = all.aside.iter().map(|a| &a.0).collect();
@@ -336,8 +333,10 @@ fn new_plan(file: &File, which: Which) -> Res<Plan> {
     work::planned();
     let turn = Turn::new(file.drawing.turn)?;
     let chosen = Chosen::new(file, &turn);
+    let lost = (chosen.as_ref()).map_or_else(|_| Vec::new(), |c| fine_sides::told(file, c));
     let out = chosen.and_then(|c| another_way(file, c, which));
     let out = out.or_else(|why| without_curves(file, &turn, which).ok_or(why));
+    let out = out.map(|plan| fine_sides::with(plan, lost));
     let out = out.map(|plan| crate::whole_sheet::told(file, by_sizes_alone(file, plan)));
     out.map_err(|why| Stop {
         about: on_part(&why.about, &file.drawing),

@@ -79,16 +79,16 @@ fn a_hole_with_two_limits_goes_through() {
     assert!(size.doubts.is_empty(), "{:?}", size.doubts);
 }
 
-/// A leader from the left side of its text at (300, y) to the right side of a round, aimed at its middle.
-fn slanted(x: f64, y: f64, r: f64, end: f64) -> String {
-    let (dx, dy) = (296.0 - x, end - y);
+/// A leader from its end at a text to the near side of a round, aimed at its middle.
+fn slanted([x, y]: [f64; 2], r: f64, [u1, v1]: [f64; 2]) -> String {
+    let (dx, dy) = (u1 - x, v1 - y);
     let long = dx.hypot(dy);
     let (u, v) = (dx / long, dy / long);
     let (tx, ty) = (x + r * u, y + r * v);
     let (bx, by) = (tx + 7.0 * u, ty + 7.0 * v);
     let (wx, wy) = (-1.2 * v, 1.2 * u);
     round(x, y, r)
-        + &format!("{tx} {ty} m 296 {end} l S\n")
+        + &format!("{tx} {ty} m {u1} {v1} l S\n")
         + &format!(
             "{tx} {ty} m {} {} l {} {} l f\n",
             bx + wx,
@@ -99,7 +99,8 @@ fn slanted(x: f64, y: f64, r: f64, end: f64) -> String {
 }
 
 /// On the page that is read, y goes down from 400. Three rounds whose notes stand one below the other, each at the end of its own leader. Without their limits they are far enough
-/// apart to be no callout, and the limits do not make them one.
+/// apart to be no callout, and the limits do not make them one. The first leader ends over the middle of its text, as SolidCraft draws
+/// it, and not at an end of the row.
 #[test]
 fn rows_with_limits_keep_their_own_leaders() {
     let rows = [
@@ -110,7 +111,9 @@ fn rows_with_limits_keep_their_own_leaders() {
     for with_limits in [false, true] {
         let mut more = String::new();
         for (wide, y, end) in rows {
-            more += &slanted(200.0, y, wide, end);
+            let over = [318.0, end + 8.0];
+            let to = if wide == 12.0 { over } else { [296.0, end] };
+            more += &slanted([200.0, y], wide, to);
             more += &put(&format!("\\330{wide}"), 10.0, 300.0, end - 3.5);
             if with_limits {
                 more += &limits("+0.2", "\\0010.1", 320.4, end - 3.5);

@@ -187,11 +187,17 @@ fn is_more_than_scale(text: &str) -> bool {
     !rest.is_empty() && !is_idle(&rest, false)
 }
 
+/// Whether it is the date or the number of the sheet and nothing else: no size of a part.
+pub fn counts_sheets(text: &str) -> bool {
+    let text = tidy(text);
+    OF_SHEET.is(&text) || is_month(&text)
+}
+
 /// A caption or a name says nothing about the shape. What has a number, is a whole sentence or has one of the words of `speaks.rs`
 /// can. That the letters of a field or of the scale are somewhere in it does not make it one of them.
 fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
     let mut text = tidy(text);
-    if OF_SHEET.is(&text) || is_month(&text) {
+    if counts_sheets(&text) {
         return false;
     }
     // What speaks of the shape is looked for in all of it: 1/4 THK looks like a scale too.

@@ -13,7 +13,7 @@ use pdf2sc_reader::sizes::{Aside, Topic};
 /// Words that say it for sure beside a number.
 const SURE: [&str; 5] = ["THK", "THICK", "THICKNESS", "DICKE", "DICK"];
 /// Words that go with the thickness of the stock: `1/4 PLATE`, `MATL .25 ALUM`.
-const STOCK: [&str; 11] = [
+pub const STOCK: [&str; 11] = [
     "PLATE",
     "PL",
     "STOCK",

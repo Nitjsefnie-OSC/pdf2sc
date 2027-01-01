@@ -2,7 +2,7 @@
 //! names them, so that the person who types the thickness finds it. One text too many costs a look.
 //! Provenance: original code.
 
-use crate::thick_note::number;
+use crate::thick_note::{STOCK, number};
 use pdf2sc_reader::sizes::{Aside, Topic};
 
 /// How reasons.txt says it. It stays true when a text says it in a way that is not known here.
@@ -28,8 +28,18 @@ fn has_digit(text: &str) -> bool {
     text.contains(|c: char| c.is_ascii_digit())
 }
 
+/// A number, but not only that of the note itself (2. PAINT GRAY). No word in it is known, so it can be a size of anything.
+pub fn has_a_number(text: &str) -> bool {
+    let digit = |c: char| c.is_ascii_digit();
+    let behind = text.trim_start_matches(digit);
+    let own = behind
+        .strip_prefix(['.', ')'])
+        .filter(|t| t.starts_with(' '));
+    own.unwrap_or(text).contains(digit)
+}
+
 /// Does it say how thick something is?
-fn says_how_thick(text: &str) -> bool {
+pub fn says_how_thick(text: &str) -> bool {
     let text = text.to_uppercase();
     has_digit(&text) && SAYS.iter().any(|w| text.contains(w))
 }
@@ -62,8 +72,15 @@ fn pieces(text: &str) -> Vec<String> {
 }
 
 /// PLATE 4711 is the number of a drawing.
-fn is_size(text: &str) -> bool {
+pub fn is_size(text: &str) -> bool {
     has_digit(text) && text.chars().take_while(char::is_ascii_digit).count() < 4
+}
+
+/// Has it a word for the stock? It only decides which text is named first.
+pub fn names_stock(text: &str) -> bool {
+    let all = pieces(&text.to_uppercase());
+    let is = |w: &&str| PLATE.contains(w) || STUFF.contains(w) || STOCK.contains(w);
+    all.iter().any(|w| is(&w.as_str()))
 }
 
 /// T=8, T: 8, T 8 or t8. In 6061-T6 and ALUMINUM T6 it is the temper of the metal, which has a capital letter.

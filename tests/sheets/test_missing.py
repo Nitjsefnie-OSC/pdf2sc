@@ -8,7 +8,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from missing import HOWS, SHEETS, sheet  # noqa: E402
+from missing import NAMED, SHEETS, form, sheet  # noqa: E402
 from paper import apart  # noqa: E402
 
 ROD = math.pi / 4
@@ -30,13 +30,14 @@ COUNT = {"plate": 10, "turned": 5, "shoulder": 5, "chamfer": 5}
 
 class Missing(unittest.TestCase):
     def test_the_volume_is_the_one_by_hand(self):
-        for name, (part, unit, _) in SHEETS.items():
+        for name in [*SHEETS, *NAMED]:
+            part, unit, _ = form(name)
             mm = 25.4**3 if unit == "inch" else 1
             self.assertAlmostEqual(sheet(name)[1]["volume_mm3"] / (VOLUMES[part, unit] * mm), 1, 8, name)
 
     def test_each_sheet_lacks_what_its_name_says(self):
-        for name, (part, _, which) in SHEETS.items():
-            how = HOWS[part][which]
+        for name in [*SHEETS, *NAMED]:
+            part, _, how = form(name)
             for seed in (0, 1):
                 s, truth = sheet(name, seed)
                 boxes = [v["box"] for v in s.labels["views"]]
@@ -53,6 +54,13 @@ class Missing(unittest.TestCase):
                 one = next(one for one in s.labels["sizes"] if one["text"].startswith("46" if unit == "mm" else "1.75"))
                 (a, _), (b, _) = one["measures"]["points"]
                 self.assertAlmostEqual(abs(a - b), 72 * long, 1, (unit, which))
+
+    def test_the_words_about_the_stock_stand_on_their_sheet(self):
+        for name, words in NAMED.items():
+            for seed in range(12):
+                texts = [t.get("text", "") for t in sheet(name, seed)[0].labels["others"]]
+                lines = [line for text in texts for line in ([text] if isinstance(text, str) else text)]
+                self.assertTrue(any(words in line for line in lines), (name, seed, lines))
 
 
 if __name__ == "__main__":

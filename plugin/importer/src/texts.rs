@@ -2,6 +2,7 @@
 //! And whether one of them asks for a shape that the part does not have.
 //! Provenance: original code; which words are about the shape, `reader/src/sizes/speaks.rs` says.
 
+use crate::thick::has_a_number;
 use pdf2sc_plugin::short;
 use pdf2sc_reader::sizes::{
     Aside, IN_TABLE, Topic, asks_for_shape, asks_in_title, speaks_of_shape,
@@ -18,16 +19,6 @@ fn asks(topic: Topic, text: &str) -> bool {
         Topic::TitleBlock => asks_in_title(text),
         _ => asks_for_shape(text),
     }
-}
-
-/// A number, but not only that of the note itself (2. PAINT GRAY). No word in it is known, so it can be a size of anything.
-fn has_a_number(text: &str) -> bool {
-    let digit = |c: char| c.is_ascii_digit();
-    let behind = text.trim_start_matches(digit);
-    let own = behind
-        .strip_prefix(['.', ')'])
-        .filter(|t| t.starts_with(' '));
-    own.unwrap_or(text).contains(digit)
 }
 
 /// What is named first: a text about the shape, then one that can be.

@@ -2,6 +2,7 @@
 //! were read, and one way to go on with what is missing (tried.rs). What nobody says and nobody may guess is why there is no part.
 //! Provenance: original code; what is missing, `plugin/src/answers.rs` says.
 
+use crate::also_said::also_said;
 use crate::ask::Question;
 use crate::measured::measured;
 use crate::no_sign;
@@ -270,6 +271,7 @@ pub fn answered(
             return (rows, Err(refusal(read.file, &stop)));
         }
     };
+    let mut used = None;
     if let Some(mm) = thickness {
         if lacks.thickness && mm < 0.0 {
             return (rows, Err(Why::new(BELOW)));
@@ -322,6 +324,7 @@ pub fn answered(
         let last = read.file.dimensions.len() - 1;
         let ask = Question::new("is it so thick?", whole);
         read.doubts.entry(last).or_default().push(ask);
+        used = Some(note.text);
     }
     if way != Way::Ask {
         in_the_middle(&mut read, &std::mem::take(&mut lacks.middle));
@@ -361,6 +364,7 @@ pub fn answered(
             if read.guesses.plate.is_some() {
                 read.guesses.plate = as_thick(&mut read);
             }
+            rows.extend(also_said(&mut read, asides, used.as_deref()));
             return (rows, Ok(read));
         }
         (true, true) => ONE_VIEW,

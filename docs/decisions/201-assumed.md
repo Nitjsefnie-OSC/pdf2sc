@@ -52,7 +52,7 @@ Each size of a view, also one for reference, is compared with the lines that it 
 - no size of the view disagrees, whichever way it runs;
 - the sizes that prove it have one reading only. A number that was read with doubt can speak against the scale, not for it.
 
-The scale of another view, or the one in the title block, proves nothing here: a detail often has a scale of its own. One exception is proposed [below](#when-one-size-is-missing).
+The scale of another view, or the one in the title block, proves nothing here: a detail often has a scale of its own. One exception is [below](#when-one-size-is-missing).
 
 **The limit is 0.2 points of the paper** (0.07 mm), and in proportion more for a length, compared with the longest size that proves the scale the same way. It was chosen from 141 comparisons of a size with its lines on real drawings: 120 were within 0.12 points, one was at 0.25, one at 0.7, and 19 were off by more than 15. So 0.2 lies in the gap between how exactly CAD programs draw and what is not drawn to scale. A limit in per cent would let a long size be off by more than a small step is long.
 
@@ -60,15 +60,29 @@ The scale of another view, or the one in the title block, proves nothing here: a
 
 ### When one size is missing
 
-*Proposed for [#469](https://github.com/mkinney/pdf2sc/issues/469), not decided.* One missing size stopped the whole part, although the lines show it. Three rules more:
+For [#469](https://github.com/mkinney/pdf2sc/issues/469). One missing size stopped the whole part, although the lines show it. The owner [decided on 2026-12-31](https://github.com/mkinney/pdf2sc/pull/494#issuecomment-8276444573) that it may be measured with the scale of another view, and at a dimension line whose number could not be read, both only with "Build it, and mark each guess". The rule for a size with two limits is *proposed*, and so are the numbers in all three and [what the mark names](#what-else-the-sheet-says-stands-in-the-mark). The three rules:
 
-- **A size with two limits** (or one that may be off one way only) is drawn by a CAD program at either limit, or at the plain size, which can lie outside of both ([#376](https://github.com/mkinney/pdf2sc/issues/376)). When the sizes of a view do not agree, the plain ones have to agree without those with limits. A size with limits whose line fits its number is a witness as before. The line of any other one has to lie between its limits, or outside of them by no more than they are apart. Else the scale is not sure, as before ([sure_scale.rs](../../plugin/src/build/sure_scale.rs)).
-- **The scale of another view,** only with "Build it, and mark each guess", and only for a view whose own sizes do not say the scale that way. The two views show the same axis of the part, are drawn as long along it within 0.4 points, and stand in line when they lie side by side. The sizes of the other view have to prove its scale along that axis. A size of the view itself that does not fit forbids it, and so do two such views with different scales ([other_scale.rs](../../plugin/src/build/other_scale.rs)). It is not used when the person typed a thickness or any words of the sheet speak of one, also words that could not be read, such as `T = 8`, `t8` or `8 THK HOT ROLLED` in the field MATERIAL: what is written or typed wins. Each measured size says from which view its scale is, also the depth of a drill.
+- **A size with two limits** (*proposed*; or one that may be off one way only) is drawn by a CAD program at either limit, or at the plain size, which can lie outside of both ([#376](https://github.com/mkinney/pdf2sc/issues/376)). When the sizes of a view do not agree, the plain ones have to agree without those with limits. A size with limits whose line fits its number is a witness as before. The line of any other one has to lie between its limits, or outside of them by no more than they are apart. Else the scale is not sure, as before ([sure_scale.rs](../../plugin/src/build/sure_scale.rs)).
+- **The scale of another view,** only with "Build it, and mark each guess", and only for a view whose own sizes do not say the scale that way. The two views show the same axis of the part, are drawn as long along it within 0.4 points, and stand in line when they lie side by side. The sizes of the other view have to prove its scale along that axis. A size of the view itself that does not fit forbids it, and so do two such views with different scales ([other_scale.rs](../../plugin/src/build/other_scale.rs)). It is not used when the person typed a thickness, or when words of the sheet are known to speak of one, also when they could not be read as a size, such as `T = 8`, `t8` or `8 THK HOT ROLLED` in the field MATERIAL: what is typed wins, and what is written is a question. Words that the program does not know [stand in the mark](#what-else-the-sheet-says-stands-in-the-mark). Each measured size says from which view its scale is, also the depth of a drill.
 - **A dimension line whose number could not be read** no longer stops a length or a round from being measured there with "Build it, and mark each guess". The web page has no such choice, so it stays a question there, also after a yes to one line that does not fit. The mark says that there is a number on the drawing, and that it counts. What only looks even or equal stays a question, and so does everything with "Stop and tell me". So does a sheet that names its sizes by letters and has their numbers in a table: they are often for several parts, and the lines are true for one of them at most. Such a sheet gets no scale from another view either.
 
 `NOT TO SCALE` and the like forbid all three.
 
 **What can go wrong:** a view that was stretched one way, without a size of its own and without a word about it, is measured by the scale of its neighbour. The size has its mark, and the mark names the view that the scale is from.
+
+### What else the sheet says stands in the mark
+
+*Proposed for [#469](https://github.com/mkinney/pdf2sc/issues/469).* No list of words knows each way to write a thickness: `10 PLATE HOT ROLLED` was not understood, the thickness was measured as 12 mm, and nobody was told of the 10. So the mark of each length, diameter, radius or depth that was measured because no size was read for it names every text of the sheet that has a number and was used nowhere, whole and as it was read: `The sheet also says "10 PLATE HOT ROLLED": is that this length?` ([also_said.rs](../../plugin/importer/src/also_said.rs)). First those with a word for the stock and the field MATERIAL, then those with a word for a thickness, then the rest. The mark names three and says how many more there are; then a row of the report has all of them. The known words only give this order, and decide as before what is a question; they never decide that a text is left out.
+
+Not named is only what the reader knows as something else:
+
+- a size, and the note that gave the thickness or says that all holes go through: they are used;
+- the scale, the drawing number and the revision in their fields, a date with its whole year, and the number of the sheet (`SHEET 1 OF 2`);
+- a tolerance, a surface sign, a number in a circle; a finish, a hardness, a coat or a torque, unless the text also has a word for the stock or a thickness (`3/8 PLATE, GALVANIZED` is named);
+- the field MATERIAL or the name of the part when each number in it belongs to a word, has four digits or more before its point, or stands behind a letter: `6061-T6`, `A36`;
+- a text whose only number is its own place in the list: `2. PAINT GRAY`.
+
+**When in doubt the text is named:** one too many costs a look. An angle that was measured names nothing. The web page measures with a list that the person says yes to, and has no such mark.
 
 ## The number that is taken
 

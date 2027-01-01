@@ -48,7 +48,7 @@
 10 slices/10-features/src: build.rs doubt.rs draft.rs drawn.rs explain.rs feature.rs frame.rs lib.rs nodes.rs note.rs rest.rs roles.rs shapes.rs sizes.rs sort.rs tokens.rs walls.rs words.rs
 10 slices/10-features/tests: note_forms.rs sheets.rs words.rs
 
-10b plugin/importer/src: answers.rs no_sign.rs thick.rs thick_note.rs
+10b plugin/importer/src: also_said.rs answers.rs no_sign.rs thick.rs thick_note.rs
 10b plugin/src/build: all_through.rs deep.rs floors.rs open_windows.rs speaks.rs thread_depth.rs unseen.rs walls.rs
 10b plugin/src/build/levels: body.rs edge.rs fit.rs grid.rs join.rs mod.rs shape.rs slant.rs slice.rs squares.rs
 10b slices/10b-depth/src: doubt.rs lib.rs material.rs witness.rs

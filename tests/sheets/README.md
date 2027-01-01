@@ -262,7 +262,9 @@ python3 -I tests/sheets/missing.py plate-mm-round          # missing-plate-mm-ro
 
 The part and a mark have to come out when a size is not there (`round`, `place`, `corner`, `across`, `long`), when it has a line and no number (`lost`), when the view from the front has no size and lines up with the one from above (`other`), when another size has two limits and is drawn at one of them or beside both (`upper`, `lower`, `plain`), and when a drill ends at the shoulder of the part (`point`). Of `5 X 45.00°` the size is read and not measured (`angle`). A question has to come out when a size does not fit its line (`beyond`, `off`), when the view from the front has no size and other words say the thickness (`other-noted`: `T = 12`, `other-field`: the field MATERIAL), and when the sheet says NOT TO SCALE (`forbidden`, `other-forbidden`).
 
-[test_missing.py](../../plugin/importer/ci/test_missing.py) opens two of each with SolidCraft.
+`plate-mm-field-wrong` and the like have no size for the thickness, and say something about the stock in the field MATERIAL (`field`) or as a note (`note`): the 12 mm or 1/2 inch of the plate (`right`), another number (`wrong`: `10 PLATE HOT ROLLED`), or the same in other words (`steel`, `unit`, `behind`, `flat`, `from`, `short`). Each has to be a question, or the part with a mark at its thickness that names these words whole. `other` has no such words, and its mark names none.
+
+[test_missing.py](../../plugin/importer/ci/test_missing.py) opens two of each with SolidCraft, and twelve of each with `right` and `wrong`: the field was not read in some looks only.
 
 ## Sheets that do not name their projection
 

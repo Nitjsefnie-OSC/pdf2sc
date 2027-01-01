@@ -55,7 +55,7 @@ class Words:
 @dataclass(frozen=True)
 class How:
     about: str
-    comes: str  # "mark": the part, and a mark; "part": the part; "question"
+    comes: str  # "mark": the part, and a mark; "part": the part; "question"; "named": a question, or the part and a mark that names the words
     gone: tuple = ()  # the names of the sizes that are not there
     blank: str = ""  # the name of a size whose number is not there
     drawn: float | None = None  # so many times APART the line of the size with two limits is from the upper one
@@ -89,11 +89,28 @@ HOWS = {
     "chamfer": {"angle": How("the angle of a note about a chamfer has decimals", "part")},
 }
 SHEETS = {f"{part}-{unit}-{how}": (part, unit, how) for part in HOWS for how in HOWS[part] for unit in ("mm", "inch")}
+# Words about the stock, in no order that a list of words would know. The plate is 12 mm or 1/2 inch thick, and has no size that says so.
+STOCK = {
+    "right": {"mm": "12 PLATE HOT ROLLED", "inch": "1/2 PLATE HOT ROLLED"}, "wrong": {"mm": "10 PLATE HOT ROLLED", "inch": "3/8 PLATE HOT ROLLED"},
+    "steel": {"mm": "10 STEEL HOT ROLLED"}, "unit": {"mm": "10 MM STEEL HOT ROLLED"}, "behind": {"mm": "HOT ROLLED 10"}, "flat": {"mm": "10 FLAT BAR"},
+    "from": {"inch": "MAKE FROM 3/8 PLATE, HOT ROLLED"}, "short": {"inch": "3/8 HRS"}}
+# {the sheet: its words}, in the field MATERIAL and as a note.
+NAMED = {f"plate-{unit}-{where}-{which}": text for which, both in STOCK.items() for unit, text in both.items() for where in ("field", "note")}
+
+
+def form(name):
+    """(the kind of its part, its unit, how it is drawn)"""
+    if name not in NAMED:
+        kind, unit, which = SHEETS[name]
+        return kind, unit, HOWS[kind][which]
+    kind, unit, where, _ = name.split("-")
+    words = {"material": NAMED[name]} if where == "field" else {"words": NAMED[name]}
+    return kind, unit, How(f"no size says the thickness, and the sheet says {NAMED[name]}", "named", ("high",), **words)
 
 
 def about(name):
-    part, _, how = SHEETS[name]
-    return f"{HOWS[part][how].about}: a {HOWS[part][how].comes}"
+    how = form(name)[2]
+    return f"{how.about}: {'a question, or a mark that names it' if how.comes == 'named' else f'a {how.comes}'}"
 
 
 def left(sizes, how):
@@ -222,8 +239,7 @@ def made(kind, unit, how):
 
 def sheet(name, seed=0):
     """(the sheet, the truth of its part)"""
-    kind, unit, which = SHEETS[name]
-    how, luck = HOWS[kind][which], Luck(f"missing/{name}/{seed}")
+    (kind, unit, how), luck = form(name), Luck(f"missing/{name}/{seed}")
     look = looks("tidy", luck)
     if kind == "shoulder":
         look["angle"] = "third"  # as tapped.py draws it: the mouth of the hole is at the right
@@ -245,4 +261,4 @@ def write(out, name, seed=0):
 
 
 if __name__ == "__main__":
-    laid.main("Makes one made-up test sheet on which one size is missing.", {n: about(n) for n in SHEETS}, write)
+    laid.main("Makes one made-up test sheet on which one size is missing.", {n: about(n) for n in [*SHEETS, *NAMED]}, write)

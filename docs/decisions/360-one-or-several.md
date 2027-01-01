@@ -28,7 +28,7 @@ No sign alone says it: two plates can be equally wide and stand in line. So each
 | It is not | -1 |
 | One shaded or slanted picture is on the sheet | +1 |
 
-Two views are of one part when they are in line and the sum is 3 or more ([together.rs](../../plugin/src/build/together.rs)). What is joined to one of them is joined to all. When two that are joined only so stand in line and their own sum is 0 or less, it is not sure: the side view of one block can join another block that stands beside it.
+Two views are of one part when they are in line and the sum is 3 or more ([together.rs](../../plugin/src/build/together.rs)). What is joined to one of them is joined to all. When two that are joined only so stand in line and their own sum is 0 or less, or less than 3 while each has the length that they share, it is not sure: the side view of one block can join another block that stands beside it, also when a step of both is equally high by chance.
 
 - **One part:** all views are joined, and no sign of [293](293-several-parts.md) stands on the sheet.
 - **Several parts:** the signs of [293](293-several-parts.md) say it, or no view is joined to another part, nothing speaks for that, and each has a full set of sizes.

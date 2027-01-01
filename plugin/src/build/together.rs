@@ -9,7 +9,7 @@ use super::given::Turn;
 use super::heaps::Heap;
 use super::page::Group;
 use super::pictures::{pictures, specks};
-use super::views::{Chosen, marks, owners};
+use super::views::{Chosen, listed, marks, owners};
 pub use super::witnesses::Witness;
 use super::witnesses::{Pair, Seen, depths, has_length, say};
 use crate::file::{File, Kind};
@@ -60,15 +60,6 @@ pub struct Together {
     /// Which views of one part stand in line: along x or y.
     pub links: Vec<([usize; 2], usize)>,
     against: Option<String>,
-}
-
-/// `1, 3 and 4`.
-pub fn listed(all: &[usize]) -> String {
-    let all: Vec<String> = all.iter().map(|i| (i + 1).to_string()).collect();
-    match all.as_slice() {
-        [first @ .., last] if !first.is_empty() => format!("{} and {last}", first.join(", ")),
-        _ => all.concat(),
-    }
 }
 
 impl Together {
@@ -174,9 +165,11 @@ impl Together {
             return;
         }
         let part = |i: usize| self.parts.iter().position(|p| p.contains(&i));
-        // Two views can be joined by a third one only, as the side of one block that stands beside another block.
+        // Two views can be joined by a third one only, as the side of one block that stands beside another block. When each has the
+        // length that they share, an edge that goes on by chance is not enough.
         let odd = pairs.iter().find(|p| {
-            p.in_line.is_some() && p.sum() + picture <= 0 && part(p.of[0]) == part(p.of[1])
+            let least = if p.size_twice { ENOUGH } else { 1 };
+            p.in_line.is_some() && p.sum() + picture < least && part(p.of[0]) == part(p.of[1])
         });
         if let Some(p) = odd {
             let these = listed(&p.of);

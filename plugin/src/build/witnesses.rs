@@ -48,6 +48,8 @@ pub(super) struct Pair {
     pub of: [usize; 2],
     /// Along which way of the paper they are in line, 0 for x.
     pub in_line: Option<usize>,
+    /// Both have the length of the side that they share, as two parts do.
+    pub size_twice: bool,
     pub witnesses: Vec<Witness>,
 }
 
@@ -220,6 +222,7 @@ impl Pair {
         let mut out = Pair {
             of,
             in_line: None,
+            size_twice: false,
             witnesses: Vec::new(),
         };
         let these = format!("views {} and {}", of[0] + 1, of[1] + 1);
@@ -261,10 +264,11 @@ impl Pair {
             )),
         }
         match of.map(|i| has_length(i, k, seen, shapes, sizes)) {
-            [true, true] => out.witnesses.push(say(
-                format!("{these} each have the length of the side that they share"),
-                SIZE_TWICE,
-            )),
+            [true, true] => {
+                out.size_twice = true;
+                let text = format!("{these} each have the length of the side that they share");
+                out.witnesses.push(say(text, SIZE_TWICE));
+            }
             [false, false] => {}
             _ => out.witnesses.push(say(
                 format!("of {these} only one has the length of the side that they share"),

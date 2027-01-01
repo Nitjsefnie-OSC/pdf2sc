@@ -17,6 +17,7 @@ const MOST: usize = 8000;
 const MOST_POINTS: usize = 500_000;
 
 /// One of them.
+#[derive(Clone)]
 pub(crate) struct Shape {
     pub rings: Vec<Vec<Point>>,
     /// The rule that says what is inside of its outlines.
@@ -77,7 +78,7 @@ pub(crate) fn area_of<'a>(points: impl Iterator<Item = &'a Point>) -> [f64; 4] {
     })
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Shapes {
     pub all: Vec<Shape>,
     points: usize,

@@ -4,7 +4,8 @@
     python3 -I tests/charts/whole/run.py --make <folder>                                       only the sheets, each with its truth
 
 The package is what plugin/importer/package.sh makes. Each sheet is judged by tests/sheets/judge.py: right, marked, asked, question (no part, and the
-reason), or wrong. The meaning is judged too: a thread that is left-hand has to be called so. What is not right today stands in known.json; the run
+reason), or wrong. The meaning is judged too: a thread that is left-hand has to be called so. So are the name of the design and the first line of the report: a
+name with "CHECK:" has its reason there, and a part without a doubt has neither. What is not right today stands in known.json; the run
 ends with 1 when a sheet comes out otherwise. Original code, no packages.
 """
 
@@ -25,6 +26,7 @@ from standard_parts import CASES  # noqa: E402
 
 KNOWN = HERE / "known.json"
 WORKERS = 4
+QUIET = "The part is built, but nobody has checked it yet. Next: "
 
 
 def write(folder, name):
@@ -44,6 +46,16 @@ def meant(truth, words):
     return next((f"a size has \"{one}\"" for one in truth.get("never", ()) if one in words), "")
 
 
+def told(truth, name, line):
+    """What is wrong with the name of the design and the first line of the report, or nothing (docs/decisions/358-quiet-report.md)."""
+    marked, because = name.startswith("CHECK:"), truth.get("because", "")
+    if marked == line.startswith(QUIET):
+        return f"the name is \"{name}\", and the first line says \"{line}\""
+    if marked and truth.get("quiet"):
+        return f"nothing was assumed, and the first line says \"{line}\""
+    return "" if because in line else f"the first line does not say \"{because}\", but \"{line}\""
+
+
 def judged(host, path):
     """(its state, what came out)"""
     from test_import import HOLES, LIST, MARK, MEASURE  # noqa: PLC0415
@@ -57,7 +69,8 @@ def judged(host, path):
         return now, next((r for r in rows if r.startswith("No part: ")), "no part")
     # What the program only repeats from the drawing is not understood, and a mark about something else does not help.
     own = re.sub(r'on the drawing "[^"]*"|from part-.*?pdf', "", " / ".join([*rows, *(p["comment"] for p in sizes)]))
-    if (lost := meant(truth, own)) and now in ("right", "marked"):
+    lost = "; ".join(filter(None, (meant(truth, own), told(truth, reply["name"], reply["loss_report"]["summary"]))))
+    if lost and now in ("right", "marked"):
         now = "wrong"
     bodies = [(round(b.get("volume_mm3") or 0, 1), [round(q - p, 2) for p, q in zip(b["bbox"]["min"], b["bbox"]["max"])]) for b in measured["bodies"]]
     rounds = [round(h["diameter"], 3) for h in holes["holes"]]

@@ -6,12 +6,15 @@ use crate::{Page, Refusal, sizes};
 impl Page {
     /// The sizes of the page, its unit, its scale and its title block, each with what is doubtful about it.
     pub fn sizes(&self) -> Result<sizes::Sizes, Refusal> {
-        sizes::read(self, None)
+        self.sizes_in(None)
     }
 
     /// The same when a person has chosen the unit.
     pub fn sizes_in(&self, unit: Option<sizes::Unit>) -> Result<sizes::Sizes, Refusal> {
-        sizes::read(self, unit)
+        let mut all = sizes::read(self, unit)?;
+        // Last, so that the sizes of a table of holes are among them.
+        sizes::call_basic(&mut all);
+        Ok(all)
     }
 
     /// What stands on the sheet and is in none of its `sizes`, in sentences for the person.

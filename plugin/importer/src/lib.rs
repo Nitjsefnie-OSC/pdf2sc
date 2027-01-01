@@ -75,6 +75,8 @@ mod formula;
 mod guessed_unit_tests;
 mod guesses;
 #[cfg(test)]
+mod hole_edges_chance_tests;
+#[cfg(test)]
 mod hole_edges_tests;
 mod holes;
 #[cfg(test)]

@@ -20,6 +20,9 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 /// mm: two ways to one place may differ by this, from rounding on the sheet.
 pub const AGREE: f64 = 0.004;
 
+/// Points of the page: nearer places along an axis are one place.
+pub const ONE_PLACE: f64 = 0.5;
+
 pub const NO_SIZE: &str = "a place without a size";
 /// A circle or an arc of a view with its size.
 #[derive(Clone)]

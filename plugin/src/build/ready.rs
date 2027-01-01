@@ -48,7 +48,7 @@ pub fn ready<'a>(
         }
         solver.slot_tips(v);
     }
-    solver.hole_edges(&rounds, paper);
+    solver.hole_edges(paper);
     solver.solve()?;
     let bent = solver.bent(open, &mut rounds)?;
     let loops = outer_loops(views)?;

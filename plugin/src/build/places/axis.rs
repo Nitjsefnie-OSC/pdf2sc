@@ -1,7 +1,7 @@
 //! One axis of the part: its places on the page, and how far the sizes say that they are apart.
 //! Provenance: original code; moved out of places.rs.
 
-use super::AGREE;
+use super::{AGREE, ONE_PLACE};
 use crate::build::Res;
 use crate::build::apart::apart;
 use crate::build::num::Num;
@@ -26,7 +26,7 @@ pub(super) struct Axis {
 
 impl Axis {
     pub fn mark(&mut self, value: f64) -> usize {
-        let known = self.marks.iter().position(|m| near(*m, value, 0.5));
+        let known = self.marks.iter().position(|m| near(*m, value, ONE_PLACE));
         known.unwrap_or_else(|| {
             self.marks.push(value);
             self.marks.len() - 1

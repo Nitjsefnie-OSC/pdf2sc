@@ -17,7 +17,7 @@ import edges  # noqa: E402
 NOT_USED = ("measured from the", "does it belong to another place?")
 SMALL_SHAPE = "letters of the title block are taken for a view of the part"
 NO_LINE = "the size of the small hole is not joined to it"
-# What the size at the edge of a very small hole asks: another mark on the sheet is not enough.
+# What a size at a very small hole asks: another mark on the sheet is not enough.
 EDGE_OR_MIDDLE = "to the edge or the middle of the hole?"
 # Pictures that are not right for a reason that has nothing to do with the edge of a hole: (what comes today, why).
 KNOWN = {
@@ -32,7 +32,7 @@ KNOWN = {
 def used(name, now, why):
     """`now`, or that a size was not used, or that it has not the mark that it needs."""
     form = edges.FORMS[name]
-    if name.startswith("tiny-edge") and now.startswith("right") and EDGE_OR_MIDDLE not in why:
+    if name.startswith("tiny-") and now.startswith("right") and EDGE_OR_MIDDLE not in why:
         return f"{now}, without the mark for the edge or the middle"
     return f"{now}, a size not used" if form.comes == "part" and now.startswith("right") and any(words in why for words in NOT_USED) else now
 

@@ -210,7 +210,8 @@ fn tiny(r: f64, mm: f64, to: f64, more: impl FnOnce(&mut Drawing)) -> File {
 fn a_very_small_hole_keeps_its_mark_on_a_sheet_that_is_looked_at_larger() {
     let plan = planned(&tiny(0.3, 29.9, 190.0 - 0.3, |_| ()));
     let all = marks(&plan);
-    assert_eq!(all.len(), 1, "{:?}", plan.assumed);
+    // The one from the left, and the one up and down, which goes to the middle.
+    assert_eq!(all.len(), 2, "{:?}", plan.assumed);
     assert!(all[0].contains("is taken to the edge"), "{all:?}");
     assert!(all[0].contains("it is 30 mm, and 29.9 mm when"), "{all:?}");
     assert_eq!(middles(&plan)[0][0], "{3} / 2 + {4}");
@@ -221,10 +222,10 @@ fn a_very_small_hole_keeps_its_mark_on_a_sheet_that_is_looked_at_larger() {
 fn a_line_that_fits_both_gives_the_middle_its_place_on_a_larger_sheet() {
     let plan = planned(&tiny(0.15, 30.0, 190.0 - 0.15, |_| ()));
     let all = marks(&plan);
-    // The length up and down ends at the middle, and the edge is as near.
+    // The length up and down ends at the hole too.
     assert_eq!(all.len(), 2, "{:?}", plan.assumed);
-    assert!(all[0].starts_with("{4} is taken to the middle"), "{all:?}");
-    assert_eq!(middles(&plan)[0][0], "{4}");
+    assert!(all[0].starts_with("{4} is taken to the edge"), "{all:?}");
+    assert_eq!(middles(&plan)[0][0], "{3} / 2 + {4}");
 }
 
 /// The edge of another hole 0.6 points beside that of the hole is so near on paper that the length can be about it, on the larger sheet too.
@@ -272,7 +273,7 @@ fn the_mark_has_the_unit_of_the_sheet() {
     }
     let plan = planned(&opened(&file));
     let all = marks(&plan);
-    assert_eq!(all.len(), 1, "{:?}", plan.assumed);
+    assert_eq!(all.len(), 2, "{:?}", plan.assumed);
     assert!(
         all[0].contains("it is 1.5 in, and 1.495 in when"),
         "{all:?}"

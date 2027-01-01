@@ -156,8 +156,16 @@ fn a_very_small_hole_has_a_mark_with_both_values() {
         unclear.contains("it is 30 mm, and 30.05 mm when"),
         "{unclear}"
     );
-    // The line stands at the middle, and clearly not at the edge.
-    assert_eq!(mark(0.3, 30.0, C[0]), None);
+    // The line stands at the middle. A reader can not tell that from the edge: it has the mark too.
+    let middle = mark(0.3, 30.0, C[0]).unwrap();
+    assert!(middle.contains("is taken to the middle"), "{middle}");
+    assert!(middle.contains("it is 30 mm, and 30.1 mm when"), "{middle}");
+    // In a hole of 0.8 points and more the two are apart.
+    assert_eq!(mark(0.84, 30.0, C[0]), None);
+    assert_eq!(mark(0.84, 29.72, C[0] - 0.84), None);
+    // But not when the line stands halfway.
+    let halfway = mark(0.84, 30.0, C[0] - 0.39).unwrap();
+    assert!(halfway.contains("is taken to the middle"), "{halfway}");
 }
 
 /// A flat plate in one view goes by other code (flat.rs), and by the same rule.

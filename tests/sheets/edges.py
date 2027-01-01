@@ -79,7 +79,7 @@ def forms():
         "small-middle": Form("to the middle of a small hole", "0>A", "0>A", one(1.5)),
         "tiny-edge": Form("to the edge of a hole so small that edge and middle are one place on paper", "0>A-", "0>A-", one(0.3), comes="mark"),
         "tiny-edge-cut": Form("the same beside a corner that is cut off by 0.1 mm: the sheet is looked at larger", "0>A- 0>K", "0>A- 0>K", one(0.3), comes="mark", cut=0.1),
-        "tiny-middle": Form("to the middle of such a hole", "0>A", "0>A", one(0.3)),
+        "tiny-middle": Form("to the middle of such a hole", "0>A", "0>A", one(0.3), comes="mark"),
     }
     out |= {f"inch-{n}": Form(**{**vars(out[n]), "unit": "inch"}) for n in ("baseline", "chain", "tangent", "mixed", "edge-to-edge")}
     return out | {f"picture-{n}": Form(**{**vars(out[n]), "picture": True}) for n in ("baseline", "chain", "tangent", "mixed", "small-edge", "small-middle")}

@@ -151,7 +151,7 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
     let mut thick = None;
     // With its edges: what stands at one of them can be about it, and not about a hole.
     let view = View::new(groups[0].lines.clone(), arcs);
-    let (paper, mut at_edges) = (Paper::of(&file.drawing), Vec::new());
+    let (paper, mut at_edges) = (Paper::of(&file.drawing).joining(ONE), Vec::new());
     let mut radii = vec![None; arcs.len()];
     for b in &bores {
         b.circles.iter().for_each(|c| radii[*c] = Some(b.num()));

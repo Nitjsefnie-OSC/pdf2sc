@@ -41,17 +41,17 @@ fn along(s: &Given) -> Option<(usize, P)> {
 }
 
 /// Whether something else than the round stands where the length ends: a straight side, a middle line, a hidden line, the end of a
-/// slanted one, or the middle or the outermost point of another round. Then the length can be about that.
-fn other_there(v: &View, k: usize, value: f64, its: &[&Arc]) -> bool {
+/// slanted one, or the middle or the outermost point of another round. Then the length can be about that. `but`: what stands just at this
+/// place is its own (hole_edges.rs).
+pub fn other_there(v: &View, k: usize, value: f64, its: &[&Arc], but: Option<f64>) -> bool {
+    let there = |at: f64| near(at, value, BESIDE) && !but.is_some_and(|own| near(at, own, 0.05));
     let here = |(a, b): &(P, P)| {
         let along = near(a[1 - k], b[1 - k], 0.05);
-        !along && [a, b].iter().any(|p| near(p[k], value, BESIDE))
+        !along && [a, b].iter().any(|p| there(p[k]))
     };
     let lines = v.lines.iter().chain(&v.dashed).chain(&v.middles);
     let other = |c: &&Arc| !its.iter().any(|i| i.id == c.id);
-    let round = |c: &Arc| {
-        near(c.centre[k], value, BESIDE) || outermost(c, k).any(|at| near(at, value, BESIDE))
-    };
+    let round = |c: &Arc| there(c.centre[k]) || outermost(c, k).any(there);
     lines.chain(&v.axes).any(here)
         || v.arcs.iter().filter(other).any(round)
         || v.dashed_arcs.iter().any(round)
@@ -75,8 +75,9 @@ impl Solver<'_> {
         self.sizes.iter().enumerate().find_map(|(given, s)| {
             let (k, [low, high]) = along(s)?;
             let ends: Vec<f64> = its.iter().flat_map(|c| outermost(c, k)).collect();
-            let is_end =
-                |at: f64| ends.iter().any(|e| near(*e, at, 0.4)) && !other_there(v, k, at, &its);
+            let is_end = |at: f64| {
+                ends.iter().any(|e| near(*e, at, 0.4)) && !other_there(v, k, at, &its, None)
+            };
             let alone = |at: f64| !others.iter().any(|c| near(c.centre[k], at, BESIDE));
             let is_middle = |at: f64| near(arc.centre[k], at, 0.4) && alone(at);
             let by = if is_end(low) && is_end(high) {

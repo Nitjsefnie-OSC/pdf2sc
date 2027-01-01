@@ -20,10 +20,11 @@ use pdf2sc_plugin::build::bolt_circle::AS_IT_IS_DRAWN;
 use pdf2sc_plugin::build::chamfer_note::note;
 use pdf2sc_plugin::build::flat::says_thickness as is_thickness;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
+use pdf2sc_plugin::build::hole_edges::{SMALL, TAKEN};
 use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::sizes_in;
 use pdf2sc_plugin::build::over_round::OVER_ROUND;
-use pdf2sc_plugin::build::places::AGREE;
+use pdf2sc_plugin::build::places::{AGREE, NO_SIZE};
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::build::round_sizes::BARE;
 use pdf2sc_plugin::build::stop;
@@ -119,6 +120,14 @@ fn round_by_length(file: &File) -> Option<Why> {
     Some(refusal(file.clone(), &stop(BARE, &about)))
 }
 
+/// The same about a length at a hole so small that its edge and its middle are one place on paper (hole_edges.rs).
+fn edge_or_middle(file: &File) -> Option<Why> {
+    let plan = plan_with(file, Which::None).ok()?;
+    let length = sizes_in(plan.assumed.iter().find(|t| t.ends_with(SMALL))?).next()?;
+    let about = format!("{{{length}}} ends at a small hole: at its edge, or at its middle?");
+    Some(refusal(file.clone(), &stop(NO_SIZE, &about)))
+}
+
 /// Why there is no part when only a guess makes it a round one, and nobody may guess.
 fn is_it_round(file: &File, its: &Round) -> Why {
     // The reader puts the sign before what it reads as a diameter, and the sheet has none there.
@@ -171,6 +180,16 @@ fn through(read: &mut Read) -> Option<Round> {
                 let whole = "The note of the thread gives one depth. The drill often goes deeper than the thread.";
                 let ask = Question::new("is the hole deeper?", whole);
                 read.doubts.entry(i).or_default().push(ask);
+            }
+            continue;
+        }
+        if let Some((_, taken)) = text.strip_suffix(SMALL).and_then(|t| t.split_once(TAKEN)) {
+            let whole = format!(
+                "The edge and the middle of this hole are one place on the drawing. The size was taken to the {taken}."
+            );
+            let ask = Question::new("to the edge or the middle of the hole?", whole);
+            for i in sizes_in(text).take(1) {
+                read.doubts.entry(i).or_default().push(ask.clone());
             }
             continue;
         }
@@ -342,7 +361,8 @@ pub fn answered(
                 }
             }
             if way == Way::Ask
-                && let Some(why) = round_by_length(&read.file)
+                && let Some(why) =
+                    round_by_length(&read.file).or_else(|| edge_or_middle(&read.file))
             {
                 return (rows, Err(why));
             }

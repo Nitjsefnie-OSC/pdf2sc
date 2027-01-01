@@ -7,6 +7,7 @@
 mod agree;
 mod folded;
 mod held;
+mod outlines;
 mod rounded;
 mod said;
 mod sized;
@@ -15,6 +16,7 @@ mod ties;
 mod views_told;
 mod written;
 
+pub use outlines::Outline;
 pub use said::{above, as_written, go_on, rows};
 pub use sized::{Off, Told};
 pub use written::Called;
@@ -108,6 +110,8 @@ pub struct Sketches {
     views: Vec<Drawn>,
     /// All shapes with their numbers, also those that are taken for no view: left, upper, right and lower end.
     shapes: Vec<(usize, [f64; 4])>,
+    /// Where anything was drawn in the pen of the outlines, also what is too small for a shape.
+    drawn: Vec<[f64; 4]>,
     /// mm of the part for one unit of the page.
     pub by: f64,
     /// The page as it lies in the design: x to the right and y up, in mm of the part.
@@ -218,10 +222,9 @@ impl Sketches {
         let page = bounds(&[[0.0, 0.0], turn.at([d.page.width, d.page.height])]);
         let sizes = marks(file, &turn);
         let outline = outline(&groups, &sizes)?;
-        let shapes = numbered(
-            heaps(&without_frame(outline, &groups, &sizes, page).0),
-            page,
-        );
+        let all = heaps(&without_frame(outline, &groups, &sizes, page).0);
+        let drawn = all.iter().map(|h| h.bounds).collect();
+        let shapes = numbered(all, page);
         let all = says(file, &sizes);
         let known = by_sizes(&all);
         let by = known.or_else(|| scale(d)).or_else(|| by_title(d));
@@ -311,16 +314,12 @@ impl Sketches {
             called: Called::default(),
             without: Vec::new(),
             shapes: every,
+            drawn,
         })
     }
 
     pub fn count(&self) -> usize {
         self.views.len()
-    }
-
-    /// Where each view lies on the page: left, upper, right and lower end.
-    pub fn boxes(&self) -> Vec<[f64; 4]> {
-        self.views.iter().map(|v| v.shape.bounds).collect()
     }
 
     /// The number of the view at this place of the page as it is turned.

@@ -97,6 +97,8 @@ pub struct Tried {
     pub unit: Named,
     pub built: Built,
     pub guesses: Guesses,
+    /// The numbers of the views that it is made of; none: all.
+    pub picked: Vec<usize>,
     /// Its box: `100 x 10 x 60 mm`.
     pub measures: String,
 }
@@ -114,6 +116,7 @@ fn made(read: Read, asides: &[Aside]) -> Result<Tried, Why> {
     let its = read.file.drawing.unit.unwrap_or(Unit::Mm);
     let material = read.file.drawing.title_block.material.clone();
     let texts = read.file.texts.clone();
+    let picked = read.file.picked.clone();
     let mut built = part(read)?;
     guesses.steps += usize::from(built.odd.is_some());
     guesses.lacks = asks_for_more(asides, &built.texts, built.noted.as_deref());
@@ -130,6 +133,7 @@ fn made(read: Read, asides: &[Aside]) -> Result<Tried, Why> {
         unit,
         built,
         guesses,
+        picked,
         measures: format!("{} {}", long.join(" x "), its.sign()),
     })
 }

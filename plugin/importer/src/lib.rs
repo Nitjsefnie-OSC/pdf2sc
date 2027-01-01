@@ -188,9 +188,8 @@ use part::Why;
 use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::Refusal;
 use report::Report;
-use second::{End, Look, Way};
+use second::{End, Look, OTHER_VIEWS, Way};
 use serde_json::Value;
-use sheet::About;
 use sizes::{Source, read};
 use tried::{Doubt, tried};
 pub use want::{Then, Want};
@@ -215,12 +214,14 @@ pub fn open(
     let again = Again::of(&seen).filter(|_| one_pen::may(&want));
     let first = one_way(seen, &sha256, Look::default(), name, want, host)?;
     let end = first.end;
-    // A picture without a part: once more with its views alone. Its sketches are the better ones when it loses no view (second.rs).
-    if let Some((again, taken)) = again.filter(|_| end == End::NoPart).and_then(Again::alone) {
+    // A picture without a part: once more with its views alone. Only a part of the same views counts (second.rs).
+    let again = again.filter(|_| end == End::NoPart && first.sketches.is_some());
+    if let Some((again, taken)) = again.and_then(Again::alone) {
         let before = first.sketches.as_ref();
-        let second = one_way(again, &sha256, Look { taken, before }, name, want, host);
-        let second = second.ok().filter(|way| way.end != End::Lost);
-        return Ok(second.unwrap_or(first).opened);
+        let second = one_way(again, &sha256, Look { taken, before }, name, want, host).ok();
+        if let Some(second) = second.filter(|way| way.end == End::Part) {
+            return Ok(second.opened);
+        }
     }
     // No part from a PDF: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part
     // is marked. When the second look fails, the report of the first one stands.
@@ -288,26 +289,12 @@ fn one_way(
         }
         _ => Without::default(),
     };
-    let now = look.before.and_then(|_| without().sketches);
-    let Some(left_out) = look.left_out(now.as_ref(), [0.0, 0.0, page.width, page.height]) else {
-        return Ok(Way::lost());
-    };
-    let (taken, is_picture) = (look.taken, kind != "pdf");
     let read = read.map(|mut read| {
-        if taken > 0 {
-            one_pen::mark(&mut read, taken, is_picture);
+        if look.taken > 0 {
+            one_pen::mark(&mut read, look.taken, look.before.is_some());
         }
-        read.about.extend(left_out.clone().map(About::assumed));
         read
     });
-    // What this look took is said also when its sizes cannot be read.
-    let without = || {
-        let mut out = without();
-        let its = (taken > 0).then(|| one_pen::row(taken, is_picture));
-        let its = its.into_iter().chain(left_out.clone());
-        out.kept.assumed.splice(0..0, its);
-        out
-    };
     // This reason goes before all others: in the right unit there would be no part either. The sizes alone can still be seen.
     let stop = want.answers.doubt == Doubt::Stop;
     let several = sizes.as_ref().ok();
@@ -349,6 +336,10 @@ fn one_way(
             let (typed, made) = tried(read, want.answers, &report.asides);
             report.typed = typed;
             let made = made.and_then(|tried| {
+                let now = look.before.and_then(|_| without().sketches);
+                if !look.counts(now.as_ref(), &tried.picked) {
+                    return Err(Why::new(OTHER_VIEWS));
+                }
                 let with = built(&tried, Some(name), &|more| whole(more, None), host)?;
                 Ok((tried, with))
             });

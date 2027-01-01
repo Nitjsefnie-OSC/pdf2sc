@@ -22,11 +22,11 @@ pub fn mark(read: &mut Read, taken: usize, is_picture: bool) {
 }
 
 /// The row about it, and what stands behind it.
-pub fn row(taken: usize, is_picture: bool) -> [String; 2] {
+fn row(taken: usize, is_picture: bool) -> [String; 2] {
     let row = if is_picture { OUTSIDE } else { ROW };
     let more = if is_picture {
         format!(
-            "{taken} lines of this picture were taken as lines of sizes or as letters: they close no shape, or are as small as a letter and in line with no view. If one of them is an edge, the part is wrong, or the reason why there is none."
+            "{taken} lines of this picture were taken as lines of sizes or as letters: they close no shape, or are as small as a letter and in line with no view. If one of them is an edge, the part is wrong."
         )
     } else {
         one_pen(taken)

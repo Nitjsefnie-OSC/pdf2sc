@@ -27,32 +27,41 @@ LEAST = {"detail": 4, "other-scale": 4, "table": 4, "one-width": 4, "broken": 4,
          "hatched": 4, "hatched-detail": 4}
 # These causes as a picture too, with so many dots for one inch. Most of them give no part yet: here only a wrong one counts.
 DOTS = {"pictured": 150, "in-pieces": 150, "equal-plates": 150, "equal-steps": 150, "shortened": 150, "hatched": 150, "hatched-detail": 150}
-# So many sketches of a view at least, when the picture of it gives no part.
+# So many sketches of a view at least, when the picture of it gives no part. That they are as large as the views and closed is held by
+# tests/every_outcome.rs.
 VIEWS = {"hatched": 2, "hatched-detail": 3}
 # A row that stands in the report whatever is chosen and whatever comes out.
 GAP = "Assumed: a view with a gap in its edges is one view"
 SAID = {"equal-steps": "Are all views of one part? That is not sure", "shortened": GAP, "in-pieces": GAP}
 
 
-def looked(host, path, cause, dots):
-    """What is wrong with the rows, the sketches and the choice to stop, for a sheet of SAID or VIEWS."""
-    wrong = []
-    for options in ({}, STOP):
-        saved = host.scratch / "looked.sc"
-        saved.unlink(missing_ok=True)
-        reply, (measured, _) = host.open(path, ("inspect.measure", {}), ("file.save", {"path": str(saved)}), **options)
-        rows, how = [i["title"] for i in reply["loss_report"]["items"]], "with Stop" if options else "with Build"
-        if cause in SAID and SAID[cause] not in rows:
-            wrong.append(f"{how} the report does not say: {SAID[cause]}. It says: {rows}")
-        if cause == "in-pieces" and options and measured["bodies"]:
-            wrong.append("a closed gap is a guess, and there is a part with Stop")
+def rows_lack(reply, cause, how):
+    """What is wrong when the report does not have the row of SAID."""
+    rows = [i["title"] for i in reply["loss_report"]["items"]]
+    return [f"{how} the report does not say: {SAID[cause]}. It says: {rows}"] if cause in SAID and SAID[cause] not in rows else []
+
+
+def opened(host, path, cause, dots):
+    """(its state, what the report says first, what is wrong with the rows, the sketches and the choice to stop)"""
+    wrong, saved = [], host.scratch / "looked.sc"
+    saved.unlink(missing_ok=True)
+
+    def look(reply, measured):
+        wrong.extend(rows_lack(reply, cause, "with Build"))
         if dots and cause in VIEWS and not measured["bodies"]:
             with zipfile.ZipFile(saved) as parts:
                 features = json.loads(parts.read("document.json"))["features"]
             views = [f["name"] for f in features if f["type"] == "sketch" and "view " in f["name"].lower()]
             if len(views) < VIEWS[cause]:
-                wrong.append(f"{how} there are only these sketches: {views}")
-    return wrong
+                wrong.append(f"there are only these sketches: {views}")
+
+    its = one(host, path, True, [("file.save", {"path": str(saved)})], look)
+    if cause in SAID:
+        reply, (measured,) = host.open(path, ("inspect.measure", {}), **STOP)
+        wrong += rows_lack(reply, cause, "with Stop")
+        if cause == "in-pieces" and measured["bodies"]:
+            wrong.append("a closed gap is a guess, and there is a part with Stop")
+    return *its, wrong
 
 
 def main(package, scratch, cli="solidcraft-cli"):
@@ -66,7 +75,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     def tried(key):
         host, (cause, _, dots) = hosts.get(), key
         try:
-            return *one(host, paths[key], True), looked(host, paths[key], cause, dots) if cause in {*SAID, *VIEWS} else []
+            return opened(host, paths[key], cause, dots)
         finally:
             hosts.put(host)
 

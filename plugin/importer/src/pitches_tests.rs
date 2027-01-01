@@ -18,6 +18,7 @@ fn counted(thread: &str) -> [bool; 2] {
         unsure: false,
         parts: Vec::new(),
         by_shape: Vec::new(),
+        unclear: Vec::new(),
     };
     let all = meaning(vec![text], Some(Unit::Mm)).expect("a sheet");
     [

@@ -152,6 +152,8 @@ impl Shot {
             let seen = letters::lettered(pic, inked, paper, &mut spent)?;
             let k = by(seen.cap);
             if k > ENLARGED {
+                // All is read anew, and both together need more room than a plugin has.
+                drop(seen);
                 larger((pic, tint), k, paper, &mut spent.of_first_look(), soft)?
             } else {
                 as_it_came(seen)?

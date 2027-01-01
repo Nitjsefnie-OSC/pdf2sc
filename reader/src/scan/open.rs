@@ -102,7 +102,7 @@ impl Rows {
             sums: [vec![0.0; small], vec![0.0; small]],
             seen: 0,
             tone,
-            cells: Cells::new(w, by),
+            cells: Cells::new([w, h], by),
         }
     }
 

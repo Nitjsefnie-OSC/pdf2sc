@@ -26,11 +26,12 @@ const LEAST: f64 = 0.5;
 /// Of black, at its darkest place: the steps of a round are paler.
 const PLAIN: f64 = 0.3;
 
-/// What the lines explain, in shares of black. Below zero: no line is near.
+/// What the lines explain, in shares of black. Below zero: no line is near. Row by row: in one piece it is four times as large as the
+/// picture, and no gap of that size is left in the memory of a plugin, which then takes more.
 struct Painted<'a> {
     pic: &'a Grey,
     paper: f64,
-    b: Vec<f32>,
+    b: Vec<Vec<f32>>,
 }
 
 fn middle_of(mut all: Vec<f64>) -> f64 {
@@ -117,7 +118,8 @@ impl Painted<'_> {
         own.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
         own.dedup_by_key(|a| a.0);
         for (i, is) in own {
-            self.b[i] = self.b[i].max(0.0) + is;
+            let place = &mut self.b[i / self.pic.w][i % self.pic.w];
+            *place = place.max(0.0) + is;
         }
     }
 
@@ -132,10 +134,10 @@ impl Painted<'_> {
         let (w, h) = (self.pic.w, self.pic.h);
         let least = f64::from(self.pic.least(self.paper as u8)) / self.paper;
         // Below zero now: no line is near, so no mark begins there.
-        for i in 0..self.b.len() {
-            let own = self.b[i];
+        for i in 0..self.pic.g.len() {
+            let own = self.b[i / w][i % w];
             let is = self.dark(f64::from(self.pic.g[i])) - UNEVEN * f64::from(own.max(0.0));
-            self.b[i] = match is > least && is_free(i) {
+            self.b[i / w][i % w] = match is > least && is_free(i) {
                 true if own < 0.0 => -is as f32,
                 true => is as f32,
                 false => 0.0,
@@ -143,11 +145,12 @@ impl Painted<'_> {
         }
         let mut rest = self.b;
         let (mut out, mut todo) = (Vec::new(), Vec::new());
-        for start in 0..rest.len() {
-            if rest[start] <= 0.0 {
+        for start in 0..w * h {
+            let first = &mut rest[start / w][start % w];
+            if *first <= 0.0 {
                 continue;
             }
-            let mut sum = f64::from(std::mem::take(&mut rest[start]));
+            let mut sum = f64::from(std::mem::take(first));
             let mut darkest = sum;
             let mut b = [w, h, 0, 0];
             todo.push(start);
@@ -157,8 +160,9 @@ impl Painted<'_> {
                 for v in y.saturating_sub(1)..(y + 2).min(h) {
                     for u in x.saturating_sub(1)..(x + 2).min(w) {
                         let next = v * w + u;
-                        if rest[next] != 0.0 {
-                            let is = f64::from(std::mem::take(&mut rest[next]).abs());
+                        let is = std::mem::take(&mut rest[next / w][next % w]).abs();
+                        if is != 0.0 {
+                            let is = f64::from(is);
                             (sum, darkest) = (sum + is, darkest.max(is));
                             todo.push(next);
                         }
@@ -196,7 +200,7 @@ pub fn on_lines(
     let mut all = Painted {
         pic,
         paper: f64::from(paper.max(1)),
-        b: vec![-1.0; pic.g.len()],
+        b: vec![vec![-1.0; pic.w]; pic.h],
     };
     let rim = RIM * k;
     for l in &trace.lines {
@@ -240,7 +244,7 @@ mod tests {
         let mut all = Painted {
             pic: &pic,
             paper: 255.0,
-            b: vec![-1.0; 3600],
+            b: vec![vec![-1.0; 60]; 60],
         };
         all.paint(
             (70, true),

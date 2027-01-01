@@ -27,17 +27,18 @@ pub struct Cells {
 }
 
 impl Cells {
-    /// `wide`: of the picture as it comes; `by`: so many of its pixels become one.
-    pub fn new(wide: usize, by: f64) -> Self {
+    /// `wide` and `high`: of the picture as it comes; `by`: so many of its pixels become one.
+    pub fn new([wide, high]: [usize; 2], by: f64) -> Self {
         let side = CELL as f64 * by;
-        let w = (wide as f64 / side).ceil() as usize;
+        let [w, h] = [wide, high].map(|n| (n as f64 / side).ceil() as usize);
         Self {
             w,
             side,
             sums: vec![[0; 2]; w],
             seen: 0,
             from: 0,
-            of: Vec::new(),
+            // A list that grows takes up to twice its room.
+            of: Vec::with_capacity(w * h),
         }
     }
 
@@ -104,7 +105,7 @@ mod tests {
     #[test]
     fn the_cells_lie_over_the_picture_that_is_made_smaller() {
         let (w, h, by) = (1300, 1300, 1.3);
-        let mut cells = Cells::new(w, by);
+        let mut cells = Cells::new([w, h], by);
         for y in 0..h {
             // A green line 4 pixels thick, which is 900 pixels down and to the right in the small picture.
             let is = |v: usize| (1170..1174).contains(&v);

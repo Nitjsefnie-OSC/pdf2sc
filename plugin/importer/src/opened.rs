@@ -13,6 +13,18 @@ pub struct Seen {
     pub kind: &'static str,
 }
 
+impl Seen {
+    /// A picture once more, with its page as it was read, but without the colors (by_color.rs in the reader). Its file is not kept for
+    /// that: it can be large, and the reader needs the room.
+    pub fn without_colors(&self) -> Option<Self> {
+        Some(Self {
+            page: self.page.colorless()?,
+            painted: self.painted.clone(),
+            ..*self
+        })
+    }
+}
+
 /// Which drawing it is.
 pub struct Source<'a> {
     pub name: &'a str,
@@ -78,16 +90,6 @@ pub enum End {
     NoPart,
     /// No part, and the colors said which lines are edges.
     NotByColor,
-}
-
-/// A picture once more, with its page as it was read, but without the colors (by_color.rs in the reader).
-pub fn once_more(bytes: &[u8], page: Page) -> Option<Seen> {
-    Some(Seen {
-        painted: Shot::open(bytes).ok()?.paint(),
-        page,
-        pages: 1,
-        kind: kind_of(format_of(bytes)?),
-    })
 }
 
 /// The same page once more, with the lines of its sizes told from the edges by their arrows, and how many they are (one_pen.rs).

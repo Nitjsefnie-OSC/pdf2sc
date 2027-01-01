@@ -190,10 +190,10 @@ use choice::{Choice, in_each_unit};
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
-use opened::{End, Seen, by_one_pen, once_more, seen};
+use opened::{End, Seen, by_one_pen, seen};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
-use pdf2sc_reader::{Refusal, scan::format_of};
+use pdf2sc_reader::Refusal;
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
@@ -244,13 +244,11 @@ pub fn open(
 ) -> Result<Opened, Refusal> {
     let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
-    let picture = format_of(&bytes).map(|_| bytes.clone());
     let (seen, drawing) = seen(bytes, name)?;
-    let picture = picture.zip(seen.page.colorless());
+    let again = seen.without_colors();
     let (first, end) = one_way(seen, &sha256, 0, name, want, host)?;
     // The colors of a picture gave no part: it is looked at once more without them, and a part from that is marked.
-    if let (Some((bytes, page)), End::NotByColor, true) = (picture, end, one_pen::may(&want))
-        && let Some(again) = once_more(&bytes, page)
+    if let (Some(again), End::NotByColor, true) = (again, end, one_pen::may(&want))
         && let Ok((second, End::Part)) = one_way(again, &sha256, 0, name, want, host)
     {
         return Ok(second);

@@ -19,6 +19,8 @@ const AT_LINE: f64 = 2.0;
 const APART: f64 = 1.5;
 /// More marks than this are dust.
 const MOST: usize = 1000;
+/// Added to a pixel for a while: it stands beside ink of what was found. A list of its own would need as much room as the picture.
+const BESIDE: u8 = 4;
 
 struct Rest {
     w: usize,
@@ -150,15 +152,19 @@ pub fn leftover(
     }
     // Beside a letter, an arrow or a dot the ink is not that of a line alone.
     let by = rim as usize;
-    let mut other = vec![false; rest.b.len()];
-    for i in (0..rest.b.len()).filter(|i| rest.b[*i] == 2) {
+    for i in 0..rest.b.len() {
+        if rest.b[i] & !BESIDE != 2 {
+            continue;
+        }
         let (x, y) = (i % rest.w, i / rest.w);
         for v in y.saturating_sub(by)..(y + by + 1).min(rest.h) {
             let row = v * rest.w;
-            other[row + x.saturating_sub(by)..row + (x + by + 1).min(rest.w)].fill(true);
+            let near = row + x.saturating_sub(by)..row + (x + by + 1).min(rest.w);
+            rest.b[near].iter_mut().for_each(|b| *b |= BESIDE);
         }
     }
-    let on = on_lines(pic, paper, trace, |i| !other[i], k);
+    let on = on_lines(pic, paper, trace, |i| rest.b[i] & BESIDE == 0, k);
+    rest.b.iter_mut().for_each(|b| *b &= !BESIDE);
     for l in &trace.lines {
         rest.line(l.ends[0], l.ends[1], l.width / 2.0 + rim);
     }

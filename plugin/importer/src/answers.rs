@@ -2,14 +2,17 @@
 //! were read, and one way to go on with what is missing (tried.rs). What nobody says and nobody may guess is why there is no part.
 //! Provenance: original code; what is missing, `plugin/src/answers.rs` says.
 
+use crate::also_said::also_said;
 use crate::ask::Question;
+use crate::brief::brief;
 use crate::measured::measured;
 use crate::no_sign;
 use crate::one_plate::{one_plate, says_thickness};
 use crate::part::{Why, refusal};
 use crate::sizes::Read;
+use crate::small_hole::{self, edge_or_middle};
 use crate::thick::in_order;
-use crate::thick_note::noted;
+use crate::thick_note::{noted, speaks};
 use crate::tried::Way;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
@@ -20,11 +23,10 @@ use pdf2sc_plugin::build::bolt_circle::AS_IT_IS_DRAWN;
 use pdf2sc_plugin::build::chamfer_note::note;
 use pdf2sc_plugin::build::flat::says_thickness as is_thickness;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
-use pdf2sc_plugin::build::hole_edges::{SMALL, TAKEN};
 use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::sizes_in;
 use pdf2sc_plugin::build::over_round::OVER_ROUND;
-use pdf2sc_plugin::build::places::{AGREE, NO_SIZE};
+use pdf2sc_plugin::build::places::AGREE;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::build::round_sizes::BARE;
 use pdf2sc_plugin::build::stop;
@@ -35,7 +37,7 @@ use pdf2sc_plugin::build::unseen::ONLY_END;
 use pdf2sc_plugin::file::{File, Kind, Unit};
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::Aside;
+use pdf2sc_reader::sizes::{Aside, Topic};
 
 /// The reasons of the importer itself (reasons.txt).
 const SIGNS: &str = "lengths across a round part, and no sign for a diameter";
@@ -120,14 +122,6 @@ fn round_by_length(file: &File) -> Option<Why> {
     Some(refusal(file.clone(), &stop(BARE, &about)))
 }
 
-/// The same about a length at a hole so small that its edge and its middle are one place on paper (hole_edges.rs).
-fn edge_or_middle(file: &File) -> Option<Why> {
-    let plan = plan_with(file, Which::None).ok()?;
-    let length = sizes_in(plan.assumed.iter().find(|t| t.ends_with(SMALL))?).next()?;
-    let about = format!("{{{length}}} ends at a small hole: at its edge, or at its middle?");
-    Some(refusal(file.clone(), &stop(NO_SIZE, &about)))
-}
-
 /// Why there is no part when only a guess makes it a round one, and nobody may guess.
 fn is_it_round(file: &File, its: &Round) -> Why {
     // The reader puts the sign before what it reads as a diameter, and the sheet has none there.
@@ -183,11 +177,8 @@ fn through(read: &mut Read) -> Option<Round> {
             }
             continue;
         }
-        if let Some((_, taken)) = text.strip_suffix(SMALL).and_then(|t| t.split_once(TAKEN)) {
-            let whole = format!(
-                "The edge and the middle of this hole are one place on the drawing. The size was taken to the {taken}."
-            );
-            let ask = Question::new("to the edge or the middle of the hole?", whole);
+        if let Some(whole) = small_hole::whole(text) {
+            let ask = Question::new(small_hole::WHICH, whole);
             for i in sizes_in(text).take(1) {
                 read.doubts.entry(i).or_default().push(ask.clone());
             }
@@ -258,6 +249,12 @@ pub fn answered(
 ) -> (Vec<[String; 2]>, Result<Read, Why>) {
     let mut read = read;
     read.file.despite = (way != Way::Ask).then_some(Yes::Any);
+    // What the person typed or any words of the sheet say wins over a thickness that only another view gives the scale for (#469).
+    let is_said = thickness.is_some() || speaks(&read.file, asides);
+    // The numbers of a table are for several parts, and the lines are true for one of them at most.
+    let lettered = asides.iter().any(|a| a.topic == Topic::Tables);
+    read.file.past_unread = way != Way::Ask && !lettered;
+    read.file.other_scale = way == Way::Views && !is_said && !lettered;
     let mut rows = Vec::new();
     let again = thickness.map(|mm| again(mm, &read.file));
     let has = has_thickness(&read.file);
@@ -283,6 +280,7 @@ pub fn answered(
             return (rows, Err(refusal(read.file, &stop)));
         }
     };
+    let mut used = None;
     if let Some(mm) = thickness {
         if lacks.thickness && mm < 0.0 {
             return (rows, Err(Why::new(BELOW)));
@@ -305,7 +303,7 @@ pub fn answered(
             read.doubts.entry(last).or_default().extend(ask);
             let material = read.file.drawing.title_block.material.as_ref();
             for text in in_order(material, asides).into_iter().take(NOTES) {
-                let text = short(&text, TEXT);
+                let text = brief(&text, TEXT);
                 rows.push([
                     format!("Check the thickness: you typed {its}, the sheet says \"{text}\""),
                     "The part gets what you typed.".into(),
@@ -320,7 +318,7 @@ pub fn answered(
         // One note says it in words, and no view shows it (#301).
         thick(&mut read.file, note.mm);
         lacks.thickness = false;
-        let (its, text) = (long(note.mm, &read.file), short(&note.text, TEXT));
+        let (its, text) = (long(note.mm, &read.file), brief(&note.text, TEXT));
         let in_inch = match note.as_inch {
             true => " The drawing is in mm, and a fraction is inch stock: it was taken in inch.",
             false => "",
@@ -335,6 +333,7 @@ pub fn answered(
         let last = read.file.dimensions.len() - 1;
         let ask = Question::new("is it so thick?", whole);
         read.doubts.entry(last).or_default().push(ask);
+        used = Some(note.text);
     }
     if way != Way::Ask {
         in_the_middle(&mut read, &std::mem::take(&mut lacks.middle));
@@ -375,6 +374,7 @@ pub fn answered(
             if read.guesses.plate.is_some() {
                 read.guesses.plate = as_thick(&mut read);
             }
+            rows.extend(also_said(&mut read, asides, used.as_deref()));
             return (rows, Ok(read));
         }
         (true, true) => ONE_VIEW,

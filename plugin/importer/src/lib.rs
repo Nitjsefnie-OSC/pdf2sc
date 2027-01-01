@@ -20,6 +20,7 @@ mod again_strokes_tests;
 mod again_tests;
 #[cfg(test)]
 mod all_outputs;
+mod also_said;
 mod answers;
 #[cfg(test)]
 mod answers_tests;
@@ -39,6 +40,7 @@ mod bite_tests;
 mod boss_tests;
 #[cfg(test)]
 mod both_tests;
+mod brief;
 mod built;
 #[cfg(test)]
 mod by_shape_tests;
@@ -166,6 +168,7 @@ mod side_holes_tests;
 #[cfg(test)]
 mod silent_tests;
 mod sizes;
+mod small_hole;
 #[cfg(test)]
 mod small_sides_tests;
 mod solid;

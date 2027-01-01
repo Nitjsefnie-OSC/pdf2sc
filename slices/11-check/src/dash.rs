@@ -8,6 +8,8 @@ use crate::given::Stroke;
 
 /// Points: one stroke ends where the next one begins.
 pub const MEET: f64 = 0.05;
+/// Points: no PDF writes two places so near to each other and means two.
+const TOUCH: f64 = 0.001;
 /// The cosine of 25 degrees: a line goes on so far aslant, and no more.
 pub const AHEAD: f64 = 0.906;
 
@@ -73,12 +75,16 @@ pub fn dashes(strokes: &[Stroke], its: &[usize]) -> Vec<Dash> {
         .iter()
         .flat_map(|&i| [false, true].map(|last| end(&strokes[i].path, last)))
         .collect();
-    // The one end that goes on at each end: just two meet there, and there is no corner.
+    // The one end that goes on at each end: just two meet there, and there is no corner. A piece can be so short that its other end lies
+    // as near, so of several the one counts that is touched, when it is the only one.
     let next: Vec<Option<usize>> = (0..ends.len())
         .map(|e| {
-            let at = |f: &usize| *f / 2 != e / 2 && far(ends[e].0, ends[*f].0) < MEET;
-            let mut all = (0..ends.len()).filter(at);
-            let one = all.next().filter(|_| all.next().is_none())?;
+            let off = |f: usize| (f, far(ends[e].0, ends[f].0));
+            let others = (0..ends.len()).filter(|f| f / 2 != e / 2).map(off);
+            let here: Vec<(usize, f64)> = others.filter(|o| o.1 < MEET).collect();
+            let least = here.iter().map(|o| o.1).fold(f64::INFINITY, f64::min);
+            let mut all = here.iter().filter(|o| o.1 <= least + TOUCH);
+            let one = all.next().filter(|_| all.next().is_none())?.0;
             (dot(ends[e].1, ends[one].1) < -AHEAD).then_some(one)
         })
         .collect();

@@ -6,7 +6,7 @@ use pdf2sc_check::flat::Path;
 use pdf2sc_check::given::{Look, Stroke};
 use pdf2sc_plugin::build::by_kind::groups;
 use pdf2sc_plugin::build::given::Turn;
-use pdf2sc_plugin::build::page::{MARK_OFF, View, near};
+use pdf2sc_plugin::build::page::{Group, MARK_OFF, View, near};
 use pdf2sc_plugin::build::plan::Plan;
 use pdf2sc_plugin::build::sheet::{Sheet, Shown};
 use pdf2sc_plugin::file::{Dash, File};
@@ -97,12 +97,17 @@ pub fn strokes(file: &File, plan: &Plan, looks: &[Look], near: f64) -> (Vec<Stro
             dash: dash.to_vec(),
         }));
     }
-    let full = Turn::new(file.drawing.turn).ok().map(|turn| {
-        let full = groups(&file.drawing, &turn).into_iter();
-        full.filter(|g| !g.dash).map(|g| g.width).collect()
+    let turn = Turn::new(file.drawing.turn).ok();
+    let kinds = turn.map(|turn| (groups(&file.drawing, &turn), turn));
+    let full = kinds.as_ref().map(|(all, _)| {
+        let full = all.iter().filter(|g| !g.dash);
+        full.map(|g| g.width).collect::<Vec<f64>>()
     });
-    let full: Option<Vec<f64>> = full;
+    let passed_over = kinds.map_or(Vec::new(), |(all, turn)| turns(&out, &all, &turn));
     let edges = as_wide_as_edges(&mut out, sheet);
+    for i in passed_over {
+        out[i].width = out[i].width.min(0.5 * edges);
+    }
     if let Some(full) = &full {
         as_thin(&mut out, full, edges);
     }
@@ -112,6 +117,29 @@ pub fn strokes(file: &File, plan: &Plan, looks: &[Look], near: f64) -> (Vec<Stro
         as_drilled(&mut out, sheet, &full, edges);
     }
     (out, gaps)
+}
+
+/// The strokes that the builder takes for the turns of a thread that are drawn one by one (drawn_turns.rs), by their number. They are no
+/// edges for it, and the report says how many they are, so they are none here. What lies on a line that it has kept is not among them.
+fn turns(strokes: &[Stroke], kinds: &[Group], turn: &Turn) -> Vec<usize> {
+    let mut out = Vec::new();
+    for kind in kinds.iter().filter(|g| g.turns > 0) {
+        let lines = kind.lines.iter().map(|&(a, b)| Path::Line { a, b });
+        let arcs = kind.arcs.iter().map(|c| Path::Arc {
+            c: c.centre,
+            r: c.radius,
+            from: c.from,
+            sweep: c.sweep,
+        });
+        let kept: Vec<Path> = lines.chain(arcs).collect();
+        let gone = |s: &Stroke| {
+            let at = [0.0, 0.5, 1.0].map(|t| turn.at(s.path.at(t)));
+            let on = |e: &Path| at.iter().all(|p| e.off(*p) < MARK_OFF);
+            s.dash.is_empty() && near(s.width, kind.width, 1e-6) && !kept.iter().any(on)
+        };
+        out.extend((0..strokes.len()).filter(|i| gone(&strokes[*i])));
+    }
+    out
 }
 
 /// A pen that draws nothing but dashes, each as a line of its own, is that of the hidden lines for the builder (dashes.rs), however wide

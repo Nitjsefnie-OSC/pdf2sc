@@ -6,7 +6,7 @@ use crate::again_tests::tried_from;
 use crate::answers_tests::common::sheet::{Drawing, across, box_of, down, tapped_plate};
 use crate::tried::Doubt;
 use serde_json::{Value, json};
-use std::f64::consts::TAU;
+use std::f64::consts::{PI, TAU};
 
 /// The file with each dash as a line of its own, in the thin pen of the dashes: 4 points long, with gaps of about 2. The check looks at no
 /// place within 1.2 points of an end, so shorter dashes would show it nothing, and no test here would hold what it is for.
@@ -104,4 +104,43 @@ fn the_end_of_a_large_thread_is_no_difference_in_dashes_of_their_own() {
 #[test]
 fn the_end_of_a_large_thread_is_no_difference_in_the_pen_of_the_sizes() {
     fits(with_the_line_of_a_size(single(block_with_m12().file())));
+}
+
+/// A block of 80 x 40 x 30 mm, 3 points for a mm, with the turns of a thread of 24 mm in its right view, each drawn in 120 pieces in the
+/// pen of the edges. The builder passes over them and says so; they are more than all the edges together, and lay no view.
+#[test]
+fn turns_that_the_builder_passes_over_are_no_difference() {
+    let block = |turned: bool, deep: f64| {
+        let mut d = Drawing::new();
+        d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
+        d.solid.extend(box_of(440.0, 150.0, 530.0, 270.0));
+        d.solid.extend(box_of(100.0, 30.0, 340.0, 120.0));
+        let at = |i: u32, k: u32| {
+            let turn = PI * f64::from(k) / 120.0;
+            let along = f64::from(i) + 0.25 + turn / TAU;
+            [440.0 + 6.0 * along, 210.0 - 36.0 * turn.cos()]
+        };
+        if turned {
+            let all = (0..14).flat_map(|i| (0..120).map(move |k| (i, k)));
+            d.solid.extend(all.map(|(i, k)| {
+                let ([x, y], [u, v]) = (at(i, k), at(i, k + 1));
+                [x, y, u, v]
+            }));
+        }
+        d.sizes.extend([
+            across(80.0, 100.0, 340.0, 300.0),
+            down(40.0, 150.0, 270.0, 60.0),
+            across(deep, 440.0, 530.0, 300.0),
+        ]);
+        d
+    };
+    fits(block(false, 30.0).file());
+    let made = tried_from(block(true, 30.0).file(), None, Doubt::Stop).expect("a part");
+    assert!(made.built.again.is_some() && made.guesses.differs.is_empty());
+    let row = |t: &String| t.contains("1680 lines of the turns of a thread");
+    assert!(made.built.not.iter().any(row), "{:?}", made.built.not);
+    // A line that the builder has kept stays an edge, and the part lacks it.
+    let mut more = block(true, 30.0);
+    more.solid.push([440.0, 160.0, 530.0, 160.0]);
+    assert!(tried_from(more.file(), None, Doubt::Stop).is_err());
 }

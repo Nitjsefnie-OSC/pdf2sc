@@ -91,7 +91,7 @@ The 81 that are right and marked: 39 sheets of the style `zero-edge`, whose `0` 
 |---|---|---|---|
 | right, and two others say it too | 3024 | 2772 of 2772 | 3024 |
 | made wrong | 58121 | 2782 of 53375 | **0** |
-| as after a scan: right, and two others say it too | 3024 | 2772 of 2772 | 3021 |
+| as after a scan: right, and two others say it too | 3024 | 2772 of 2772 | 3024 |
 | as after a scan: made wrong | 58121 | 2816 of 53375 | **0** |
 
 "One size wrong", "one size missing" and "a view too many" are the damaged input: the check asks or marks each. "Right" in a row of faults: the fault left the part as it was (a wrong depth inside of a wider hole, a mirror image that is the same, a view twice that looks the same from the other side). All 1272 of "one size wrong" that are right and asked are in `zero-edge`: the part keeps its shape there, and the wrong number is asked about. A size that is one of its last digit off moves a line by less than the sheet can show: there the number, and not the line, is the witness (the part must go by each size exactly), and where a number has no second witness it is marked. The 51 with a body missing that are marked and not asked are on sheets of one pen: there a line that the part lacks can be a line of a size.

@@ -626,6 +626,7 @@ slices/02-letters/src/rows.rs	2
 slices/02-letters/src/settle.rs	2
 slices/02-letters/src/sheet.rs	2
 slices/02-letters/src/signs.rs	2
+slices/02-letters/src/stroke.rs	2
 slices/02-letters/src/stubs.rs	2
 slices/02-letters/src/through.rs	2
 slices/02-letters/src/turn.rs	2

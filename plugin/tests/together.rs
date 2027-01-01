@@ -123,6 +123,32 @@ fn when_as_much_speaks_for_one_part_as_against_it_nobody_is_sure() {
     assert!(all.against().is_some());
 }
 
+/// Two blocks of one height, each from the front and from the side. The side of the first has no height of its own and joins both.
+#[test]
+fn two_blocks_in_one_row_are_not_one_part_by_the_view_between_them() {
+    let wide = [
+        (100.0, 340.0, 60.0),
+        (440.0, 520.0, 20.0),
+        (660.0, 840.0, 45.0),
+        (940.0, 1060.0, 30.0),
+    ];
+    let mut sheet = Drawing {
+        sizes: vec![
+            down(40.0, 100.0, 260.0, 60.0),
+            down(40.0, 100.0, 260.0, 620.0),
+        ],
+        ..Drawing::new()
+    };
+    for (from, to, mm) in wide {
+        sheet.solid.extend(box_of(from, 100.0, to, 260.0));
+        sheet.sizes.push(across(mm, from, to, 280.0));
+    }
+    let all = seen(&sheet);
+    assert_eq!(all.answer, Answer::NotSure, "{}", all.told());
+    assert!(all.reason.contains("views 1 and 3"), "{}", all.reason);
+    assert!(all.against().is_some(), "a part from them is marked");
+}
+
 /// The rest of a size is a piece of the view for the lines, and makes it wider than it is.
 #[test]
 fn a_loose_end_does_not_put_a_view_out_of_line() {

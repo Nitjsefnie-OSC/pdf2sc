@@ -173,6 +173,18 @@ impl Together {
             (self.answer, self.reason) = (Answer::Several, sign.clone());
             return;
         }
+        let part = |i: usize| self.parts.iter().position(|p| p.contains(&i));
+        // Two views can be joined by a third one only, as the side of one block that stands beside another block.
+        let odd = pairs.iter().find(|p| {
+            p.in_line.is_some() && p.sum() + picture <= 0 && part(p.of[0]) == part(p.of[1])
+        });
+        if let Some(p) = odd {
+            let these = listed(&p.of);
+            let why = format!("views {these} stand in line, but too much speaks against one part");
+            self.against = Some(why.clone());
+            (self.answer, self.reason) = (Answer::NotSure, why);
+            return;
+        }
         if n == 1 {
             if let Some(sign) = &signs.one_sign {
                 let why =
@@ -181,7 +193,6 @@ impl Together {
             }
             return;
         }
-        let part = |i: usize| self.parts.iter().position(|p| p.contains(&i));
         let open = pairs.iter().filter(|p| part(p.of[0]) != part(p.of[1]));
         let in_line = open.clone().find(|p| p.in_line.is_some());
         self.against = in_line.map(|p| {

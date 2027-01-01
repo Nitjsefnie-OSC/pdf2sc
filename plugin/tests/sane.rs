@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::stepped::{rounded, stepped};
+use common::stepped::{chains, rounded, stepped};
 use pdf2sc_plugin::build::plan::plan;
 use pdf2sc_plugin::build::sane::{odd, why};
 use pdf2sc_plugin::file::{File, read};
@@ -105,6 +105,29 @@ fn the_member_that_takes_up_the_difference_says_how_long_it_is() {
             let says = format!("the sheet says {{2}}, and it is 1.8 {sign} on the part");
             assert!(all[0].1.contains(&says), "{unit} {uneven}: {}", all[0].1);
         }
+    }
+}
+
+/// Eight chains are the most that are set right, and each has both of its marks. With one more there is no part (#431).
+#[test]
+fn each_of_eight_rounded_chains_has_its_marks() {
+    for many in [1, 7, 8] {
+        let all = marks(chains(many));
+        let sizes: Vec<usize> = all.iter().map(|m| m.0).collect();
+        let members = (0..many).map(|k| 3 * k + LAST);
+        let both: Vec<usize> = members.chain(3 * many..4 * many).collect();
+        assert_eq!(sizes, both, "{many} chains");
+        for (i, text) in &all[..many] {
+            let says = format!("the sheet says {{{i}}}, and it is 1.8 mm on the part");
+            assert!(text.contains(&says), "{many} chains: {text}");
+        }
+    }
+}
+
+#[test]
+fn more_than_eight_rounded_chains_are_a_question() {
+    for many in [9, 10] {
+        is_question(chains(many), "more than eight chains");
     }
 }
 

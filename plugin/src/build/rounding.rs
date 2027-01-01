@@ -16,7 +16,7 @@ use crate::holds::role;
 use crate::measure::tidy;
 use std::collections::BTreeMap;
 
-/// So many chains of one part are looked at.
+/// So many chains of one part are set right. With one more there is no part.
 const MOST: usize = 8;
 
 /// The members of the chain that does not add up, and its total. None when it is no plain chain.
@@ -164,7 +164,9 @@ fn both_lengths(one: &Follows, long: Option<f64>, unit: Unit) -> Option<String> 
 pub fn with_rounding(file: &File, mut all: Sizes, made: impl Fn(Sizes) -> Res<Plan>) -> Res<Plan> {
     let mut told: Vec<(Vec<usize>, String)> = Vec::new();
     let mut follow: Vec<Follows> = Vec::new();
-    for _ in 0..MOST {
+    let mut left = MOST;
+    // The only way to a part is the one that gives it its marks.
+    loop {
         let why = match made(all.clone()) {
             Ok(mut plan) => {
                 plan.assumed.extend(told.iter().map(|t| t.1.clone()));
@@ -183,8 +185,10 @@ pub fn with_rounding(file: &File, mut all: Sizes, made: impl Fn(Sizes) -> Res<Pl
                 }
                 return Ok(plan);
             }
+            Err(why) if left == 0 => return Err(why),
             Err(why) => why,
         };
+        left -= 1;
         let Some((parts, total)) = chain(file, &all, &why) else {
             return Err(why);
         };
@@ -222,5 +226,4 @@ pub fn with_rounding(file: &File, mut all: Sizes, made: impl Fn(Sizes) -> Res<Pl
             return Err(why);
         }
     }
-    made(all)
 }

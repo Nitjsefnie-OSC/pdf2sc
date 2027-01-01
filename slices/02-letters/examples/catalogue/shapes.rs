@@ -75,13 +75,19 @@ fn short(key: &str) -> u64 {
     key.bytes().fold(0xcbf2_9ce4_8422_2325, step)
 }
 
-/// The corners of one outline lie so near to the sides of the other, and the other way round.
+/// The corners of one outline, and points on its sides, lie so near to the sides of the other, and the other way round. The
+/// corners alone do not do: those of N and H are the same.
 fn alike(a: &[Vec<Point>], b: &[Vec<Point>], most: f64) -> bool {
     let within = |x: &[Vec<Point>], y: &[Vec<Point>]| {
-        x.iter().flatten().all(|p| {
+        let near = |p: Point| {
             let mut sides = y.iter().flat_map(|l| l.windows(2));
-            sides.any(|w| to_side(*p, w[0], w[1]) <= most)
-        })
+            sides.any(|w| to_side(p, w[0], w[1]) <= most)
+        };
+        let on = |w: &[Point]| {
+            let long = w[0].distance(w[1]) > 8.0 * most;
+            !long || [0.25, 0.5, 0.75].iter().all(|t| near(w[0].lerp(w[1], *t)))
+        };
+        x.iter().flatten().all(|p| near(*p)) && x.iter().flat_map(|l| l.windows(2)).all(on)
     };
     within(a, b) && within(b, a)
 }
@@ -188,6 +194,17 @@ mod tests {
         };
         let signs = vec![sign(&oval(6.0), false), sign(&oval(8.0), false)];
         assert_eq!(shapes.add(&row(signs)), [0, 1]);
+    }
+
+    #[test]
+    fn two_letters_with_the_same_corners_stay_two_shapes() {
+        let mut shapes = Shapes::default();
+        let n = "M0 0 L0 -10 L7 0 L7 -10";
+        let u = "M0 -10 L0 0 L7 0 L7 -10";
+        assert_eq!(
+            shapes.add(&row(vec![sign(n, false), sign(u, false)])),
+            [0, 1]
+        );
     }
 
     #[test]

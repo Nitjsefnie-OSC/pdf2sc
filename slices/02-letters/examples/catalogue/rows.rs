@@ -19,6 +19,9 @@ const DUST: f64 = 0.07;
 const WIDE: f64 = 2.3;
 /// A gap wider than this part of a capital is a blank.
 pub const BLANK: f64 = 0.42;
+/// As wide as a digit, in parts of a capital. A tall sign that is narrower, as 1 is, often stands in a place as wide as that of the
+/// other digits: what it lacks is no gap (`15` is no `1 5`).
+const DIGIT: f64 = 0.6;
 
 /// One sign in its row. `path` lies level, in points: x along the row, y down, from the left end of the foot line of the row.
 pub struct Sign {
@@ -198,6 +201,19 @@ fn is_writing(all: &[Placed], row: &[usize]) -> bool {
     (1.5..16.0).contains(&high) && like.count() > 1
 }
 
+/// Is there a blank between two signs that follow each other?
+fn is_blank(left: Rect, right: Rect, cap: f64) -> bool {
+    let lacks = |r: Rect| {
+        let tall = r.height() > 0.8 * cap;
+        if tall {
+            (DIGIT * cap - r.width()).max(0.0)
+        } else {
+            0.0
+        }
+    };
+    right.x0 - left.x1 > BLANK * cap + lacks(left).max(lacks(right))
+}
+
 pub fn rows(marks: &[Mark]) -> Vec<Row> {
     let mut all: Vec<Placed> = Vec::new();
     for (i, mark) in marks.iter().enumerate() {
@@ -261,9 +277,7 @@ pub fn rows(marks: &[Mark]) -> Vec<Row> {
             }
             let area = path.bounding_box();
             let mark = &marks[all[own[0]].which];
-            let blank = row
-                .last()
-                .is_some_and(|l| area.x0 - l.area.x1 > BLANK * cap);
+            let blank = row.last().is_some_and(|l| is_blank(l.area, area, cap));
             row.push(Sign {
                 path,
                 area,
@@ -329,4 +343,27 @@ fn beside(marks: &[Mark], rows: &[Row], used: &HashSet<usize>) -> Vec<Row> {
         });
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A capital is 10 high; the sign begins at `x`.
+    fn sign(x: f64, wide: f64, high: f64) -> Rect {
+        Rect::new(x, -high, x + wide, 0.0)
+    }
+
+    #[test]
+    fn the_room_of_a_narrow_digit_is_no_blank() {
+        // `15` and `11` where each digit has a place 8.8 wide, and the same with a blank of 4.2 between them.
+        for (wide, more) in [(6.0, 0.0), (2.0, 0.0), (6.0, 4.2), (2.0, 4.2)] {
+            let (one, next) = (sign(0.0, 2.0, 10.0), sign(8.8 + more, wide, 10.0));
+            assert_eq!(is_blank(one, next, 10.0), more > 0.0, "{wide} {more}");
+        }
+        // `40`, `4   0`, and a point with room behind it, which the judge of the table lets pass.
+        assert!(!is_blank(sign(0.0, 6.0, 10.0), sign(8.0, 6.0, 10.0), 10.0));
+        assert!(is_blank(sign(0.0, 6.0, 10.0), sign(18.0, 6.0, 10.0), 10.0));
+        assert!(is_blank(sign(0.0, 1.0, 1.0), sign(6.0, 6.0, 10.0), 10.0));
+    }
 }

@@ -240,7 +240,15 @@ Tried with made-up sheets turned by one, two and three quarters and askew by 1.3
 
 Where a PDF draws its letters as outlines, the same letter of the same font is drawn by the same lines each time. `examples/catalogue` ([#493](https://github.com/mkinney/pdf2sc/issues/493)) takes such PDFs and writes each different shape once: how often, on how many sheets, filled or by strokes, how high; each different row of shapes with what this slice reads there; and pictures of the shapes in a grid. First shapes with the same drawing commands are one (place, size and turn taken out), then those that differ by a small tolerance, each held against the first of its kind only. A person labels each shape from the grids, a second one does it without seeing the first list, and `tests/catalogue.py` makes the table of what the sheets use and what the reader makes of it. Where the two lists disagree there is no label.
 
-On 300 private sheets: 1,307 shapes, and 99.4 % of the 28,684 places of signs have a label ([the table](https://github.com/mkinney/pdf2sc/issues/493#issuecomment-8274588231), counts only). Without a mark 3 places are wrong. What is missing on most sheets, and the sheet of `tests/drawn.py` for it:
+On 300 private sheets: 1,307 shapes, and 99.4 % of the 28,684 places of signs have a label ([the table](https://github.com/mkinney/pdf2sc/issues/493#issuecomment-8274588231), counts only). Both who labelled these were agents, each looking at the pictures, the second without the list of the first. Without a mark 3 of these signs are read as another sign and none is left out. What the reader makes up is counted apart:
+
+| made up, on the 300 sheets | with a mark | without a mark |
+|---|---|---|
+| a sign that does not stand there, in a row where each shape is a sign with a label | 1,814 (1,694 of them in rows with Chinese characters) | 0 |
+| the same in a row with a shape that is no writing or has no label: the sign can belong to that shape | 382 | 6, on 4 sheets |
+| two numbers made one over a gap (`4   0` as `40`), of 58 such gaps | 0 | 0 |
+
+A gap counts when it is wider than 0.42 of a capital and has a digit right before it and right behind it. A narrow 1 is taken as wide as the other digits, so `15` with much room in it is no `1 5`. At a point a gap says nothing (`0. 5` as `0.5` is right), and a + or - keeps two numbers apart by itself. A sign that comes out as `�` with a mark is not counted as made up. What is missing on most sheets, and the sheet of `tests/drawn.py` for it:
 
 | sign or word | missing on | made-up sheet | issue |
 |---|---|---|---|

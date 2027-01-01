@@ -6,6 +6,7 @@
 
 use crate::boxes::Around;
 use crate::group::Value;
+use crate::rows::Gap;
 use crate::take::corners;
 use hayro::hayro_interpret::kurbo::{Point, Rect};
 use pdf2sc_letters::{Fill, Page, Reader, Stroke};
@@ -66,7 +67,7 @@ fn outline(around: &Around) -> Vec<Point> {
 
 /// The height of a capital, the parts with their shapes, and the ink. A part: `main`, `small` or `sign`, `[]` or `()` when it has
 /// a box or a ring, its box in hundredths of a point, and the keys of its shapes; `_` is a blank,
-/// `__` a wide one.
+/// `__` a wide one, and `~` a gap beside a narrow digit that can be its room or a blank.
 pub fn line(value: &Value, keys: &[u64]) -> String {
     let cap = value
         .parts
@@ -107,10 +108,12 @@ pub fn line(value: &Value, keys: &[u64]) -> String {
         let _ = write!(parts, "{bar}{kind}{around} {sides}");
         let mut before = f64::MAX;
         for placed in &part.signs {
-            let blank = match (placed.sign.area.x0 - before) / part.cap {
-                _ if !placed.sign.blank => "",
-                gap if gap > WIDE => " __",
-                _ => " _",
+            let wide = (placed.sign.area.x0 - before) / part.cap > WIDE;
+            let blank = match placed.sign.gap {
+                Gap::No => "",
+                Gap::Unclear => " ~",
+                Gap::Blank if wide => " __",
+                Gap::Blank => " _",
             };
             before = placed.sign.area.x1;
             let _ = write!(parts, "{blank} {:016x}", keys[placed.shape]);

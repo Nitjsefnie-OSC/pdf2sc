@@ -27,6 +27,9 @@ NAMES = {
     "cylindricity": "⌭", "profile": "⌓", "box": "□", "triangle": "△"}
 MADE = ("right", "marked", "none", "wrong", "LOST", "WRONG")
 SMALL = set(".,-:;'\"°*~")
+GAPS = ("_", "~")  # between two shapes of a row: a blank, and a gap beside a narrow digit of which the tool cannot tell
+INSIDE = re.compile(r"\d\d|\d[.,]\d|[.,]\d")  # two signs that follow each other inside of a number
+DOUBT = ("unclear", "either")  # made up or not: nobody can tell, so it makes no row wrong
 NO_LABEL = ("unsure", "other")
 # Two ways to write one sign, and large and small letters that are one shape: the reader may say either.
 SAME = str.maketrans({"φ": "Ø", "Φ": "Ø", "×": "x", "X": "x", "⊥": "⟂", "—": "-", "–": "-", "‚": ","})
@@ -76,30 +79,59 @@ def agreed(a, b):
 
 
 def signs_of(row, labels):
-    """The signs of a row: [(shape, label, letter)] without what is no writing; the letter is `?` where there is no label."""
-    out = []
+    """The signs of a row: [(shape, label, letter, what of GAPS stands before it, or "")] without what is no writing; the letter is
+    `?` where there is no label."""
+    out, gap = [], ""
     for word in row.split():
-        if word != "_" and labels[int(word)] != "none":
+        if word in GAPS:
+            gap = gap if gap == "_" else word
+        elif labels[int(word)] != "none":
             label = labels[int(word)]
-            out.append((int(word), label, "?" if label is None else NAMES.get(label, label).translate(SAME)))
+            out.append((int(word), label, "?" if label is None else NAMES.get(label, label).translate(SAME), gap))
+            gap = ""
     return out
 
 
+def text_of(signs):
+    return "".join(sign[2] for sign in signs)
+
+
+def split_at(signs, n):
+    """A blank is read before the n-th sign of a number, at its point, and the sheet has a gap there: what is that? `0. 5` is one number,
+    as none ends with a point, so the blank made two of it: `split`. So did it where the point has a gap on both sides, as in a font that
+    gives each sign the same place. `4 .5`, with a gap before the point only, can be 4 and .5, and `4, 5` with a comma two numbers of a
+    list: `either`."""
+    mark = n - 1 if signs[n][2].isdigit() else n
+    return "split" if signs[mark][2] == "." and signs[mark + 1][3] else "either"
+
+
 def judged(signs, read, sure):
-    """What the reader made of each sign: `right`, `marked` (right, but the row has a doubt), `none` (not known, or nothing handed on),
-    `wrong` (marked), and without a mark: `WRONG`, or `LOST` when the sign is missing in a row that is handed on as sure."""
+    """(what the reader made of each sign, what it made up).
+
+    Of each sign: `right`, `marked` (right, but the row has a doubt), `none` (not known, or nothing handed on), `wrong` (marked), and
+    without a mark: `WRONG`, or `LOST` when the sign is missing in a row that is handed on as sure.
+
+    Made up: `added` for each sign that is read and does not stand there (`8` as `18`, `08` as `0.8`), `joined` for each gap that is gone
+    between two numbers (`4   0` as `40`), and `split` for each number with a blank read inside of it (`40` as `4 0`, `0.8` as `0. 8`);
+    in capitals without a mark. The line for a gap: it is a blank of the tool (wider than 0.42 of a capital, a narrow digit taken as wide
+    as the others) with a digit right before and right behind it. Where only the room of that digit makes it no blank, it can be one
+    number or two: `unclear`, however it is read, and never joined or split. At a point a gap of the sheet says nothing, as some fonts
+    leave much room there: `0. 5` as `0.5` is right, and as `0. 5` it is split. Where such a blank can be right, it is `either`
+    (`split_at`). A + or - keeps two numbers apart by itself. An added
+    U+FFFD names no sign: with a mark it does not count. A mark that was moved (`0.8` as `0 8 .`) is a lost one and no added one."""
     bad = ("LOST", "WRONG") if sure else ("none", "wrong")
     good = "right" if sure else "marked"
     out, at = [bad[0]] * len(signs), {-1: -1}
     # Letters first, without the small marks: a point that comes out as a text of its own is a lost point and no lost digit.
-    large = [n for n, (_, _, letter) in enumerate(signs) if letter not in SMALL]
-    got, behind = "", {-1: ""}
-    for c in read.translate(SAME).replace(" ", ""):
+    large = [n for n, sign in enumerate(signs) if sign[2] not in SMALL]
+    got, behind, where, extra = "", {-1: []}, [], ""
+    for i, c in enumerate(read.translate(SAME)):
         if c in SMALL:
-            behind[len(got) - 1] += c
-        else:
+            behind[len(got) - 1].append((c, i))
+        elif c != " ":
             got += c
-            behind[len(got) - 1] = ""
+            behind[len(got) - 1] = []
+            where.append(i)
     want = "".join(signs[n][2] for n in large)
     steps = difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes()
     # As many letters as there should be: one against one, where that has no fewer right (`100` and `1O0`).
@@ -112,19 +144,48 @@ def judged(signs, read, sure):
             if what == "equal" or (what == "replace" and j - i == m - k):
                 at[n] = k + n - i
                 out[large[n]] = good if what == "equal" else bad[0] if got[at[n]] == "\ufffd" else bad[1]
-    # A small mark is right when it stands behind the same letter.
-    before = -1
-    for n, (_, _, letter) in enumerate(signs):
-        if letter not in SMALL:
+        extra += got[k + j - i:m]
+    # A small mark is right when it stands behind the same letter; what is left there then was read in its place.
+    before, small = -1, []
+    for n, sign in enumerate(signs):
+        if sign[2] in SMALL:
+            small.append((n, sign[2], at.get(before)))
+        else:
             before += 1
-            continue
-        there = behind.get(at.get(before), "")
-        if letter in there:
-            out[n] = good
-            behind[at[before]] = there.replace(letter, "", 1)
-        elif there:
+    spot = {large[n]: where[k] for n, k in at.items() if n >= 0}  # where in the reading each sign stands
+    for n, letter, k in small:
+        mark = next((m for m in behind.get(k, ()) if m[0] == letter), None)
+        if mark:
+            out[n], spot[n] = good, mark[1]
+            behind[k].remove(mark)
+    for n, _, k in small:
+        if out[n] != good and behind.get(k):
             out[n] = bad[1]
-    return out
+            behind[k].pop(0)
+    # What is left over now was added, if it is not a small mark that was lost at its own place.
+    left = "".join(c for marks in behind.values() for c, _ in marks)
+    for n, letter, _ in small:
+        if out[n] == bad[0]:
+            left = left.replace(letter, "", 1)
+    made_up = ["ADDED" if sure else "added" for c in extra + left if sure or c != "\ufffd"]
+    text, counted = text_of(signs), None  # where in `made_up` the number stands that we are in: each is counted once (`0 . 8`)
+    for n in range(1, len(signs)):
+        gap, digits, what = signs[n][3], text[n - 1:n + 1].isdigit(), None
+        inside = INSIDE.match(text, n - 1) and not (digits and gap)
+        counted = counted if inside else None
+        between = read[spot[n - 1] + 1:spot[n]] if n - 1 in spot and n in spot else None
+        if digits and gap == "~":
+            what = "unclear"
+        elif digits and gap == "_" and between == "":
+            what = "joined"
+        elif inside and between and between.isspace():
+            what = split_at(signs, n) if gap else "split"
+        if what and counted is None:
+            made_up.append(what.upper() if sure else what)
+            counted = len(made_up) - 1 if inside else None
+        elif what == "split":
+            made_up[counted] = what.upper() if sure else what
+    return out, made_up
 
 
 def kind_of(label):
@@ -164,19 +225,25 @@ def worst(made):
 
 
 def count(out, labels):
-    """(by sign, by word, by form, rows by text, sheets, places with and without a label)"""
+    """(by sign, by word, by form, rows by text, sheets, places with and without a label, what is made up, the sheet of each gap between
+    two digits). What is made up is {(what, whether each shape of its row is a sign with a label): [the sheet of each]}: in another row
+    what is read can belong to the other shape."""
     said = {r["row"]: (r["read"] or "", r["sure"] == "true") for r in table_of(out / "rows.tsv")}
     ink = {int(r["shape"]): r["ink"] for r in table_of(out / "shapes.tsv")}
     signs, words, forms, rows = (collections.defaultdict(Count) for _ in range(4))
-    sheets, places = set(), collections.Counter()
+    sheets, places, more, gaps = set(), collections.Counter(), collections.defaultdict(list), []
     for place in table_of(out / "places.tsv"):
         sheet, row = int(place["sheet"]), signs_of(place["row"], labels)
         sheets.add(sheet)
+        made, made_up = judged(row, *said[place["row"]])
+        known = all(labels[int(word)] not in (None, "none") for word in place["row"].split() if word not in GAPS)
+        for what in made_up:
+            more[what, known].append(sheet)
         if not row:
             continue
-        made = judged(row, *said[place["row"]])
-        text = "".join(letter for _, _, letter in row)
-        for (shape, label, _), how in zip(row, made):
+        text = text_of(row)
+        gaps += [sheet for n in range(1, len(row)) if row[n][3] == "_" and text[n - 1:n + 1].isdigit()]
+        for (shape, label, _, _), how in zip(row, made):
             places["labelled" if label else "open"] += 1
             if label:
                 signs[kind_of(label)].add(sheet, how, ink[shape])
@@ -186,12 +253,28 @@ def count(out, labels):
                 words[means].add(sheet, worst(made[at.start():at.end()]))
             left = left.replace(word, " " * len(word))
         if "?" not in text:
-            rows[text].add(sheet, worst(made))
+            whole = worst(made + ["WRONG" if what.isupper() else "wrong" for what in made_up if known and what.lower() not in DOUBT])
+            rows[text].add(sheet, whole)
             for form, pattern in FORMS:
                 if re.fullmatch(pattern, text):
-                    forms[form].add(sheet, worst(made))
+                    forms[form].add(sheet, whole)
                     break
-    return signs, words, forms, rows, sheets, places
+    return signs, words, forms, rows, sheets, places, more, gaps
+
+
+def made_up_lines(more, gaps):
+    """What the reader made up, as a table in Markdown."""
+    yield "| made up | each shape of the row is a sign with a label | places, marked | sheets | places WITHOUT A MARK | sheets |"
+    yield "|---|---|---|---|---|---|"
+    for what, name in (("added", "a sign that does not stand there"), ("joined", "two numbers made one over a gap"),
+                       ("split", "one number made two"), ("unclear", "a gap beside a narrow digit: cannot tell"),
+                       ("either", "a blank read at a gap before a point or at a comma: cannot tell")):
+        for known in (True, False):
+            own = [more.get((w, known), []) for w in (what, what.upper())]
+            yield f"| {name} | {'yes' if known else 'no'} | " + " | ".join(f"{len(on):,} | {len(set(on))}" for on in own) + " |"
+    unclear = [sheet for (what, _), on in more.items() if what.lower() == "unclear" for sheet in on]
+    yield (f"\nGaps between two digits that can be lost: {len(gaps):,}, on {len(set(gaps))} sheets. Not among them, as beside a narrow digit the "
+           f"tool cannot tell one number from two: {len(unclear):,}, on {len(set(unclear))} sheets.")
 
 
 def lines(counts, sheets, first, most=None):
@@ -209,7 +292,7 @@ def lines(counts, sheets, first, most=None):
 
 def table(out, a, b, whole):
     labels = agreed(a, b)
-    signs, words, forms, rows, sheets, places = count(out, labels)
+    signs, words, forms, rows, sheets, places, more, gaps = count(out, labels)
     named = [l for l in labels.values() if l]
     writing = sum(places.values())
     yield (f"{len(sheets)} sheets, {len(labels):,} shapes: {sum(l != 'none' for l in named):,} are signs with a label, {named.count('none'):,} are no writing, "
@@ -217,6 +300,8 @@ def table(out, a, b, whole):
     for title, counts, first in (("By sign", signs, "sign"), ("By word", words, "word, by its meaning"), ("By form of the whole row", forms, "form")):
         yield f"\n**{title}**\n"
         yield from lines(counts, sheets, first)
+    yield "\n**What the reader makes up**\n"
+    yield from made_up_lines(more, gaps)
     missing = {**signs, **{f"word: {w}": c for w, c in words.items()}}
     order = sorted(missing.items(), key=lambda c: (-len(c[1].stopped), c[0]))
     yield "\n**What is missing most**\n"

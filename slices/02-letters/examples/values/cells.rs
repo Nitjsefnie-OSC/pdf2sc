@@ -4,7 +4,7 @@
 
 use crate::boxes::{Around, Lines};
 use crate::group::level;
-use crate::rows::{Row, Sign};
+use crate::rows::{Gap, Row, Sign};
 use crate::take::Mark;
 use hayro::hayro_interpret::kurbo::{Affine, BezPath, Rect, Shape};
 
@@ -56,7 +56,7 @@ pub fn cells(marks: &[Mark], rows: &[Row], lines: &Lines) -> Vec<Row> {
                 em: None,
                 filled: false,
                 pen,
-                blank: false,
+                gap: Gap::No,
             }],
             turned: row.turned,
             cap: row.cap,

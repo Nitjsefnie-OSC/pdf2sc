@@ -251,8 +251,8 @@ fn traced(
     edge_blur: f64,
 ) -> Result<Trace, Refusal> {
     let Lettered {
-        ink,
-        lines,
+        ink: whole,
+        lines: pieces,
         tones,
         mut said,
         bars,
@@ -271,7 +271,7 @@ fn traced(
         second::added(&mut said, &more, first.1);
         unread.retain(|place| !second::has_read(&said, place));
     }
-    let is_line = |i: usize| lines[i] != 0;
+    let is_line = |i: usize| pieces[i] != 0;
     let look = Look {
         pic,
         paper,
@@ -284,11 +284,10 @@ fn traced(
         continued::completed(&mut found, look.at(ink).slip());
         found
     };
-    let whole = &ink;
     // Arrows and dots belong to the sizes, so they are in their tone.
     let (mut found, part, ink) = match &tones {
         Some(t) => (follow(&t.pale), Some(follow(&t.black)), &t.pale),
-        None => (follow(&ink), None, &ink),
+        None => (follow(&whole), None, &whole),
     };
     let dots = dots::dots(ink, cap, is_line);
     if let Some(p) = &part {
@@ -377,8 +376,9 @@ fn traced(
     };
     // Nobody builds from the colors of a picture without them, so only then the ink that nothing explains is asked for.
     if is_colored {
-        trace.unexplained =
-            leftover::leftover((pic, paper), whole, &trace, |i| !is_line(i), first.1);
+        // It needs as much room as these, and a plugin has not much.
+        drop(tones);
+        trace.unexplained = leftover::leftover((pic, paper), (whole, pieces), &trace, first.1);
     }
     Ok(trace)
 }

@@ -110,20 +110,22 @@ fn ends_a_size(dot: &Dot, lines: &[Drawn]) -> bool {
     lines.iter().any(ends) && lines.iter().any(runs_through)
 }
 
-/// `pic`: the picture with its greys, and its paper. `is_letter`: is this pixel of a letter that was read? `k`: how much larger the traced picture is than the one that came.
+/// `pic`: the picture with its greys, and its paper. `ink`: with the number of its piece for each pixel, which is 0 where a letter was
+/// read; the numbers are freed here. `k`: how much larger the traced picture is than the one that came.
 pub fn leftover(
     (pic, paper): (&Grey, u8),
-    ink: &Ink,
+    (ink, pieces): (Ink, Vec<u16>),
     trace: &Trace,
-    is_letter: impl Fn(usize) -> bool,
     k: f64,
 ) -> Vec<[f64; 4]> {
-    let of = |(i, b): (usize, &u8)| if *b == 1 && is_letter(i) { 2 } else { *b };
-    let mut rest = Rest {
-        w: ink.w,
-        h: ink.h,
-        b: ink.b.iter().enumerate().map(of).collect(),
-    };
+    let Ink { w, h, mut b } = ink;
+    let read = b
+        .iter_mut()
+        .zip(&pieces)
+        .filter(|(b, id)| **b == 1 && **id == 0);
+    read.for_each(|(b, _)| *b = 2);
+    drop(pieces);
+    let mut rest = Rest { w, h, b };
     let rim = RIM * k;
     for a in &trace.arrows {
         let steps = a.long.ceil().max(1.0) as usize;

@@ -93,6 +93,7 @@ mod other_words;
 mod own;
 mod own_line;
 mod pairs;
+mod parted;
 mod parts;
 mod pattern;
 mod phrases;

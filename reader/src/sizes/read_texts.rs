@@ -19,7 +19,6 @@ use super::letters::strange;
 use super::named::named;
 use super::pairs::pairs_of;
 use super::places::in_views;
-use super::round_ends::no_signs;
 use super::run::{Run, runs_of};
 use super::seams::{Seen, Statements, Taken, Texts};
 use super::second::second_units;
@@ -49,14 +48,12 @@ fn without_numbers(page: &Page, known: &HashSet<usize>) -> (Vec<Run>, Ground, Ve
     let found = inspection::found(&ground);
     if !found.is_empty() {
         let numbered = inspection::take(&found, &mut ground);
-        ground.aside = no_signs(&ground);
         let runs = runs_of(&mut ground);
         if !inspection::is_named(&found, &runs) {
             return (runs, ground, numbered);
         }
         ground = Ground::without(page, known);
     }
-    ground.aside = no_signs(&ground);
     (runs_of(&mut ground), ground, Vec::new())
 }
 

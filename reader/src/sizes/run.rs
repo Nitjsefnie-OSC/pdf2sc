@@ -321,7 +321,7 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
     out
 }
 
-/// All runs of the page with their signs, frames and brackets. What is known to be no sign is in `aside` already.
+/// All runs of the page with their signs, frames and brackets.
 pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
     let mut ways: Vec<(i64, Vec<Run>)> = Vec::new();
     for (i, t) in ground.texts.iter().enumerate() {
@@ -334,8 +334,7 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
             None => ways.push((way, own)),
         }
     }
-    let brackets = set_aside(ways.iter().flat_map(|(_, list)| list), ground);
-    ground.aside.extend(brackets);
+    ground.aside = set_aside(ways.iter().flat_map(|(_, list)| list), ground);
     let mut all = Vec::new();
     for (_, way) in ways {
         let mut group = slanted(way, ground);

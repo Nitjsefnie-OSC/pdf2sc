@@ -1,15 +1,16 @@
 //! Other ends of dimension lines than a filled arrow and a slash (#201): a head that is drawn as an outline, a V that opens away
-//! from the line. Each counts only with its line, and with another line that goes through its tip. Round ends are in round_ends.rs.
+//! from the line, and a dot. Each counts only with its line, and with another line that goes through its tip. More dots: round_ends.rs.
 //! Provenance: original code; the forms are common practice on drawings.
 
 use super::arrows::{Arrow, far_end, line_of};
-use super::geometry::{around, cross, dot, middle, minus, to_segment, unit};
+use super::geometry::{around, back, box_of, cross, dot, middle, minus, to_segment, unit};
 use super::ground::Ground;
 use super::near::Near;
 use crate::shapes::{Point, distance};
 
-/// Points: the shortest head.
+/// Points: the shortest head, and the smallest and the largest dot.
 const LEAST: f64 = 1.0;
+const DOT: [f64; 2] = [0.8, 6.0];
 
 /// Does a line that is longer than the end go through its tip, across the dimension line?
 pub(super) fn is_crossed(ground: &Ground, tip: Point, way: Point, long: f64) -> bool {
@@ -97,6 +98,44 @@ pub fn beyond(ground: &Ground, ends: &Near<usize>, known: &Near<usize>) -> Vec<A
                     tip,
                     way,
                     long: one.0,
+                    slash: true,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The middle of a small filled round, and how wide it is.
+pub(super) fn dot_of(fill: &[Point]) -> Option<(Point, f64)> {
+    let [x0, y0, x1, y1] = box_of(fill);
+    let (wide, high) = (x1 - x0, y1 - y0);
+    let centre = middle([x0, y0], [x1, y1]);
+    let is_round = |p: &Point| (2.0 * distance(*p, centre) / wide - 1.0).abs() < 0.12;
+    (fill.len() >= 8
+        && (DOT[0]..=DOT[1]).contains(&wide)
+        && (wide - high).abs() < 0.1 * wide
+        && fill.iter().all(is_round))
+    .then_some((centre, wide))
+}
+
+/// A small filled round at the end of a line, or where two of them meet.
+pub fn dots(ground: &Ground, ends: &Near<usize>) -> Vec<Arrow> {
+    let mut out = Vec::new();
+    for (tip, wide) in ground.fills.iter().filter_map(|f| dot_of(f)) {
+        for l in ends.within(around(tip, 0.6 * wide)) {
+            let line = ground.lines[l].ends;
+            let other = far_end(line, tip);
+            let way = back(unit(minus(other, tip)));
+            let is_on = to_segment(tip, line[0], line[1]) < 0.1 * wide + 0.1
+                || cross(way, minus(line[0], tip)).abs() < 0.1 * wide;
+            // It begins in the middle of the dot: as much of it as the dot is wide stands out. A narrow place has no more.
+            let is_long = distance(line[0], line[1]) > 1.5 * wide;
+            if is_on && is_long && is_crossed(ground, tip, way, wide) {
+                out.push(Arrow {
+                    tip,
+                    way,
+                    long: wide,
                     slash: true,
                 });
             }

@@ -29,7 +29,7 @@
 
 6 reader/src/sizes: angles.rs arrows.rs bare.rs ends.rs half_heads.rs leaders.rs levels.rs none.rs pairs.rs round_ends.rs stepped.rs strip.rs zero_lines.rs
 6 reader/src/scan: bare.rs marks.rs
-6 reader/tests: ends.rs places.rs round_ends.rs round_rows.rs rounds.rs
+6 reader/tests: ends.rs places.rs round_ends.rs rounds.rs
 
 7 plugin/src/build: apart.rs over_round.rs places.rs
 7 reader/src/sizes: assign.rs beside.rs finish.rs hole_rows.rs join.rs likelier.rs places.rs rings.rs swapped.rs twin.rs zero_edge.rs zero_meant.rs zero_rows.rs

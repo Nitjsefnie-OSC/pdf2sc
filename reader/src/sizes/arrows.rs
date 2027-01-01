@@ -1,15 +1,15 @@
-//! Arrows among the lines and filled shapes of a page: filled ones, open ones, and slashes. More ends: ends.rs, round_ends.rs.
+//! Arrows among the lines and filled shapes of a page: filled ones, open ones, and slashes. More ends are in ends.rs.
 //! Provenance: port of `arrowsOf` and what it needs in `web/page/read-lines.js`, of this repository; the forms are common
 //! practice.
 
-use super::ends::{beyond, outlined, without};
+use super::ends::{beyond, dots, outlined, without};
 use super::geometry::{
     along, around, back, box_of, cross, dot, grown, middle, minus, to_segment, unit,
 };
 use super::ground::{Ground, Shape};
 use super::half_heads::halves;
 use super::near::Near;
-use super::round_ends::small_rounds;
+use super::round_ends::more_dots;
 use crate::shapes::{Point, distance};
 use std::f64::consts::FRAC_1_SQRT_2;
 
@@ -302,55 +302,31 @@ fn slashes(ground: &Ground, ends: &Near<usize>) -> Vec<Arrow> {
     out
 }
 
-/// The lines by their ends.
-pub fn ends_of(ground: &Ground) -> Near<usize> {
+pub fn arrows_of(ground: &Ground) -> Arrows {
     let mut ends = Near::new(&ground.work);
     for (i, l) in ground.lines.iter().enumerate() {
         l.ends.iter().for_each(|p| ends.at(i, *p));
     }
-    ends
-}
-
-/// Arrows, each once, and where their tips are.
-pub struct Kept {
-    all: Vec<Arrow>,
-    pub tips: Near<usize>,
-}
-
-impl Kept {
-    fn keep(&mut self, list: Vec<Arrow>) {
+    let mut all: Vec<Arrow> = Vec::new();
+    let mut tips = Near::new(&ground.work);
+    let mut keep = |list: Vec<Arrow>, tips: &mut Near<usize>| {
         for a in list {
-            let twin = |b: &usize| dot(a.way, self.all[*b].way) > 0.98;
-            let here = self.tips.within(around(a.tip, 0.4));
-            if self.all.len() < MOST_ARROWS && !here.iter().any(twin) {
-                self.tips.at(self.all.len(), a.tip);
-                self.all.push(a);
+            let twin = |b: &usize| dot(a.way, all[*b].way) > 0.98;
+            if all.len() < MOST_ARROWS && !tips.within(around(a.tip, 0.4)).iter().any(twin) {
+                tips.at(all.len(), a.tip);
+                all.push(a);
             }
         }
-    }
-}
-
-/// All arrows but the round ends and the lines without any.
-pub fn heads_of(ground: &Ground, ends: &Near<usize>) -> Kept {
-    let mut kept = Kept {
-        all: Vec::new(),
-        tips: Near::new(&ground.work),
     };
     // First: a square half looks like a whole head that lies a little askew.
-    kept.keep(halves(ground));
-    kept.keep(filled(ground));
-    kept.keep(outlined(ground, ends));
-    kept.keep(open(ground, ends, &kept.tips));
-    kept.keep(beyond(ground, ends, &kept.tips));
-    kept.keep(slashes(ground, ends));
-    kept
-}
-
-pub fn arrows_of(ground: &Ground) -> Arrows {
-    let ends = ends_of(ground);
-    let mut kept = heads_of(ground, &ends);
-    kept.keep(small_rounds(ground, &ends, &kept.tips));
-    kept.keep(without(ground));
-    let Kept { all, tips } = kept;
+    keep(halves(ground), &mut tips);
+    keep(filled(ground), &mut tips);
+    keep(outlined(ground, &ends), &mut tips);
+    keep(open(ground, &ends, &tips), &mut tips);
+    keep(beyond(ground, &ends, &tips), &mut tips);
+    keep(slashes(ground, &ends), &mut tips);
+    keep(dots(ground, &ends), &mut tips);
+    keep(more_dots(ground, &ends), &mut tips);
+    keep(without(ground), &mut tips);
     Arrows { all, tips, ends }
 }

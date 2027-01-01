@@ -1,5 +1,5 @@
-//! Round ends of dimension lines: a dot that is drawn with many curves (#558), and an open circle (#559). What only looks like one is
-//! none: a small hole, its middle lines, a dot on a face, a balloon, a letter. Original code.
+//! Dots at the ends of dimension lines that are drawn with many curves (#558). What only looks like one is none: a dot on a face, a
+//! letter, a balloon, and an open circle, which can be a small hole (#559, #596), also when it is filled with white. Original code.
 
 mod common;
 
@@ -34,14 +34,34 @@ const R: f64 = 1.77;
 /// What a round end is called, how it is drawn, and how far before its middle the line stops.
 type End = (&'static str, fn(f64, f64) -> String, f64);
 
-const ENDS: [End; 4] = [
+const ENDS: [End; 2] = [
     ("a dot", |x, y| dot(x, y, R), 0.0),
     ("a dot, its line to the rim", |x, y| dot(x, y, R), R),
+];
+
+/// The reader does not know the color of a filled shape: to it the last four are filled rounds too.
+const OPEN: [End; 6] = [
     ("an open circle", |x, y| round(x, y, R), R),
+    ("its line to the middle", |x, y| round(x, y, R), 0.0),
     (
-        "an open circle, its line to the middle",
-        |x, y| round(x, y, R),
-        0.0,
+        "filled with white",
+        |x, y| format!("1 g\n{}0 g\n", dot(x, y, R).replace("h f", "h B")),
+        R,
+    ),
+    (
+        "a white round and its outline",
+        |x, y| format!("1 g\n{}0 g\n{}", dot(x, y, R), round(x, y, R)),
+        R,
+    ),
+    (
+        "a ring of two filled rounds",
+        |x, y| dot(x, y, R + 0.3).replace("h f", "h") + &dot(x, y, R - 0.3).replace(" f", " f*"),
+        R,
+    ),
+    (
+        "a small ring with a thick rim",
+        |x, y| dot(x, y, 0.95).replace("h f", "h") + &dot(x, y, 0.42).replace(" f", " f*"),
+        0.95,
     ),
 ];
 
@@ -112,8 +132,7 @@ fn a_round_end_close_to_its_number_is_no_sign() {
     }
 }
 
-/// The edge that a leader ends at can be a round one. With an open circle nobody knows: it can be a small hole on that round (#596), so
-/// the size stays without a line, and says so.
+/// The edge that a leader ends at can be a round one.
 #[test]
 fn a_leader_with_a_dot_points_at_its_hole() {
     for (what, end, stop) in ENDS {
@@ -122,13 +141,12 @@ fn a_leader_with_a_dot_points_at_its_hole() {
         let all = read(&(round(300.0, 200.0, 30.0) + &leader + &note));
         others_are_sure(&all);
         let size = all.sizes.iter().find(|s| s.value == Some(30.0));
-        let size = size.unwrap_or_else(|| panic!("{what}: {all:#?}"));
-        if what.starts_with("an open circle") {
-            assert!(size.points.is_empty() && !size.sure(), "{what}: {size:?}");
-            continue;
-        }
-        let found = (size.kind, size.fits);
-        assert_eq!(found, (Kind::Diameter, Some(true)), "{what}");
+        let found = size.map(|s| (s.kind, s.fits));
+        assert_eq!(
+            found,
+            Some((Kind::Diameter, Some(true))),
+            "{what}: {all:#?}"
+        );
         // The middle line of that hole goes over its edge, and so through the round.
         let mark = "[6 2 1 2] 0 d\n324 200 m 336 200 l S\n[] 0 d\n";
         let all = read(&(round(300.0, 200.0, 30.0) + &leader + &note + mark));
@@ -137,38 +155,27 @@ fn a_leader_with_a_dot_points_at_its_hole() {
     }
 }
 
-/// A small hole in a row on a dashed round, with its middle line, and a line that comes to its rim.
+/// No rule takes an open circle for the end of a line: it can be a small hole.
 #[test]
-fn a_small_hole_in_a_round_row_is_no_end() {
-    let row = "[6 2 1 2] 0 d\n".to_owned()
-        + &round(300.0, 200.0, 30.0)
-        + "324 200 m 336 200 l S\n[] 0 d\n";
-    let line = format!("{} 200 m 370 200 l S\n", 330.0 + R);
-    let note = text("\\33030", 373.0, 196.5);
-    let all = read(&(row + &round(330.0, 200.0, R) + &line + &note));
-    let size = all.sizes.iter().find(|s| s.value == Some(30.0));
-    assert!(size.is_none_or(|s| s.points.is_empty()), "{all:#?}");
+fn an_open_circle_is_no_end() {
+    for end in OPEN {
+        let sheet = length("70", [60.0, 200.0, 140.0], end);
+        let all = read(&(sheet + &cuts(60.0, 200.0, 140.0, 30.0)));
+        others_are_sure(&all);
+        assert!(!is_at_a_line(&all, "70"), "{}: {all:#?}", end.0);
+    }
 }
 
-/// An arrow points at the circle at the end of a line, so it is a small hole and no end, and its size finds it.
+/// A small hole on a round that is drawn as a whole line, and a line without an arrow to it: its size is not that of the round.
 #[test]
-fn a_small_hole_at_the_end_of_a_line_keeps_its_hole() {
-    let line = "60 200 m 198 200 l S\n".to_owned() + &cuts(60.0, 200.0, 140.0, 30.0);
-    let arm = "201.41 198.59 m 230 170 l S\n201.41 198.59 m 207.21 194.49 l 205.51 192.79 l f\n";
-    let hole = round(200.0, 200.0, 2.0) + arm + &text("\\3302", 233.0, 166.5);
-    let all = read(&(line + &hole));
-    others_are_sure(&all);
-    let is_end = |[tip, _]: &[[f64; 2]; 2]| (tip[0] - 200.0).hypot(tip[1] - 200.0) < 0.1;
-    assert!(!all.arrows.iter().any(is_end), "{:?}", all.arrows);
-    // The sheet has half a mm for each point.
-    let size = all.sizes.iter().find(|s| s.value == Some(2.0));
-    let size = size.unwrap_or_else(|| panic!("{all:#?}"));
-    assert_eq!((size.kind, size.fits), (Kind::Diameter, Some(true)));
-    let on = |p: &[f64; 2]| ((p[0] - 200.0).hypot(p[1] - 200.0) - 2.0).abs() < 0.1;
-    assert!(
-        size.points.len() == 3 && size.points.iter().all(on),
-        "{size:?}"
-    );
+fn a_small_hole_on_a_whole_round_is_no_end() {
+    for (what, end, stop) in OPEN {
+        let row = round(300.0, 200.0, 30.0) + &end(330.0, 200.0);
+        let line = format!("{} 200 m 370 200 l S\n", 330.0 + stop);
+        let all = read(&(row + &line + &text("\\3302", 373.0, 196.5)));
+        let size = all.sizes.iter().find(|s| s.value == Some(2.0));
+        assert!(size.is_none_or(|s| s.points.is_empty()), "{what}: {all:#?}");
+    }
 }
 
 /// Nothing goes through the middle: a dot on a face, a letter at the end of a line.
@@ -197,19 +204,10 @@ fn a_letter_drawn_as_an_outline_is_no_end() {
     }
 }
 
-/// Two small holes with their middle lines both ways, and a line from rim to rim: nobody knows that the circles are ends.
-#[test]
-fn a_small_hole_with_its_middle_lines_is_no_end() {
-    let middle = |x: f64| format!("{} 200 m {} 200 l S\n", x - 4.0, x + 4.0);
-    let sheet = length("70", [60.0, 200.0, 140.0], ENDS[2]) + &cuts(60.0, 200.0, 140.0, 4.0);
-    let all = read(&(sheet + &middle(60.0) + &middle(200.0)));
-    assert!(!is_at_a_line(&all, "70"), "{all:#?}");
-}
-
 /// A balloon is larger than any end.
 #[test]
 fn a_balloon_is_no_end() {
-    let balloon: End = ("a balloon", |x, y| round(x, y, 7.0), 7.0);
+    let balloon: End = ("a balloon", |x, y| dot(x, y, 7.0), 7.0);
     let sheet = length("70", [60.0, 200.0, 140.0], balloon) + &cuts(60.0, 200.0, 140.0, 30.0);
     assert!(!is_at_a_line(&read(&sheet), "70"));
 }
@@ -237,7 +235,7 @@ fn line([x, y]: [f64; 2], [u, v]: [f64; 2], stop: [f64; 2]) -> String {
     format!("{} m {} l S\n", at(a), at(b))
 }
 
-/// The plate of 60 x 40 x 10 mm with a hole of 12 from both issues: two views at 2:1, laid out as SolidCraft does it, y down.
+/// The plate of 60 x 40 x 10 mm with a hole of 12 from #558: two views at 2:1, laid out as SolidCraft does it, y down.
 fn plate((_, end, stop): End) -> Sheet {
     let (left, right, top, bottom) = (428.31, 768.47, 235.28, 462.05);
     let (low, high, hole) = (189.92, 133.23, [530.36, 377.01]);
@@ -292,17 +290,14 @@ fn plate((_, end, stop): End) -> Sheet {
     }
 }
 
-/// With open circles the leader of the hole has no end that is known (see above): the `Ø12` has a mark, and the lengths are read.
 #[test]
-fn a_plate_with_round_ends_has_its_sizes() {
+fn a_plate_with_dots_has_its_sizes() {
     for end in ENDS {
-        let is_open = end.0.starts_with("an open circle");
         let all = common::drawn::sizes_of(&plate(end));
         let mut found: Vec<(Kind, Option<f64>)> = Vec::new();
         for size in &all.sizes {
-            let is_known = !(is_open && size.kind == Kind::Diameter);
-            assert_eq!(size.sure(), is_known, "{}: {size:?}", end.0);
-            assert_eq!(size.fits, is_known.then_some(true), "{}: {size:?}", end.0);
+            assert!(size.sure(), "{}: {size:?}", end.0);
+            assert_eq!(size.fits, Some(true), "{}: {size:?}", end.0);
             found.push((size.kind, size.value));
         }
         found.sort_by(|a, b| a.1.partial_cmp(&b.1).expect("numbers"));

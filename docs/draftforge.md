@@ -19,7 +19,7 @@ So the letters are not what stops us on a clean PDF. It is joining a size to its
 - **Only the test split.** 10 clean sheets of each of the 20 families, and 40 of the dirty ones: 240 sheets.
 - **The rule:** the rows of a family in the order of the SHA-256 of their `id`, the first 10 (of `dirty` the first 40). Nobody chose a sheet.
 - **Left out:** the part `extra` of the set, and every program in it. Its scripts are not run and not even read.
-- The set is not in this repository. [Nine small sheets](../tests/draftforge/README.md) are, as tests.
+- The set is not in this repository. [Eight small sheets](../tests/draftforge/README.md) are, as tests.
 
 The sheets are in mm, and most do not say so. They have no tolerances at the sizes.
 
@@ -165,4 +165,4 @@ python3 tools/draftforge/run.py <folder> parts target/pdf2sc-open    # the impor
 python3 -I tools/draftforge/count.py <folder> --list
 ```
 
-Reading took 51 seconds and building 280, five sheets at a time. It is no part of the CI, because it downloads the set; the CI runs the [tests of the judge](../tools/draftforge/test_judge.py) and the nine sheets.
+Reading took 51 seconds and building 280, five sheets at a time. It is no part of the CI, because it downloads the set; the CI runs the [tests of the judge](../tools/draftforge/test_judge.py) and the eight sheets.

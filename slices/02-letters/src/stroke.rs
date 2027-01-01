@@ -3,7 +3,7 @@
 //! Provenance: original code. The rule is that of issue #487.
 
 use crate::alike::doubtful;
-use crate::form::bar;
+use crate::form::{after, bar, before, letter};
 use crate::judge::{Sign, slim, spread};
 use crate::net::{INPUT, NONE, SIDE};
 
@@ -86,10 +86,18 @@ pub fn strokes(signs: &mut [Sign], inputs: &[Option<[f32; INPUT]>], tall: &[f64]
     }
 }
 
-/// A bar that no digit and no letter without a twin stands beside. Before an inch sign, and before an R that ends the word
-/// (`1R.`), it is a one: a radius is written so. Beside letters that are the same ink large and small (`IC`) it is an I. Both stay
-/// doubtful. An X can be a count: `1X`.
+/// What a bar is by the signs beside it, where the word did not say it. Between two letters it is an I, also in a word with a
+/// number (`6.6DRILL`), and so it is beside letters that are the same ink large and small (`IC`). Before an inch sign, and
+/// before an R that ends the word (`1R.`), it is a one: a radius is written so. All stay doubtful. An X can be a count: `1X`.
 pub fn bar_by_its_neighbours(word: &mut [Sign]) {
+    let in_word = |c: Option<char>| c.is_some_and(|c| letter(c) && !"Xx".contains(c));
+    for i in 0..word.len() {
+        let open = word[i].letter == '1' && word[i].open;
+        if open && in_word(before(word, i)) && in_word(after(word, i)) {
+            word[i].take('I');
+            doubtful(&mut word[i], '1');
+        }
+    }
     let letters = |some: &[Sign]| -> String { some.iter().map(|s| s.letter).collect() };
     let Some((first, rest)) = word.split_first_mut() else {
         return;
@@ -208,6 +216,8 @@ mod tests {
         assert_eq!(read("IR.", false), ("1R.".to_string(), false));
         assert_eq!(read("1R", false), ("1R".to_string(), true));
         assert_eq!(read("S1", true), ("SI".to_string(), false));
+        assert_eq!(read("6DR1LL", true), ("6DRILL".to_string(), false));
+        assert_eq!(read("2X1X", true), ("2X1X".to_string(), false));
         assert_eq!(read("1X", true), ("1X".to_string(), false), "a count");
     }
 }

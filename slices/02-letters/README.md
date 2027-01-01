@@ -85,11 +85,12 @@ One of the new signs showed a fault: `OZ` by hand was read as a sure `0Z`, at tw
 | | right | right, marked | asked | wrong, marked | WRONG without a mark | texts |
 |---|---|---|---|---|---|---|
 | main today (screenshots not measured) | 4,910 | 0 | 2,170 | 0 | **1,063** | 8,143 |
-| **this slice** | 3,790 read + 3,014 named = **6,804** | 1,020 | 1,498 | 179 | **1** | 9,502 |
+| this slice then | 3,790 read + 3,014 named = **6,804** | 1,020 | 1,498 | 179 | **1** | 9,502 |
+| **this slice on 2027-01-01**, with the rules for a stroke and a letter alone (#486, #487, #488) | 3,763 read + 3,014 named = **6,777** | 1,056 | 1,491 | 177 | **1** | 9,502 |
 
 The row of main counts only a mark at the text itself. For 929 of its 1,063 it hands on nothing, most of them letters that are drawn as lines; whether the importer says so for the whole sheet is not in this count. Main reads the style `hand` from the names in the file (1,348 right); here its letters are read by their shape.
 
-By style (right / right, marked / asked / wrong, marked / WRONG): hand, by hand 836 / 252 / 224 / 35 / 1; lines, by hand 225 / 78 / 145 / 28 / 0 and 186 named; lines, plain 392 / 62 / 2 / 5 / 0 and 214 named; no-table, by hand 334 / 61 / 44 / 15 / 0; no-table, plain 762 / 124 / 7 / 12 / 0; scan, by hand 136 / 50 / 177 / 9 / 0; scan, plain 464 / 157 / 343 / 23 / 0; screenshot, by hand 128 / 47 / 174 / 23 / 0; screenshot, plain 396 / 180 / 382 / 29 / 0; strokes 60 / 5 / 0 / 0 / 0 and 1,314 named; tidy 57 / 4 / 0 / 0 / 0 and 1,300 named.
+By style, counted on 2026-12-30 (right / right, marked / asked / wrong, marked / WRONG): hand, by hand 836 / 252 / 224 / 35 / 1; lines, by hand 225 / 78 / 145 / 28 / 0 and 186 named; lines, plain 392 / 62 / 2 / 5 / 0 and 214 named; no-table, by hand 334 / 61 / 44 / 15 / 0; no-table, plain 762 / 124 / 7 / 12 / 0; scan, by hand 136 / 50 / 177 / 9 / 0; scan, plain 464 / 157 / 343 / 23 / 0; screenshot, by hand 128 / 47 / 174 / 23 / 0; screenshot, plain 396 / 180 / 382 / 29 / 0; strokes 60 / 5 / 0 / 0 / 0 and 1,314 named; tidy 57 / 4 / 0 / 0 / 0 and 1,300 named.
 
 **The one that is left, and is not solved:** `STEPPED PIN` by hand, where I and N touch and are read as one sure N. It is 1.13 times as wide as an N of that hand, and hands vary by as much: a bound of 1.12 takes "sure" from 176 right texts and still does not find it. It needs signs that touch in the teaching; the teaching that has them was tried and not taken (above). It stands by name in [known.txt](tests/known.txt).
 
@@ -140,7 +141,7 @@ O and 0, I or l and 1 are the same ink in many hands; S and 5, B and 8, Z and 2,
 |---|---|---|---|---|
 | before these rules | 691 | 373 | 533 | **131** |
 | with them | 654 | 681 | 393 | **0** |
-| with the rule for one stroke (`stroke.rs`) | 652 | 708 | 368 | **0** |
+| with the rule for one stroke (`stroke.rs`) | 652 | 710 | 366 | **0** |
 
 ### Fonts that the teaching never saw
 

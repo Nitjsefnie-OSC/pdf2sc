@@ -166,8 +166,10 @@ impl Reader {
             let mut read = read.filter(|(l, _)| l.is_sure() && l.letters() != line.letters());
             if let Some((turned, as_turned)) = read.next() {
                 let said = line.signs.iter().any(|s| s.letter != NONE);
-                // One sign alone stands as it is read upright: nothing says that it is turned.
-                if line.is_sure() || (alone && said) {
+                // One sign alone stands as it is read upright: nothing says that it is turned, but for two signs that are
+                // both sure from the side.
+                let one = alone && as_turned.signs.len() == 1;
+                if line.is_sure() || (one && said) {
                     other = Some(turned.letters());
                 } else {
                     // A row that reads only from the right stands so; one sign alone that reads only when it is

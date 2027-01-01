@@ -203,6 +203,9 @@ fn at_leader(r: &Run, path: &[Point]) -> Option<f64> {
     (flat && under > -0.3 * em && under < 0.8 * em).then(|| 0.4 + under.abs() / em)
 }
 
+/// The most room between two lines of one callout, in heights of their letters.
+const ROOM: f64 = 0.7;
+
 /// Lines of text right below each other are one callout: 3X Ø.089 over 4-40 UNC. Gives each run the run above it.
 pub fn above(runs: &[&Run]) -> Vec<Option<usize>> {
     let mut up = vec![None; runs.len()];
@@ -219,7 +222,7 @@ pub fn above(runs: &[&Run]) -> Vec<Option<usize>> {
                 let space = r.low - low.high;
                 r.same_way(low)
                     && (r.size - low.size).abs() < 0.15 * low.size
-                    && space <= 0.7 * low.size
+                    && space <= ROOM * low.size
                     && space >= -0.5 * low.size
                     && r.y - low.y >= 0.5 * low.size
                     && over(r, low) >= 0.5 * (r.x1 - r.x0).min(low.x1 - low.x0)
@@ -229,8 +232,10 @@ pub fn above(runs: &[&Run]) -> Vec<Option<usize>> {
 }
 
 /// Holes named one below the other, each by a leader of its own, are no callout: the leader of a row ends at an end of this
-/// row and of no other one (#48).
-fn part(up: &mut [Option<usize>], items: &[Item], leaders: &[Leader]) {
+/// row and of no other one (#48). Two limits above each other make a row higher and the room to the next one smaller: when the
+/// numbers by themselves stand too far apart for a callout, a line that ends at the lower one says that it is none (#561).
+fn part(up: &mut [Option<usize>], items: &[Item], drawn: &Drawn, ground: &Ground) {
+    let leaders = &drawn.leaders;
     let own = |r: &Run| -> HashSet<usize> {
         let at = |l: &&Leader| {
             let [x, y] = r.local(l.path[l.path.len() - 1]);
@@ -239,6 +244,20 @@ fn part(up: &mut [Option<usize>], items: &[Item], leaders: &[Leader]) {
                 && (x - r.x0).abs().min((x - r.x1).abs()) < 1.1 * r.size
         };
         leaders.iter().filter(at).map(|l| l.arrow).collect()
+    };
+    // What ends at the lower row, nearer than at the upper one.
+    let is_nearer =
+        |low: Option<f64>, high: Option<f64>| low.is_some_and(|l| high.is_none_or(|h| l + 0.1 < h));
+    let is_apart = |low: &Run, high: &Run| {
+        let room = (high.y - 0.1 * high.size) - (low.y + 0.8 * low.size);
+        let at = |r: &Run, d: &Pair| at_pair(r, d, ground, &drawn.arrows);
+        let mut rounds = drawn.pairs.iter().filter(|d| d.circle.is_some());
+        (low.limits.is_some() || high.limits.is_some())
+            && room > ROOM * low.size
+            && (leaders
+                .iter()
+                .any(|l| is_nearer(at_leader(low, &l.path), at_leader(high, &l.path)))
+                || rounds.any(|d| is_nearer(at(low, d), at(high, d))))
     };
     for low in 0..items.len() {
         let Some(high) = up[low].filter(|h| *h < items.len()) else {
@@ -249,7 +268,8 @@ fn part(up: &mut [Option<usize>], items: &[Item], leaders: &[Leader]) {
             continue;
         }
         let [a, b] = both.map(|i| own(&i.run));
-        if !a.is_empty() && !b.is_empty() && a.is_disjoint(&b) {
+        let each_own = !a.is_empty() && !b.is_empty() && a.is_disjoint(&b);
+        if each_own || is_apart(&both[0].run, &both[1].run) {
             up[low] = None;
         }
     }
@@ -274,7 +294,7 @@ pub fn candidates(
     if let Some(more) = more {
         runs.extend(more);
         up = above(&runs);
-        part(&mut up, items, &drawn.leaders);
+        part(&mut up, items, drawn, ground);
     }
     let top = |mut i: usize| {
         for _ in 0..8 {

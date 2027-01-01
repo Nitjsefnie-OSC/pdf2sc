@@ -1,6 +1,7 @@
 //! A sheet that is drawn with one pen (#312): the lines of its sizes are as wide as its edges, and no color tells them apart. What
-//! belongs to a size is found from the lines themselves (size_lines.rs), and no size is read for it. These lines get a thinner pen
-//! here, as other sheets draw them, so that every rule about widths holds.
+//! belongs to a size is found from the lines themselves (size_lines.rs), and no size is read for it; and so are the strokes of dashed
+//! lines and middle lines (one_pen_rows.rs). These lines get a thinner pen here, as other sheets draw them, so that every rule about
+//! widths holds.
 //! Provenance: original code; plane geometry, and the usual forms of a dimension: arrow heads that are filled, open or a slash,
 //! extension lines that go a little beyond the dimension line, and a leader with a shoulder.
 
@@ -169,6 +170,10 @@ impl Page {
         heads.iter().for_each(|head| lines.shafts(head));
         lines.round_shafts(&heads);
         lines.between(&heads);
+        // For the sketches, in_rows.rs puts dashes in doubt.
+        if !for_sketch {
+            lines.rows();
+        }
         lines.at_texts(&self.texts);
         let cut = if for_sketch {
             lines.cut_at_corners(&heads)
@@ -188,6 +193,9 @@ impl Page {
         let colors = (of_lines.collect(), of_arcs.collect());
         let colors = Told::new(colors, &sure, &closed, is_picture);
         lines.loose_ends(pointed, slashed, colors.as_ref());
+        if !for_sketch {
+            lines.arcs_to_arrows(&heads);
+        }
         if let Some(colors) = &colors {
             lines.by_color(colors);
         }

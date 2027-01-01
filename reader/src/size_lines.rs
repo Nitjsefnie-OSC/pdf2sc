@@ -105,6 +105,11 @@ fn carries(arc: &Arc, p: Point) -> bool {
     turn < arc.sweep + more || turn > std::f64::consts::TAU - more
 }
 
+/// Whether a place is on an arc, or as good as at its end.
+pub(crate) fn is_on(arc: &Arc, p: Point) -> bool {
+    (distance(arc.centre, p) - arc.radius).abs() < AT && carries(arc, p)
+}
+
 /// Where a line goes through an arc.
 fn through([a, b]: Line, arc: &Arc) -> impl Iterator<Item = Point> {
     let (way, long) = (way_of([a, b]), distance(a, b));
@@ -137,9 +142,9 @@ impl Lines {
         !others.any(|l| off(end, l) < AT)
     }
 
-    fn is_at_round(&self, end: Point) -> bool {
-        let mut edges = self.edge_rounds();
-        edges.any(|c| (distance(c.centre, end) - c.radius).abs() < AT && carries(c, end))
+    /// Only where the round is drawn: the other half of the end of a slot is none.
+    pub fn is_at_round(&self, end: Point) -> bool {
+        self.edge_rounds().any(|arc| is_on(arc, end))
     }
 
     fn edge_rounds(&self) -> impl Iterator<Item = &Arc> {

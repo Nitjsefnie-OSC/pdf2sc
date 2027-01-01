@@ -13,9 +13,9 @@ const UNEVEN: [f64; 2] = [0.1, 0.15];
 /// A gap to a dash, from and to.
 const GAP: [f64; 2] = [0.15, 1.5];
 /// The first and the last dash, when the program makes them fit the line: from half of the others to a quarter more.
-const FITTED: [f64; 2] = [0.5, 1.25];
+pub const FITTED: [f64; 2] = [0.5, 1.25];
 /// So many times as long as a short stroke a long one is at least (as OUTER in plugin/src/build/dashes.rs).
-const LONG: f64 = 1.75;
+pub const LONG: f64 = 1.75;
 
 pub struct Row {
     /// How long its strokes are, in their order.

@@ -29,7 +29,7 @@ from both_units import both_units  # noqa: E402
 from by_edges import BY_EDGES, says_its_projection  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from draftforge import from_draftforge  # noqa: E402
-from in_strokes import IN_STROKES, sees_what_is_hidden  # noqa: E402
+from in_strokes import IN_STROKES, no_hole_through_its_floor, sees_what_is_hidden  # noqa: E402
 from no_part import a_little_off, is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
 from pictures import from_pictures  # noqa: E402
@@ -385,6 +385,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     jobs += [lambda host, folder, test=test: test(host, folder, MEASURE) for test in more]
     jobs += [lambda host, folder: saved_sizes(host), lambda host, folder: the_unit_is_chosen(host, plates)]
     jobs += [lambda host, folder: from_pictures(host, plates)]
+    jobs += [lambda host, folder, how=(own, anywhere): no_hole_through_its_floor(host, folder, MEASURE, LIST, *how) for own in (False, True) for anywhere in (False, True)]
     package = pathlib.Path(package).resolve()
     side_by_side([Importer(cli, package, scratch / f"host-{i}") for i in range(AT_ONCE)], scratch, jobs)
     print(f"{len(jobs)} tests, all as they should be", flush=True)

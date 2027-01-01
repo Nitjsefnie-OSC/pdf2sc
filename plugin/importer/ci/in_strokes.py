@@ -1,10 +1,11 @@
 """For test_import.py (#581): sheets whose file holds each dash as a line of its own, in the pen that draws the sizes too, with the measures
 that were counted in a drawing by Autodesk Fusion: dashes of 6.8 points with gaps of 3.4, the first and the last one fitted so that both ends
 touch the edge, thin lines of 0.72 and an outline of 1.02 points, and each centre mark a small cross with four lines. Once the plate, and once
-a block with a groove and a cross hole. Original code. By itself it writes both: python3 -I in_strokes.py <folder>."""
+a block with a groove and a cross hole. And blocks with a hole that ends in them, whose floor is too short for a row. Original code. By itself it writes both: python3 -I in_strokes.py <folder>."""
 
 import math
 import pathlib
+import random
 import sys
 
 sys.dont_write_bytecode = True
@@ -98,6 +99,69 @@ def grooved():
 
 
 IN_STROKES = {"plate-in-strokes": plate, "groove-in-strokes": grooved}
+
+
+class Blind(Strokes):
+    """Its short hidden lines are two fitted strokes, or one. `starts`: chance, when the pattern begins anywhere instead; `own`: the hidden
+    lines have a pen of their own."""
+    starts, own = None, False
+
+    def hidden(self, a, b):
+        begin, long = len(self.out), math.dist(self.at(*a), self.at(*b))
+        if self.starts:
+            at = -self.starts.random() * (DASH + GAP)
+            ends = [(at + i * (DASH + GAP), at + i * (DASH + GAP) + DASH) for i in range(math.ceil((long - at) / (DASH + GAP)))]
+            self.along(self.at(*a), self.at(*b), [(max(p, 0), min(q, long)) for p, q in ends if q > 0.01])
+        elif long < 1.5 * DASH:
+            self.along(self.at(*a), self.at(*b), [(0, long)])
+        else:
+            super().hidden(a, b)
+        if self.own:
+            self.out[begin:] = [o.replace(f"{THIN} w", "0.5 w", 1) for o in self.out[begin:]]
+
+
+def blind(wide, deep, said, own, starts):
+    """60 x 40 x 20 with a hole from above that ends in it, and its flat floor. `said`: what the sheet says of its depth."""
+    s = Blind(size=11)
+    s.own, s.starts = own, starts
+    rows = [("TITLE", "BLOCK"), ("DIMENSIONS IN", "MILLIMETERS"), ("SCALE", "1:1"), ("PROJECTION", "THIRD ANGLE")]
+    s.frame(rows, notes=("ALL HOLES THROUGH",) if said == "note" else ())
+    s.view(150, 200)
+    box(s, 60, 20)
+    walls = [30 - wide / 2, 30 + wide / 2]
+    for x in walls:
+        s.hidden((x, 20), (x, 20 - deep))
+    s.hidden(*((x, 20 - deep) for x in walls))
+    s.across((0, 0), (60, 0), -34, "60", 60)
+    s.across((60, 0), (60, 20), -34, "20", 20)
+    s.view(150, 360)
+    box(s, 60, 40)
+    s.hole(30, 20, wide)
+    s.leader(30, 20, wide / 2, 40, 40, f"{DIA}{wide}" + (f" {deep} DEEP" if said == "words" else ""), wide, drop=60)
+    s.across((0, 0), (0, 40), 40, "40", 40)
+    s.across((0, 40), (30, 40), 24, "30", 30)
+    s.across((60, 0), (60, 20), -34, "20", 20)
+    return s, 60 * 40 * 20 - rod(wide, deep)
+
+
+def no_hole_through_its_floor(host, scratch, measure, sizes, own, anywhere):
+    """A floor of one stroke or two is no row, and walls without a floor are a hole that goes through. Each sheet gives the right part, a
+    question, or a size to check. In a pen of its own a hole with its depth in words is built, as it was before its walls were seen."""
+    count = 0
+    for wide in (2, 5, 6, 7):
+        for deep, said in ((19, None), (19, "note"), (16, "words")):
+            name = f"blind-{wide}-{deep}-{said}-{own}-{anywhere}"
+            s, volume = blind(wide, deep, said, own, random.Random(name) if anywhere else None)
+            path = scratch / f"{name}.pdf"
+            path.write_bytes(s.pdf())
+            reply, (measured, listed) = host.open(path, measure, sizes)
+            is_right = [math.isclose(b["volume_mm3"], volume, rel_tol=1e-6) for b in measured["bodies"]] == [True]
+            marked = [p["name"] for p in listed["parameters"] if p["comment"].startswith("?? check this: ")]
+            rows = [i["title"] for i in reply["loss_report"]["items"]]
+            assert is_right or marked or not measured["bodies"], (name, "another part, and nothing says so", rows)
+            assert is_right or said != "words" or not own or anywhere, (name, rows)
+            count += is_right
+    print(f"blind holes in strokes{', in a pen of their own' if own else ''}{', begun anywhere' if anywhere else ''}: {count} of 12 right, and no other part without a mark", flush=True)
 
 
 def sees_what_is_hidden(name, report):

@@ -4,25 +4,9 @@
 mod common;
 
 use common::drawn::{length, round};
-use common::{text, with};
+use common::strokes::{path, thin};
+use common::text;
 use pdf2sc_reader::Drawing;
-
-/// The outline of a part that the traps do not touch: it says which pen is the heavy one.
-const PART: &str = "1.02 w 20 120 400 200 re S 0.72 w\n";
-
-/// The thin lines of a page: how many, and those that are dashed, as "dash" or "chain" with both ends.
-fn thin(content: &str) -> (usize, Vec<(&'static str, [f64; 4])>) {
-    let page = with(&format!("{PART}{content}")).read().unwrap();
-    let (mut whole, mut rows) = (0, Vec::new());
-    for kind in page.linework(None).unwrap() {
-        if kind.dash != "none" {
-            rows.extend(kind.lines.iter().map(|line| (kind.dash, *line)));
-        } else if kind.width < 1.0 {
-            whole += kind.lines.len();
-        }
-    }
-    (whole, rows)
-}
 
 /// The same content, turned by a quarter.
 fn upright(content: &str) -> String {
@@ -46,12 +30,6 @@ fn kinds(content: &str) -> (usize, Vec<&'static str>) {
 fn stays(content: &str) {
     let (whole, rows) = kinds(content);
     assert!(rows.is_empty() && whole > 2, "{whole} {rows:?}");
-}
-
-fn path(points: &[[f64; 2]]) -> String {
-    let way = points.iter().enumerate();
-    let way = way.map(|(i, [x, y])| format!("{x} {y} {} ", if i == 0 { "m" } else { "l" }));
-    way.collect::<String>() + "S\n"
 }
 
 /// Strokes along a line, and the gap behind each.

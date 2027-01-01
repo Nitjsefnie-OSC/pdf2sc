@@ -6,6 +6,7 @@
 mod around;
 mod ends;
 mod kinds;
+mod left;
 mod near;
 
 use crate::Page;
@@ -232,28 +233,6 @@ impl<'a> Strokes<'a> {
     }
 }
 
-impl Strokes<'_> {
-    /// Whether two strokes of this chain look like those of a dashed line that is proven, and are in none: a hidden line can be too short
-    /// to be proven.
-    fn has_left(&self, chain: &[usize], rows: &[Joined]) -> bool {
-        let long = |e: usize| distance(self.end(e), self.end(e ^ 1));
-        chain.windows(2).any(|two| {
-            let gap = [self.end(two[0] ^ 1), self.end(two[1])];
-            let (wide, pen) = (distance(gap[0], gap[1]), self.pen(two[0]));
-            let all = [long(two[0]), long(two[1])];
-            let is_like = |row: &Joined| {
-                let is_dash = |long: &f64| is_even(*long, row.inner);
-                let fits = |long: &f64| *long < row.inner || is_dash(long);
-                let is_pen = pen.is_some_and(|p| (p.width - row.width).abs() < 1e-6);
-                let is_even = is_even(wide, row.gap) && all.iter().any(is_dash);
-                row.dash == "dash" && is_pen && is_even && all.iter().all(fits)
-            };
-            let is_free = two.iter().all(|e| !self.known[self.which[e / 2]]);
-            is_free && rows.iter().any(is_like) && self.is_open(gap, pen)
-        })
-    }
-}
-
 fn is_near(p: Point, q: Point) -> bool {
     distance(p, q) < AT
 }
@@ -296,17 +275,18 @@ impl Page {
                 break;
             }
         }
-        // Hidden lines of which some are not seen make another part. Then they all stay single strokes.
-        if chains.iter().any(|chain| strokes.has_left(chain, &out)) {
-            out.retain(|row| row.dash != "dash");
-        }
+        let has_left = strokes.has_left(&chains, &out);
         for row in &mut out {
             let pen = &self.lines[row.strokes[0]].1;
             let all = row.strokes.iter().filter_map(|i| twins.get(i)).copied();
             let all = all.flatten().copied();
             row.strokes = all.filter(|i| self.lines[*i].1 == *pen).collect();
         }
-        ends::run_to_edges(self, &mut out);
+        // Hidden lines of which one is not seen, or ends nobody knows where, make another part: a view with walls of a hole and without its
+        // floor. What one view lacks, the others are compared with, so then the whole page stays as it is drawn, its centre lines too.
+        if has_left || !ends::run_to_edges(self, &mut out) {
+            return Vec::new();
+        }
         out
     }
 }

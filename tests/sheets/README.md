@@ -302,11 +302,12 @@ python3 -I tests/sheets/score_dual.py target/release/examples/sizes --seeds 3 --
 | When | What |
 |---|---|
 | in each pull request that changes more than text | a small set: each part once and each style once, about 23 sheets |
-| once a day, [made-up-sheets.yml](../../.github/workflows/made-up-sheets.yml) | each part in each style, with a table of part by style; and the same in five looks that no day had before, where only a wrong part without a mark fails |
+| once a day, and by hand with [made-up-sheets.yml](../../.github/workflows/made-up-sheets.yml) | each part in each style, with a table of part by style; and the same in five looks that no day had before, where only a wrong part without a mark fails. Of the kinds that fail most on real sheets there are more looks: 20 with one pen for all lines, and 10 of each kind of scan |
+| in a pull request that changes the sheets or the test | all pairs too |
 
-Each test of the importer in SolidCraft has a line in [ci_jobs.py](../../plugin/importer/ci/ci_jobs.py): it says which job runs it, and prints how long each one took.
+[tests/groups.json](../groups.json) has each group of tests, the job that runs it, its time and what it runs once a day ([why](../../docs/decisions/458-merge-and-daily.md)). Of plates, levels, crowded and laid sheets a merge runs those in [sharp.json](../../plugin/importer/ci/sharp.json) (`--small`): each that was wrong once, and one of each form. When you repair a fault, put its sheet there.
 
-After a change of the reader or the builder, start the daily run for your branch too (Actions > Made-up sheets > Run workflow), or on your computer:
+After a change of the reader or the builder, start the daily run for your branch too (Actions > Made-up sheets > Run workflow), or on your computer, all of it (`python3 scripts/daily.py <folder>`) or these sheets alone:
 
 ```sh
 sh plugin/importer/package.sh target/pdf2sc-open

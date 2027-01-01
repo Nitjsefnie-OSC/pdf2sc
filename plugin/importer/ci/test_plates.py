@@ -1,5 +1,5 @@
 """Made-up blocks that look like a flat plate from above (#382), and real plates, through the importer and SolidCraft.
-python3 test_plates.py <package folder> <empty folder> [solidcraft-cli] [--seeds 4]
+python3 test_plates.py <package folder> <empty folder> [solidcraft-cli] [--seeds 4] [--first 0] [--small]
 
 A block with a slope, a channel or a step gives that block or a question, never a flat plate, also not one with a mark, and also not when
 the person types a thickness. When a slope from end to end is all that stops the plate, the report names the view that shows it. A real
@@ -17,9 +17,11 @@ import time
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[2] / "tests/sheets")]
-from plates import FORMS, write  # noqa: E402
+from plates import FORMS, NoRoom, write  # noqa: E402
+from sharp import chosen, otherwise  # noqa: E402
 from test_import import MEASURE  # noqa: E402
 from test_styles import WORKERS, one, ready  # noqa: E402
+from told import told  # noqa: E402
 
 
 NAMED = "It is no flat plate: view "
@@ -65,9 +67,18 @@ def main():
     ask.add_argument("scratch")
     ask.add_argument("cli", nargs="?", default="solidcraft-cli")
     ask.add_argument("--seeds", type=int, default=4, help="so many sheets of each form, half of them in inch and half without hidden lines")
+    ask.add_argument("--first", type=int, default=0, help="the number of the first of them")
+    ask.add_argument("--small", action="store_true", help="the sheets of sharp.json, as on each merge")
     said = ask.parse_args()
     start, scratch = time.monotonic(), pathlib.Path(said.scratch).resolve()
-    paths = {(form, seed): write(scratch / "sheets", form, seed) for form in FORMS for seed in range(said.seeds)}
+    jobs = {f"{form} {seed}": (form, seed) for form in FORMS for seed in range(said.first, said.first + said.seeds)}
+    jobs = chosen("plates", jobs) if said.small else jobs
+    paths, no_room = {}, []
+    for job in jobs.values():
+        try:
+            paths[job] = write(scratch / "sheets", *job)
+        except NoRoom as why:
+            no_room.append(str(why))
     hosts = queue.SimpleQueue()
     for i in range(WORKERS):
         hosts.put(ready(said.cli, said.package, scratch / f"host-{i}"))
@@ -87,10 +98,17 @@ def main():
         print(f"{form} {seed}: {now}. {why}")
         if bad:
             wrong.append(f"{form} {seed}: {now}: {bad}. {why}")
-    print()
+    if said.small:
+        wrong += otherwise("plates", {f"{form} {seed}": now for (form, seed), (now, *_) in results.items()})
+    # A few new seeds have sizes that fit on no paper. The known seeds all fit, and when many do not, the sheets are not what they should be.
+    if no_room and (not said.first or len(no_room) > len(jobs) / 20):
+        wrong.append(f"{len(no_room)} of {len(jobs)} sheets were not made")
+    print("", *(f"not made: {one}" for one in no_room), sep="\n")
     for form, states in count.items():
         print(f"{form:20} " + ", ".join(f"{n} {now}" for now, n in states.items()))
     print(f"\n{len(results)} sheets in {time.monotonic() - start:.0f} s", flush=True)
+    told(len(results), [(f"{form} {seed}", f"python3 -I tests/sheets/plates.py {form} --seed {seed}", now == "wrong") for (form, seed), (now, *_) in results.items()
+                        if any(line.startswith(f"{form} {seed}: ") for line in wrong)])
     sys.exit("\n".join(["", *wrong, "", "To make a sheet again: python3 -I tests/sheets/plates.py <form> --seed <seed>"]) if wrong else 0)
 
 

@@ -16,6 +16,7 @@ import collections
 import concurrent.futures
 import importlib
 import json
+import os
 import pathlib
 import queue
 import sys
@@ -25,9 +26,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / "plugin/importer/ci")]
 from test_import import HOLES, LIST, MARK, MEASURE, Importer  # noqa: E402
+from told import told  # noqa: E402
 
 KNOWN = HERE / "known.json"
-WORKERS = 4
+AGAIN = "python3 -I tests/hunt/run.py target/pdf2sc-open <empty folder>"
+WORKERS = int(os.environ.get("WORKERS", "4"))
 # The first hunt (first.md) has 1 to 5, the second one (second.md) has a to c.
 FILES = {"@1": "cases1", "@2": "cases2", "@3": "cases3", "@4": "cases4", "@5": "cases5", "@a": "cases_a", "@b": "cases_b", "@c": "cases_c"}
 BATCHES = {batch: importlib.import_module(name).CASES for batch, name in FILES.items()}
@@ -155,7 +158,10 @@ def main():
     known = json.loads(KNOWN.read_text(encoding="utf-8"))
     if said.write:
         write_known(known, found)
-    elif red := against(known, found):
+        return
+    red = against(known, found)
+    told(len(found), [(name, f"{AGAIN} --only {name}", now == "wrong") for name, (now, *_) in found.items() if any(line.startswith(f"{name}: ") for line in red)])
+    if red:
         sys.exit("\n".join(["", *red]))
 
 

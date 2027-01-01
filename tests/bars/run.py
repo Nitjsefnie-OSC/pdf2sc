@@ -32,6 +32,7 @@ import floors  # noqa: E402
 from run import one  # noqa: E402  (tests/hunt/run.py)
 from asked import STOP  # noqa: E402  (plugin/importer/ci)
 from test_import import Importer  # noqa: E402
+from told import told  # noqa: E402
 
 WORKERS = int(os.environ.get("WORKERS", "4"))
 # At 5:1 this bar is as short on the paper as it is wide, and views that are squares can be those of a plate.
@@ -116,6 +117,8 @@ def main():
     print(table(found))
     if said.out:
         said.out.write_text(json.dumps({n: [now, *lines] for n, (now, lines, _) in found.items()}, indent=1), encoding="utf-8")
+    again = f"python3 -I tests/bars/run.py target/pdf2sc-open <empty folder>{' --stop' * said.stop} --only "
+    told(len(found), [(name, again + name, found[name][0] == "wrong") for name in red])
     if red:
         sys.exit(f"\n{len(red)} bars are wrong without a mark, or square and not plainly right")
 

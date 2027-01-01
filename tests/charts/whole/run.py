@@ -11,6 +11,7 @@ ends with 1 when a sheet comes out otherwise. Original code, no packages.
 import argparse
 import concurrent.futures
 import json
+import os
 import pathlib
 import re
 import sys
@@ -22,9 +23,10 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(ROOT / "tests/sheets"), str(ROOT / "plugin/importer/ci")]
 from judge import state  # noqa: E402
 from standard_parts import CASES  # noqa: E402
+from told import told  # noqa: E402
 
 KNOWN = HERE / "known.json"
-WORKERS = 4
+WORKERS = int(os.environ.get("WORKERS", "4"))
 
 
 def write(folder, name):
@@ -95,6 +97,7 @@ def main():
         KNOWN.write_text(json.dumps({n: known[n] for n in CASES if n in known}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         return 0
     red = [f"{n}: was {was}, is {now}" for n, (now, _) in got.items() if now != (was := known.get(n, {}).get("is", "right"))]
+    told(len(got), [(line.split(": ")[0], f"python3 -I tests/charts/whole/run.py target/pdf2sc-open {line.split(': ')[0]}", line.endswith(" is wrong")) for line in red])
     print("\n".join(red) or "each sheet comes out as known.json says")
     return 1 if red else 0
 

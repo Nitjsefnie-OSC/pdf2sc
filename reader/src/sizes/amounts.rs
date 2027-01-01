@@ -42,12 +42,10 @@ const OF_SHEET: [&str; 8] = [
     "UNIT",
     "DRAWING",
 ];
-/// Behind these the unit needs one of `OF_SHEET` too: IN MM, TOLERANCES MM.
-const OF_MORE: [&str; 4] = ["IN", "TOLERANCES", "TOLERANCE", "SIZES"];
+/// Behind these the unit needs one of `OF_SHEET` too: IN MM, ARE MILLIMETERS, TOLERANCES MM.
+const OF_MORE: [&str; 6] = ["IN", "ARE", "IS", "TOLERANCES", "TOLERANCE", "SIZES"];
 /// What names no other thing.
-const NO_THING: [&str; 23] = [
-    "ARE",
-    "IS",
+const NO_THING: [&str; 21] = [
     "AND",
     "THE",
     "THESE",
@@ -126,6 +124,29 @@ pub fn is_cut_at_a_thing(texts: &[String]) -> bool {
     !of_sheet.is_empty() && !of_sheet.contains(&true)
 }
 
+/// Can the unit in `text[from..to]` be the end of a note that began on another line: MILLIMETERS., (MM) or INCHES AND POLISH?
+/// Nothing stands before it in its text. Behind 1. INCHES a note of its own begins, and INCHES UNLESS OTHERWISE SPECIFIED is
+/// what a sheet says of itself.
+pub fn can_carry_on(text: &str, (from, to): (usize, usize)) -> bool {
+    let mut behind = text[to..].split(|c: char| !c.is_alphanumeric());
+    let next = behind.find(|word| !word.is_empty());
+    !text[..from].contains(char::is_alphanumeric) && next != Some("UNLESS")
+}
+
+/// Does a line speak of the sheet and end where its unit is due: DIMENSIONS ARE IN, UNITS:, DIMENSIONS (? A name without a sign
+/// is not enough: UNIT is the head of a column in a list of parts too.
+pub fn is_unit_due(texts: &[String]) -> bool {
+    const TAKE_A_UNIT: [&str; 6] = ["DIMENSIONS", "DIMENSION", "DIMS", "DIM", "UNITS", "UNIT"];
+    texts.iter().any(|text| {
+        let text = text.trim_end();
+        let line = text.trim_end_matches([' ', ':', '：', '=', '(', '（', '[']);
+        let last = last_word(line).unwrap_or_default().trim_end_matches('.');
+        let is_name = TAKE_A_UNIT.contains(&last) || NAMES_ELSEWHERE.contains(&last);
+        let is_due = last == "IN" || (is_name && line.len() < text.len());
+        is_due && is_of_sheet(line, (line.len(), line.len()), false)
+    })
+}
+
 /// A thread or a pipe has inches on a drawing in millimeters too.
 pub fn is_bought(text: &str) -> bool {
     const WHOLE: [&str; 17] = [
@@ -151,7 +172,7 @@ pub fn is_bought(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_bought, is_cut_at_a_thing, is_of_sheet};
+    use super::{can_carry_on, is_bought, is_cut_at_a_thing, is_of_sheet, is_unit_due};
     use crate::sizes::Unit;
     use crate::sizes::letters::upper;
     use crate::sizes::unit::units_of;
@@ -244,6 +265,7 @@ mod tests {
             "DIMENSIONS IN MM FOR SCREWS",
             "DIMENSIONS AS SHOWN, FILM THICKNESS IN MM",
             "TOLERANCES IN MILLIMETERS",
+            "ARE MILLIMETERS.",
             "FILM THICKNESS UNLESS NOTED IN MM",
             "BALANCE TO 5 GRAM-MILLIMETERS",
             "DRILL Ø5 MILLIMETERS",
@@ -280,6 +302,50 @@ mod tests {
             "SCREW SIZES IN MM",
         ] {
             assert!(!is(&[text]), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_unit_that_begins_its_text_can_end_a_note_of_the_line_above() {
+        let is = |text: &str| {
+            let at = text.find("INCHES").unwrap();
+            can_carry_on(text, (at, at + 6))
+        };
+        for text in ["INCHES", "(INCHES)", ": INCHES.", "INCHES, THEN POLISH"] {
+            assert!(is(text), "{text}");
+        }
+        for text in ["INCHES UNLESS NOTED", "INCHES, UNLESS NOTED", "1. INCHES"] {
+            assert!(!is(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_line_of_the_sheet_ends_where_its_unit_is_due() {
+        let is = |text: &str| is_unit_due(&[upper(text)]);
+        for text in [
+            "3. DIMENSIONS ARE IN",
+            "ALL DIMENSIONS IN:",
+            "UNITS:",
+            "UNIT =",
+            "DIMENSIONS (",
+            "DIM.:",
+            "单位：",
+            "Einheit:",
+        ] {
+            assert!(is(text), "{text}");
+        }
+        for text in [
+            "SCREW SIZES ARE IN",
+            "PLATING THICKNESS 0.005",
+            "SIZES:",
+            "THREAD DIMENSIONS:",
+            "UNIT",
+            "DRAWING:",
+            "NOTES:",
+            "CUT TO 2.5 IN",
+            "DIMENSIONS ARE IN MM",
+        ] {
+            assert!(!is(text), "{text}");
         }
     }
 

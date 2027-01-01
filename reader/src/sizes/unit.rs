@@ -2,12 +2,15 @@
 //! Provenance: port of `web/page/read-unit.js`, of this repository. What does not agree is no answer.
 
 use super::Unit;
-use super::amounts::{is_bought, is_cut_at_a_thing, is_of_amount, is_of_sheet};
+use super::amounts::{
+    can_carry_on, is_bought, is_cut_at_a_thing, is_of_amount, is_of_sheet, is_unit_due,
+};
 use super::join::Item;
 use super::kinds::is_torn;
 use super::letters::{tidy, upper};
 use super::pattern::patterns;
 use super::phrases::places;
+use std::slice::from_ref;
 
 const NAME: &str = r"(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|IN\.?)";
 const FIRST: &str = r"(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|(?<=(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?|\bIN )IN\.?)";
@@ -148,17 +151,25 @@ fn is_system(texts: &[String], word: &str) -> bool {
     found.any(|f| f.group(1).as_deref() == Some(word))
 }
 
-/// Can each word that names this unit speak of one thing alone, as FILM THICKNESS IN MM and SCREW SIZES IN MM do (#46)?
+/// Can each word that names this unit speak of one thing alone, as FILM THICKNESS IN MM and SCREW SIZES IN MM do (#46)? A note
+/// can be broken over two lines at any word, and the unit that begins the second one is then that of the thing in the first. So it
+/// counts only when a line of the sheet waits for it, as DIMENSIONS ARE IN does. How the other lines end does not matter.
 fn is_weak(texts: &[String], unit: Unit) -> bool {
+    let is_due = is_unit_due(texts);
     let (words, is_said): (&[&str], bool) = match unit {
-        Unit::Mm => (&MM, is_system(texts, "METRIC")),
+        Unit::Mm => {
+            let is_bare = |t: &&String| t.trim() == "METRIC";
+            let (bare, more): (Vec<_>, Vec<_>) = texts.iter().partition(is_bare);
+            let is_said = more.into_iter().any(|t| is_system(from_ref(t), "METRIC"));
+            (&MM, is_said || (is_due && !bare.is_empty()))
+        }
         Unit::Inch => (&INCH, texts.iter().any(|t| is_in_of_sheet(t))),
     };
-    let is_alone = |t: &String| words.contains(&t.trim_matches(['(', ')']));
     let is_named = |t: &str, at| is_of_sheet(t, at, false);
-    let is_long = |t: &str, at| is_of_sheet(t, at, true);
-    let is_bare = || texts.iter().any(is_alone) || has(texts, long_words(unit), is_long);
-    !(is_said || has(texts, words, is_named) || (is_bare() && !is_cut_at_a_thing(texts)))
+    let is_own = |t: &str, at| is_of_sheet(t, at, true) && !can_carry_on(t, at);
+    let is_bare = |t: &str, at| is_of_sheet(t, at, true) && can_carry_on(t, at);
+    let is_long = has(texts, long_words(unit), is_own) || (is_due && has(texts, words, is_bare));
+    !(is_said || has(texts, words, is_named) || (is_long && !is_cut_at_a_thing(texts)))
 }
 
 /// UNITS: IN, and not PIPE SIZES: IN.

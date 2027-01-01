@@ -359,7 +359,13 @@ pub fn candidates(
         if head[i] != i || (apart && !item.main.signed) {
             continue;
         }
-        for (k, l) in drawn.leaders.iter().enumerate() {
+        // The line of a radius begins at the middle of its arc, and that end is no leader of its own.
+        let is_end = |l: &Leader| {
+            let c = &drawn.circles[l.circle];
+            item.main.sort == Sort::Radius && distance(l.path[0], c.centre) < c.radius / 2.0
+        };
+        let leaders = drawn.leaders.iter().enumerate();
+        for (k, l) in leaders.filter(|(_, l)| !is_end(l)) {
             // A leader ends beside its first row, also where the longest one keeps it away from that (#475).
             let all = block.iter().filter_map(|b| at_leader(b, &l.path));
             let scores = all.chain(at_leader(&whole, &l.path).map(|s| s + 0.2));

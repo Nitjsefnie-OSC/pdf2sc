@@ -106,6 +106,28 @@ pub fn known(list: &[Value], per_point: f64, page: &Page) -> Value {
     )
 }
 
+/// A row of the report about the whole sheet.
+#[derive(Clone, Debug)]
+pub struct About {
+    /// The row, and what stands behind it.
+    pub row: [String; 2],
+    /// It was taken by the importer itself, and can be wrong. Then the name says CHECK, and the first line gives the row as the reason.
+    /// Else the row is a fact that the drawing says, and does neither.
+    pub is_assumed: bool,
+}
+
+impl About {
+    pub fn assumed(row: [String; 2]) -> Self {
+        let is_assumed = true;
+        About { row, is_assumed }
+    }
+
+    pub fn fact(row: [String; 2]) -> Self {
+        let is_assumed = false;
+        About { row, is_assumed }
+    }
+}
+
 /// What is taken for the whole sheet although not all on it agrees or says so in words: the rows of the report, and what stands behind each.
 pub fn assumed(page: &Page, sizes: &Sizes, choice: Option<&Choice>) -> Vec<[String; 2]> {
     let mut about = Vec::new();
@@ -125,12 +147,11 @@ pub fn assumed(page: &Page, sizes: &Sizes, choice: Option<&Choice>) -> Vec<[Stri
             "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
         ]);
     }
-    about.extend(basic(sizes));
     about
 }
 
-/// One quiet row: why no size has the general tolerance.
-fn basic(sizes: &Sizes) -> Option<[String; 2]> {
+/// One quiet row: why no size has the general tolerance. A note says so, and nothing is assumed.
+pub fn basic(sizes: &Sizes) -> Option<[String; 2]> {
     let note = sizes.general.basic.as_ref()?;
     let text = &sizes.general.text;
     let row = match text.is_empty() {

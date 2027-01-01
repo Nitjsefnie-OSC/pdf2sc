@@ -48,6 +48,8 @@ mod doubts;
 mod drawn_tests;
 mod edges;
 mod either_way;
+#[cfg(test)]
+mod facts_tests;
 mod features;
 #[cfg(test)]
 mod form_tests;

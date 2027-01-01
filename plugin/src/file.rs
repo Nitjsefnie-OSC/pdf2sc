@@ -141,6 +141,9 @@ pub struct Drawing {
     /// Why the sheet's general tolerance is not clear, so that no size has it: each size says so. Never in a file.
     #[serde(skip)]
     pub general_open: Option<String>,
+    /// A note calls each size without a tolerance basic: also one that stands in a note, which has no role in a file. Never in a file.
+    #[serde(skip)]
+    pub all_basic: bool,
     #[serde(deserialize_with = "given")]
     pub scale: Option<Scale>,
     #[serde(default = "nothing")]

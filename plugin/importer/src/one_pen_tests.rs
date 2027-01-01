@@ -29,7 +29,7 @@ fn read_by_arrows(bytes: Vec<u8>) -> Result<Read, String> {
     page.without_pictures(&sizes);
     let mut read = read(&page, &sizes, &source, None, Doubt::Build).map_err(|w| w.rule)?;
     if taken > 0 {
-        mark(&mut read, taken);
+        mark(&mut read, taken, false);
         assert_eq!(read.about[0].row[0], ROW);
     }
     Ok(read)

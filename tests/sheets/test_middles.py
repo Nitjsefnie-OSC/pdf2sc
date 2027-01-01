@@ -20,7 +20,7 @@ def plate(form, seed):
     """As made() has it: the look is taken before the plate."""
     luck = Luck(f"middles/{form}/{seed}")
     looks("tidy", luck)
-    return Plate("inch" if seed % 2 else "mm", luck)
+    return Plate("inch" if seed % 2 else "mm", luck, seed)
 
 
 def by_hand(form, p):
@@ -33,10 +33,10 @@ def by_hand(form, p):
         "in-middle": [(x, y, large)],
         "on-line": [(x, p.c, large), (x + p.b, p.deep - p.c, small)],
         "to-edge": [(x - p.a, p.c, small)],
-        "half-holes": pair, "half": pair, "between": pair,
+        "half-holes": pair, "plain-notes": pair, "half": pair, "between": pair,
         "between-four": [(x + u, y + v, small) for u in (-p.b, p.b) for v in (-p.e, p.e)],
     }.get(form, [])
-    if form.startswith("said-"):
+    if form.startswith(("said-", "note-")):
         holes = [(x - p.b - LITTLE[p.unit], p.c, small), pair[1]]
     volume = p.long * p.deep * p.high - sum(math.pi / 4 * d**2 * p.high for *_, d in holes)
     return volume + (2 * p.b * p.high * p.deep if form in STEPPED else 0), holes
@@ -73,7 +73,7 @@ class Middles(unittest.TestCase):
 
     def test_a_counterexample_must_ask_and_only_that(self):
         for form, _, _, truth in self.each():
-            self.assertEqual("must_ask" in truth, form.startswith("off-"))
+            self.assertEqual("must_ask" in truth, form.startswith(("off-", "note-")))
 
 
 if __name__ == "__main__":

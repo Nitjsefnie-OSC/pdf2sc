@@ -342,11 +342,11 @@ pub fn read_in(
     let mut near = sizes.sizes.iter().flat_map(|s| &s.doubts);
     let is_near =
         near.any(|d| matches!(d, Doubt::Near(t) | Doubt::NearBoth(t) if without_it(t).is_some()));
-    let left = sizes
-        .left
-        .iter()
-        .map(|l| &l.text)
-        .filter(|t| !(is_near && only_it(t)));
+    let left = sizes.left.iter();
+    let left: Vec<_> = left.filter(|l| !(is_near && only_it(&l.text))).collect();
+    let own = |i: &usize| left[*i].is_of_the_sheet();
+    file.of_the_sheet = (0..left.len()).filter(own).collect();
+    let left = left.iter().map(|l| &l.text);
     let comments = page.comments.iter().map(|c| &c.text);
     file.texts = left.chain(comments).chain(&list.lost).cloned().collect();
     let places = sizes.left.iter().map(|l| (l.text.as_str(), &l.corners[..]));

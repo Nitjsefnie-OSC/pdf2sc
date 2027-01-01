@@ -1,6 +1,16 @@
-//! Whether a text of a drawing says how far apart two places are, or where one is, though no line says which: such a number can be about
-//! any place that would follow from something else (#383).
+//! Whether a text of a drawing can say how far apart two places are, or where one is, though no line says which: such a number can be
+//! about any place that would follow from something else (#383). The rule is turned round: each note with a number can, unless it is
+//! surely about something else (other_notes.rs). So a word in another language, or one that is misspelled, costs a question and never
+//! a wrong part.
 //! Provenance: original code.
+
+use super::other_notes::is_about_something_else;
+
+/// Whether this text can say how far apart two places are, or where one is.
+pub fn speaks_of_a_distance(text: &str) -> bool {
+    text.contains(|c: char| c.is_numeric())
+        && (names_a_distance(text) || !is_about_something_else(text))
+}
 
 /// What a distance is measured from.
 const PLACES: [&str; 16] = [
@@ -12,9 +22,8 @@ const MANY: [&str; 10] = [
     "HOLE", "HOLES", "PLACES", "PLCS", "PL", "X", "TIMES", "SLOTS", "OFF", "REQD",
 ];
 
-/// Whether a text says with a number how far apart two places are, or where one is: `HOLES 62 APART`, `62 CTRS`, `31 FROM CENTER
-/// LINE`, `X = 14.9`. One text too many costs a question, and one too few a wrong part.
-pub fn speaks_of_a_distance(text: &str) -> bool {
+/// Whether its own words say so: `HOLES 62 APART`, `62 CTRS`, `31 FROM CENTER LINE`, `X = 14.9`. Then it does, whatever else it has.
+pub fn names_a_distance(text: &str) -> bool {
     let upper = text.to_uppercase();
     // C/L and C/C stay one word, and a number can touch its word: 62CTRS.
     let (mut words, mut word) = (Vec::<String>::new(), String::new());
@@ -40,7 +49,11 @@ pub fn speaks_of_a_distance(text: &str) -> bool {
         return false;
     }
     let says = |(i, w): (usize, &&str)| match *w {
-        "APART" | "SPACED" | "SPACING" | "OFFSET" | "CTRS" | "CRS" | "C/C" | "C-C" => true,
+        "APART" | "SPACED" | "SPACING" | "OFFSET" | "CTRS" | "C/C" | "C-C" => true,
+        // 1018 CRS is a steel, rolled cold.
+        "CRS" => !i
+            .checked_sub(1)
+            .is_some_and(|b| words[b].len() == 4 && words[b].starts_with('1')),
         "CENTERS" | "CENTRES" => i > 0,
         "FROM" => words[i..]
             .iter()
@@ -71,6 +84,18 @@ mod tests {
             "A: X14.93 Y12",
             "SPACED 31.07",
             "LOCHABSTAND 62",
+            "HOLES 62.14 CENTER TO CENTER",
+            "62.14 CTR TO CTR",
+            "HOLES 62.14 O.C.",
+            "HOLE PITCH 62.14",
+            "TOLERANCE ON HOLE PITCH 62.14 \u{b1}0.1",
+            "HOLE DISTANCE 62.14",
+            "HOLE CENTRE DISTANCE 62.14",
+            "62.14 BETWEEN HOLES",
+            "3. HOLE PITCH 2.443",
+            "DRILL 8, 62.14 C TO C",
+            "62.14",
+            "2 X 45",
         ] {
             assert!(speaks_of_a_distance(text), "{text}");
         }
@@ -79,12 +104,44 @@ mod tests {
             "MAKE FROM 8 MM PLATE",
             "HOLES EVENLY SPACED",
             "M6 X 1",
-            "2 X 45",
+            "2 X 45\u{b0}",
+            "1018 CRS",
             "SCALE 1:1",
             "ALL HOLES CENTERED",
             "SHEET 1 OF 2",
         ] {
             assert!(!speaks_of_a_distance(text), "{text}");
+        }
+    }
+
+    /// No list has these words.
+    #[test]
+    fn a_distance_in_another_language_is_heard() {
+        for text in [
+            "LOCHMITTENMASS 62,14",
+            "ACHSMASS 62",
+            "ENTRAXE 62.14",
+            "INTERASSE 62,14",
+            "HARTAFSTAND 62",
+            "DISTANCIA ENTRE AGUJEROS 62.14",
+            "ROZTE\u{10c} 62",
+            "\u{5b54}\u{8ddd} 62.14",
+        ] {
+            assert!(speaks_of_a_distance(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_misspelled_distance_is_heard() {
+        for text in [
+            "HOLES 62.14 APRAT",
+            "HOLES 62.14 CENTRE TO CENTE",
+            "HOLE PICTH 62.14",
+            "HOLE DISTANSE 62.14",
+            "62.14 BETWEN HOLES",
+            "4 HOLES 62.14 SPACNG",
+        ] {
+            assert!(speaks_of_a_distance(text), "{text}");
         }
     }
 }

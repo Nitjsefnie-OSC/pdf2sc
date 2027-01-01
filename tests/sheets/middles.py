@@ -4,7 +4,8 @@ python3 -I tests/sheets/middles.py <form> [--seed 0] [--out folder]    three fil
 python3 -I tests/sheets/middles.py --list                              the forms, and what has to come out
 
 An even seed is in mm, an odd one in inch, and two of four seeds have a view from the side too. A form that begins with `off-` is a
-counterexample: something there is a little out of the middle, and the sheet does not say how much. No part may come from it without a mark.
+counterexample: something there is a little out of the middle, and the sheet does not say how much. So is `note-between`: there only a note
+says it, and no line which place it is about. No part may come from them without a mark.
 All shapes and sizes are made up here. Original code, no packages.
 """
 
@@ -30,12 +31,19 @@ SIZES = {
 
 # Less than a quarter of a point on the paper.
 LITTLE = {"mm": 0.07, "inch": 0.003}
+# How a note says how far apart the two holes are: two seeds after each other have the same one, in mm and in inch.
+WORDINGS = ("HOLE PITCH {}", "{} BETWEEN HOLES", "HOLES {} CENTER TO CENTER", "HOLES {} O.C.", "{} CTR TO CTR", "HOLE DISTANCE {}", "HOLE CENTRE DISTANCE {}",
+            "HOLES {} APART")
+# Notes with a number that say nothing of a place.
+ORDINARY = {"mm": (("BREAK SHARP EDGES 0.5 MAX", "INTERPRET PER ASME Y14.5-2018"), ("HARDEN TO 58-62 HRC", "ALL FILLETS R2", "SEE SHEET 1 OF 2")),
+            "inch": (("BREAK SHARP EDGES .015 MAX", "MATERIAL: 6061-T6 ALUMINUM"), ("FINISH 125 RMS ALL OVER", "ALL CHAMFERS .03 X 45\u00b0", "REV 2"))}
 
 
 class Plate:
     """The numbers of one sheet. `x`, `y`: where the middle of the outline is."""
 
-    def __init__(self, unit, luck):
+    def __init__(self, unit, luck, seed=0):
+        self.pair = seed // 2  # the same for two seeds after each other
         self.unit, self.views = unit, luck.pick([("front", "above"), ("front", "side", "above")])
         (self.long, self.deep, self.high, self.small, self.large, self.a, self.b, self.c, self.e, self.f, self.off) = (luck.pick(some) for some in SIZES[unit])
         self.x, self.y = self.long / 2, self.deep / 2
@@ -172,6 +180,20 @@ def said(way):
     return form
 
 
+def note_between(p):
+    """As said-between, and a note among the others says it."""
+    two = p.hole(p.x - p.b - LITTLE[p.unit], p.c), p.hole(p.x + p.b, p.c)
+    far = f"{two[1].at[0] - two[0].at[0]:.3f}"
+    part = p.part("PLATE", two, (*p.whole(), to_hole((p.x, 0), two[1], "below"), to_hole((0, 0), two[0], "left"), named(two[1], count=2)), (p.upright(),))
+    return dataclasses.replace(part, notes=(WORDINGS[p.pair % len(WORDINGS)].format(far if p.unit == "inch" else far.rstrip("0")),))
+
+
+def plain_notes(p):
+    """As half-holes, with notes that have numbers and say nothing of a place."""
+    some = ORDINARY[p.unit]
+    return dataclasses.replace(half_holes(p), notes=some[p.pair % len(some)])
+
+
 def beside(form):
     """The same sheet, and its upright middle line is a little beside the middle of the outline, with all that is measured from it."""
     def moved(p):
@@ -214,6 +236,8 @@ FORMS = {
     "said-end": ("two holes that look even, and a size for reference from the end to the left one says that they are not", said("end"), None),
     "said-line": ("the same with a size for reference from the left hole to the middle line", said("line"), None),
     "said-between": ("the same with a size for reference between the holes", said("between"), None),
+    "plain-notes": ("as half-holes, and notes with a number that is about something else", plain_notes, None),
+    "note-between": ("two holes that look even, and a note says how far apart they are", note_between, "a note says how far apart the holes are, and that is not even about the line"),
     "off-one-line": ("as one-line, the middle line a little off the middle", beside(one_line), BESIDE),
     "off-on-line": ("as on-line, the middle line a little off the middle", beside(on_line), BESIDE),
     "off-two-lines": ("as two-lines, the upright line a little off the middle", beside(two_lines), BESIDE),
@@ -227,7 +251,7 @@ FORMS = {
 def made(words, seed, form, must_ask, hidden=True):
     """(the sheet, the truth of its part) of this form, a function that takes a Plate. It gives a part, or the one that is drawn and the one that is meant."""
     luck = Luck(words)
-    look, plate = looks("tidy", luck), Plate("inch" if seed % 2 else "mm", luck)
+    look, plate = looks("tidy", luck), Plate("inch" if seed % 2 else "mm", luck, seed)
     look["sheet"], look["hidden"] = words, hidden
     given = form(plate)
     part, meant = given if isinstance(given, tuple) else (given, given)

@@ -111,6 +111,7 @@ class Part:
     table: tuple = ()  # rows of words that stand beside the views, the first one is the head
     items: tuple = ()  # an assembly: a point on each of its parts, in the order of the table
     chains: tuple = ()  # chain lines of their own (middles.py): (view, point, point), a little longer at both ends, or by so many points as a fourth thing says
+    notes: tuple = ()  # lines that stand among the notes of the sheet, behind those that the luck has given it (middles.py)
 
     def box(self):
         lows, highs = zip(*(a.box() for a in self.adds))

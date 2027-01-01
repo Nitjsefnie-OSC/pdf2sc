@@ -308,6 +308,13 @@ pub struct Left {
 }
 
 impl Left {
+    /// Whether the text is no length of the part by its place: a few letters or digits at the edge, in a circle or at a surface. One
+    /// with a decimal point can be a length, but at the sign of a surface it says how smooth that is.
+    pub fn is_of_the_sheet(&self) -> bool {
+        let whole = !self.text.contains(['.', ',']) || self.why == Why::Finish;
+        self.why.is_mark() && whole && self.text.chars().count() <= 4
+    }
+
     pub fn middle(&self) -> Point {
         [0, 1].map(|k| self.corners.iter().map(|p| p[k]).sum::<f64>() / 4.0)
     }

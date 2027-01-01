@@ -6,7 +6,7 @@
 
 use super::about::{About, Run, is_about, too_large};
 use super::axes::{EXACT, middle_of};
-use super::distances::speaks_of_a_distance;
+use super::distances::{names_a_distance, speaks_of_a_distance};
 use super::follows::{EQUAL, Long, long, reach, step, tell};
 use super::given::{Sizes, Turn, without_places};
 use super::heard::{HEARD, MOST, listen};
@@ -30,9 +30,15 @@ pub fn unread_lengths(views: &mut [View], file: &File, turn: &Turn, sizes: &Size
     let notes = file.dimensions.iter().filter(|d| d.kind == Kind::Note);
     let notes = notes.filter_map(|d| d.text.clone());
     let words = file.dimensions.iter().filter_map(|d| d.words.as_deref());
+    let title = &file.drawing.title_block;
+    let fields = [&title.drawing_number, &title.revision, &title.material];
+    let is_field =
+        |t: &String| fields.iter().any(|f| f.as_ref() == Some(t)) && !names_a_distance(t);
+    let loose = file.texts.iter().enumerate();
+    let loose = loose.filter(|(i, t)| !file.of_the_sheet.contains(i) && !is_field(t));
     let mut texts = notes
         .chain(words.map(without_places))
-        .chain(file.texts.iter().cloned());
+        .chain(loose.map(|(_, t)| t.clone()));
     let any = sizes.no_middle || slanted || texts.any(|t| speaks_of_a_distance(&t));
     let lines = file.unread.iter().flatten();
     let lines = lines.map(|l| l.map(|p| turn.at(p)));

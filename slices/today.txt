@@ -18,7 +18,7 @@
 3 reader/tests: balloons.rs callouts.rs contradictions.rs dates.rs fractions.rs frame_inside.rs inspected.rs inspection.rs sheet_signs.rs texts.rs unclear_signs.rs zones.rs
 
 4 reader/src/sizes: agree.rs asides.rs bores.rs budget.rs captions.rs dates.rs depth.rs facts.rs frames.rs gather.rs general.rs hole_cells.rs hole_table.rs left_out.rs limited.rs limits.rs lost.rs meaning.rs measure.rs no_sizes.rs notation.rs note.rs note_places.rs note_units.rs odd.rs one_side.rs order.rs other_words.rs pitches.rs reading.rs second.rs size_table.rs sound.rs speaks.rs statement.rs steps.rs sums.rs synonyms.rs threads.rs times.rs tried.rs tubes.rs turned.rs twice.rs two_lines.rs understood.rs unit_lean.rs unit_signs.rs unit_word.rs unsaid.rs value.rs whole.rs word_behind.rs words.rs works.rs
-4 reader/tests: asides.rs counts.rs limited.rs limited_orders.rs limits.rs no_sizes.rs size_table.rs through.rs two_units.rs unit_signs.rs
+4 reader/tests: asides.rs counts.rs limited.rs limited_orders.rs limits.rs marks_by_place.rs no_sizes.rs size_table.rs through.rs two_units.rs unit_signs.rs
 
 5 plugin/src/build: axes.rs beside.rs beyond.rs bridges.rs broken.rs by_kind.rs closed.rs cut.rs dashes.rs detail.rs divided.rs drawn_turns.rs enlarged.rs faces.rs frame.rs hatched.rs heads.rs heaps.rs in_line.rs in_pieces.rs left_lines.rs letters.rs meets.rs of_a_size.rs one_width.rs outer.rs ovals.rs page.rs pictures.rs readings.rs round_edges.rs settled.rs sides.rs signs.rs strokes.rs title_block.rs too_full.rs twice.rs views.rs zigzag.rs zigzag_index.rs
 5 reader/src: on_picture.rs
@@ -43,7 +43,7 @@
 
 9 plugin/src/build: bent.rs corners.rs diameters.rs drill_points.rs ends.rs flat.rs flat_plan.rs from_lines.rs net.rs no_flat_side.rs one_plate.rs plate_side.rs prism.rs steps.rs turned.rs turned_reading.rs
 
-10 plugin/src/build: about.rs across.rs advice.rs alike.rs angles.rs aside.rs axis_holes.rs behind.rs bites.rs bolt_circle.rs chamfer_note.rs chamfers.rs counts.rs diagonal.rs distances.rs drawn_holes.rs equal.rs equal_chamfers.rs explain.rs far_side.rs flat_holes.rs follows.rs harmless.rs heard.rs lack.rs lengths.rs middle_line.rs mouth_cuts.rs mouths.rs no_drill.rs no_round.rs noted_turns.rs own.rs ready.rs reference.rs round_sizes.rs side_drill.rs side_holes.rs side_walls.rs slots.rs tap_drill.rs tap_lines.rs tap_marks.rs tap_words.rs thread_groups.rs thread_note.rs thread_table.rs thread_words.rs threads.rs tolerances.rs unplaced.rs unused.rs windows.rs
+10 plugin/src/build: about.rs across.rs advice.rs alike.rs angles.rs aside.rs axis_holes.rs behind.rs bites.rs bolt_circle.rs chamfer_note.rs chamfers.rs counts.rs diagonal.rs distances.rs drawn_holes.rs equal.rs equal_chamfers.rs explain.rs far_side.rs flat_holes.rs follows.rs harmless.rs heard.rs lack.rs lengths.rs middle_line.rs mouth_cuts.rs mouths.rs no_drill.rs no_round.rs note_words.rs noted_turns.rs other_notes.rs own.rs ready.rs reference.rs round_sizes.rs side_drill.rs side_holes.rs side_walls.rs slots.rs tap_drill.rs tap_lines.rs tap_marks.rs tap_words.rs thread_groups.rs thread_note.rs thread_table.rs thread_words.rs threads.rs tolerances.rs unplaced.rs unused.rs windows.rs
 10 slices/10-features/src: build.rs doubt.rs draft.rs drawn.rs explain.rs feature.rs frame.rs lib.rs nodes.rs note.rs rest.rs roles.rs shapes.rs sizes.rs sort.rs tokens.rs walls.rs words.rs
 10 slices/10-features/tests: note_forms.rs sheets.rs words.rs
 

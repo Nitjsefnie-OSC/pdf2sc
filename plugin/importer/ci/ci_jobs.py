@@ -28,7 +28,7 @@ PARTS = {
         ("Untidy made-up sheets, each part once and each style once, against the list of what is not right yet (#266)", f"{HERE}/test_styles.py {{package}} {{scratch}} --small"),
         ("Whole parts, each with one thing that a drawing standard allows, against the list of what is not right yet (#301)", "python3 -I tests/charts/whole/run.py {package}"),
         ("Sheets that were made to get a wrong part, 24 of 138, against the list of those that do (#301)", "python3 tests/hunt/run.py {package} {scratch} --small"),
-        ("Sizes that run to a middle line (#383)", f"{HERE}/test_middles.py {{package}} {{scratch}} --least 40"),
+        ("Sizes that run to a middle line (#383)", f"{HERE}/test_middles.py {{package}} {{scratch}} --least 44"),
         ("Chain lines without a round (#384)", f"{HERE}/test_middles.py {{package}} {{scratch}} --of chains --least 17"),
     ),
     "2": (

@@ -90,12 +90,16 @@ mod no_drill;
 mod no_flat_side;
 pub mod no_round;
 pub mod not_to_scale;
+mod note_words;
 mod noted_turns;
 pub mod num;
 pub mod of_a_size;
 mod one_plate;
 pub mod one_width;
 pub mod open_windows;
+mod other_notes;
+#[cfg(test)]
+mod other_notes_tests;
 pub mod outer;
 mod ovals;
 pub mod over;

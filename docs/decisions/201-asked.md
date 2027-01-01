@@ -56,7 +56,7 @@ The list has all sizes that the part needs from the lines, also those that would
 
 ## A middle line without a round
 
-*Proposed in the pull request that adds this part ([#384](https://github.com/mkinney/pdf2sc/issues/384)), not decided.* Such a line stopped the part before. Now the finished part is compared with each straight chain line of its views, inside of them and beyond ([look_chain.rs](../../plugin/src/build/look_chain.rs)):
+*[Decided by the owner on 2026-12-31](https://github.com/mkinney/pdf2sc/pull/451#issuecomment-8268539584) ([#384](https://github.com/mkinney/pdf2sc/issues/384)).* Such a line stopped the part before. Now the finished part is compared with each straight chain line of its views, inside of them and beyond ([look_chain.rs](../../plugin/src/build/look_chain.rs)):
 
 | The line | Then |
 |---|---|

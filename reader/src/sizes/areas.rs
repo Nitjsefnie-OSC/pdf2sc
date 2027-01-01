@@ -62,6 +62,14 @@ impl Why {
         matches!(self, Self::Title | Self::Table | Self::Zone)
     }
 
+    /// Whether a number that stands alone there is a mark: a zone, a place in a list, a remark or how smooth a face is.
+    pub fn is_mark(self) -> bool {
+        matches!(
+            self,
+            Self::Zone | Self::Letter | Self::Flag | Self::Finish | Self::Nil
+        )
+    }
+
     pub fn said(self) -> &'static str {
         match self {
             Self::Title => "in the title block",

@@ -14,7 +14,7 @@ import { together } from "./read-words.js";
 import { keptAt, unlikeKept } from "./scan-kept.js";
 import { askScan, lengthsThat, limits, quarterOf } from "./scan-page.js";
 import { fillTitle } from "./title-block.js";
-import { WORDS, wordsAgainst } from "./unit.js";
+import { doubtFromBefore, WORDS, wordsAgainst } from "./unit.js";
 import { plain } from "./values.js";
 import { $, app, ask, isChanged, mayLeave, say } from "./work.js";
 
@@ -57,8 +57,8 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   // quarter: which way up a scan was read; null: it was not.
   app.reading = { result, hints, places, pieces, looks, counted, differ, alike, noSign, absent, asks, unread, brought, over: 0, before, moved: kept ? stillTold(kept.moved) : moved, roles, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
   app.said = kept ? app.said ?? app.result?.scale.said ?? null : null;
+  if (kept ? kept.unread && !dimensions.length && !drawing.scale : fresh) giveUnit(work, result, kept ? drawing : other); // it needs the app.result of the page before
   app.result = result;
-  if (kept ? kept.unread && !dimensions.length && !drawing.scale : fresh) giveUnit(work, result, kept ? drawing : other);
   if (result.state === "read" || !kept) app.places = places;
   if (result.state !== "read") return;
   // What stays from the reading before keeps its place and its hints, and is not proposed a second time.
@@ -231,7 +231,7 @@ export function question({ result }) {
       words: () => (asWords(drawing) ? `The scale is set as the title block says: ${said.text}. No line could check it. ${wrong}`
         : notAsWords(drawing) ? `The title block says ${said.text}, but the scale that is set is another one. Look at it below.` : "The scale is set."),
     }[state];
-    return [`${begin} ${how?.() ?? "The scale is set."}`, []];
+    return [`${begin} ${how?.() ?? "The scale is set."} ${doubtFromBefore(drawing, result)}`.trim(), []];
   }
   if (state === "unit") return [`${begin} The title block says ${said.text}. ${lines} fit that only when the drawing is in ${WORDS[unit]}. Is it?`, [["lines", `Yes, it is in ${WORDS[unit]}`]]];
   if (state === "differ") return [`${begin} The title block says ${said.text}, but ${lines} say something else${paper}. Perhaps the page was printed larger or smaller. Which one is right?`, [["lines", "The lengths are right"], ["words", `The title block is right: ${said.text}`]]];

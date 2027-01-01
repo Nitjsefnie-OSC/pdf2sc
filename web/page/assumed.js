@@ -8,10 +8,15 @@ function put(drawing, all) {
   else delete drawing.assumed;
 }
 
-// For a new work, or one that goes over to another drawing. The unit is filled in before.
-export function fillAssumed({ drawing }, result) {
-  put(drawing, (result?.assumed ?? []).filter(({ about }) => about !== "unit" || drawing.unit_from === "drawing"));
+// For a new work, or one that goes over to another drawing. The unit is filled in before. `doubt`: the entry that came along with a
+// unit from another page (firstUnit in unit.js).
+export function fillAssumed({ drawing }, result, doubt) {
+  const own = (result?.assumed ?? []).filter(({ about }) => about !== "unit" || (drawing.unit_from === "drawing" && !doubt));
+  put(drawing, doubt ? [doubt, ...own] : own);
 }
+
+// The entry about the unit, when there is one.
+export const unitDoubt = ({ assumed }) => assumed?.find(({ about }) => about === "unit");
 
 // The person has said it: then nothing is assumed about it any more.
 export function chosen({ drawing }, about) {

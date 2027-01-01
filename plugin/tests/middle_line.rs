@@ -162,6 +162,7 @@ fn a_length_without_its_line_speaks_against_the_line() {
             text: "101".into(),
             value,
             points: Vec::new(),
+            corners: None,
         };
         made(Vec::new(), vec![one])
     };

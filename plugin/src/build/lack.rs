@@ -13,7 +13,7 @@ use super::page::{Arc, P, View, circle, near};
 use super::places::Solver;
 use super::sides::{page_at, place_on, runs};
 use super::sure_scale::{Scale, can_be_stretched, scale_with, stated};
-use super::true_scale::{against, limit};
+use super::true_scale::{against, limit, mm_per_point};
 use super::unplaced::own;
 use super::{Given, Stop};
 use crate::assume::AS_DRAWN;
@@ -349,8 +349,9 @@ impl Sheet<'_> {
     /// A size that was seen and could not be used, when it can be the missing one. A number that is larger than the whole view is
     /// neither a place nor a round in it.
     fn can_be_about(&self, about: &About, v: &View) -> Option<&Unusable> {
+        let by = mm_per_point(v, &self.sizes);
         let mut all = self.unusable.iter();
-        all.find(|u| can_be_about(u, about, v) && !too_large(u, v, &self.sizes))
+        all.find(|u| !too_large(u, v, &self.sizes) && can_be_about(u, about, v, by))
     }
 }
 

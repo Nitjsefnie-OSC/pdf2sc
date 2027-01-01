@@ -23,7 +23,7 @@
 5 plugin/src/build: axes.rs beside.rs beyond.rs bridges.rs broken.rs by_kind.rs closed.rs cut.rs dashes.rs detail.rs divided.rs drawn_turns.rs enlarged.rs faces.rs frame.rs gaps.rs hatched.rs heads.rs heaps.rs in_line.rs in_pieces.rs left_lines.rs letters.rs meets.rs of_a_size.rs one_width.rs outer.rs ovals.rs page.rs pictures.rs readings.rs round_edges.rs settled.rs sides.rs signs.rs strokes.rs title_block.rs together.rs too_full.rs twice.rs views.rs witnesses.rs zigzag.rs zigzag_index.rs
 5 reader/src: on_picture.rs
 5 reader/src/sizes: in_pictures.rs projection.rs symbol.rs symbol_alone.rs symbol_pic.rs
-5 reader/src: by_color.rs closed_views.rs linework.rs net_of_lines.rs one_pen.rs one_pen_heads.rs one_pen_rows.rs views_alone.rs
+5 reader/src: by_color.rs closed_views.rs linework.rs net_of_lines.rs one_pen.rs one_pen_heads.rs one_pen_rows.rs strokes.rs views_alone.rs
 5 reader/tests: by_color.rs one_pen.rs symbol_hidden.rs symbol_pictures.rs
 5 plugin/importer/src: as_drawn.rs one_or_several.rs one_pen.rs several.rs
 

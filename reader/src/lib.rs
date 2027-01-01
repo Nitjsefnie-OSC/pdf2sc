@@ -31,6 +31,7 @@ mod sight;
 mod sign_shape;
 pub mod sizes;
 mod stairs;
+mod strokes;
 mod unpack;
 mod upright;
 mod views_alone;

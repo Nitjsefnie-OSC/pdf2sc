@@ -29,6 +29,7 @@ from both_units import both_units  # noqa: E402
 from by_edges import BY_EDGES, says_its_projection  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from draftforge import from_draftforge  # noqa: E402
+from in_strokes import IN_STROKES, sees_what_is_hidden  # noqa: E402
 from no_part import a_little_off, is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
 from pictures import from_pictures  # noqa: E402
@@ -115,6 +116,8 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
         has_its_holes(holes, body, DRILL)
     if name in BY_EDGES:
         says_its_projection(name, report)
+    if name in IN_STROKES:
+        sees_what_is_hidden(name, report)
     if name == "plate":
         low = body["bbox"]["min"]
         places = sorted([*(round(h["center"][k] - low[k], 6) for k in (0, 2)), round(h["diameter"], 6)] for h in holes["holes"])
@@ -372,8 +375,8 @@ def main(package, scratch, cli="solidcraft-cli"):
     likely = module("tests/unit/make.py").SHEETS["mm-by-lines"][1]
     # The long ones first, so that none is left alone at the end.
     jobs = [in_each_style, lambda host, folder: a_little_off(host, folder, MEASURE, LIST)]
-    jobs += [lambda host, folder, one=one: drawn_here(host, folder, *one) for one in (SHEETS | SEATS).items()]
-    jobs += [lambda host, folder, one=one: wrong_numbers(host, *one, folder) for one in (SHEETS | SEATS).items()]
+    jobs += [lambda host, folder, one=one: drawn_here(host, folder, *one) for one in (SHEETS | SEATS | IN_STROKES).items()]
+    jobs += [lambda host, folder, one=one: wrong_numbers(host, *one, folder) for one in (SHEETS | SEATS | IN_STROKES).items()]
     jobs += [lambda host, folder: wrong_numbers(host, "mm-by-lines", lambda: (likely(),), folder)]
     jobs += [lambda host, folder, one=one: sample(host, *one, plates) for one in samples.items()]
     jobs += [typed_answers, depth_and_thickness, saved_flat_plate, says_what_is_not_used, asks_on_a_full_sheet, names_what_it_cannot_read]

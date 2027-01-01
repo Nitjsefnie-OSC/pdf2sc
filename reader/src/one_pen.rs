@@ -208,7 +208,7 @@ impl Lines {
 
 impl Page {
     /// The width of the widest whole lines, but for a frame: a few lines, each along more than half of the page.
-    fn widest(&self) -> Option<f64> {
+    pub(crate) fn widest(&self) -> Option<f64> {
         let whole = |pen: &Option<Pen>| pen.as_ref().filter(|p| p.dash == "none").map(|p| p.width);
         let mut widths: Vec<f64> = self.lines.iter().filter_map(|(_, p)| whole(p)).collect();
         widths.sort_by(f64::total_cmp);

@@ -12,6 +12,8 @@ use std::collections::HashMap;
 const SAME_IN_FONT: f64 = 0.012;
 /// In sizes of the sign: places on the page are often written with one digit after the point.
 const SAME_ON_PAGE: f64 = 0.035;
+/// A side is looked at in steps of so many tolerances.
+const STEP: f64 = 2.0;
 
 pub struct Kind {
     /// Made from its drawing commands, and the same in each run: labels find their shape again when the numbers have changed.
@@ -75,12 +77,19 @@ fn short(key: &str) -> u64 {
     key.bytes().fold(0xcbf2_9ce4_8422_2325, step)
 }
 
-/// The corners of one outline lie so near to the sides of the other, and the other way round.
+/// Each side of one outline lies so near to the sides of the other, and the other way round. The corners alone do not tell: those
+/// of an H and an N of one width all lie on the same two stems.
 fn alike(a: &[Vec<Point>], b: &[Vec<Point>], most: f64) -> bool {
     let within = |x: &[Vec<Point>], y: &[Vec<Point>]| {
-        x.iter().flatten().all(|p| {
+        let near = |p: Point| {
             let mut sides = y.iter().flat_map(|l| l.windows(2));
-            sides.any(|w| to_side(*p, w[0], w[1]) <= most)
+            sides.any(|w| to_side(p, w[0], w[1]) <= most)
+        };
+        x.iter().flat_map(|l| l.windows(2)).all(|w| {
+            let steps = (w[0].distance(w[1]) / (STEP * most))
+                .ceil()
+                .clamp(1.0, 100.0) as usize;
+            (0..=steps).all(|i| near(w[0].lerp(w[1], i as f64 / steps as f64)))
         })
     };
     within(a, b) && within(b, a)
@@ -188,6 +197,16 @@ mod tests {
         };
         let signs = vec![sign(&oval(6.0), false), sign(&oval(8.0), false)];
         assert_eq!(shapes.add(&row(signs)), [0, 1]);
+    }
+
+    #[test]
+    fn an_h_and_an_n_of_one_width_stay_two_shapes() {
+        // All corners of both lie on the same two stems: only what is between the stems tells them apart.
+        let mut shapes = Shapes::default();
+        let h = "M0 0 L0 -10 L1 -10 L1 -6 L6 -6 L6 -10 L7 -10 L7 0 L6 0 L6 -5 L1 -5 L1 0 Z";
+        let n = "M0 0 L0 -10 L1 -10 L6 -2 L6 -10 L7 -10 L7 0 L6 0 L1 -8 L1 0 Z";
+        let signs = vec![sign(h, true), sign(n, true), sign(h, true)];
+        assert_eq!(shapes.add(&row(signs)), [0, 1, 0]);
     }
 
     #[test]

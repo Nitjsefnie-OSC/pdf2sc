@@ -78,6 +78,10 @@ mod formula;
 #[cfg(test)]
 mod guessed_unit_tests;
 mod guesses;
+#[cfg(test)]
+mod hole_edges_chance_tests;
+#[cfg(test)]
+mod hole_edges_tests;
 mod holes;
 #[cfg(test)]
 mod holes_tests;
@@ -169,6 +173,7 @@ mod side_holes_tests;
 #[cfg(test)]
 mod silent_tests;
 mod sizes;
+mod small_hole;
 #[cfg(test)]
 mod small_drawn_tests;
 #[cfg(test)]

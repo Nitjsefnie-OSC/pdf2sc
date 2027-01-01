@@ -208,7 +208,7 @@ function more({ result, absent, over, moved }) {
 }
 
 // The words over step 1, and the answers that the person can give: [text, unit, buttons].
-function question({ result }) {
+export function question({ result }) {
   if (PLAIN[result.state]) return [PLAIN[result.state], []];
   const { state, said, unit, perPoint } = result.scale;
   const n = result.sizes.length;

@@ -13,6 +13,7 @@ const dir = process.argv[2];
 const read = await pageReader(dir);
 const { chosen } = await from("assumed.js");
 const { why } = await from("unit.js");
+const { question } = await from("proposals.js");
 const { problems } = await from("check.js");
 const { default: schemas } = await from("schema.js");
 const module = await WebAssembly.compile(await readFile(join(dir, "rules.bin")));
@@ -120,5 +121,42 @@ const MARK = "?? check this: ";
   own.drawing.unit_from = "person";
   chosen(own, "unit");
   assert.match(await unit(), /^A person chose this unit\./);
+}
+
+// The words name inches, and the scale fits the lines only in mm (#421). The page says so and asks for a look, and the file and the design
+// carry the sentence of the importer. First a sheet in inches with an inch drawn as a mm, then one in mm with the words of a template.
+const sheet = (numbers, point, size) => numbers.map((n, i) => `q ${size} 0 0 ${size} 100 ${340 - 60 * i} cm\n${level(n, 0, 0, (n * point) / size)}Q\n`).join("") + text("ALL DIMENSIONS ARE IN INCHES", 60, 80) + text("SCALE 1:1", 60, 60);
+const unitOf = async (own) => parameters(await rules("save", { file: own }))[0].comment;
+const failed = [];
+for (const [name, numbers, size] of [["an inch drawn as a mm", ["3.50", "2.25", "1.50"], 0.3], ["a true scale", ["90", "55", "40"], 1]]) {
+  try {
+    const { own, result } = await work(sheet(numbers, 72 / 25.4, size));
+    assert.deepEqual([own.drawing.unit, own.drawing.unit_from, topics(own)], ["mm", "drawing", ["unit"]]);
+    const says = "The sheet says inches, and its scale fits only mm: it is taken as mm.";
+    assert.ok(own.drawing.assumed[0].text.startsWith(says), own.drawing.assumed[0].text);
+    assert.ok(result.lost.some((t) => t.startsWith(`Assumed: ${says}`)), "also beside the button of the part");
+    const { text: said, check } = why(own.drawing, result);
+    assert.deepEqual([said, check], ["From the drawing: only with it the lengths fit the scale. But the words of the drawing say inches, please check.", true]);
+    assert.match(question({ result })[0], /3 lengths fit that in millimeters: the scale is set\. But the words of the drawing say inches, please check\.$/);
+    assert.ok((await unitOf(own)).startsWith(`${MARK}${says}`), await unitOf(own));
+    // The person has said it: the entry goes, and what speaks against each of the two stays in sight.
+    chosen(own, "unit");
+    assert.deepEqual(topics(own), []);
+    for (const [unit, warning] of [["mm", "But the words of the drawing say inches, please check."], ["inch", "The lengths fit the scale only in millimeters, please check."]]) {
+      assert.equal(why({ unit, unit_from: "person" }, result).text, `You chose it. ${warning}`);
+    }
+  } catch (e) {
+    failed.push(`${name}: ${e.message}`);
+  }
+}
+assert.deepEqual(failed, []);
+
+// Where the words are right too, nothing is said.
+{
+  const { own, result } = await work(sheet(["3.50", "2.25", "1.50"], 72, 1));
+  assert.deepEqual([own.drawing.unit, own.drawing.unit_from, topics(own)], ["inch", "drawing", []]);
+  assert.deepEqual(why(own.drawing, result), { text: "From the drawing.", warning: "", check: false });
+  assert.match(question({ result })[0], /The title block says 1:1 and inches, and 3 lengths fit that: the scale is set\.$/);
+  assert.ok(!(await unitOf(own)).includes(MARK), await unitOf(own));
 }
 console.log("What was assumed about the whole sheet: ok, on the page, in the file and in the design.");

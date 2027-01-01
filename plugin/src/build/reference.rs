@@ -1,10 +1,12 @@
 //! A round that has only a size for reference, and the lengths for reference that a part needs.
 //! Provenance: original code.
 
+use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::given::Sizes;
 use super::heard::HEARD;
 use super::num::sizes_in;
 use super::page::{P, circle, dist, near};
+use super::places::NO_SIZE;
 use super::plan::Plan;
 use super::unplaced::is_round;
 use super::{Given, Res, Stop, stop};
@@ -81,6 +83,32 @@ pub fn by_reference(all: &Sizes, made: impl Fn(Sizes) -> Res<Plan>) -> Res<Plan>
         )
     }));
     Ok(plan)
+}
+
+/// `out`, and when a place has no size in it, once more with the lengths for reference.
+pub fn or_by_reference(
+    all: &Sizes,
+    out: Res<Plan>,
+    made: impl Fn(Sizes) -> Res<Plan>,
+) -> Res<Plan> {
+    match out {
+        // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
+        Err(why) if all.aside.is_empty() => Err(why),
+        Err(why) if [NO_SIZE, COUNT, EITHER, MIDDLE, WHICH, HEARD].contains(&why.rule.as_str()) => {
+            // What stops the part with them says more, unless it is about the lengths again.
+            let again = ["place", "add up", "length"];
+            by_reference(all, made).map_err(|other| {
+                // A size for reference goes before one that is measured.
+                let same = again.iter().any(|words| other.rule.contains(words));
+                if same && other.rule != NO_SIZE {
+                    why
+                } else {
+                    other
+                }
+            })
+        }
+        out => out,
+    }
 }
 
 /// What a length for reference has that contradicts a middle line.

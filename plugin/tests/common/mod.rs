@@ -10,6 +10,7 @@ pub mod sheet;
 pub mod shop;
 pub mod spanned;
 pub mod stepped;
+pub mod tube;
 pub mod views;
 
 use pdf2sc_plugin::design::Parameter;

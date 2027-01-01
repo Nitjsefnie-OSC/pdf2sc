@@ -4,11 +4,11 @@
 use super::Left;
 use super::apart::is_size;
 use super::areas::Why;
-use super::asides;
 use super::doubt::Doubt;
 use super::geometry::round;
 use super::ground::Ground;
 use super::join::Item;
+use super::of_sheet;
 use super::run::Run;
 use crate::shapes::Point;
 use crate::{Page, Text};
@@ -24,8 +24,8 @@ impl Left {
         match self.why {
             Why::Title => self.lined,
             Why::Second => true,
-            Why::Scale => asides::is_only_scale(&self.text),
-            Why::Zone if asides::is_sheet_or_date(&self.text) => true,
+            Why::Scale => of_sheet::is_only_scale(&self.text),
+            Why::Zone if of_sheet::is_sheet_or_date(&self.text) => true,
             why => why.is_mark() && whole && self.text.chars().count() <= 4,
         }
     }

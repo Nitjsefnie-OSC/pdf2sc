@@ -12,13 +12,13 @@ use crate::holes;
 use crate::mixed;
 use crate::nothing;
 use crate::one_or_several;
-use crate::one_size::{is_doubtful, unusable, words};
+use crate::one_size::{is_doubtful, not_to_scale_alone, unusable, words};
 pub use crate::opened::Source;
 use crate::pages::not_read;
 use crate::part::Why;
 use crate::several;
 use crate::sheet::{
-    About as Row, about_one_size, assumed, basic, far, general, general_open, known, lines, title,
+    About as Row, assumed, basic, colors_and_forms, far, general, general_open, known, lines, title,
 };
 use crate::unit::{self, Taken};
 use pdf2sc_plugin::build::in_line::set_in_line;
@@ -322,7 +322,8 @@ pub fn read_in(
         Why::new(why)
     })?;
     // All that is in no size of the file, as the page hands it over too (web/page/make.js): a depth can stand in any of it.
-    let its = about_one_size(sizes);
+    // NTS near a size is about that size, and not about the whole sheet. Another one can still be.
+    let its = not_to_scale_alone(sizes);
     let left = sizes.left.iter().enumerate();
     let left = left.filter(|(i, _)| !its.contains(i)).map(|(_, l)| l);
     let left: Vec<_> = left.collect();
@@ -340,7 +341,7 @@ pub fn read_in(
     let cells = sizes.left.iter().filter(|l| l.why.is_in_cell());
     let cells = cells.map(|l| l.middle());
     file.in_cells = Some(cells.chain(sizes.projections.iter().copied()).collect());
-    file.by_color = page.by_color;
+    colors_and_forms(&mut file, page, sizes);
     file.drawing.pixel = page.quality.map(|q| q.pixel);
     file.drawing.general_open = general_open(sizes);
     file.drawing.all_basic = sizes.general.basic.is_some();

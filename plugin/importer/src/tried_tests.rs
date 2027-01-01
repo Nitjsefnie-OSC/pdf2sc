@@ -10,7 +10,7 @@ use crate::part::{ODD, Why};
 use crate::report::Report;
 use crate::sizes::Read;
 use crate::tests::StandIn;
-use crate::tried::{AT_FIRST, Answers, Doubt, NO_ROUND, STOP, Tried, tried, two};
+use crate::tried::{AT_FIRST, Answers, Doubt, NO_ROUND, STOP, Tried, one_text, tried, two};
 use serde_json::{Value, json};
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 
@@ -383,4 +383,15 @@ fn stop_asks_where_a_hole_can_be_missing_in_a_block_of_three_heights_too() {
     assert!(checks.iter().any(|c| c.ask == "is a hole missing near it?"));
     let stop = made(&d, None, Doubt::Stop).err().map(|why| why.rule);
     assert_eq!(stop.as_deref(), Some(NO_ROUND));
+}
+
+/// When only a whole view is thin, no side of the first look is there to be named, and the text begins with the next one.
+#[test]
+fn where_the_small_sides_are_is_one_text_without_empty_places() {
+    let gone = ["Ø2".to_string()];
+    let text = |its, more, gone| one_text(its, more, gone).unwrap_or_default();
+    assert_eq!(one_text("", "", &[]), None);
+    assert_eq!(text("", "b; c", &[]), "b; c");
+    assert_eq!(text("a", "", &[]), "a");
+    assert_eq!(text("a", "a; b", &gone), "a; b; not used there: \"Ø2\"");
 }

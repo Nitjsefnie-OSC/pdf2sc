@@ -1,5 +1,6 @@
 //! A length for reference that says something else than the middle line (#383): where the hole of the finished part is, measured in the
-//! body itself. The drawing's number wins, and two that contradict each other give no part.
+//! body itself. The drawing's number wins, and two that contradict each other give no part. Beside a note with a number, a place that only
+//! the line gives has its mark.
 //! Provenance: original code.
 
 use crate::answers_tests::common::middle::{DOWN, PAPERS, Paper, WAYS, Way};
@@ -7,24 +8,11 @@ use crate::answers_tests::common::sheet::{Drawing, Said};
 use crate::part::{Built, Why};
 use crate::sizes::Read;
 use crate::tried::{Answers, Doubt, tried};
+use pdf2sc_plugin::build::open_notes::BY_THE_LINE;
 use serde_json::json;
 
 fn part(paper: &Paper, d: &Drawing, texts: &[&str], doubt: Doubt) -> Result<Built, Why> {
-    numbered(paper, d, texts, doubt, None)
-}
-
-/// The same with this number of the drawing in the title block.
-fn numbered(
-    paper: &Paper,
-    d: &Drawing,
-    texts: &[&str],
-    doubt: Doubt,
-    number: Option<&str>,
-) -> Result<Built, Why> {
     let mut file = d.file();
-    if let Some(number) = number {
-        file["drawing"]["title_block"]["drawing_number"] = json!(number);
-    }
     let unit = json!(if paper.inch { "inch" } else { "mm" });
     file["drawing"]["unit"] = unit.clone();
     for size in file["dimensions"].as_array_mut().expect("sizes") {
@@ -157,78 +145,118 @@ fn two_that_contradict_the_line_together_have_a_mark() {
     }
 }
 
-/// Whether the sheet with this text, and with this number of the drawing, gives its part and asks for no length.
-fn silent(paper: &Paper, text: &str, number: Option<&str>) -> bool {
-    let built = numbered(paper, &paper.pair(0.0), &[text], Doubt::Stop, number);
-    built.is_ok_and(|b| {
-        let mut asked = b.params.asked.values().flatten();
-        !asked.any(|why| why.contains("No size was read for this length"))
-    })
+/// What the sizes that a middle line gives a place with are asked, when there is a note.
+fn asked_by_a_note(built: &Built) -> Vec<&String> {
+    let all = built.params.asked.values().flatten();
+    all.filter(|why| why.starts_with(BY_THE_LINE)).collect()
 }
 
-/// A distance in a note has no line, so nobody knows which place it is about: the middle line says nothing then, and a place that is
-/// measured from the lines has its mark.
+/// The left hole is a little farther from the line than the right one, and only the note says it: no part, the right one, or the sizes
+/// that lead there have a mark with the words of the note. Comes back with whether it was the mark.
+fn is_never_silent(paper: &Paper, text: &str, doubt: Doubt) -> bool {
+    let off = paper.little(false);
+    let Ok(built) = part(paper, &paper.pair(off), &[text], doubt) else {
+        return false;
+    };
+    let left = paper.wide() / 2.0 - paper.half() - off;
+    if (holes(paper, &built)[0] - left).abs() < 1e-4 {
+        return false;
+    }
+    let asked = asked_by_a_note(&built);
+    let is_said = !asked.is_empty() && asked.iter().all(|why| why.contains(text));
+    assert!(
+        is_said,
+        "{paper:?} {doubt:?} {text}: {:?}",
+        built.params.asked
+    );
+    true
+}
+
+/// The wordings that were once taken for something else, with the number in the unit of the sheet.
 #[test]
-fn a_distance_in_a_note_is_heard() {
+fn a_distance_in_a_note_has_its_mark() {
     for paper in &PAPERS {
+        let by = paper.half();
+        let far = by + paper.little(false);
+        let both = format!("{:.3}", by + far);
         for text in [
-            "HOLES 62.14 APART",
-            "2 HOLES ON 62.14 CENTERS",
-            "LEFT HOLE 31.07 FROM CENTER LINE",
-            "HOLE A AT X = 14.93",
-            "HOLES 52.07 CENTER TO CENTER",
-            "52.07 CTR TO CTR",
-            "HOLES 52.07 O.C.",
-            "HOLE PITCH 52.07",
-            "HOLE DISTANCE 52.07",
-            "HOLE CENTRE DISTANCE 52.07",
-            "52.07 BETWEEN HOLES",
-            "3. HOLE PITCH 2.053",
-            "ENTRAXE 52,07",
-            "HOLE PICTH 52.07",
+            "GAGE {}",
+            "{} GAGE",
+            "GAUGE {}",
+            "{} GAUGE",
+            "HOLES {} APART",
+            "2 HOLES ON {} CENTERS",
+            "HOLES {} CENTER TO CENTER",
+            "{} CTR TO CTR",
+            "HOLES {} O.C.",
+            "HOLE PITCH {}",
+            "HOLE DISTANCE {}",
+            "HOLE CENTRE DISTANCE {}",
+            "{} BETWEEN HOLES",
+            "3. HOLE PITCH {}",
+            "ENTRAXE {}",
+            "HOLE PICTH {}",
+            "2 HOLES \u{d8}8 THRU \u{d8}{}",
+            "DEBURR EDGES, {} EDGE TO EDGE",
+            "{}",
         ] {
-            assert!(!silent(paper, text, None), "{paper:?} {text}");
+            for doubt in [Doubt::Build, Doubt::Stop] {
+                let text = text.replace("{}", &both);
+                assert!(is_never_silent(paper, &text, doubt), "{text}");
+            }
         }
         for text in [
-            "REMOVE ALL BURRS",
-            "\u{b1}0.2",
-            "SCALE 1:1",
-            "4X M6",
-            "1018 STEEL",
-            "12 THK",
-            "2026-12-31",
-            "SHEET 1 OF 2",
-            "FINISH 125 RMS",
-            "1. BREAK SHARP EDGES 0.5 MAX",
-            "2X \u{d8}8 THRU",
+            format!("X +{by}, X -{far}"),
+            format!("X +{by} / -{far}"),
+            format!("X+{by} X-{far}"),
+            format!("X: +{by}, -{far}"),
+            format!("LEFT HOLE {far} FROM CENTER LINE"),
         ] {
-            assert!(silent(paper, text, None), "{paper:?} {text}");
+            assert!(is_never_silent(paper, &text, Doubt::Build), "{text}");
         }
     }
 }
 
-/// What was read as the number of the drawing is none of its lengths, unless its own words say so.
+/// 200 notes of letters by chance with one number: nobody has a list with these words.
 #[test]
-fn the_number_of_the_drawing_is_no_distance() {
-    for paper in &PAPERS {
-        let (number, words) = ("7714-22 K9", "HOLES 52.07 APART");
-        assert!(!silent(paper, number, None), "{paper:?}");
-        assert!(silent(paper, number, Some(number)), "{paper:?}");
-        assert!(!silent(paper, words, Some(words)), "{paper:?}");
+fn a_note_of_any_words_has_its_mark() {
+    let mut seed = 473_u32;
+    let mut luck = |most: u32| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 16) % most
+    };
+    for n in 0..200 {
+        let paper = &PAPERS[n % PAPERS.len()];
+        let mut words: Vec<String> = Vec::new();
+        for _ in 0..=luck(5) {
+            let long = 2 + luck(8);
+            let letter = |_| char::from(b'A' + luck(26) as u8);
+            words.push((0..long).map(letter).collect());
+        }
+        let number = format!("{:.3}", 2.0 * paper.half() + paper.little(false));
+        words.insert(luck(words.len() as u32 + 1) as usize, number);
+        let text = words.join(" ");
+        assert!(is_never_silent(paper, &text, Doubt::Build), "{text}");
     }
 }
 
-/// The plate of 100 mm whose left hole belongs at 24.7: it looks even, and only a note says that it is not.
+/// A note without a number says no distance, and what the sizes give alone is no guess whatever a note says.
 #[test]
-fn a_hole_that_only_a_note_places_is_never_silent() {
-    let paper = &PAPERS[0];
-    for text in ["50.3 CENTER TO CENTER", "HOLE PITCH 50.3", "ENTRAXE 50,3"] {
-        for doubt in [Doubt::Build, Doubt::Stop] {
-            let Ok(built) = part(paper, &paper.pair(0.3), &[text], doubt) else {
-                continue;
-            };
-            let right = (holes(paper, &built)[0] - 24.7).abs() < 1e-4;
-            assert!(right || !built.params.asked.is_empty(), "{text} {doubt:?}");
+fn without_a_guess_there_is_no_mark() {
+    for paper in &PAPERS {
+        let even = paper.pair(0.0);
+        let (middle, by) = (paper.wide() / 2.0, paper.half());
+        let from_end = |off: f64| paper.reference(Way::End, off, 0.0).words("");
+        let sized = paper.plate(&[middle - by, middle + by]);
+        let sized = with(sized, &[from_end(0.0), from_end(-2.0 * by)]);
+        for (d, text) in [
+            (&even, "REMOVE ALL BURRS"),
+            (&even, "1. BREAK SHARP EDGES"),
+            (&sized, "GAGE 52.07"),
+        ] {
+            let built = part(paper, d, &[text], Doubt::Build).map_err(|w| w.rule);
+            let built = built.expect("a part");
+            assert!(asked_by_a_note(&built).is_empty(), "{paper:?} {text}");
         }
     }
 }

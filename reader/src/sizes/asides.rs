@@ -184,6 +184,17 @@ fn is_more_than_scale(text: &str) -> bool {
     !rest.is_empty() && !is_idle(&rest, false)
 }
 
+/// Whether the whole text is the number of the sheet or a date, as in a title block that goes to the edge of the sheet.
+pub(super) fn is_sheet_or_date(text: &str) -> bool {
+    OF_SHEET.is(&tidy(text))
+}
+
+/// Whether the whole text is a scale, by its sign or its word: 1:2, SCALE 1/2. Nothing else stands there, but the name of a view.
+pub(super) fn is_only_scale(text: &str) -> bool {
+    let is_said = text.contains(':') || text.to_uppercase().contains("SCALE");
+    is_said && !is_more_than_scale(text)
+}
+
 /// A caption or a name says nothing about the shape. What has a number, is a whole sentence or has one of the words of `speaks.rs`
 /// can. That the letters of a field or of the scale are somewhere in it does not make it one of them.
 fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {

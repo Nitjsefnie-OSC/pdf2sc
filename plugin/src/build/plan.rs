@@ -26,6 +26,7 @@ use super::lost::no_shared_width;
 use super::mouths::restored;
 use super::not_to_scale::by_sizes_alone;
 use super::noted_turns::strange;
+use super::open_notes::marked;
 use super::over::{hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
@@ -44,7 +45,7 @@ use super::turned_reading::{NOT_SO, another_way, reading};
 use super::unseen::no_word_against;
 use super::unused::{Left, each_depth_used, left_out};
 use super::views::Chosen;
-use super::{Given, Res, Stop, known, stop, work};
+use super::{Given, Res, Stop, fine_sides, known, stop, work};
 use crate::file::{File, Kind, Unit};
 use std::cell::RefCell;
 
@@ -93,7 +94,7 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
     let heard = RefCell::new(None);
     let one = |all| noted(&heard, made(file, chosen, first, &turn, all));
     let made = |all| with_rounding(file, all, one);
-    or_without(all, &heard, |all| match either(&all, made) {
+    let tried = |all| match either(&all, made) {
         // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
         Err(why) if all.aside.is_empty() => Err(why),
         Err(why) if [NO_SIZE, COUNT, EITHER, MIDDLE, WHICH, HEARD].contains(&why.rule.as_str()) => {
@@ -110,7 +111,13 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
             })
         }
         out => out,
-    })
+    };
+    let plan = or_without(all.clone(), &heard, tried)?;
+    let alone = Sizes {
+        no_middle: true,
+        ..all
+    };
+    Ok(marked(file, plan, || tried(alone).ok()))
 }
 
 fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
@@ -246,10 +253,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     }
     assumed.extend(draft.assumed);
     if side.is_some() {
-        // On a turned part the word places nothing.
-        for s in &mut sizes {
-            s.other = s.other.take().or(s.centered.take());
-        }
+        sizes.iter_mut().for_each(Given::on_a_turned_part);
     }
     let aside = said_aside(&views, &all.aside, side.is_some())?;
     let set_aside: Vec<&Given> = all.aside.iter().map(|a| &a.0).collect();
@@ -302,6 +306,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         chamfers: edges.said,
         ends: draft.ends,
         rounded: Vec::new(),
+        even: draft.even,
         levels: draft.levels.map(|fits| fits.on_part(d)),
         sheet,
         kind: draft.kind.into(),
@@ -330,8 +335,10 @@ fn new_plan(file: &File, which: Which) -> Res<Plan> {
     work::planned();
     let turn = Turn::new(file.drawing.turn)?;
     let chosen = Chosen::new(file, &turn);
+    let lost = (chosen.as_ref()).map_or_else(|_| Vec::new(), |c| fine_sides::told(file, c));
     let out = chosen.and_then(|c| another_way(file, c, which));
     let out = out.or_else(|why| without_curves(file, &turn, which).ok_or(why));
+    let out = out.map(|plan| fine_sides::with(plan, lost));
     let out = out.map(|plan| crate::whole_sheet::told(file, by_sizes_alone(file, plan)));
     out.map_err(|why| Stop {
         about: on_part(&why.about, &file.drawing),

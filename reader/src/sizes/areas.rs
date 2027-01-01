@@ -95,6 +95,8 @@ impl Why {
 pub struct Sheet {
     /// Of each run why it is no size.
     pub others: Vec<Option<Why>>,
+    /// The runs that the lines of the title block go around.
+    pub lined: HashSet<usize>,
     pub tables: Vec<Area>,
     pub balloons: HashSet<usize>,
     pub rim: Option<Area>,
@@ -229,12 +231,15 @@ pub fn sheet_of(ground: &Ground, runs: &[Run], arrows: &Arrows) -> Sheet {
     let zoned = zones(runs);
     let mut found: Vec<(Said, Point, bool, bool)> = Vec::new();
     let mut views: Vec<Said> = Vec::new();
-    let mut others = Vec::new();
+    let (mut others, mut lined) = (Vec::new(), HashSet::new());
     // On a picture: the scales that were not read whole. They speak against another one, and are none alone.
     let mut unread: Vec<String> = Vec::new();
     for (i, r) in runs.iter().enumerate() {
         let at = turned(turn, r.middle());
         let in_title = parts.in_title(at);
+        if parts.in_lined_title(at) {
+            lined.insert(i);
+        }
         let up = upper(&r.text);
         let label = names_scale(&up) || up.contains("SIZE");
         let said = scale_of(&r.text);
@@ -260,6 +265,7 @@ pub fn sheet_of(ground: &Ground, runs: &[Run], arrows: &Arrows) -> Sheet {
     }
     let sheet = Sheet {
         others,
+        lined,
         tables: parts.tables,
         balloons: balloons.runs,
         rim: parts.rim,

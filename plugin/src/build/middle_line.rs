@@ -6,9 +6,8 @@
 
 use super::about::{About, Run, is_about, too_large};
 use super::axes::{EXACT, middle_of};
-use super::distances::{names_a_distance, speaks_of_a_distance};
 use super::follows::{EQUAL, Long, long, reach, step, tell};
-use super::given::{Sizes, Turn, without_places};
+use super::given::{Sizes, Turn};
 use super::heard::{HEARD, MOST, listen};
 use super::num::{Num, sizes_in};
 use super::page::{P, View, dist, near};
@@ -23,23 +22,11 @@ const ONE_PLACE: f64 = 0.6;
 
 /// Notes at each view along which way the sheet has a length that could not be read, such as a letter whose number stands in a table.
 /// It can be the one that would follow from the middle line, and it can say something else. So can a length whose line was not found,
-/// unless it is larger than the view: the same rule as where a size is missing (lack.rs). So can a distance in a note, and a length for
-/// reference that leads to no place; one that does is compared later (heard.rs).
+/// unless it is larger than the view: the same rule as where a size is missing (lack.rs). So can a length for reference that leads to no
+/// place; one that does is compared later (heard.rs). A note with a number stops no line: it marks what the line gives (open_notes.rs).
 pub fn unread_lengths(views: &mut [View], file: &File, turn: &Turn, sizes: &Sizes) -> Res<()> {
     let (astray, slanted) = listen(views, file, sizes)?;
-    let notes = file.dimensions.iter().filter(|d| d.kind == Kind::Note);
-    let notes = notes.filter_map(|d| d.text.clone());
-    let words = file.dimensions.iter().filter_map(|d| d.words.as_deref());
-    let title = &file.drawing.title_block;
-    let fields = [&title.drawing_number, &title.revision, &title.material];
-    let is_field =
-        |t: &String| fields.iter().any(|f| f.as_ref() == Some(t)) && !names_a_distance(t);
-    let loose = file.texts.iter().enumerate();
-    let loose = loose.filter(|(i, t)| !file.of_the_sheet.contains(i) && !is_field(t));
-    let mut texts = notes
-        .chain(words.map(without_places))
-        .chain(loose.map(|(_, t)| t.clone()));
-    let any = sizes.no_middle || slanted || texts.any(|t| speaks_of_a_distance(&t));
+    let any = sizes.no_middle || slanted;
     let lines = file.unread.iter().flatten();
     let lines = lines.map(|l| l.map(|p| turn.at(p)));
     let lengths = unusable(file, turn).into_iter();
@@ -165,6 +152,7 @@ impl Middle {
 
     fn step(&self, solver: &mut Solver, a: f64, b: f64, by: &Num) -> Res<()> {
         step(solver, self.view, self.k, [a, b], by);
+        solver.even.extend(sizes_in(&by.text()));
         solver.solve()
     }
 

@@ -5,10 +5,23 @@
 
 use crate::ask::Question;
 use pdf2sc_plugin::build::look_chain::strays;
+use pdf2sc_plugin::build::open_notes::BY_THE_LINE;
+use pdf2sc_plugin::build::reference::OFF_THE_LINE;
 use pdf2sc_plugin::build::rounded::{on_the_part, rounded};
 use pdf2sc_plugin::build::sheet::Sheet;
 use pdf2sc_plugin::file::Unit;
 use serde_json::Value;
+
+/// The question about a size that the plan marks (`rounded` of it), from its whole text.
+pub fn in_short(whole: &str) -> &'static str {
+    if whole.contains(OFF_THE_LINE) {
+        "it does not fit the middle line of its view. Is it right?"
+    } else if whole.starts_with(BY_THE_LINE) {
+        "does a note say another place?"
+    } else {
+        "its chain adds up only nearly. Is it right?"
+    }
+}
 
 /// What the chain lines say about the part.
 pub struct Missing {

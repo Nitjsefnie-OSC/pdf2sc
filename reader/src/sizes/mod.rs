@@ -305,14 +305,23 @@ pub struct Left {
     /// This very text was taken, or is asked, as the general tolerance or as a field of the title block. Another text with the
     /// same letters is not.
     pub used: bool,
+    /// The lines of the title block go around it.
+    pub lined: bool,
 }
 
 impl Left {
-    /// Whether the text is no length of the part by its place: a few letters or digits at the edge, in a circle or at a surface. One
-    /// with a decimal point can be a length, but at the sign of a surface it says how smooth that is.
+    /// Whether it is read as something else than a length of the part: it stands between the lines of the title block, all of it is the scale, it went
+    /// into the size beside it, it is the number of the sheet or a date at its edge, or it is a few letters or digits at the edge, in a circle or at a surface. One with a decimal point can
+    /// be a length, but at the sign of a surface it says how smooth that is. No word of a note makes it one of these.
     pub fn is_of_the_sheet(&self) -> bool {
         let whole = !self.text.contains(['.', ',']) || self.why == Why::Finish;
-        self.why.is_mark() && whole && self.text.chars().count() <= 4
+        match self.why {
+            Why::Title => self.lined,
+            Why::Second => true,
+            Why::Scale => asides::is_only_scale(&self.text),
+            Why::Zone if asides::is_sheet_or_date(&self.text) => true,
+            why => why.is_mark() && whole && self.text.chars().count() <= 4,
+        }
     }
 
     pub fn middle(&self) -> Point {

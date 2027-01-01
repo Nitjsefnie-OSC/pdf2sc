@@ -114,6 +114,7 @@ pub fn prism<'a>(
     };
     let mut draft = Draft::new(kind);
     (draft.assumed, draft.not) = follows;
+    draft.even.clone_from(&part.solver.even);
     draft.assumed.extend(bent.into_iter().chain(divided));
     part.told(&mut draft, front, stepped)?;
     let (mut floors, mut open) = (Vec::new(), Vec::new());

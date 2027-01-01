@@ -27,7 +27,7 @@ const REFERENCE: &str = "for reference";
 const FROM_ZERO: &str = " places from the zero";
 
 /// The words beside a length without how many places are that far from its zero: that says nothing about its line or about a hole.
-pub(super) fn without_places(words: &str) -> String {
+fn without_places(words: &str) -> String {
     let Some((before, behind)) = words.split_once(FROM_ZERO) else {
         return words.into();
     };
@@ -177,6 +177,11 @@ impl Given {
         } else {
             "diameter"
         }
+    }
+
+    /// There a word that says that it stands in the middle places nothing: it is one of the other words.
+    pub(super) fn on_a_turned_part(&mut self) {
+        self.other = self.other.take().or(self.centered.take());
     }
 }
 

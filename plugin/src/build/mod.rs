@@ -35,7 +35,6 @@ pub mod deep;
 mod detail;
 mod diagonal;
 pub mod diameters;
-mod distances;
 pub mod divided;
 pub mod drawn_holes;
 mod drawn_turns;
@@ -47,6 +46,7 @@ pub mod equal_chamfers;
 pub mod explain;
 mod faces;
 pub mod far_side;
+pub mod fine_sides;
 pub mod flat;
 pub mod flat_holes;
 pub mod flat_plan;
@@ -63,6 +63,7 @@ pub mod heard;
 mod hole_ends;
 pub mod in_line;
 mod in_pieces;
+mod in_rows;
 mod inside;
 pub mod known;
 pub mod lack;
@@ -90,16 +91,13 @@ mod no_drill;
 mod no_flat_side;
 pub mod no_round;
 pub mod not_to_scale;
-mod note_words;
 mod noted_turns;
 pub mod num;
 pub mod of_a_size;
 mod one_plate;
 pub mod one_width;
+pub mod open_notes;
 pub mod open_windows;
-mod other_notes;
-#[cfg(test)]
-mod other_notes_tests;
 pub mod outer;
 mod ovals;
 pub mod over;
@@ -314,6 +312,8 @@ pub struct Draft {
     deep: Vec<(usize, f64)>,
     /// Which other parts these views fit too (levels/).
     levels: Option<levels::Fits>,
+    /// The sizes by which a place goes that only a middle line gives (middle_line.rs).
+    even: BTreeSet<usize>,
 }
 
 impl Draft {
@@ -336,6 +336,7 @@ impl Draft {
             asked: Vec::new(),
             deep: Vec::new(),
             levels: None,
+            even: BTreeSet::new(),
         }
     }
 

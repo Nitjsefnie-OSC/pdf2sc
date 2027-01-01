@@ -4,7 +4,7 @@
 
 use crate::ask::Question;
 use crate::edges::Skin;
-use crate::looked::{can_be_rounded, missing};
+use crate::looked::{can_be_rounded, in_short, missing};
 use crate::model::{Feature, features};
 use crate::shot::shots;
 use crate::sizes::Read;
@@ -18,7 +18,6 @@ use pdf2sc_plugin::build::look_odd::{Odd, agree};
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::page::Line;
 use pdf2sc_plugin::build::plan::{Plan, Which, plan_with};
-use pdf2sc_plugin::build::reference::OFF_THE_LINE;
 use pdf2sc_plugin::build::sane::{Odd as Misfit, odd as misfits, why as probably};
 use pdf2sc_plugin::build::turned_reading::LIES;
 use pdf2sc_plugin::build::{Stop, flat};
@@ -183,12 +182,7 @@ fn with_misfits(mut doubts: Doubts, misfits: &[Misfit], plan: &Plan, rows: &[Row
         odd.sizes().for_each(|i| ask(i, odd.ask(), &odd.told()));
     }
     for (i, whole) in &plan.rounded {
-        let what = if whole.contains(OFF_THE_LINE) {
-            "it does not fit the middle line of its view"
-        } else {
-            "its chain adds up only nearly"
-        };
-        ask(*i, format!("{what}. Is it right?"), whole);
+        ask(*i, in_short(whole).into(), whole);
     }
     doubts
 }

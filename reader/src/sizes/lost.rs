@@ -31,6 +31,7 @@ pub fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Gro
             why: Why::Note,
             corners: corners(t),
             used: false,
+            lined: false,
         })
         .collect()
 }
@@ -42,6 +43,7 @@ pub fn outside(page: &Page) -> impl Iterator<Item = Left> {
         why: Why::Outside,
         corners: corners(t),
         used: false,
+        lined: false,
     })
 }
 
@@ -65,6 +67,7 @@ pub fn only_words(items: &[Item]) -> Vec<Left> {
             why: Why::Note,
             corners: item.run.corners(0.0).map(round),
             used: false,
+            lined: false,
         })
     });
     each.collect()

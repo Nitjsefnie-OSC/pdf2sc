@@ -118,7 +118,7 @@ pub fn with_rounding(file: &File, mut all: Sizes, made: impl Fn(Sizes) -> Res<Pl
                 let each = |(sizes, text): (Vec<usize>, String)| {
                     sizes.into_iter().map(move |i| (i, text.clone()))
                 };
-                plan.rounded = told.into_iter().flat_map(each).collect();
+                plan.rounded.extend(told.into_iter().flat_map(each));
                 return Ok(plan);
             }
             Err(why) => why,

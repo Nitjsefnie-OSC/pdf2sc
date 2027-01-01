@@ -166,6 +166,7 @@ pub fn levels(
         draft.assumed.extend(follows.0);
         draft.assumed.extend(bent);
         draft.not.extend(follows.1);
+        draft.even.clone_from(&part.solver.even);
         part.solver.all_reached()?;
         angles.agree_with(&part.solver, views, sizes, &mut draft)?;
         draft.tolerated = script.tolerated.into_iter().collect();

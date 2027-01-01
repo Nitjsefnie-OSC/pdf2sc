@@ -126,6 +126,8 @@ pub struct Solver<'a> {
     pub doubts: Vec<(usize, f64, Stop)>,
     /// What was taken for the slanted lengths (diagonal.rs), and for a round whose size is a length (over_round.rs).
     pub taken: Vec<String>,
+    /// The sizes by which the places go that follow from a middle line (middle_line.rs).
+    pub even: BTreeSet<usize>,
 }
 
 impl<'a> Solver<'a> {
@@ -139,6 +141,7 @@ impl<'a> Solver<'a> {
             used: BTreeSet::new(),
             doubts: Vec::new(),
             taken: Vec::new(),
+            even: BTreeSet::new(),
         };
         for s in sizes {
             let (Kind::Length, &[p, q]) = (s.kind, s.points.as_slice()) else {

@@ -170,18 +170,18 @@ In a picture, ink that is much longer than a letter is high goes through three s
 
 | wear | right | right, marked | asked | wrong, marked | WRONG without a mark |
 |---|---|---|---|---|---|
-| as made | 1,124 | 434 | 1,076 | 84 | **0** |
-| paper grain and fibres | 1,082 | 419 | 1,107 | 106 | **4** |
-| uneven light and a shadow | 1,132 | 434 | 1,062 | 90 | **0** |
-| half of the sheet in faint ink | 910 | 420 | 1,241 | 132 | **15** |
-| thin strokes with gaps | 654 | 388 | 1,420 | 236 | **22** |
-| thick strokes that run together | 290 | 211 | 2,009 | 168 | **45** |
-| blueprint, light on dark | 1,102 | 421 | 1,099 | 91 | **5** |
-| fax: black and white, ragged, dots | 627 | 458 | 1,486 | 135 | **12** |
-| JPEG blocks | 435 | 267 | 1,852 | 145 | **19** |
-| 100 pixels to the inch | 418 | 388 | 1,781 | 116 | **17** |
-| 300 pixels to the inch | 1,056 | 312 | 1,239 | 109 | **2** |
-| 600 pixels to the inch | 774 | 210 | 1,654 | 78 | **2** |
+| as made | 1,124 | 440 | 1,076 | 78 | **0** |
+| paper grain and fibres | 1,082 | 422 | 1,107 | 103 | **4** |
+| uneven light and a shadow | 1,132 | 440 | 1,062 | 84 | **0** |
+| half of the sheet in faint ink | 909 | 424 | 1,240 | 130 | **15** |
+| thin strokes with gaps | 652 | 389 | 1,418 | 239 | **22** |
+| thick strokes that run together | 290 | 214 | 2,006 | 167 | **46** |
+| blueprint, light on dark | 1,102 | 426 | 1,099 | 86 | **5** |
+| fax: black and white, ragged, dots | 628 | 482 | 1,478 | 118 | **12** |
+| JPEG blocks | 435 | 279 | 1,851 | 134 | **19** |
+| 100 pixels to the inch | 418 | 408 | 1,774 | 103 | **17** |
+| 300 pixels to the inch | 1,055 | 313 | 1,239 | 109 | **2** |
+| 600 pixels to the inch | 774 | 211 | 1,654 | 77 | **2** |
 
 Grain and blueprint have more than before the rules for signs that look alike (3 and 3). The texts that came in were lost before too: the judge gave them the wrong reading `I OF I` that stood in their field, and that one is right now.
 

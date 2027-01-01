@@ -155,6 +155,9 @@ fn what_has_a_line_in_its_gaps_is_no_hidden_line() {
     let two = strokes(100.0, 200.0, &[8.0; 5], 4.0) + &strokes(109.0, 200.0, &[2.0; 4], 10.0);
     let (_, rows) = kinds(&two);
     assert!(!rows.contains(&"dash"), "{rows:?}");
+    // Another line lies along the row, from one dash to the next.
+    let along = strokes(113.0, 200.0, &[7.0], 0.0);
+    stays(&(strokes(100.0, 200.0, &[6.0; 4], 3.0) + &along));
 }
 
 /// The heavy pen draws outline, whatever it looks like.
@@ -251,12 +254,12 @@ fn a_thread_drawn_in_detail_stays() {
     stays(&six(5.0, |x| {
         let low = path(&[
             [x, 200.0],
-            [x + 1.5, 200.0],
-            [x + 2.5, 197.0],
-            [x + 4.0, 197.0],
+            [x + 2.5, 200.0],
+            [x + 3.2, 197.0],
+            [x + 4.3, 197.0],
             [x + 5.0, 200.0],
         ]);
-        low + &path(&[[x + 1.5, 200.0], [x + 4.0, 230.0]])
+        low + &path(&[[x + 2.5, 200.0], [x + 5.0, 230.0]])
     }));
 }
 
@@ -300,6 +303,8 @@ fn a_chain_of_equal_sizes_stays() {
             .map(|i| parted(60.0 + 45.0 * f64::from(i)))
             .collect::<String>(),
     );
+    let small = (0..4).map(|i| text("8", 115.2 + 22.0 * f64::from(i), 196.5));
+    stays(&(strokes(100.0, 200.0, &[14.0; 5], 8.0) + &small.collect::<String>()));
     let extension = strokes(100.0, 200.0, &[14.0; 5], 3.0);
     let crossing = (0..4).map(|i| 115.5 + 17.0 * f64::from(i));
     let crossing = crossing.map(|x| path(&[[x, 150.0], [x, 240.0]]));

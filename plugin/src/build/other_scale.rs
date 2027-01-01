@@ -5,7 +5,6 @@
 use super::page::{View, near};
 use super::sides::runs;
 use super::sure_scale::{Scale, Sure};
-use super::true_scale::LIMIT;
 
 /// How a view lines up with another one.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,8 +17,8 @@ pub struct InLine {
     pub points: f64,
 }
 
-/// All views that line up with the one of this number.
-pub fn in_line(views: &[View], view: usize) -> Vec<InLine> {
+/// All views that line up with the one of this number. `limit`: how far a line can be from its place (true_scale.rs).
+pub fn in_line(views: &[View], view: usize, limit: f64) -> Vec<InLine> {
     let ends = |v: &View, k: usize| [[v.x0, v.x1], [v.y0, v.y1]][k];
     let v = &views[view];
     let others = views.iter().enumerate().filter(|(i, _)| *i != view);
@@ -29,9 +28,9 @@ pub fn in_line(views: &[View], view: usize) -> Vec<InLine> {
         let k = (0..2).find(|k| runs(w.role)[*k].0 == axis)?;
         let (here, there) = (ends(v, own), ends(w, k));
         let points = there[1] - there[0];
-        let as_long = near(here[1] - here[0], points, 2.0 * LIMIT);
+        let as_long = near(here[1] - here[0], points, 2.0 * limit);
         // The view from above and the one from the side both show how deep the part is, and do not lie side by side.
-        let beside = own != k || (0..2).all(|e| near(here[e], there[e], 2.0 * LIMIT));
+        let beside = own != k || (0..2).all(|e| near(here[e], there[e], 2.0 * limit));
         (as_long && beside).then_some(InLine { other, k, points })
     };
     ways.filter_map(one).collect()
@@ -42,10 +41,11 @@ pub fn in_line(views: &[View], view: usize) -> Vec<InLine> {
 pub fn lent(
     views: &[View],
     view: usize,
+    limit: f64,
     scale: impl Fn(usize) -> Scale,
     borrow: impl Fn(&Sure, &InLine) -> Option<Sure>,
 ) -> Option<(Scale, String)> {
-    let all = in_line(views, view);
+    let all = in_line(views, view, limit);
     let mut all = all.iter().filter_map(|l| {
         let Scale::Sure(from) = scale(l.other) else {
             return None;
@@ -69,6 +69,7 @@ mod tests {
     use crate::build::Given;
     use crate::build::page::Role;
     use crate::build::sure_scale::{borrowed, scale_of};
+    use crate::build::true_scale::LIMIT;
     use crate::file::Kind;
 
     fn view(role: Role, [x0, y0]: [f64; 2], [x1, y1]: [f64; 2]) -> View {
@@ -82,7 +83,7 @@ mod tests {
     #[test]
     fn a_view_lines_up_with_one_that_is_as_long_and_stands_beside_it() {
         let front = || view(Role::Front, [0.0, 0.0], [100.0, 50.0]);
-        let found = |other: View| in_line(&[front(), other], 1);
+        let found = |other: View| in_line(&[front(), other], 1, LIMIT);
         let right = found(view(Role::Right, [150.0, 0.0], [180.0, 50.0]));
         let (other, k, points) = (0, 1, 50.0);
         assert_eq!(right, [InLine { other, k, points }]);
@@ -101,7 +102,7 @@ mod tests {
         let [x, y] = [view.x0, view.y0];
         let wide = size(0, 100.0, [[x, y], [x + 100.0, y]]);
         let high = size(1, 50.0, [[x, y], [x, y + 50.0]]);
-        scale_of(view, &[&wide, &high])
+        scale_of(view, &[&wide, &high], LIMIT)
     }
 
     #[test]
@@ -111,10 +112,10 @@ mod tests {
             view(Role::Front, [0.0, 0.0], [100.0, 50.0]),
             view(Role::Above, [0.0, -60.0], [100.0, -10.0]),
         ];
-        assert_eq!(in_line(&views, 0).len(), 2);
+        assert_eq!(in_line(&views, 0, LIMIT).len(), 2);
         let found = |above: f64| {
             let scale = |w: usize| says(&views[w], if w == 1 { 2.0 } else { above });
-            lent(&views, 0, scale, |from, l| {
+            lent(&views, 0, LIMIT, scale, |from, l| {
                 borrowed(&views[0], &[], from, l)
             })
             .expect("a scale")
@@ -133,8 +134,8 @@ mod tests {
         let right = view(Role::Right, [150.0, 0.0], [180.0, 50.0]);
         let above = |deep: f64| view(Role::Above, [0.0, -60.0], [100.0, deep - 60.0]);
         let (other, k, points) = (1, 1, 30.0);
-        let found = in_line(&[right.clone(), above(30.0)], 0);
+        let found = in_line(&[right.clone(), above(30.0)], 0, LIMIT);
         assert_eq!(found, [InLine { other, k, points }]);
-        assert!(in_line(&[right, above(36.0)], 0).is_empty());
+        assert!(in_line(&[right, above(36.0)], 0, LIMIT).is_empty());
     }
 }

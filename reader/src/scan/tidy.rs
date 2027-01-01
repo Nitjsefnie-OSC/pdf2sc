@@ -4,7 +4,7 @@
 
 use super::arrows::Arrow;
 use super::fit::{Circle, cross, dot, minus};
-use super::lines::{Bow, Found, Stroke, alike};
+use super::lines::{Bow, Found, Sight, Stroke, alike};
 use crate::shapes::{Point, distance};
 
 /// How far things may move, in pixels.
@@ -61,7 +61,7 @@ fn look_up(rows: &[(f64, f64)], v: f64) -> f64 {
 }
 
 /// Lines that are nearly level become so, and all lines and middles come into common rows.
-pub fn levelled(found: &mut Found, slack: &Slack) {
+pub fn levelled(found: &mut Found, slack: &Slack, sight: &Sight) {
     for s in &mut found.strokes {
         let long = s.long();
         for k in 0..2 {
@@ -69,7 +69,7 @@ pub fn levelled(found: &mut Found, slack: &Slack) {
             // Where a dash meets an edge its end is drawn to it.
             let row = slack.row * if long < 20.0 * slack.row { 1.6 } else { 1.3 };
             if off < row.min(0.12 * long).max(0.004 * long) && off < 0.1 * long {
-                let mean = s.middle()[k];
+                let mean = sight.row_of(s, k);
                 (s.a[k], s.b[k]) = (mean, mean);
                 break;
             }

@@ -3,6 +3,7 @@
 //! Provenance: original code; that the way needs a proof is docs/decisions/5-scans.md, of this repository.
 
 use super::crowd::Load;
+use super::heights::APART;
 use super::signs::{DOWN, HEAD, LEVEL, Sheet, UP, Way};
 use super::text::{Reader, Said};
 use super::words::Word;
@@ -98,6 +99,20 @@ fn on_side([below, above]: [Seen; 2], proofs: [usize; 2]) -> Seen {
     own
 }
 
+/// What a row says, level or on its side, among letters of this height. Two digits above each other look like one level letter that is
+/// too low: a 50 that is read from below is a g.
+fn standing(level: Seen, side: Seen, cap: f64) -> Option<Said> {
+    let fits = |s: &Said| s.cap < APART * cap && cap < APART * s.cap;
+    match (level, side) {
+        (Some(l), Some(u)) => {
+            let is_row = u.1 > GOOD && u.0.text.chars().count() > 1 && fits(&u.0);
+            let is_level = (l.1 > 0.8 || l.1 >= u.1) && (fits(&l.0) || !is_row);
+            Some(if is_level { l.0 } else { u.0 })
+        }
+        (l, u) => l.or(u).map(|o| o.0),
+    }
+}
+
 /// What all rows so far say of how the sheet lies.
 #[derive(Clone, Default)]
 pub struct Lies {
@@ -165,10 +180,7 @@ impl Reader {
         let side = lies.side;
         let one = |row: Row| {
             let [level, _] = row.level;
-            match (level, on_side(row.side, side)) {
-                (Some(l), Some(u)) => Some(if l.1 > 0.8 || l.1 >= u.1 { l.0 } else { u.0 }),
-                (l, u) => l.or(u).map(|o| o.0),
-            }
+            standing(level, on_side(row.side, side), cap)
         };
         Ok(rows.into_iter().map(one).collect())
     }
@@ -215,6 +227,23 @@ mod tests {
         // Strokes of a hatching, read on their head: more signs than the numbers of the sheet have.
         let scrap = [None, seen("C\u{fffd}\u{fffd}-7", 0.94)];
         assert_eq!(proofs([scrap].iter()), [0, 0]);
+    }
+
+    #[test]
+    fn two_digits_above_each_other_are_no_low_letter() {
+        let of = |level: Seen, side: Seen| standing(level, side, 10.0).map(|s| s.text);
+        let low = |text: &str| {
+            let mut all = seen(text, 0.98);
+            if let Some(s) = &mut all {
+                s.0.cap = 6.0;
+            }
+            all
+        };
+        assert_eq!(of(low("g"), seen("50", 0.99)).as_deref(), Some("50"));
+        // One that is as high as the others, and a side that says nothing for sure.
+        assert_eq!(of(seen("B", 0.98), seen("50", 0.99)).as_deref(), Some("B"));
+        assert_eq!(of(low("g"), seen("50", 0.7)).as_deref(), Some("g"));
+        assert_eq!(of(low("g"), seen("8", 0.99)).as_deref(), Some("g"));
     }
 
     /// The dashes of a tapped hole, read sideways, gave the first of these from one end and the second from the other.

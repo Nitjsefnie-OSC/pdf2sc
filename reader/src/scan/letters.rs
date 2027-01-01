@@ -13,7 +13,7 @@ use super::text::{Reader, Said};
 use super::thin::thinned;
 use super::tones::Tones;
 use super::ways::Lies;
-use super::{beside, crowd, shade, signs, tail, twofold, unread, words};
+use super::{beside, crowd, shade, signs, small, tail, twofold, unread, words};
 use crate::Refusal;
 use std::collections::HashSet;
 
@@ -147,8 +147,9 @@ pub fn lettered(
         if looked > MOST_LETTERS {
             return Err(Refusal::TooMuch);
         }
-        let small = |p: &&Piece| next.is_some_and(|n| (p.wide().max(p.high()) as f64) < APART * n);
-        let later: HashSet<u16> = all.list.iter().filter(small).map(|p| p.id).collect();
+        let is_small =
+            |p: &&Piece| next.is_some_and(|n| (p.wide().max(p.high()) as f64) < APART * n);
+        let later: HashSet<u16> = all.list.iter().filter(is_small).map(|p| p.id).collect();
         let pass = crowd::Pass {
             w: ink.w,
             left: &whole.id,
@@ -179,6 +180,9 @@ pub fn lettered(
                 }
             }
             mine.extend(own);
+        }
+        if let Some(next) = next {
+            small::left(&mut mine, &all.list, &later, &mut words.taken, next);
         }
         if cap != first && mine.iter().filter(|s| is_plain(s)).count() < FEW {
             continue;

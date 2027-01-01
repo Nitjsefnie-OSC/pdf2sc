@@ -252,8 +252,8 @@ fn a_picture_says_how_large_its_pixels_are() {
     let pixel = page.pixel.expect("its pixels");
     let wide = shot.picture().0[0] as f64;
     assert!((pixel * wide - page.width).abs() < 1e-6 * page.width);
-    let half = limit(&as_read(&page, Unit::Mm).file.drawing);
-    assert!((half - pixel / 2.0).abs() < 1e-9, "{half} {pixel}");
+    let its = limit(&as_read(&page, Unit::Mm).file.drawing);
+    assert!((its - 0.4 * pixel).abs() < 1e-9, "{its} {pixel}");
     // A PDF is as exact as before.
     let page = self::page("unit/mm-by-tolerance");
     assert_eq!(limit(&as_read(&page, Unit::Mm).file.drawing), 0.2);

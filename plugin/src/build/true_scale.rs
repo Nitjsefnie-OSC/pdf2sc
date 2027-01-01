@@ -12,8 +12,8 @@ use crate::file::{Drawing, File, Kind};
 /// as much, because its ends are drawn no better.
 pub const LIMIT: f64 = 0.2;
 /// Pixels: the same on a picture, at each resolution. How many points a pixel is only says how large the page was made for its letters.
-/// 98 of 100 lengths on made-up pictures at 100 to 300 dots per inch were within 0.53 to 0.57 (docs/decisions/201-assumed.md).
-const PIXELS: f64 = 0.5;
+/// 95 of 100 lengths on made-up pictures at 100 to 300 dots per inch were within 0.31 to 0.41 (docs/decisions/201-assumed.md).
+const PIXELS: f64 = 0.4;
 /// Points: the end of a size stands at a line of the view, as in `Solver::view_of`.
 const AT: f64 = 0.4;
 

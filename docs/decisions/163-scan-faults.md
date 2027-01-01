@@ -20,6 +20,14 @@
 - **Specks are taken out first** when many of them stand all over the sheet. What stands at the foot of a letter stays, because it can be a decimal point. On such a sheet every point asks.
 - **A picture that is still too full is refused with what to do:** scan it again from a clean sheet, or cut out the views of one part with their sizes.
 - **A large picture is made only so much smaller that it has 12.5 million pixels.** Before, it was halved: an A3 sheet at 300 dpi was read at 150, now at 254.
+- **A level or upright line stands where the middle of its ink is**, and not on a whole row of pixels. A length that is measured from two lines was up to a pixel off before, and its error in mm was larger the coarser the picture is. What is left is in [201-assumed.md](201-assumed.md).
+- **A sheet lies on its side only when whole words say so.** A sign that was not read proves nothing, and a piece of a word neither: an upright sheet of an old book was refused for such pieces. A digit breaks no word, because a letter is often read as one.
+- **One sign with a doubt is handed to the second reader** ([309-letters-slice.md](309-letters-slice.md)) and not painted over. Small letters are looked for everywhere, and the round in a large 8 was read as a 9. A row that is more than twice as high, and lies around such a sign, replaces it.
+- **A dashed line that goes a little past an edge is a center line**, from a fifth of the height of a capital on. A hidden wall ends at the edge.
+- **Small letters that run together are left for their own height.** TIT of TITLE looks like an 8 on its side that is as high as the sizes. When a small letter stands right beside such a sign in the same row, it is a piece of that word.
+- **A row has the height of the letters that are looked for.** A 50 that is read from below has its digits above each other, and looked like a low g.
+- **Dashes at an edge that they cross are no word** when the only letter among them has a doubt and another sign cannot be read. They were taken out of a center line, and the line ended there.
+- **The second reader is told how high the letters are that were read.** They are painted over before it looks, and by the scraps that are left a large number was taken for lines.
 
 ## What was counted
 

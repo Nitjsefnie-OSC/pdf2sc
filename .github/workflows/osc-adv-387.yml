@@ -1,0 +1,41 @@
+name: OSC circles in a second reading 387
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      red_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+jobs:
+  tests:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the tests, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
+          rustup default 1.99.1
+      - run: cargo test --locked --package pdf2sc-reader --no-fail-fast --test inspected --test inspection --test seams
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked --package pdf2sc-importer --lib --no-fail-fast -- mixed_tests circles_tests saved_circles_tests inspected_tests basic_tests unit_tests guessed_unit_tests both_tests facts_tests
+      - if: ${{ !cancelled() }}
+        run: cargo fmt --all --check
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked --package pdf2sc-reader --package pdf2sc-importer --all-targets -- -D warnings

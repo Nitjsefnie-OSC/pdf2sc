@@ -41,7 +41,7 @@ def found(out, upright=False):
             continue
         foot, across = float(p["bottom"]), float(p["right"])
         n = round((across - drawn.WIDTH / 2) / drawn.STEP) if upright else round((foot - drawn.height(0)) / drawn.STEP)
-        shapes = [int(s) for s in p["row"].split() if s != "_"]
+        shapes = [int(s) for s in p["row"].split() if s not in catalogue.GAPS]
         rows.setdefault((int(p["sheet"]), n), []).append((float(p["left"]), shapes, *said[p["row"]], p["row"]))
     return {where: [r[1:] for r in sorted(own)] for where, own in rows.items()}
 
@@ -92,7 +92,7 @@ class OnTheSheets(unittest.TestCase):
             for shapes, read, sure, row in self.rows[where]:
                 own = [next(left) for _ in shapes]
                 made, made_up = catalogue.judged(catalogue.signs_of(row, dict(zip(shapes, own))), read, sure)
-                silent += [f"{name}: {words} in {font}" for how in made + made_up if how.isupper()]
+                silent += [f"{name}: {words} in {font}" for how in made + made_up if how.isupper() and how != "UNCLEAR"]
                 if any(c in about and how not in GOOD for c, how in zip(own, made)):
                     missing.add(f"{name}: {words} in {font}")
         self.assertEqual(silent, [], "wrong, left out or made up without a mark")
@@ -128,8 +128,9 @@ class Twins(unittest.TestCase):
 
 class Judge(unittest.TestCase):
     def both(self, words, read, sure=False):
-        """(what is made of each sign, what is made up). A blank in the words is a gap on the sheet."""
-        row = " ".join("_" if c == " " else str(n) for n, c in enumerate(words))
+        """(what is made of each sign, what is made up). A blank in the words is a gap on the sheet, a `_` one that can be
+        none."""
+        row = " ".join({" ": "_", "_": "~"}.get(c, str(n)) for n, c in enumerate(words))
         return catalogue.judged(catalogue.signs_of(row, dict(enumerate(words))), read, sure)
 
     def made(self, words, read, sure=False):
@@ -169,21 +170,42 @@ class Judge(unittest.TestCase):
             with self.subTest(words=words, read=read):
                 self.assertEqual(self.both(words, read, True)[1], [])
 
+    def test_a_number_that_is_split_is_counted(self):
+        for words, read in (("40", "4 0"), ("12.5", "1 2.5"), ("12.5", "12. 5"), ("0.8", "0 .8"), ("0.8", "0. 8"), ("Ø.5", "Ø. 5")):
+            with self.subTest(words=words, read=read):
+                self.assertEqual(self.both(words, read, True), (["right"] * len(words), ["SPLIT"]))
+                self.assertEqual(self.both(words, read), (["marked"] * len(words), ["split"]))
+        # A gap of the sheet, a blank beside another sign, and a point that was moved or lost split no number.
+        for words, read in (("4 0", "4 0"), ("0. 5", "0. 5"), ("M6", "M 6"), ("4-5", "4 - 5"), ("5.", "5 ."), ("0.8", "0 8 ."), ("0.8", "0 8")):
+            with self.subTest(words=words, read=read):
+                self.assertEqual(self.both(words, read)[1], [])
+
+    def test_a_gap_beside_a_narrow_digit_is_neither_lost_nor_split(self):
+        for read in ("15", "1 5"):
+            self.assertEqual(self.both("1_5", read, True), (["right"] * 2, ["UNCLEAR"]))
+            self.assertEqual(self.both("1_5", read), (["marked"] * 2, ["unclear"]))
+        self.assertEqual(self.both("1_.5", "1.5", True)[1], [])
+
     def test_the_table_counts_what_is_made_up_apart(self):
         labels = {0: "8", 1: "4", 2: "0", 3: "none"}
         files = {"shapes": "shape\tink\n" + "".join(f"{n}\tfilled\n" for n in labels),
-                 "rows": "row\tread\tsure\n0\t18\ttrue\n1 _ 2\t40\tfalse\n3 0\t18\ttrue\n3\t1\ttrue\n",
-                 "places": "sheet\trow\n0\t0\n1\t0\n1\t1 _ 2\n1\t3 0\n1\t3\n"}
+                 "rows": "row\tread\tsure\n0\t18\ttrue\n1 _ 2\t40\tfalse\n3 0\t18\ttrue\n3\t1\ttrue\n1 2\t4 0\ttrue\n1 ~ 2\t40\ttrue\n",
+                 "places": "sheet\trow\n0\t0\n1\t0\n1\t1 _ 2\n1\t3 0\n1\t3\n2\t1 2\n2\t1 ~ 2\n"}
         with tempfile.TemporaryDirectory() as folder:
             out = pathlib.Path(folder)
             for name, text in files.items():
                 (out / f"{name}.tsv").write_text(text, encoding="utf-8")
-            _, _, forms, _, _, _, more = catalogue.count(out, labels)
+            _, _, forms, _, _, _, more, gaps = catalogue.count(out, labels)
             text = "\n".join(catalogue.table(out, labels, labels, False))
-        self.assertEqual(more, {("ADDED", True): [0, 1], ("joined", True): [1], ("ADDED", False): [1, 1]})
-        self.assertEqual(forms["a bare number"].made, {"WRONG": 2, "wrong": 1, "right": 1})
+        self.assertEqual(more, {("ADDED", True): [0, 1], ("joined", True): [1], ("ADDED", False): [1, 1],
+                                ("SPLIT", True): [2], ("UNCLEAR", True): [2]})
+        self.assertEqual(gaps, [1])
+        self.assertEqual(forms["a bare number"].made, {"WRONG": 3, "wrong": 1, "right": 2})
         self.assertIn("| a sign that does not stand there | yes | 0 | 0 | 2 | 2 |", text)
         self.assertIn("| two numbers made one over a gap | yes | 1 | 1 | 0 | 0 |", text)
+        self.assertIn("| one number made two | yes | 0 | 0 | 1 | 1 |", text)
+        self.assertIn("can be lost: 1, on 1 sheets.", text)
+        self.assertIn("one number from two: 1, on 1 sheets.", text)
 
     def test_no_label_where_two_readers_disagree(self):
         a, b = {1: "0", 2: "x", 3: "1", 4: "none", 5: "other"}, {1: "O", 2: "×", 3: "1", 4: "none", 5: "other"}

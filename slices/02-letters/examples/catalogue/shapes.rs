@@ -152,7 +152,7 @@ mod tests {
             em: None,
             filled,
             pen: 0.0,
-            blank: false,
+            gap: crate::rows::Gap::No,
         }
     }
 

@@ -7,7 +7,8 @@
 //! It writes into the folder OUT, and only there:
 //!
 //! - `shapes.tsv`: a line for each shape, the most frequent first. The first column is its number;
-//! - `rows.tsv`: a line for each different row: the numbers of its shapes (`_` is a blank), and what the reader says;
+//! - `rows.tsv`: a line for each different row: the numbers of its shapes (`_` is a blank, `~` a gap
+//!   beside a narrow sign that can be one), and what the reader says;
 //! - `places.tsv`: a line for each row on each sheet, with its box. A sheet has a number, never its name;
 //! - `grid-01.png` ...: the shapes as pictures, with their numbers, for the person who labels them.
 //!
@@ -21,7 +22,7 @@ mod rows;
 mod shapes;
 mod take;
 
-use rows::Row;
+use rows::{Gap, Row};
 use shapes::{Kind, Shapes};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -57,8 +58,12 @@ fn sheets(places: &[(usize, f64)]) -> usize {
 fn words(row: &Row, which: &[usize]) -> String {
     let mut out = String::new();
     for (sign, n) in row.signs.iter().zip(which) {
-        let blank = if sign.blank { "_ " } else { "" };
-        let _ = write!(out, "{blank}{n} ");
+        let gap = match sign.gap {
+            Gap::No => "",
+            Gap::Unclear => "~ ",
+            Gap::Blank => "_ ",
+        };
+        let _ = write!(out, "{gap}{n} ");
     }
     out.trim_end().to_string()
 }

@@ -20,8 +20,17 @@ const WIDE: f64 = 2.3;
 /// A gap wider than this part of a capital is a blank.
 pub const BLANK: f64 = 0.42;
 /// As wide as a digit, in parts of a capital. A tall sign that is narrower, as 1 is, often stands in a place as wide as that of the
-/// other digits: what it lacks is no gap (`15` is no `1 5`).
+/// other digits: what it lacks can be that room (`15`) or a gap (`1 5`), and nobody can tell from the two boxes.
 const DIGIT: f64 = 0.6;
+
+/// What stands between a sign and the one before it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Gap {
+    No,
+    /// As wide as a blank, but not more than the room that a narrow sign can have.
+    Unclear,
+    Blank,
+}
 
 /// One sign in its row. `path` lies level, in points: x along the row, y down, from the left end of the foot line of the row.
 pub struct Sign {
@@ -31,8 +40,8 @@ pub struct Sign {
     pub em: Option<Mark>,
     pub filled: bool,
     pub pen: f64,
-    /// A blank stands before it.
-    pub blank: bool,
+    /// What stands before it.
+    pub gap: Gap,
 }
 
 pub struct Row {
@@ -202,7 +211,7 @@ fn is_writing(all: &[Placed], row: &[usize]) -> bool {
 }
 
 /// Is there a blank between two signs that follow each other?
-fn is_blank(left: Rect, right: Rect, cap: f64) -> bool {
+fn gap(left: Rect, right: Rect, cap: f64) -> Gap {
     let lacks = |r: Rect| {
         let tall = r.height() > 0.8 * cap;
         if tall {
@@ -211,7 +220,14 @@ fn is_blank(left: Rect, right: Rect, cap: f64) -> bool {
             0.0
         }
     };
-    right.x0 - left.x1 > BLANK * cap + lacks(left).max(lacks(right))
+    let more = right.x0 - left.x1 - BLANK * cap;
+    if more <= 0.0 {
+        Gap::No
+    } else if more <= lacks(left).max(lacks(right)) {
+        Gap::Unclear
+    } else {
+        Gap::Blank
+    }
 }
 
 pub fn rows(marks: &[Mark]) -> Vec<Row> {
@@ -277,14 +293,14 @@ pub fn rows(marks: &[Mark]) -> Vec<Row> {
             }
             let area = path.bounding_box();
             let mark = &marks[all[own[0]].which];
-            let blank = row.last().is_some_and(|l| is_blank(l.area, area, cap));
+            let gap = row.last().map_or(Gap::No, |l| gap(l.area, area, cap));
             row.push(Sign {
                 path,
                 area,
                 em: (own.len() == 1 && mark.em).then(|| mark.clone()),
                 filled: own.iter().any(|i| marks[all[*i].which].filled),
                 pen: mark.pen,
-                blank,
+                gap,
             });
         }
         out.push(Row {
@@ -334,7 +350,7 @@ fn beside(marks: &[Mark], rows: &[Row], used: &HashSet<usize>) -> Vec<Row> {
                 em: None,
                 filled: false,
                 pen: mark.pen,
-                blank: false,
+                gap: Gap::No,
             }],
             turned: row.turned,
             cap: row.cap,
@@ -355,15 +371,20 @@ mod tests {
     }
 
     #[test]
-    fn the_room_of_a_narrow_digit_is_no_blank() {
+    fn the_room_of_a_narrow_digit_is_told_apart() {
         // `15` and `11` where each digit has a place 8.8 wide, and the same with a blank of 4.2 between them.
         for (wide, more) in [(6.0, 0.0), (2.0, 0.0), (6.0, 4.2), (2.0, 4.2)] {
             let (one, next) = (sign(0.0, 2.0, 10.0), sign(8.8 + more, wide, 10.0));
-            assert_eq!(is_blank(one, next, 10.0), more > 0.0, "{wide} {more}");
+            let want = if more > 0.0 { Gap::Blank } else { Gap::Unclear };
+            assert_eq!(gap(one, next, 10.0), want, "{wide} {more}");
         }
+        // `15` close together: nothing to doubt.
+        let (one, five) = (sign(0.0, 2.0, 10.0), sign(6.0, 6.0, 10.0));
+        assert_eq!(gap(one, five, 10.0), Gap::No);
         // `40`, `4   0`, and a point with room behind it, which the judge of the table lets pass.
-        assert!(!is_blank(sign(0.0, 6.0, 10.0), sign(8.0, 6.0, 10.0), 10.0));
-        assert!(is_blank(sign(0.0, 6.0, 10.0), sign(18.0, 6.0, 10.0), 10.0));
-        assert!(is_blank(sign(0.0, 1.0, 1.0), sign(6.0, 6.0, 10.0), 10.0));
+        let (four, point) = (sign(0.0, 6.0, 10.0), sign(0.0, 1.0, 1.0));
+        assert_eq!(gap(four, sign(8.0, 6.0, 10.0), 10.0), Gap::No);
+        assert_eq!(gap(four, sign(18.0, 6.0, 10.0), 10.0), Gap::Blank);
+        assert_eq!(gap(point, sign(6.0, 6.0, 10.0), 10.0), Gap::Blank);
     }
 }

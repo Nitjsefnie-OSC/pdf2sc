@@ -9,7 +9,7 @@ use pdf2sc_check::check::words;
 use pdf2sc_check::flat::Path;
 use pdf2sc_check::geo::P2;
 use pdf2sc_check::given::{Given, Kind, Place, Size, Stroke};
-use pdf2sc_check::part::{Body, block, rod};
+use pdf2sc_check::part::{Body, Corner, Does, Num, Shape, block, rod};
 use pdf2sc_check::verdict::{Finding, State, Verdict, Weight};
 
 const CHAINS: [[f64; 4]; 3] = [
@@ -144,4 +144,70 @@ fn a_proven_difference_is_a_question_beside_undecided_strokes() {
             }
         }
     }
+}
+
+/// A block with a notch of 5 x 5 mm in one corner, right through it.
+fn notched() -> Vec<Body> {
+    let corner = |[x, y]: [f64; 2]| Corner {
+        at: [Num::fixed(x), Num::fixed(y)],
+        round: Num::fixed(0.0),
+    };
+    let corners = [[85.0, 0.0], [90.0, 0.0], [90.0, 5.0], [85.0, 5.0]];
+    let notch = Body {
+        shape: Shape::Pushed {
+            axis: 2,
+            corners: corners.map(corner).to_vec(),
+            from: Num::fixed(0.0),
+            to: Num::fixed(50.0),
+        },
+        does: Does::Cut,
+    };
+    vec![block(90.0, 40.0, 50.0), notch]
+}
+
+/// One side of the notch is drawn as two strokes with a gap. They can be that edge or the dashes of something hidden: this place has no
+/// second check, and that is said. It is no question, and not the silence of a part that fits.
+#[test]
+fn where_only_such_strokes_lie_there_is_no_second_check() {
+    let bodies = notched();
+    let mut given = sheet(&bodies, &bodies, 1.0, true);
+    let area = given.views[1].area;
+    let side = [85.0, 5.0].map(|n| K * n);
+    let (x, y) = (area.left + side[0], area.bottom - side[1]);
+    let is_side = |s: &Stroke| {
+        let [a, b] = [0.0, 1.0].map(|t| s.path.at(t));
+        let level = [a, b].iter().all(|p| (p[0] - x).abs() < 0.01);
+        level && (a[1].min(b[1]) - y).abs() < 0.01 && (a[1].max(b[1]) - area.bottom).abs() < 0.01
+    };
+    let n = given.strokes.iter().position(is_side).expect("the side");
+    let whole = given.strokes.remove(n);
+    given.strokes.extend(dashes(whole.path, 1.0, &[6.0, 3.0]));
+    let (found, said) = verdict(&given);
+    assert_eq!(found.state(), State::Marked, "{said}");
+    let of = |f: &&Finding| matches!(f, Finding::InDoubt { view: 1 });
+    assert_eq!(found.findings.iter().filter(of).count(), 1, "{said}");
+    assert!(
+        said.contains("No second check of one place in the top view"),
+        "{said}"
+    );
+    assert!(false_sentences(&given, &found).is_empty(), "{said}");
+}
+
+/// However many they are: one mark for a view, and it is no more than a mark.
+#[test]
+fn a_view_has_one_mark_for_all_its_undecided_strokes() {
+    let bodies = drilled(8.0);
+    let given = with_middles((&bodies, &bodies), 8.0, (&CHAINS[0], 5.0, 0.9));
+    let (found, said) = verdict(&given);
+    let of = |view: usize| {
+        let all = found.findings.iter();
+        all.filter(move |f| matches!(f, Finding::Undecided { view: v, .. } if *v == view))
+            .count()
+    };
+    assert_eq!([0, 1, 2].map(of), [0, 1, 0], "{said}");
+    assert!(
+        said.contains("short strokes of the top view could not be told apart"),
+        "{said}"
+    );
+    assert_eq!(found.state(), State::Marked, "{said}");
 }

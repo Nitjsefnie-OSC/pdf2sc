@@ -8,6 +8,8 @@ mod again_dashes_tests;
 mod again_drawn;
 mod again_loops;
 mod again_marks;
+#[cfg(test)]
+mod again_middles_tests;
 mod again_num;
 mod again_part;
 mod again_sheet;

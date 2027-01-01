@@ -29,7 +29,8 @@ It repairs nothing. `seam::close` closes a doubt about a size with the right of 
 | `part.rs`, `outline.rs`, `solid.rs` | The part: an outline pushed along an axis, or a round along an axis, added, cut, or kept (all outside of it goes). Each number is a formula of the sizes. |
 | `curves.rs`, `meets.rs`, `draw.rs`, `few.rs`, `flat.rs`, `geo.rs` | The projector: the lines of the part from one side, seen and hidden. For the points of one curve it asks only the bodies that can matter there (`few.rs`). |
 | `dash.rs`, `dashes.rs` | Dashes that are strokes of their own, as wide as the edges, put together to the hidden or middle line that they stand for, before anything is laid. |
-| `ink.rs`, `compare.rs` | The strokes of a view by their pen, and the four questions between them and the part. |
+| `undecided.rs` | Which of the other short strokes in that pen are proven to be edges. What is not lays no view and is no difference. |
+| `ink.rs`, `laid.rs`, `compare.rs` | The strokes of a view by their pen, where the part lies on them, and the four questions between them and the part. |
 | `model.rs`, `ties.rs`, `count.rs`, `exact.rs` | What the sizes fix, what a moved size moves, and each number against its line. |
 | `check.rs`, `verdict.rs`, `seam.rs` | All of it together, the sentences, and the doubts. |
 | `given.rs`, `told.rs` | What the check is given, and the file of a case. |
@@ -60,13 +61,13 @@ cargo run --release --manifest-path slices/11-check/before/Cargo.toml -- target/
 | | sheets | right | right, marked | right, asked | wrong, asked | wrong, marked | WRONG WITHOUT A MARK |
 |---|---|---|---|---|---|---|---|
 | before: a right sheet | 957 | 780 | 0 | 177 | 0 | 0 | 0 |
-| **after: a right sheet** | 957 | **881** | 76 | 0 | 0 | 0 | **0** |
+| **after: a right sheet** | 957 | **876** | 81 | 0 | 0 | 0 | **0** |
 | before: a sheet that must ask | 156 | 0 | 0 | 39 | 0 | 0 | 117 |
 | **after: a sheet that must ask** | 156 | 0 | 0 | **156** | 0 | 0 | **0** |
 
 In the last row "asked" is a question or a mark: 27 get a question, 129 the part with a mark at what is missing or cannot be read.
 
-The 76 that are right and marked: 39 sheets of the style `zero-edge`, whose `0` moves nothing of the part; 21 sheets with a broken view, where the length that is broken has no line that is as long, and no other size says it; and 16 sheets whose sizes are drawn with the pen of the edges (9 `one-pen`, 7 `one-pen-strokes`), where a line of a size runs through a view. Without `dashes.rs` 35 of the 39 sheets of `one-pen-strokes` get a question, and no sheet of another style is judged differently.
+The 81 that are right and marked: 39 sheets of the style `zero-edge`, whose `0` moves nothing of the part; 21 sheets with a broken view, where the length that is broken has no line that is as long, and no other size says it; and 21 sheets whose sizes are drawn with the pen of the edges (9 `one-pen`, 12 `one-pen-strokes`), where a line of a size runs through a view or short strokes could not be told apart. Before `undecided.rs`, without `dashes.rs` 35 of the 39 sheets of `one-pen-strokes` got a question, and no sheet of another style was judged differently.
 
 **The check as a detector: one fault in each, 98 196 sheets, and 1008 that say a length twice**
 
@@ -74,17 +75,17 @@ The 76 that are right and marked: 39 sheets of the style `zero-edge`, whose `0` 
 |---|---|---|---|---|---|---|---|
 | a hole moved | 13104 | 0 | 0 | 0 | 11014 | 2090 | 0 |
 | a body missing | 3189 | 0 | 0 | 0 | 3138 | 51 | 0 |
-| a wrong depth | 3792 | 628 | 1451 | 0 | 1613 | 100 | 0 |
-| mirrored | 2871 | 1012 | 371 | 0 | 1482 | 6 | 0 |
+| a wrong depth | 3792 | 620 | 1459 | 0 | 1613 | 100 | 0 |
+| mirrored | 2871 | 1010 | 373 | 0 | 1482 | 6 | 0 |
 | one size wrong | 46075 | 0 | 0 | 1272 | 36859 | 7944 | 0 |
-| one size missing | 7770 | 0 | 7767 | 3 | 0 | 0 | 0 |
-| a view too many | 1495 | 321 | 27 | 1147 | 0 | 0 | 0 |
+| one size missing | 7770 | 0 | 7770 | 0 | 0 | 0 | 0 |
+| a view too many | 1495 | 320 | 42 | 1133 | 0 | 0 | 0 |
 | a size that drives nothing | 7557 | 0 | 7557 | 0 | 0 | 0 | 0 |
 | two equal sizes at each other's place | 297 | 0 | 297 | 0 | 0 | 0 | 0 |
-| three sizes that say one thing (no fault) | 1008 | 948 | 60 | 0 | 0 | 0 | 0 |
+| three sizes that say one thing (no fault) | 1008 | 941 | 67 | 0 | 0 | 0 | 0 |
 | one of those three is wrong | 12046 | 0 | 2262 | 2106 | 6774 | 904 | 0 |
 
-**Each size, not only each sheet.** A sheet can have a mark at one size while another is taken for proved. So `measure` also asks of each size that was made wrong whether other sizes speak for the wrong number; one is enough to fail. It also asks whether there is a question, or a mark at that size itself: as drawn it is so for all 58 121. As after a scan 13 of them have a mark only elsewhere on the sheet: there the places happen to lie so that the line fits the wrong number. No doubt about these is closed, and `measure` prints them. No made-up sheet says a length twice, so there no size has a witness but its line. `ring.rs` adds the size that is missing for it: between the far ends of two sizes that begin at one place.
+**Each size, not only each sheet.** A sheet can have a mark at one size while another is taken for proved. So `measure` also asks of each size that was made wrong whether other sizes speak for the wrong number; one is enough to fail. It also asks whether there is a question, or a mark at that size itself: as drawn it is so for all 58 121. As after a scan 16 of them have a mark only elsewhere on the sheet: there the places happen to lie so that the line fits the wrong number. No doubt about these is closed, and `measure` prints them. No made-up sheet says a length twice, so there no size has a witness but its line. `ring.rs` adds the size that is missing for it: between the far ends of two sizes that begin at one place.
 
 | | sizes | have a second witness, before the repair of #341 | after |
 |---|---|---|---|
@@ -111,7 +112,7 @@ Before, 7858 of 84 191 broken sheets are wrong without a mark, and 117 of the sh
 
 **What "before" is, and is not.** It is main's rule of comparing a built part with the sheet, `plugin/src/build/look.rs`, given the same sheets and the same broken parts. It has two answers and no mark. It is not all of main: the projector of this slice stands in for SolidCraft's drawing; main's rule is not told the centre lines, the threads and which view is the side view of a turned part, because the true input has no word for them, and some of the 177 right sheets that it refuses are refused for that; other parts of main, which are not measured here, catch some sizes that contradict, and a size that is missing or cannot be read is asked about before anything is built. 1959 cases are not counted before: the projector cannot draw their part, or a view of them has no outline, so main's form of them could not be made. Where main has no mark, "a size missing" counts as right for it: the part is right, and nobody is told that a size was taken as drawn.
 
-**As after a scan** (each end of a stroke and each place up to 0.4 points beside, lines compared to 1.5 points): of 957 right sheets 417 fit, 488 are marked and 52 are asked without need; of the 98 196 broken ones none is wrong without a mark. The marks say that the drawing is too coarse to show a last digit, which is true of a scan. So the check is safe on a scan and not yet quiet on one.
+**As after a scan** (each end of a stroke and each place up to 0.4 points beside, lines compared to 1.5 points): of 957 right sheets 413 fit, 528 are marked and 16 are asked without need (417, 488 and 52 before `undecided.rs`); of the 98 196 broken ones none is wrong without a mark. The marks say that the drawing is too coarse to show a last digit, which is true of a scan. So the check is safe on a scan and not yet quiet on one.
 
 **What the input leaves out.** A sheet that looks drawn by hand has its lines as they were meant, each one stroke, and not as the pen ran: short pieces, ends that miss a corner. On a sheet with a size that nobody can read, the tool takes one number away by the seed; the size that is blotted on the picture of that sheet can be another one. The workflow `check-slice.yml` runs all of this with the same 3 seeds as the gate of the slice, for each pull request that touches it and for `main`: one job as drawn and one as after a scan, side by side. `measure` also ends with 1 when a case cannot be read or when there is none, and `truth.py` when a sheet cannot be made.
 

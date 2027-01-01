@@ -113,8 +113,9 @@ fn a_picture_without_small_ink_has_no_row_about_it() {
 #[test]
 fn small_ink_right_beside_a_line_has_a_row() {
     let wide = (Plate::Wide, "0 0 0");
-    let one = |dots| silent(wide, dots, &[3.0], &[0.36], false);
-    let wrong = [100, 150].map(one).concat();
+    // At 200 dpi the edge lies between two rows of pixels.
+    let one = |(dots, pixels)| silent(wide, dots, &[pixels], &[0.36], false);
+    let wrong = [(100, 3.0), (150, 3.0), (200, 2.0)].map(one).concat();
     assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
 }
 

@@ -173,6 +173,17 @@ impl Painted<'_> {
     }
 }
 
+/// A level line lies at the middle of its ink, and so between two rows. The greys there are mixed, and it would explain more than it has:
+/// it is looked at in whole pixels.
+fn on_pixels([mut a, mut b]: [Point; 2]) -> [Point; 2] {
+    for n in 0..2 {
+        if a[n] == b[n] {
+            (a[n], b[n]) = (a[n].round(), b[n].round());
+        }
+    }
+    [a, b]
+}
+
 /// The boxes of the ink that stands on a line. `is_free`: is this pixel of no letter, arrow or dot? `k`: how much larger the traced
 /// picture is than the one that came.
 pub fn on_lines(
@@ -189,7 +200,7 @@ pub fn on_lines(
     };
     let rim = RIM * k;
     for l in &trace.lines {
-        let [a, b] = l.ends;
+        let [a, b] = on_pixels(l.ends);
         let long = distance(a, b);
         if long < STEP {
             continue;
@@ -244,6 +255,14 @@ mod tests {
             1.0,
         );
         all.marks(|_| true, 1.0)
+    }
+
+    #[test]
+    fn a_level_line_is_looked_at_in_whole_pixels() {
+        let ends = on_pixels([[332.82, 499.49], [332.82, 832.8]]);
+        assert_eq!(ends, [[333.0, 499.49], [333.0, 832.8]]);
+        let aslant = [[713.41, 619.37], [900.21, 432.9]];
+        assert_eq!(on_pixels(aslant), aslant);
     }
 
     #[test]

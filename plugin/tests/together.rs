@@ -17,7 +17,7 @@ fn seen(sheet: &Drawing) -> Together {
 
 fn with_signs(sheet: &Drawing, pictures: usize, several: Option<&str>) -> Together {
     let mut file = file(sheet);
-    file.signs = Signs {
+    file.how_many = Signs {
         pictures,
         several: several.map(String::from),
         one_sign: None,
@@ -221,7 +221,7 @@ fn a_list_of_parts_says_several() {
 #[test]
 fn one_sign_alone_is_a_doubt() {
     let mut file = file(&plate(false));
-    file.signs.one_sign = Some("parts by name: ITEM 1, ITEM 2".into());
+    file.how_many.one_sign = Some("parts by name: ITEM 1, ITEM 2".into());
     let together = Together::of(&file).unwrap();
     assert_eq!(together.parts.len(), 1);
     assert_eq!(together.answer, Answer::NotSure);

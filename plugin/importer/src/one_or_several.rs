@@ -35,7 +35,7 @@ pub fn look(file: &mut File, page: &Page, sizes: &Sizes) -> Option<[String; 2]> 
     } else {
         (None, all)
     };
-    file.signs = Signs {
+    file.how_many = Signs {
         pictures: pictures(page),
         several,
         one_sign,

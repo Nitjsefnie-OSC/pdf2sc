@@ -85,7 +85,7 @@ impl Together {
         let gone = [pictures.clone(), specks(shapes, &sizes)].concat();
         let is_view = |i: &usize| shapes[*i].goes_around() && !gone.contains(i);
         let views: Vec<usize> = (0..shapes.len()).filter(is_view).collect();
-        let signs = file.signs.with(pictures.len());
+        let signs = file.how_many.with(pictures.len());
         Some(Together::new(
             &chosen.groups,
             shapes,

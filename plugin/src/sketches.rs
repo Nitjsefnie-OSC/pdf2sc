@@ -268,7 +268,7 @@ impl Sketches {
         let seen: Vec<usize> = (0..shapes.len())
             .filter(|i| is_view[*i] && !gone.contains(i))
             .collect();
-        let signs = file.signs.with(pictures(&shapes, &sizes).len());
+        let signs = file.how_many.with(pictures(&shapes, &sizes).len());
         let together = Together::new(&groups, &shapes, &seen, &sizes, &signs);
         let boxes: Vec<[f64; 4]> = shapes.iter().map(without_ends).collect();
         let (projection, is_said) = projection(d, &together, &boxes);

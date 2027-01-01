@@ -207,3 +207,8 @@ two letters of a section: A-A in CourierPrime	right, marked	A ¦ - ¦ A
 two letters of a section: D-D in CourierPrime	wrong, marked	a ¦ - ¦ a
 a wide gap behind the point: 32․5 in CourierPrime	wrong, marked	32 ¦ . ¦ 5
 a wide gap behind the point: Ø5․50 in CourierPrime	wrong, marked	Ø5. ¦ 50
+DraftForge: M10x0.75 at 242.3,318.3 of locknut-1400071-d0	wrong, marked	M10xO 75 ¦ .
+DraftForge: 1.5 at 194.4,209.7 of pin-1600092-d0	right, marked	1.5
+DraftForge: 6.5 at 591.6,209.7 of pin-1600092-d0	right, marked	6.5
+DraftForge: Ø2.5 at 660.1,281.2 of pin-1600092-d0	right, marked	Ø2.5
+DraftForge: Ø6.5 at 191.0,281.2 of pin-1600092-d0	right, marked	Ø6.5

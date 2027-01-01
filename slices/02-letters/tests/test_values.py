@@ -22,6 +22,7 @@ import values  # noqa: E402
 import values_made  # noqa: E402
 
 TODAY = HERE / "values.tsv"
+FORGE = HERE / "draftforge" / "cases.tsv"  # sizes cut out of sheets of DraftForge, with what they say
 
 
 def cut(out, files):
@@ -29,6 +30,22 @@ def cut(out, files):
     if done.returncode:
         raise RuntimeError(done.stderr)
     return values.table_of(out / "cases.tsv")
+
+
+def forge():
+    """[(name, way, verdict, read)] for the sizes of DraftForge."""
+    with tempfile.TemporaryDirectory() as folder:
+        bare = pathlib.Path(folder) / "cases.tsv"  # without the lines of its source, which are no cases
+        bare.write_text("".join(line for line in FORGE.read_text(encoding="utf-8").splitlines(keepends=True) if not line.startswith("#")), encoding="utf-8")
+        cases, said = values.table_of(bare), values.ask(bare)
+    out = []
+    for case, line in zip(cases, said, strict=True):
+        whole = values.Part(f"main 0,0,{case['wide']},{case['high']}")
+        whole.says = case["says"]
+        sure, texts = values.texts_of(line)
+        name = f"DraftForge: {case['says']} at {case['place']} of {case['sheet']}"
+        out.append((name, "sizes of DraftForge", values.judge([whole], sure, texts), values.LIMITS.join(t for _, t in texts)))
+    return out
 
 
 def cell_of(case):
@@ -53,6 +70,7 @@ class Seen:
         for sheet, (_, own) in enumerate(pages):
             for n, (name, way, value, want) in enumerate(own):
                 self.add(name, way, want, self.at.pop((sheet, n), []))
+        self.rows += forge()
 
     def add(self, name, way, want, here):
         parts = [values.Part(p) for p in here[0][0]["parts"].split("|")] if len(here) == 1 else []
@@ -70,7 +88,7 @@ class Seen:
     def table(self):
         yield "| way | " + " | ".join(values.VERDICTS) + " |"
         yield "|---|" + "---|" * len(values.VERDICTS)
-        for way in (*values_made.WAYS, "all"):
+        for way in (*values_made.WAYS, "sizes of DraftForge", "all"):
             made = collections.Counter(v for _, w, v, _ in self.rows if way in (w, "all"))
             yield f"| {way} | " + " | ".join(str(made[v]) for v in values.VERDICTS) + " |"
 

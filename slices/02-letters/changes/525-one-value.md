@@ -1,0 +1,1 @@
+- One value, one test: 350 single values, each with its limits, its sign or its frame, are a test of the letter reader. Nothing that is read changes ([#525](https://github.com/mkinney/pdf2sc/issues/525)).

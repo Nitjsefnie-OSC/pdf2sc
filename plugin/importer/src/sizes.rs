@@ -237,16 +237,16 @@ pub fn read(
     let mut taken = unit::taken(page, sizes, choice, on_doubt)?;
     let again = mixed::again(page, sizes, choice, &mut taken);
     let sizes = again.as_ref().unwrap_or(sizes);
-    read_in(page, sizes, source, choice, taken)
+    read_in(page, sizes, source, choice, (taken, on_doubt))
 }
 
-/// The same in this unit, also when there are no sizes.
+/// The same in this unit, also when there are no sizes. Last: whether a gap in the edges of a view may be closed.
 pub fn read_in(
     page: &Page,
     sizes: &Sizes,
     source: &Source,
     choice: Option<&Choice>,
-    taken: Taken,
+    (taken, on_doubt): (Taken, crate::tried::Doubt),
 ) -> Result<Read, Why> {
     let mut about = holes::about(sizes)?;
     let scale = &sizes.scale;
@@ -363,7 +363,7 @@ pub fn read_in(
     file.not_to_scale = list.not_to_scale;
     guesses.circles = circles::in_views(&file, &sizes.numbered);
     // Putting a detail back or a broken view together is read from the lines, and still counts as a guess: the name says CHECK (#312).
-    about.extend(as_drawn(&mut file).into_iter().map(Row::assumed));
+    about.extend(as_drawn(&mut file, on_doubt));
     let moved = set_in_line(&mut file);
     about.extend((!moved.is_empty()).then(|| Row::assumed(out_of_line(&moved))));
     about.extend(one_or_several::look(&mut file, page, sizes).map(Row::assumed));

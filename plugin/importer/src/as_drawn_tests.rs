@@ -7,6 +7,7 @@ use crate::one_or_several;
 use crate::part::Built;
 use crate::points::ROW;
 use crate::saved;
+use crate::tests::read_from;
 use crate::tried::{Answers, tried};
 use serde_json::json;
 use std::f64::consts::{PI, TAU};
@@ -133,4 +134,17 @@ fn views_that_may_be_of_two_parts_are_a_guess_there_too() {
     }
     let (rows, is_guess) = said(&two);
     assert!(is_guess && rows == [one_or_several::ROW], "{rows:?}");
+}
+
+/// The same on a drawing that is opened in SolidCraft: two plates of one height, each with that height (tests/one-or-several).
+#[test]
+fn two_plates_on_a_drawing_are_a_guess() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/one-or-several/14b-two-plates-same-width.pdf"
+    );
+    let read = read_from(std::fs::read(path).expect("the drawing"));
+    let its = read.about.iter().find(|a| a.row[0] == one_or_several::ROW);
+    assert!(its.is_some_and(|a| a.is_assumed), "the row is missing");
+    assert!(read.guesses.of_the_sheet, "the name says CHECK");
 }

@@ -106,8 +106,9 @@ fn close_one(file: &mut File, turn: &Turn) -> Option<String> {
             let closed = pairs.iter().filter(|p| join(kinds, **p, k)).count();
             if closed > 0 {
                 let [one, other] = [a, b].map(|h| place(h.bounds, chosen.page));
+                let [low, high] = [["left", "right"], ["upper", "lower"]][k];
                 return Some(format!(
-                    "The piece {one} and the piece {other} are one view: {closed} edges go on behind the gap"
+                    "The {low} piece {one} and the {high} piece {other} are one view: {closed} edges go on behind the gap"
                 ));
             }
         }
@@ -115,7 +116,7 @@ fn close_one(file: &mut File, turn: &Turn) -> Option<String> {
     None
 }
 
-/// Closes the gaps in the edges of the views, and says which ones there were.
+/// Closes the gaps in the edges of the views, and says which ones there were. Places are points of the page there, as `<12.5>`.
 pub fn close_gaps(file: &mut File) -> Vec<String> {
     let by_person = !file.picked.is_empty() || file.plate.is_some();
     // A page that the person has turned stays as it is.

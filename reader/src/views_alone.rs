@@ -7,12 +7,12 @@
 //! Provenance: original code; plane geometry.
 
 use crate::Page;
-use crate::closed_views::{LETTER, line_up, sides, views_and_letters, within};
+use crate::closed_views::{views_and_letters, within};
 use crate::net_of_lines::{Bounds, Curve, NOTHING, Piece, net, wider};
 use crate::one_pen::{cross, dot, minus, off, way_of};
 use crate::pen::Pen;
 use crate::scan::CAPITAL_HIGH;
-use crate::shapes::{Point, distance};
+use crate::shapes::{LETTER, Point, distance, line_up, sides};
 use crate::sight::Text;
 
 /// Two pens are sure to be two when one is so many times as wide as the other: that is how drawings are made. On a picture with less

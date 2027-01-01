@@ -106,6 +106,10 @@ python3 -I tests/sheets/causes.py pictured --dots 150      # as a clean picture 
 | `pictured` | three views and a shaded picture, in first and in third angle | the part |
 | `in-pieces` | a view with a gap in its edges | the part, marked |
 | `equal-plates` | two plates of one width in line, as two views are | a question |
+| `equal-steps` | two parts of one height whose steps are equally high, each with all of its sizes, and one shaded picture | a question |
+| `shortened` | a view that is drawn shorter than its size says, with a gap in its edges | a question, and the gap is named |
+| `hatched` | a section with fine hatching beside the front view | the part; as a picture each view has its sketch |
+| `hatched-detail` | the same with an enlarged view of a slot | the part; as a picture each view has its sketch |
 | `far-off` | a view far out of line | a question |
 | `a-view-more` | one view of another part | a question |
 | `two-parts` | two whole parts, in one scale or in two | a question |
@@ -369,7 +373,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [asides.py](asides.py) | what is no view: logos, stamps, symbols, pictures, aslant notes |
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
-| [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [causes.py](causes.py), [more_causes.py](more_causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [eitherway.py](eitherway.py), [test_eitherway.py](test_eitherway.py) | the sheets that do not name their projection, and their test |
 | [leftout.py](leftout.py), [test_leftout.py](test_leftout.py) | the sheets that leave hidden lines out, and their test |
 | [laid.py](laid.py), [meeting.py](meeting.py), [test_meeting.py](test_meeting.py) | how a sheet with views of its own is laid out; the sheets whose holes end in a curve, and their test |

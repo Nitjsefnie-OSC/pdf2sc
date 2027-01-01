@@ -7,8 +7,10 @@ A sheet with three views and a shaded picture came out as six flat sketches on o
 ## Which lines are one view
 
 - **On a picture** the width of a line says little. When the first look gives no part, a second one gives the pen of the edges only to what can be a view ([views_alone.rs](../../reader/src/views_alone.rs)). A line loses it for a reason only: it is behind an arrow head, under a text, an edge that runs on beyond the outline, or as small as a letter and in line with nothing. When the wide pen alone draws three views in line, the pens stay as they were.
+- **The second look counts only when it loses no view that the first one had** ([second.rs](../../plugin/importer/src/second.rs)). A view is still there when half of its room or more is covered. Only what is as small as a letter and in line with no view may go, and the row "Left out: small shapes that are in line with no view" says where each was. Else the first look stays. A line behind an arrow head can be an edge of a hatched section, and no rule about one line alone tells that.
 - **A gap** of 0.9 to 8 points in two edges or more, at one place, is closed ([gaps.rs](../../plugin/src/build/gaps.rs)). The edges end there, meet nothing and go on in line behind it. The edges of two views end at corners, and at a [broken view](301-enlarged-and-broken.md) the line of the break meets them.
-- **Both are guesses.** A part from them has a name that begins with `CHECK:`, and a row says what was assumed.
+- **Both are guesses.** A part from them has a name that begins with `CHECK:`, and a row says what was assumed. The row stands in every outcome, also when there is no part: a view that is drawn shorter than its size says has its gap at the place to look at.
+- **With "Stop and tell me" a closed gap makes no part.** When the gap alone stops it, that is the reason, and it names the other choice. The sketch of the view is closed there too, and says so: it is no part.
 
 ## Which views are one part
 
@@ -34,7 +36,7 @@ Two views are of one part when they are in line and the sum is 3 or more ([toget
 - **Several parts:** the signs of [293](293-several-parts.md) say it, or no view is joined to another part, nothing speaks for that, and each has a full set of sizes.
 - **Not sure:** everything else, with the reason.
 
-The weights are chosen: a view in line is enough when nothing speaks against it, and one strong sign against it is enough for a doubt. They change no part, only its mark and the sketches. So the count on the [56 sheets for this question](../../tests/one-or-several/README.md) is the same with and without them: 39 right, 17 wrong, none of them without a mark. Among the 17 are two plates of one width beside each other, which are still built as one part and marked.
+The weights are chosen: a view in line is enough when nothing speaks against it, and one strong sign against it is enough for a doubt. It is a doubt that no other sign outvotes: not the edges that go on, and not a picture, which shows one part but not which views are of it. They change no part, only its mark and the sketches. So the count on the [56 sheets for this question](../../tests/one-or-several/README.md) is the same with and without them: 39 right, 17 wrong, none of them without a mark. Among the 17 are two plates of one width beside each other, which are still built as one part and marked.
 
 ## What the person sees
 
@@ -58,12 +60,12 @@ The weights are chosen: a view in line is enough when nothing speaks against it,
 
 ## What can go wrong
 
-Two plates of one width with nothing inside, each size given once, are taken for one part. An edge that was read as the line of a size is missing in the sketch. At 100 dots for an inch many views still come out wrong.
+Two plates of one width with nothing inside, each size given once, are taken for one part. So are two that stand in line by chance and have no strong sign against them, as when one is the mirror image of the other or the holes of both are equally high. An edge that was read as the line of a size is missing in the sketch. At 100 dots for an inch many views still come out wrong.
 
 **Open.** Two parts in line are still built as one, with a mark, where their lines and sizes fit one part. To refuse them, or to build each, is not decided.
 
 **Dropped.** One sign as proof, such as the common width. Refusing each part that is not sure: most sheets with little on them would give nothing.
 
-Tests: [together.rs](../../plugin/tests/together.rs), [folded.rs](../../plugin/tests/folded.rs), [gaps.rs](../../plugin/tests/gaps.rs), and the sheets `pictured`, `in-pieces` and `equal-plates` of [causes.py](../../tests/sheets/causes.py).
+Tests: [together.rs](../../plugin/tests/together.rs), [folded.rs](../../plugin/tests/folded.rs), [gaps.rs](../../plugin/tests/gaps.rs), [every_outcome.rs](../../plugin/importer/tests/every_outcome.rs), and the sheets `pictured`, `in-pieces`, `equal-plates`, `equal-steps`, `shortened`, `hatched` and `hatched-detail` of [causes.py](../../tests/sheets/causes.py).
 
 **Cost to change.** Small: no file format, and the weights stand in one place.

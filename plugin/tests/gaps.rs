@@ -4,7 +4,7 @@
 mod common;
 
 use common::sheet::{Drawing, across, box_of, down};
-use pdf2sc_plugin::build::gaps::close_gaps;
+use pdf2sc_plugin::build::gaps_closed;
 use pdf2sc_plugin::file::{File, read};
 
 fn file(d: &Drawing) -> File {
@@ -36,7 +36,7 @@ fn lines(f: &File) -> usize {
 fn stays(d: &Drawing) {
     let mut file = file(d);
     let before = lines(&file);
-    assert!(close_gaps(&mut file).is_empty());
+    assert!(gaps_closed(&mut file).is_empty());
     assert_eq!(lines(&file), before);
 }
 
@@ -44,11 +44,13 @@ fn stays(d: &Drawing) {
 fn two_pieces_beside_a_gap_are_one_view() {
     let mut file = file(&bar(4.0));
     let before = lines(&file);
-    let told = close_gaps(&mut file);
+    let told = gaps_closed(&mut file);
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(told[0].contains("2 edges go on"), "{}", told[0]);
+    assert!(told[0].starts_with("The left piece "), "{}", told[0]);
+    assert!(told[0].contains(" mm wide and about"), "{}", told[0]);
     assert_eq!(lines(&file), before - 2);
-    assert!(close_gaps(&mut file).is_empty());
+    assert!(gaps_closed(&mut file).is_empty());
 }
 
 #[test]

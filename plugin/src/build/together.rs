@@ -121,7 +121,9 @@ impl Together {
         }
         depths(&mut pairs, &seen);
         let picture = i32::from(signs.pictures == 1) * PICTURE;
-        let is_joined = |p: &Pair| p.in_line.is_some() && p.sum() + picture >= ENOUGH;
+        // A picture shows one part, and not which views are of it: it joins no two views that a strong sign keeps apart.
+        let with_picture = |p: &Pair| p.sum() + if p.is_doubted() { 0 } else { picture };
+        let is_joined = |p: &Pair| p.in_line.is_some() && with_picture(p) >= ENOUGH;
         for p in pairs.iter().filter(|p| is_joined(p)) {
             let with = |part: &Vec<usize>| part.iter().any(|i| p.of.contains(i));
             let (mine, rest): (Vec<_>, Vec<_>) = out.parts.into_iter().partition(with);
@@ -165,11 +167,11 @@ impl Together {
             return;
         }
         let part = |i: usize| self.parts.iter().position(|p| p.contains(&i));
-        // Two views can be joined by a third one only, as the side of one block that stands beside another block. When each has the
-        // length that they share, an edge that goes on by chance is not enough.
+        // One strong sign against it is a doubt, whatever speaks for it. And two views can be joined by a third one only, as the side of
+        // one block that stands beside another block.
         let odd = pairs.iter().find(|p| {
-            let least = if p.size_twice { ENOUGH } else { 1 };
-            p.in_line.is_some() && p.sum() + picture < least && part(p.of[0]) == part(p.of[1])
+            let is_against = p.is_doubted() || p.sum() + picture < 1;
+            p.in_line.is_some() && is_against && part(p.of[0]) == part(p.of[1])
         });
         if let Some(p) = odd {
             let these = listed(&p.of);

@@ -38,7 +38,7 @@ class Causes(unittest.TestCase):
             for seed in SEEDS:
                 front, *others = [v["box"] for v in sheet(cause, seed)[0].labels["views"]]
                 all_in_line = all(in_line(front, b) for b in others)
-                self.assertEqual(all_in_line, cause in ("table", "one-width", "broken", "pictured", "in-pieces", "equal-plates"), (cause, seed))
+                self.assertEqual(all_in_line, cause in ("table", "one-width", "broken", "pictured", "in-pieces", "equal-plates", "equal-steps", "shortened", "hatched"), (cause, seed))
 
     def test_the_slot_has_its_sizes_only_at_the_detail(self):
         s, truth = sheet("detail", 0)
@@ -64,6 +64,23 @@ class Causes(unittest.TestCase):
         a, b = (v["box"] for v in sheet("equal-plates", 0)[0].labels["views"])
         self.assertAlmostEqual(a[3] - a[1], b[3] - b[1], 6)
         self.assertGreater(abs((a[2] - a[0]) - (b[2] - b[0])), 50)
+
+    def test_two_parts_have_equally_high_steps_and_one_picture(self):
+        s = sheet("equal-steps", 0)[0]
+        steps = [sorted(one["value"] for one in s.labels["sizes"] if one["view"] == view and one["value"] in (12, 26, 40)) for view in (0, 1)]
+        self.assertEqual((steps, sum(" BI " in one for one in s.out)), ([[12, 26, 40]] * 2, 1))
+
+    def test_a_section_is_hatched_one_way_and_the_other(self):
+        for cause, views in (("hatched", 2), ("hatched-detail", 3)):
+            a, b = (sheet(cause, seed)[0] for seed in (0, 1))
+            self.assertEqual((len(a.labels["views"]), len(b.labels["views"])), (views, views))
+            self.assertNotEqual(a.look["hatch_turn"], b.look["hatch_turn"])
+
+    def test_a_shortened_view_has_a_larger_number_than_it_measures(self):
+        s = sheet("shortened", 0)[0]
+        left, _, right, _ = s.labels["views"][0]["box"]
+        self.assertAlmostEqual((right - left) / s.labels["points_per_unit"], 80, 2)
+        self.assertTrue(any("140" in one["text"] for one in s.labels["sizes"]))
 
     def test_a_broken_view_is_shorter_than_its_size_says(self):
         s, truth = sheet("broken", 0)

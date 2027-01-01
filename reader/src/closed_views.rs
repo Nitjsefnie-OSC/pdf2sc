@@ -4,15 +4,10 @@
 
 use crate::net_of_lines::{Bounds, Curve, NOTHING, Piece, wider};
 use crate::scan::CAPITAL_HIGH;
-use crate::shapes::Point;
+use crate::shapes::{LETTER, Point, is_letter, line_up, sides};
 
-/// Heights of a capital: what is not higher can be a letter, and a row of letters is not longer.
-pub const LETTER: f64 = 1.35;
-const ROW: f64 = 14.0;
 /// The letters that name a section are larger than those of the sizes, up to so many times.
 const NAME: f64 = 2.7;
-/// Points: two views begin and end at one place.
-const IN_LINE: f64 = 1.5;
 
 fn holds(b: &Bounds, p: Point, by: f64) -> bool {
     (0..2).all(|k| b[k] - by < p[k] && p[k] < b[k + 2] + by)
@@ -20,17 +15,6 @@ fn holds(b: &Bounds, p: Point, by: f64) -> bool {
 
 pub fn within(a: &Bounds, b: &Bounds, by: f64) -> bool {
     holds(b, [a[0], a[1]], by) && holds(b, [a[2], a[3]], by)
-}
-
-pub fn sides(b: &Bounds) -> [f64; 2] {
-    let [w, h] = [b[2] - b[0], b[3] - b[1]];
-    [w.min(h), w.max(h)]
-}
-
-pub fn line_up(a: &Bounds, b: &Bounds) -> bool {
-    let same = |k: usize| (a[k] - b[k]).abs() < IN_LINE && (a[k + 2] - b[k + 2]).abs() < IN_LINE;
-    let beside = |k: usize| a[k + 2] < b[k] || b[k + 2] < a[k];
-    (0..2).any(|k| same(k) && beside(1 - k))
 }
 
 /// A strip of straight edges is a thin plate from its side, also when it is as low as a letter.
@@ -53,9 +37,8 @@ pub fn views_and_letters(pieces: &[Piece], curves: &[Curve]) -> (Vec<Bounds>, Ve
     };
     let boxed = |n: usize| of(n).iter().map(|p| p.bounds).fold(NOTHING, wider);
     let is_small = |n: &usize| {
-        let [short, long] = sides(&boxed(*n));
-        let low = short <= LETTER * CAPITAL_HIGH && long <= ROW * CAPITAL_HIGH;
-        low && !is_strip(&of(*n), curves, long)
+        let b = boxed(*n);
+        is_letter(&b) && !is_strip(&of(*n), curves, sides(&b)[1])
     };
     let (small, large): (Vec<usize>, Vec<usize>) = numbers.into_iter().partition(is_small);
     let mut views: Vec<Bounds> = large.iter().map(|n| boxed(*n)).collect();

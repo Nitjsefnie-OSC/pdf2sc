@@ -23,6 +23,8 @@ const NONE_GOES_ON: i32 = -3;
 /// The side that both have in common has its length at one of them; at both.
 const SIZE_ONCE: i32 = 1;
 const SIZE_TWICE: i32 = -3;
+/// A sign that weighs so much against one part is a doubt, whatever else is there.
+const STRONG: i32 = -3;
 /// The view above or below is as deep as the one beside; it is not.
 const AS_DEEP: i32 = 2;
 const NOT_AS_DEEP: i32 = -1;
@@ -48,8 +50,6 @@ pub(super) struct Pair {
     pub of: [usize; 2],
     /// Along which way of the paper they are in line, 0 for x.
     pub in_line: Option<usize>,
-    /// Both have the length of the side that they share, as two parts do.
-    pub size_twice: bool,
     pub witnesses: Vec<Witness>,
 }
 
@@ -226,7 +226,6 @@ impl Pair {
         let mut out = Pair {
             of,
             in_line: None,
-            size_twice: false,
             witnesses: Vec::new(),
         };
         let these = format!("views {} and {}", of[0] + 1, of[1] + 1);
@@ -275,7 +274,6 @@ impl Pair {
         let is_twice = weight == IN_LINE && sizes.iter().filter(at_these).count() > 1;
         match of.map(|i| has_length(i, k, seen, shapes, sizes)) {
             [one, other] if is_twice || one && other => {
-                out.size_twice = true;
                 let text = format!("{these} each have the length of the side that they share");
                 out.witnesses.push(say(text, SIZE_TWICE));
             }
@@ -290,6 +288,11 @@ impl Pair {
 
     pub fn sum(&self) -> i32 {
         self.witnesses.iter().map(|w| w.weight).sum()
+    }
+
+    /// One strong sign says that they are of two parts. No other sign outvotes it.
+    pub fn is_doubted(&self) -> bool {
+        self.witnesses.iter().any(|w| w.weight <= STRONG)
     }
 
     fn other(&self, i: usize) -> Option<usize> {

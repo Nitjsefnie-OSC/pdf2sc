@@ -27,7 +27,12 @@ pub fn told(together: &Together, folded: Option<Projection>, is_said: bool) -> V
     if views < 2 {
         return out;
     }
-    let weighed = format!("What was weighed: {}.", together.told());
+    let weighed = match together.told() {
+        told if told.is_empty() => {
+            "Nothing on the sheet shows which of them belong together.".into()
+        }
+        told => format!("What was weighed: {told}."),
+    };
     let reason = &together.reason;
     let parts = together.parts.len();
     out.push(match together.answer {

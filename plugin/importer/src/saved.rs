@@ -12,8 +12,8 @@ use crate::one_or_several;
 use crate::report::{Report, Said};
 use crate::sheet::About;
 use crate::sizes::Read;
-use crate::tried::{Answers, tried};
-use crate::without::Without;
+use crate::tried::{Answers, Doubt, tried};
+use crate::without::{CLOSED, Without};
 use crate::{Opened, built};
 use pdf2sc_plugin::build::in_line::{numbered, set_in_line};
 use pdf2sc_plugin::build::views;
@@ -26,6 +26,15 @@ pub const MOST_BYTES: u64 = file::MAX_BYTES as u64 + 1;
 /// The file, with the views that the person chose, and what the person doubted on the page. Also all views with their numbers, when
 /// one was set in line: only the person can say that it is of another part.
 pub fn read(bytes: &[u8], options: &Value) -> Result<(Read, Option<String>), String> {
+    read_with(bytes, options, Answers::new(options).doubt)
+}
+
+/// `doubt`: whether a gap in the edges of a view may be closed.
+fn read_with(
+    bytes: &[u8],
+    options: &Value,
+    doubt: Doubt,
+) -> Result<(Read, Option<String>), String> {
     let mut file = file::read(bytes).map_err(|why| {
         let (Refused::Broken(why) | Refused::NotForUs(why)) = why;
         why
@@ -33,10 +42,10 @@ pub fn read(bytes: &[u8], options: &Value) -> Result<(Read, Option<String>), Str
     let text = options.get("views").and_then(Value::as_str);
     file.picked = views::typed(text.unwrap_or_default())?;
     let drawn = numbered(&file);
-    let rows = as_drawn(&mut file);
+    let rows = as_drawn(&mut file, doubt);
     let moved = set_in_line(&mut file);
     let several = one_or_several::weighed(&file);
-    let is_guess = !moved.is_empty() || several.is_some() || rows.iter().any(|r| r[0] == GAP);
+    let is_guess = !moved.is_empty() || several.is_some() || rows.iter().any(|a| a.row[0] == GAP);
     let drawn = drawn.filter(|_| is_guess || !rows.is_empty());
     let doubtful = file
         .dimensions
@@ -56,9 +65,9 @@ pub fn read(bytes: &[u8], options: &Value) -> Result<(Read, Option<String>), Str
         about: rows
             .into_iter()
             // The person has looked at the sheet on the page, so here they count as no guess. A closed gap is one.
-            .map(|row| match row[0] == GAP {
-                true => About::assumed(row),
-                false => About::fact(row),
+            .map(|a| match a.row[0] == GAP {
+                true => a,
+                false => About::fact(a.row),
             })
             .chain((!moved.is_empty()).then(|| About::assumed(out_of_line(&moved))))
             .chain(several.map(About::assumed))
@@ -93,7 +102,7 @@ pub fn open(bytes: &[u8], options: &str, host: &mut dyn Host) -> Result<Opened, 
         }
         Err(why) => {
             // The person confirmed these sizes, and can draw with them.
-            let (again, drawn) = read(bytes, &options)?;
+            let (again, drawn) = read_with(bytes, &options, CLOSED)?;
             let kept = more.without(Without::new(again), name.as_deref());
             report.no_part(&why, Some(&said), Kept { drawn, ..kept });
         }

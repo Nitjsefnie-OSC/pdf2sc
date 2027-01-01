@@ -318,6 +318,11 @@ impl Sketches {
         self.views.len()
     }
 
+    /// Where each view lies on the page: left, upper, right and lower end.
+    pub fn boxes(&self) -> Vec<[f64; 4]> {
+        self.views.iter().map(|v| v.shape.bounds).collect()
+    }
+
     /// The number of the view at this place of the page as it is turned.
     pub fn number_at(&self, p: P) -> Option<usize> {
         let views = self.views.iter().map(|v| (v.number, v.shape.bounds));

@@ -4,7 +4,6 @@
 
 mod no_part;
 
-use crate::as_drawn::OUT_OF_LINE;
 use crate::choice::Against;
 use crate::doubts;
 use crate::not_built::left;
@@ -83,10 +82,10 @@ impl Said {
         }
     }
 
-    /// The row about a view that was set in line. Without a part it counts too: the reason rests on it.
-    fn moved(&self) -> Option<&[String; 2]> {
-        let mut all = self.about.iter().map(|a| &a.row);
-        all.find(|row| row[0] == OUT_OF_LINE)
+    /// What was assumed for the whole sheet. Without a part it counts too: the reason rests on it.
+    fn assumed(&self) -> impl Iterator<Item = &[String; 2]> {
+        let all = self.about.iter().filter(|a| a.is_assumed);
+        all.map(|a| &a.row)
     }
 
     /// What was assumed for the whole sheet, and never a row that only says a fact: the unit is one when words of the sheet name it.

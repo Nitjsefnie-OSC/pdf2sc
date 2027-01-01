@@ -5,6 +5,7 @@
 //! Decision: docs/decisions/188-asked-in-solidcraft.md. Provenance: original code; what can be taken, only `plugin/src` says.
 
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
+use crate::as_drawn::or_a_gap;
 use crate::circles::asked;
 use crate::compare::are_alike;
 use crate::either_way::either_way;
@@ -188,6 +189,15 @@ pub fn tried(
     typed: Answers,
     asides: &[Aside],
 ) -> (Vec<[String; 2]>, Result<Tried, Why>) {
+    if typed.doubt == Doubt::Build {
+        return by_all_ways(read, typed, asides);
+    }
+    let (rows, made) = by_all_ways(read.clone(), typed, asides);
+    let is_part = |read| by_all_ways(read, typed, asides).1.is_ok();
+    (rows, made.map_err(|why| or_a_gap(&read, why, &is_part)))
+}
+
+fn by_all_ways(read: Read, typed: Answers, asides: &[Aside]) -> Went {
     let (rows, first, views) = by_all_shapes(read.clone(), typed, asides);
     let some = || some_views(&read, &|read| by_one_way(read, typed, Way::Views, asides));
     let heights = |why: &Why| {

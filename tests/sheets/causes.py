@@ -14,6 +14,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import more_causes as more  # noqa: E402
 from asides import shaded_picture  # noqa: E402
 from drawn import View  # noqa: E402
 from make import FORMAT, moved, placed, save  # noqa: E402
@@ -99,7 +100,7 @@ class Broken(View):
 
 
 # Where the front view has a gap, as a share of its length: beside each corner and hole.
-WEAK = {"ANGLE BRACKET": 0.42, "BLOCK": 0.72, "SLOTTED BAR": 0.3}
+WEAK = {"ANGLE BRACKET": 0.42, "BLOCK": 0.72, "SLOTTED BAR": 0.3, "SHORT BLOCK": 0.6}
 
 
 class InPieces(View):
@@ -160,16 +161,17 @@ class Table:
 
 
 CUT = 24, 42  # in the neck of the pin
+SECOND = {"equal-plates": plate_b, "equal-steps": more.steps_b}
 
 
 def views_of(s, part, k, cause=None):
-    if cause == "equal-plates":  # the second one stands where a view from the side would
-        other = plate_b()
+    if cause in SECOND:  # the other part stands where a view from the side would
+        other = SECOND[cause]()
         return {"front": View(s, part, "front", part.sizes, k), "right" if s.look["angle"] == "third" else "left": View(s, other, "front", other.sizes, k)}
     names = [{"side": "right" if s.look["angle"] == "third" else "left"}.get(v, v) for v in part.views]
     asked = {n: [one for one in part.sizes if one.view == v] for n, v in zip(names, part.views)}
-    front = {"broken": lambda *of: Broken(*of, CUT), "in-pieces": InPieces}.get(cause, View)
-    kind = {n: front if n == "front" else View for n in names}
+    front = {"broken": lambda *of: Broken(*of, CUT), "in-pieces": InPieces, "shortened": InPieces}.get(cause, View)
+    kind = {n: front if n == "front" else more.view_of(cause) for n in names}
     return {n: kind[n](s, part, n, asked[n], k) for n in names}
 
 
@@ -180,6 +182,11 @@ def none(s, part, k, luck):
 def detail(s, part, k, luck):
     own = [one for one in part.sizes if one.view == "detail"]
     return [Detail(s, part, own, k * luck.pick([2, 2.5, 4]), ((55, 30), (71, 40)))]
+
+
+def twice(s, part, k, luck):
+    """The slot of the bar that is cut, twice as large."""
+    return [Detail(s, part, [one for one in part.sizes if one.view == "detail"], 2 * k, ((38, 20), (56, 30)))]
 
 
 def other_scale(s, part, k, luck):
@@ -246,15 +253,19 @@ CAUSES = {
     "pictured": ("three views and a shaded picture of the part, in first and in third angle", ["bracket", "block"], shaded, "part"),
     "in-pieces": ("a view with a gap in its edges", ["bracket", "block"], none, "part"),
     "equal-plates": ("two plates of one width beside each other, in line as two views are", ["plate-a"], none, "question"),
+    "equal-steps": ("two parts of one height whose steps are equally high, each with all of its sizes, and one shaded picture", ["steps-a"], shaded, "question"),
+    "shortened": ("a view that is drawn shorter than its size says, with a gap where the piece is missing", ["shortened"], none, "question"),
+    "hatched": ("a section with hatching beside the front view", ["cut-bar"], none, "part"),
+    "hatched-detail": ("the same with an enlarged view of its slot, which alone has the sizes of it", ["cut-bar"], twice, "part"),
     "two-parts": ("two whole parts on one sheet, in one scale or in two", ["pin", "slotted"], two_parts, "question"),
 }
 # The slot of this part has its sizes at the views themselves when there is no detail.
-ALL = {**PARTS, "slotted": slotted, "plate-a": plate_a}
+ALL = {**PARTS, "slotted": slotted, "plate-a": plate_a, **more.PARTS}
 
 
 def part_of(cause, luck):
     part = ALL[luck.pick(CAUSES[cause][1])]()
-    if cause == "detail":
+    if cause in ("detail", "hatched-detail"):
         return part
     at_front = tuple(Long("front", one.a, one.b, one.side, 1) if one.view == "detail" else one for one in part.sizes)
     return Part(part.title, part.unit, part.material, part.views, part.adds, part.cuts, at_front, part.about)
@@ -267,7 +278,8 @@ def sheet(cause, seed=0, dots=None):
     look, part = looks("tidy", luck), part_of(cause, luck)
     if cause == "one-width":
         look = {**look, "arrows": "fill", "thick": 1.0, "thin": 1.0}
-    if cause in ("pictured", "in-pieces", "equal-plates"):
+    look = more.look_of(cause, look, seed)
+    if cause in ("pictured", "in-pieces", *SECOND):
         look = {**look, "angle": ("first", "third")[seed % 2]}
     if dots:
         look = {**look, "picture": "screen", "dpi": dots, "letters": "lines", "strokes": True}

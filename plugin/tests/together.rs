@@ -89,6 +89,7 @@ fn three_views_are_one_part_in_both_projections() {
         let told = all.told();
         assert!(told.contains("go on between"), "{told}");
         assert!(told.contains("is as deep as view"), "{told}");
+        assert!(told.contains("shows (+2)"), "{told}");
     }
 }
 
@@ -254,6 +255,53 @@ fn one_picture_speaks_for_one_part_and_two_do_not() {
     assert_eq!(one.answer, Answer::NotSure);
     assert!(one.told().contains("one shaded picture"), "{}", one.told());
     assert_eq!(with_signs(&apart(), 2, None).answer, Answer::Several);
+}
+
+/// Two parts of one height with two steps that are equally high by chance, each with its own height.
+fn equal_steps() -> Drawing {
+    let mut sheet = Drawing::new();
+    for (from, to) in [(100.0, 340.0), (440.0, 580.0)] {
+        let long = to - from;
+        sheet.solid.extend(box_of(from, 100.0, to, 260.0));
+        sheet
+            .solid
+            .extend([[from, 212.0, to, 212.0], [from, 156.0, to, 156.0]]);
+        sheet.sizes.push(across(long / 4.0, from, to, 280.0));
+        sheet.sizes.push(down(40.0, 100.0, 260.0, from - 40.0));
+    }
+    sheet
+}
+
+/// What is there twice is one strong sign against one part. Neither the edges that go on nor a picture outvote it.
+#[test]
+fn a_picture_does_not_outvote_a_strong_sign() {
+    for pictures in [0, 1] {
+        let all = with_signs(&equal_steps(), pictures, None);
+        assert_eq!(all.answer, Answer::NotSure, "{pictures}: {}", all.told());
+        assert!(all.links.is_empty(), "nothing is folded: {}", all.told());
+        assert!(all.against().is_some(), "a part from them is marked");
+    }
+}
+
+/// Three views in line that have nothing else in common, and the one above is not as deep as the one beside.
+#[test]
+fn a_depth_that_differs_speaks_against_one_part_and_a_picture_for_it() {
+    let boxes = [
+        box_of(100.0, 100.0, 500.0, 340.0),
+        box_of(100.0, 380.0, 500.0, 460.0),
+        box_of(560.0, 100.0, 700.0, 340.0),
+    ];
+    let sheet = Drawing {
+        solid: boxes.concat(),
+        sizes: vec![across(35.0, 560.0, 700.0, 360.0)],
+        ..Drawing::new()
+    };
+    let alone = with_signs(&sheet, 0, None);
+    assert!(alone.told().contains("is not as deep as view"));
+    assert!(alone.told().contains("shows (-1)"), "{}", alone.told());
+    assert_eq!(alone.answer, Answer::NotSure, "{}", alone.told());
+    let pictured = with_signs(&sheet, 1, None);
+    assert_eq!(pictured.answer, Answer::One, "{}", pictured.told());
 }
 
 #[test]

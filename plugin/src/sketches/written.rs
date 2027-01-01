@@ -235,3 +235,42 @@ pub fn sketch(held: &Held, edges: usize, called: &Called, n: &mut usize) -> (Val
     let sketch = json!({"points": points, "curves": curves, "constraints": constraints});
     (sketch, params)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pen() -> Pen {
+        Pen::new(Place::flat([0.0, 0.0, 800.0, 600.0], 1.0))
+    }
+
+    /// Also from its other end, and when its places are rounded.
+    #[test]
+    fn the_same_edge_is_drawn_once() {
+        let mut pen = pen();
+        let (a, b) = ([100.0, 100.0], [200.0, 100.0]);
+        pen.draw(&[(a, b), (b, a), ([100.02, 100.0], b)], &[]);
+        assert_eq!(pen.shape.curves, [Curve::Line(0, 1)]);
+    }
+
+    #[test]
+    fn a_circle_with_a_gap_that_nobody_sees_is_a_circle() {
+        let arc = |gap: f64| Arc {
+            centre: [300.0, 300.0],
+            radius: 3.0,
+            from: 0.0,
+            sweep: 2.0 * PI - gap,
+            id: 0,
+            other: None,
+        };
+        let drawn = |gap: f64| {
+            let mut pen = pen();
+            pen.draw(&[], &[arc(gap)]);
+            pen.shape.curves
+        };
+        // 0.09 points wide, and more than what counts as whole by its angle.
+        assert!(!arc(0.03).whole());
+        assert_eq!(drawn(0.03), [Curve::Circle(0)]);
+        assert!(matches!(drawn(0.1)[..], [Curve::Arc(..)]));
+    }
+}

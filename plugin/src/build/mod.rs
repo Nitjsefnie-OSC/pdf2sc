@@ -162,11 +162,19 @@ pub mod work;
 mod zigzag;
 mod zigzag_index;
 
-use crate::file::Kind;
+use crate::file::{File, Kind};
 use num::Num;
 use std::collections::{BTreeMap, BTreeSet};
 use stopped::measured;
 pub use stopped::{Gap, Res, Stop, stop};
+
+/// Closes the gaps in the edges of the views (gaps.rs), and says where each was, as large as it is on the part.
+pub fn gaps_closed(file: &mut File) -> Vec<String> {
+    let told = gaps::close_gaps(file);
+    told.iter()
+        .map(|t| scale::on_part(t, &file.drawing))
+        .collect()
+}
 
 /// How deep a hole is.
 #[derive(Clone, Debug, PartialEq)]

@@ -37,6 +37,8 @@ pub struct Guesses {
     pub chamfers: usize,
     /// Sides that are drawn too small to be built were built straight: where they are.
     pub straight: Option<String>,
+    /// The lines of the file are not exact, and its thin views are taken as straight: which views, and how far the lines are off.
+    pub loose: Option<String>,
     /// The views fit a part with other heights too: which areas could be otherwise (levels.rs).
     pub heights: Option<String>,
     /// How many of the five steps were needed: the middle, the lines, another way to read a turned part, the plate, one odd line.
@@ -128,6 +130,8 @@ impl Guesses {
         let begins = out.is_empty();
         let small = "a small slanted side is not in the part: it is drawn too small to be built.";
         out.extend(self.straight.as_ref().map(|_| small.into()));
+        let loose = "the lines of this file are not exact, and a thin view is taken as straight.";
+        out.extend(self.loose.as_ref().map(|_| loose.into()));
         out.extend(more.into_iter().flatten());
         if let Some(first) = out.first_mut().filter(|_| begins) {
             *first = format!("Built, but {first}");
@@ -197,6 +201,13 @@ impl Guesses {
                 "The part is fuller there than it is drawn: {its}. Compare these places with the drawing, and cut the side in the part."
             );
             let row = "Guess: a small slanted side was built straight";
+            out.add(LOOK, "guess", row, &more);
+        }
+        if let Some(its) = &self.loose {
+            let more = format!(
+                "The ends of its lines do not meet, or lines that should be level are not. A slant that small could be the file or the part: {its}. Compare these views with the drawing."
+            );
+            let row = "Guess: the sides of a thin view are straight";
             out.add(LOOK, "guess", row, &more);
         }
         let measured = many(self.measured, "size", "sizes");
@@ -271,6 +282,10 @@ impl Guesses {
             (
                 built.can_be_edge,
                 "a line inside of a view can be an edge that it lacks",
+            ),
+            (
+                self.circles.is_some(),
+                "a circle with a number or a sign in it was left out",
             ),
             (!self.not_read.is_empty(), "not every page was read"),
             (

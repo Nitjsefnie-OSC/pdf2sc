@@ -10,6 +10,7 @@ use crate::guesses::Guesses;
 use crate::kept::Kept;
 use crate::one_or_several;
 use crate::report::{Report, Said};
+use crate::sheet::About;
 use crate::sizes::Read;
 use crate::tried::{Answers, tried};
 use crate::without::Without;
@@ -54,8 +55,13 @@ pub fn read(bytes: &[u8], options: &Value) -> Result<(Read, Option<String>), Str
         unit: None,
         about: rows
             .into_iter()
-            .chain((!moved.is_empty()).then(|| out_of_line(&moved)))
-            .chain(several)
+            // The person has looked at the sheet on the page, so here they count as no guess. A closed gap is one.
+            .map(|row| match row[0] == GAP {
+                true => About::assumed(row),
+                false => About::fact(row),
+            })
+            .chain((!moved.is_empty()).then(|| About::assumed(out_of_line(&moved))))
+            .chain(several.map(About::assumed))
             .collect(),
         guesses: Guesses {
             of_the_sheet: is_guess,

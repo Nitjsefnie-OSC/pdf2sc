@@ -1,6 +1,7 @@
 //! Slice 5: the second way through a sheet whose edges and size lines have one pen, when the first way gives no part.
 //! Source: own rule (#312); the lines are told apart in `reader/src/one_pen.rs`.
 
+use crate::sheet::About;
 use crate::sizes::Read;
 use crate::{Doubt, Then, Want};
 
@@ -23,7 +24,7 @@ pub fn mark(read: &mut Read, taken: usize, is_picture: bool) {
     } else {
         one_pen(taken)
     };
-    read.about.insert(0, [row.into(), more]);
+    read.about.insert(0, About::assumed([row.into(), more]));
     read.guesses.of_the_sheet = true;
     read.guesses.steps += 1;
 }

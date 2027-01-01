@@ -28,6 +28,7 @@ PARTS = {
         ("Untidy made-up sheets, each part once and each style once, against the list of what is not right yet (#266)", f"{HERE}/test_styles.py {{package}} {{scratch}} --small"),
         ("Whole parts, each with one thing that a drawing standard allows, against the list of what is not right yet (#301)", "python3 -I tests/charts/whole/run.py {package}"),
         ("Sheets that were made to get a wrong part, 24 of 138, against the list of those that do (#301)", "python3 tests/hunt/run.py {package} {scratch} --small"),
+        ("Bars with one side that is hardly aslant, also in pieces (#78)", f"{BARS} --slants"),
     ),
     "2": (
         ("Sheets on which not each shape is a view of the part (#301)", f"{HERE}/test_causes.py {{package}} {{scratch}}"),

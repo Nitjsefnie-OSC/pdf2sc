@@ -69,7 +69,7 @@ fn made(d: &Drawing) -> (Built, Vec<String>) {
     let (read, numbers) = saved::read(file.to_string().as_bytes(), &json!({})).expect("a file");
     // The person can still say which views are the part.
     assert!(numbers.is_some());
-    let rows = read.about.iter().map(|a| a[0].clone()).collect();
+    let rows = read.about.iter().map(|a| a.row[0].clone()).collect();
     let part = tried(read, Answers::default(), &[]).1.map(|t| t.built);
     (part.unwrap_or_else(|why| panic!("{}", why.about)), rows)
 }
@@ -95,7 +95,7 @@ fn the_part_is_right_and_a_row_says_how_the_sheet_was_read() {
 /// What a file of the web page says about its sheet, and whether that is a guess, which the name of the part then says (#360).
 fn said(d: &Drawing) -> (Vec<String>, bool) {
     let (read, _) = saved::read(d.file().to_string().as_bytes(), &json!({})).expect("a file");
-    let rows = read.about.iter().map(|a| a[0].clone()).collect();
+    let rows = read.about.iter().map(|a| a.row[0].clone()).collect();
     (rows, read.guesses.of_the_sheet)
 }
 

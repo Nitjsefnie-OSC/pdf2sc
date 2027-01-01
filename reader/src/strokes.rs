@@ -243,7 +243,7 @@ impl Page {
     pub(crate) fn joined_strokes(&self) -> Vec<Joined> {
         let is_pdf = self.quality.is_none() && !self.scanned;
         let few = self.lines.len() + self.arcs.len() <= MOST;
-        let Some(heavy) = self.widest().filter(|_| is_pdf && few) else {
+        let Some(heavy) = self.width_of_edges().filter(|_| is_pdf && few) else {
             return Vec::new();
         };
         let is_thin = |(line, pen): &(Line, Option<Pen>)| {

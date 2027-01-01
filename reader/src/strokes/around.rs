@@ -2,10 +2,11 @@
 //! Provenance: original code; plane geometry. The first rule is that for pictures (#565).
 
 use super::{BESIDE, Joined, Strokes, TOUCH, is_along, is_near, middle};
-use crate::one_pen::{AT, Line, cross, dot, is_on, minus, off, way_of};
+use crate::one_pen::{AT, Line, cross, dot, minus, off, way_of};
 use crate::pen::Pen;
 use crate::scan::CAPITAL_HIGH;
 use crate::shapes::{Arc, Point, distance};
+use crate::size_lines::is_on;
 use std::f64::consts::TAU;
 
 /// Points beside a gap: what ends there stands in it, such as a letter that is drawn with strokes.

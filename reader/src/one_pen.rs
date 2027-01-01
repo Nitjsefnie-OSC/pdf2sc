@@ -6,7 +6,7 @@
 
 use crate::Page;
 use crate::line_colors::Told;
-use crate::one_pen_heads::{Head, heads};
+use crate::one_pen_heads::{Head, heads, without_corners};
 use crate::pen::Pen;
 use crate::shapes::{Arc, Point, distance};
 use crate::size_lines::{Is, Lines};
@@ -157,7 +157,10 @@ impl Page {
         };
         // A slash often has a pen of its own. A leader ends with it at any round: an edge, or the middle line of a bolt circle.
         let all_arcs: Vec<&Arc> = self.arcs.iter().map(|(arc, _)| arc).collect();
-        let heads = heads(&lines.all, &of(&others), &all_arcs, &self.fills);
+        let mut heads = heads(&lines.all, &of(&others), &all_arcs, &self.fills);
+        if self.scanned {
+            heads = without_corners(heads, &lines.all);
+        }
         if heads.len() < least {
             return None;
         }

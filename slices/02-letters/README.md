@@ -105,7 +105,7 @@ Texts of the sheets whose letters are by hand (3,208; the 186 of them that the P
 
 ### Our own values in the patterns of real sheets
 
-Since [#529](https://github.com/mkinney/pdf2sc/issues/529) 374 patterns of real sheets are filled with values of our own and drawn in 27 fonts, in each size and quality, with what sheets do to a number, and turned. Of 1,461 values with one trouble each 666 are right, 279 right with a mark, 73 right in pieces, 388 wrong with a mark, **32 WRONG without a mark**, and for 23 nothing is read. [tests/own/README.md](tests/own/README.md) has what they show. They are tests: teaching takes other seeds.
+Since [#529](https://github.com/mkinney/pdf2sc/issues/529) 374 patterns of real sheets are filled with values of our own and drawn in 27 fonts, in each size and quality, with what sheets do to a number, and turned. Of 1,461 values with one trouble each 666 are right, 279 right with a mark, 73 right in pieces, 364 wrong with a mark, **56 WRONG without a mark** at the part that is wrong, and for 23 nothing is read. [tests/own/README.md](tests/own/README.md) has what they show. They are tests: teaching takes other seeds.
 
 ### The signs of a size, one by one
 

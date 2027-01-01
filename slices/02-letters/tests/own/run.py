@@ -180,10 +180,11 @@ def table(rows, name, of, worst=None):
 
 def angles(rows):
     """Is the angle found, and does a value read the same turned and level? The second needs no answer key."""
+    bare = lambda read: read.replace(judge.MARK, "")  # the same letters are the same, with a mark or without
     off = lambda a, b: abs((a - b + 180) % 360 - 180)
     there = [(c, turn) for c, _, _, turn in rows if c.angle and turn is not None]
-    level = {(c.pattern, c.value, c.font, c.size, c.quality, c.done, c.door): read for c, _, read, _ in rows if c.angle == 0}
-    pairs = [(c, read == level[key]) for c, _, read, _ in rows if c.angle and (key := (c.pattern, c.value, c.font, c.size, c.quality, c.done, c.door)) in level]
+    level = {(c.pattern, c.value, c.font, c.size, c.quality, c.done, c.door): bare(read) for c, _, read, _ in rows if c.angle == 0}
+    pairs = [(c, bare(read) == level[key]) for c, _, read, _ in rows if c.angle and (key := (c.pattern, c.value, c.font, c.size, c.quality, c.done, c.door)) in level]
     lines = [f"Of {len(there)} turned values with a reading the angle is right within 3° for {sum(off(a, c.angle) <= 3 for c, a in there)}."]
     if pairs:
         lines.append(f"Of {len(pairs)} values that are there level too {sum(same for _, same in pairs)} are read the same.")

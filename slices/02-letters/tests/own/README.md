@@ -44,9 +44,14 @@ Some fonts were used to teach the reader (the [README of the slice](../../README
 `judge.py` has the answer from the generator, never from the reader. Each part of a value, also each limit, has to be read at its own place: a 4 with a lower limit of 0 is never a 40.
 
 - **right**, or **right, marked**: the reader asks for a look.
-- **right, in pieces**: several sure texts, cut where the value has a blank. Nothing says that they belong together, so it is counted apart. Cut elsewhere (`94.` and `8`) it is wrong.
-- **wrong, marked**, or **WRONG**: without a mark. This is the one that must not be.
+- **right, in pieces**: several texts, cut where the value has a blank, each sure or not. Nothing says that they belong together, so it is counted apart. Cut elsewhere (`94.` and `8`) it is wrong.
+- **wrong, marked**: each part that is wrong has a mark of its own.
+- **WRONG**: one of them has none. This is the one that must not be.
 - **nothing**: no text. Of two numbers over each other nobody can know the value, so there only a mark or nothing is accepted.
+
+**A mark counts only where it stands.** `964 ¦ -2 ¦ -3` read as a sure `9641` is WRONG, whatever mark a limit has. So it is when one piece of a size has a mark and another one is a sure wrong number (`50.` with a mark and a sure `8` for `50.8`), and when a sure text stands where nothing is written. A limit that is lost has no text of its own: it is marked only when all that was read of the value is. This is the rule of [tools/draftforge/judge.py](../../../../tools/draftforge/judge.py), and stricter in one thing: there a lost number takes the mark of the number beside it.
+
+In `fixed.tsv` and in each fault ` (?)` stands behind a text with a mark, so the run is red too when only a mark comes or goes.
 
 A blank is not judged, nor whether an x is small.
 
@@ -54,15 +59,15 @@ A blank is not judged, nor whether an x is small.
 
 | | right | right, marked | right, in pieces | wrong, marked | WRONG | nothing | all |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| each by itself | 666 | 279 | 73 | 388 | 32 | 23 | 1461 |
-| all mixed, seeds 1 to 3000 | 308 | 520 | 58 | 1962 | 35 | 117 | 3000 |
+| each by itself | 666 | 279 | 73 | 364 | 56 | 23 | 1461 |
+| all mixed, seeds 1 to 3000 | 308 | 520 | 58 | 1824 | 173 | 117 | 3000 |
 
-The mixed ones are hard on purpose, most have several troubles at once; they are no measure of real sheets. The 35 WRONG ones of them are in the fixed set too, which so has 1,496 values, 67 of them WRONG.
+The mixed ones are hard on purpose, most have several troubles at once; they are no measure of real sheets. 35 of their 173 WRONG ones, those in which no text has a mark, are in the fixed set too, which so has 1,496 values, 91 of them WRONG.
 
 `run.py` prints a table for each font, size, quality, trouble, angle and door, and the patterns with the most faults. What they show today:
 
-- **An extension line that touches a number is read as a minus** (`9` as `-9`), often without a mark, above all from lines: 12 of the 35.
-- **Typewriter fonts are cut in the middle** (`26.84` as `26.` and `84`), each piece sure.
+- **An extension line that touches a number is read as a minus** (`9` as `-9`), often without a mark, above all from lines: 22 of the 173.
+- **Typewriter fonts are cut in the middle** (`26.84` as `26.` and `84`), one piece or both sure: 126 of the 173 are in the five fonts of this kind.
 - **A limit of 0 is read as the letter o**, marked. When it is nearly as high as its size, it is pulled into it: `89` with 0 as `890`, without a mark.
 - **A surface sign beside a number** is read as part of it: of 368 values five are right.
 - **Angles,** in the fixed set: up to 3° all 30 are right, and from 85° to 95° 114 of 116, half of them with a mark. At all others it is 158 of 320, and on its head (180°) 6 of 11 are WRONG.
@@ -74,7 +79,7 @@ None of it is repaired here.
 
 The workflow `letters-slice.yml` runs the fixed set. [fixed.tsv](fixed.tsv) has what is read today, and the run is red when any answer differs, a better one too: a list that is not true hides the next fault. Look at what changed, then `--write`, and say in the pull request what it was.
 
-The daily run draws 3,000 new ones (`own-values-new` in `tests/groups.json`). A find is no fault of the commit, so it is not red; the result names each WRONG one with its seed, and `--seed N --keep` takes it into the fixed set.
+The daily run draws 3,000 new ones (`own-values-new` in `tests/groups.json`). A find is no fault of the commit, so it is not red; the result has the number of WRONG ones and names the first 20 with their seeds, the log of the job names all, and `--seed N --keep` takes it into the fixed set.
 
 ## What it cannot do
 

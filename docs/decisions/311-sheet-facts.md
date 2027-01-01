@@ -57,6 +57,8 @@ They were open when this file was proposed, and are [decided](https://github.com
 
 The rule stands in `reader/src/sizes/unit_word.rs`.
 
+"Not to scale" is recorded ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222)), and so is that finish, material and hardness only have to do no harm ([comment](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8201259932)).
+
 ## Words that the scale of the sheet does not fit
 
 Asked for in [#421](https://github.com/mkinney/pdf2sc/issues/421). A title block can keep the words of its template: `DIMENSIONS ARE IN INCHES` and `SCALE 1:1` over a line that is 90 mm long and has the number 90. That part came out 25.4 times too large. So what is stated for the whole sheet does not win when all of this is so:
@@ -68,8 +70,6 @@ Asked for in [#421](https://github.com/mkinney/pdf2sc/issues/421). A title block
 Then the unit is a question, and the one that fits comes first. With "Build it, and mark each guess" that one is built: `CHECK:` in the name, a doubt at each size, and the first line says "the sheet says inches, and its scale fits only mm: it is taken as mm". "Stop and tell me" gives no part. The page asks for the unit. Everything else stays as it was. **The price:** a sheet in inches with numbers such as `3.50`, whose program put one inch of the part on one mm of paper and still says 1:1, is taken in mm, marked.
 
 The rule stands in `reader/src/sizes/stated.rs` and `unit_scale.rs`.
-
-"Not to scale" is recorded ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222)), and so is that finish, material and hardness only have to do no harm ([comment](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8201259932)).
 
 ## What was dropped
 

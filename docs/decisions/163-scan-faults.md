@@ -37,19 +37,19 @@
 
 | | Right | Wrong and marked | Wrong and not marked | Missed | Pictures refused |
 |---|---|---|---|---|---|
-| `main` before | 4644 | 283 | 7 | 2412 | 0 |
-| With this | 5854 | 213 | 3 | 1202 | 0 |
+| `main` at a3c4fa0b | 4942 | 294 | 7 | 2114 | 0 |
+| With this | 5873 | 209 | 0 | 1183 | 0 |
 
-By resolution, before and after: 1032 and 1312 right at 100 dpi, 1192 and 1474 at 150, 1244 and 1538 at 200, 1176 and 1530 at 300. More of the right ones have a doubt of their own now, 2587 instead of 1871: each at a line without arrows, and each with a point among specks.
+By resolution, before and after: 1110 and 1319 right at 100 dpi, 1267 and 1477 at 150, 1312 and 1541 at 200, 1253 and 1536 at 300. More of the right ones have a doubt of their own now, 2577 instead of 2165: each at a line without arrows, and each with a point among specks.
 
-The 3 that count as not marked are one sheet at 100 dpi in three looks. It has the size 8 twice, and a 90 was read as a third 8. That one asks twice. The count gives the marked readings to the true sizes first, so the 8 that is left over is a right one without a mark. The 7 before were counted in the same way; 3 of them are these.
+Not each picture gained: 232 have more right sizes, and 16 have fewer, 19 sizes in all. Most of those are at 100 dpi. One sheet has fewer over all its pictures, the one with two units at each line (`18-both-units`): 66 instead of 69.
+
+**Parts.** 256 pictures of sheets with small print, 100 to 300 dpi, some without a length, were opened in SolidCraft. `main` gave 49 right parts, each marked, and this gives these 49 and 13 more. Both give the same 8 wrong ones, each marked. The other sheets end with a question.
 
 ## What this does not say
 
-- **The nine sheets were made for these faults**, by who wrote the repairs. It says that the faults are repaired, not how well a real scan is read. On eight real scans of old films, which are not public, 16 sizes are right instead of 10 and all eight are read instead of seven. That is still little: most sizes there are not read, or ask. No wrong one was without a mark, before and after.
-- **Two sizes of those scans were right before and are not any more.** Both numbers are still read and named, but their dimension lines are among the short pieces that a crowded sheet leaves out.
-- **A full scan can take longer.** The slowest of the eight took 30 seconds in SolidCraft from the start of the program to the end, and 22 before. That was counted before each pass over the picture was in the limit, and the eight were not read again since: a crowded one can now give up a height that it had, and says where.
-- **The time in SolidCraft is still long.** Three made-up A3 sheets at 300 dpi, just below the limit, took 26, 61 and 52 seconds in SolidCraft's command line on a busy computer, from its start to its end and with the sketches that it draws of them. Before the passes were in the limit they took 29, 120 and 67, with more load. None was stopped. How much of that is the plugin alone was not measured.
+- **The nine sheets were made for these faults**, by who wrote the repairs. It says that the faults are repaired, not how well a real scan is read. Real scans that are not public are counted apart, before this goes in.
+- **The time in SolidCraft is still long.** Six made-up A3 sheets up to the limit took 14 to 34 seconds of the processor in SolidCraft's command line, on a busy computer, and 14 to 33 on `main`. That counts from its start to its end, with the sketches that it draws. None was stopped. One took 31 instead of 25: it gives 12 sizes now, and gave none. A slower computer can come to the 30 seconds that the plugin has.
 - **Stronger noise is still refused as a photo.** The noise here spreads by 5 of 255 steps of gray. With 9 the reader did not find the paper.
 - **Still weak:** letters that are 7 pixels high or lower (100 dpi), blurred ones, small fractions with a slash, two units at one line, and tolerances that stand apart from their number.
 - **Not repaired from the list:** a round part without a diameter sign that is given as a plain length (4), parts of dates near a table that are given as sizes (6), and sizes in the box around a shaded picture or a watermark (9).

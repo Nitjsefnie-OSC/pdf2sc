@@ -40,6 +40,8 @@ pub(crate) struct Joined {
     /// The pen of its strokes, and how wide the gaps are.
     width: f64,
     gap: f64,
+    /// How long a dash between two others is.
+    inner: f64,
 }
 
 fn middle([a, b]: Line) -> Point {
@@ -163,6 +165,7 @@ impl<'a> Strokes<'a> {
             dash,
             width: self.pen(strokes[0]).map_or(0.0, |p| p.width),
             gap,
+            inner: long(&strokes[1]),
         })
     }
 
@@ -229,6 +232,28 @@ impl<'a> Strokes<'a> {
     }
 }
 
+impl Strokes<'_> {
+    /// Whether two strokes of this chain look like those of a dashed line that is proven, and are in none: a hidden line can be too short
+    /// to be proven.
+    fn has_left(&self, chain: &[usize], rows: &[Joined]) -> bool {
+        let long = |e: usize| distance(self.end(e), self.end(e ^ 1));
+        chain.windows(2).any(|two| {
+            let gap = [self.end(two[0] ^ 1), self.end(two[1])];
+            let (wide, pen) = (distance(gap[0], gap[1]), self.pen(two[0]));
+            let all = [long(two[0]), long(two[1])];
+            let is_like = |row: &Joined| {
+                let is_dash = |long: &f64| is_even(*long, row.inner);
+                let fits = |long: &f64| *long < row.inner || is_dash(long);
+                let is_pen = pen.is_some_and(|p| (p.width - row.width).abs() < 1e-6);
+                let is_even = is_even(wide, row.gap) && all.iter().any(is_dash);
+                row.dash == "dash" && is_pen && is_even && all.iter().all(fits)
+            };
+            let is_free = two.iter().all(|e| !self.known[self.which[e / 2]]);
+            is_free && rows.iter().any(is_like) && self.is_open(gap, pen)
+        })
+    }
+}
+
 fn is_near(p: Point, q: Point) -> bool {
     distance(p, q) < AT
 }
@@ -270,6 +295,10 @@ impl Page {
             if out.len() == before {
                 break;
             }
+        }
+        // Hidden lines of which some are not seen make another part. Then they all stay single strokes.
+        if chains.iter().any(|chain| strokes.has_left(chain, &out)) {
+            out.retain(|row| row.dash != "dash");
         }
         for row in &mut out {
             let pen = &self.lines[row.strokes[0]].1;

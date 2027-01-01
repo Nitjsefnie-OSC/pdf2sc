@@ -171,6 +171,19 @@ fn uneven_strokes_or_gaps_and_two_strokes_stay() {
     stays(&(strokes(100.0, 200.0, &[6.0, 6.0], 3.0) + &strokes(100.0, 220.0, &[6.0, 6.0], 3.0)));
 }
 
+/// A hidden line can be too short to be proven. Half of the hidden lines would make another part: then all of them stay as they are.
+#[test]
+fn hidden_lines_stay_when_one_like_them_is_not_proven() {
+    let proven = strokes(100.0, 200.0, &[6.0; 6], 3.0);
+    let short = |y: f64| strokes(100.0, y, &[6.0, 2.2], 3.0);
+    stays(&(proven.clone() + &short(215.0)));
+    // Two strokes of another length say nothing about it, and a repeated length with a stub is proven too.
+    let other = strokes(100.0, 215.0, &[11.0, 11.0], 3.0);
+    assert_eq!(kinds(&(proven.clone() + &other)), (2, vec!["dash"]));
+    let stub = strokes(100.0, 215.0, &[6.0, 6.0, 0.7], 3.0);
+    assert_eq!(kinds(&(proven + &stub)), (0, vec!["dash"; 2]));
+}
+
 /// Teeth with upright sides: their tops are strokes of one length with even gaps.
 #[test]
 fn a_comb_stays() {

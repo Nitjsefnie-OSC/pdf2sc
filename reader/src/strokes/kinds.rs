@@ -42,7 +42,7 @@ pub fn kind(row: &Row) -> Option<&'static str> {
     }
     // The lines of a centre mark are as long as its circle asks, on both sides alike.
     if row.is_mark && row.long.len() == LEAST {
-        let is_whole = is_even(*first, *last) && *first > low && row.gap < LONG * low;
+        let is_whole = is_even(*first, *last) && *first > low && row.gap < 2.0 * low;
         return is_whole.then_some("chain");
     }
     let fits = |long: f64, widest: f64| {
@@ -50,8 +50,10 @@ pub fn kind(row: &Row) -> Option<&'static str> {
     };
     let is_fitted = |end: &f64| *end <= FITTED[1] * high || is_even(*end, FITTED[1] * high);
     if is_even(low, high) && ends.iter().all(is_fitted) {
-        // One dash between two stubs can be the long one of a centre line.
-        let is_sure = inner.len() > 1 || ends.iter().all(|end| *end >= FITTED[0] * high);
+        // One dash between two stubs can be the long one of a centre line. Beside another one of its length it is none.
+        let is_sure = inner.len() > 1
+            || ends.iter().all(|end| *end >= FITTED[0] * high)
+            || ends.iter().any(|end| is_even(*end, high));
         return (is_sure && fits(high, WIDE)).then_some("dash");
     }
     // Two long ones at least, and as many short ones between each two: one, or two as in a phantom line.
@@ -96,6 +98,7 @@ mod tests {
         assert_eq!(of(&[7.87, 6.3, 6.3, 6.3, 6.3, 7.87], 3.15), Some("dash"));
         assert_eq!(of(&[4.0, 4.0, 4.0, 0.3], 2.0), Some("dash"));
         assert_eq!(of(&[3.4, 6.8, 3.5], 3.4), Some("dash"));
+        assert_eq!(of(&[6.0, 6.0, 0.7], 3.0), Some("dash"));
         for none in [
             &[6.0, 6.0][..],
             &[6.0, 9.0, 7.0, 6.0],

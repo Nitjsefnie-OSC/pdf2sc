@@ -17,7 +17,6 @@ use super::sure_scale::{Scale, Sure, borrowed, can_be_stretched, scale_with, sta
 use super::true_scale::{against, limit, mm_per_point};
 use super::unplaced::own;
 use super::{Given, Stop};
-use crate::assume::AS_DRAWN;
 use crate::file::{File, Kind};
 use crate::short;
 use crate::unusable::{Unusable, unusable};
@@ -380,21 +379,13 @@ impl Sheet<'_> {
     /// A size that was seen and could not be used, when it can be the missing one. A number that is larger than the whole view is
     /// neither a place nor a round in it.
     fn can_be_about(&self, about: &About, v: &View) -> Option<&Unusable> {
-        let whole = mm_per_point(v, &self.sizes).map(|by| by * dist([v.x0, v.y0], [v.x1, v.y1]));
+        let by = mm_per_point(v, &self.sizes);
+        let whole = by.map(|by| by * dist([v.x0, v.y0], [v.x1, v.y1]));
         let too_large = |u: &Unusable| {
             let larger = u.value.zip(whole).is_some_and(|(mm, all)| mm > all);
             u.points.is_empty() && larger
         };
         let mut all = self.unusable.iter();
-        all.find(|u| !too_large(u) && can_be_about(u, about, v))
+        all.find(|u| !too_large(u) && can_be_about(u, about, v, by))
     }
-}
-
-/// What is told about a hole whose middle is that of its view.
-pub fn told_middle(s: &Given, v: &View) -> String {
-    let (name, view) = (s.name(), v.called());
-    if s.centered.as_deref() == Some(AS_DRAWN) {
-        return format!("{name} is drawn in the middle of {view}, and no text says where it is");
-    }
-    format!("{name} is CENTERED: its middle is that of {view}")
 }

@@ -298,6 +298,72 @@ fn a_flat_curve_is_named_up_to_where_the_builder_asks() {
     }
 }
 
+/// Points for a mm on a sheet at 1:1.
+const MM: f64 = 72.0 / 25.4;
+
+/// A bar of 70 mm at 1:1, so wide and so high in mm, and these lines are its end view.
+fn long_bar(wide: f64, end: &[L], off: f64) -> Drawing {
+    let (long, high) = (70.0 * MM, wide * MM);
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(150.0, Y, 150.0 + long, Y + high));
+    d.solid
+        .extend(box_of(150.0, Y - 90.0, 150.0 + long, Y - 90.0 + high));
+    d.sizes.extend([
+        across(70.0, 150.0, 150.0 + long, Y + 50.0),
+        down(wide, Y, Y + high, 110.0),
+        down(wide, Y - 90.0, Y - 90.0 + high, 110.0),
+    ]);
+    let mut d = shaken(d, off);
+    d.solid.extend(end);
+    d
+}
+
+/// One end of this side is 0.011 points away from the next line, more than the middle line of the file lets expect. The side leans by
+/// 0.147, so it does not end in the open. Its bar came out 2.5 % too large without a word.
+#[test]
+fn a_side_that_leans_much_is_named_also_when_its_ends_are_off_by_more_than_most() {
+    let low = Y + 262.835;
+    let end = [
+        [458.423, 260.001, 461.116, 260.004],
+        [461.117, 259.999, 461.264, 262.838],
+        [461.256, 262.831, 458.425, 262.832],
+        [458.426, 262.839, 458.426, 259.997],
+    ];
+    let end = end.map(|[a, b, c, d]| [a, low - b, c, low - d]);
+    is_named(&long_bar(1.0, &end, 0.003), true, "1 mm");
+}
+
+#[test]
+fn a_side_that_leans_by_ten_times_what_the_ends_are_off_is_never_lost() {
+    // Numbers that look like chance and are the same in each run (Park and Miller).
+    let mut seed = 1_u64;
+    let mut chance = move |off: f64| {
+        seed = seed * 48_271 % 2_147_483_647;
+        off * (seed as f64 / 1_073_741_823.5 - 1.0)
+    };
+    for wide in [1.0, 1.5, 3.0, 4.0] {
+        for lean in [0.1, 0.14] {
+            for off in [0.0, 0.005, 0.01] {
+                for i in 0..40 {
+                    let (x, side) = (460.0, 460.0 + wide * MM);
+                    let low = Y + wide * MM;
+                    let end = [[x, Y], [side - lean, Y], [side, low], [x, low]];
+                    let mut d = long_bar(wide, &common::lines_of(&end), 0.0);
+                    d.solid
+                        .iter_mut()
+                        .flatten()
+                        .for_each(|at| *at += chance(off));
+                    let about = format!("{wide} mm, {lean}, off by {off}, {i}");
+                    let text = told(&d.file());
+                    let is_built = text.starts_with("Will be built: ");
+                    let is_said = text.contains(SAYS) || text.contains(LOOSE);
+                    assert!(is_said || !is_built, "{about}: {text}");
+                }
+            }
+        }
+    }
+}
+
 /// A file with one or two digits after the point draws a slanted side in pieces as a stair.
 #[test]
 fn a_stair_of_rounded_places_is_one_leaning_side() {

@@ -41,6 +41,9 @@ const AT_MOST: f64 = 3.4;
 const STANDS_OUT: f64 = 5.0;
 /// Times: two ends that should be one are off in both ways of the paper.
 const APART: f64 = 5.0;
+/// A share of how far a side leans: an end that is no further from another line does not end in the open. Two ends of a file can be further
+/// apart than its middle line lets expect, and a side that clearly leans is not lost for that.
+const HELD: f64 = 0.5;
 /// Points: no file is rounded to larger steps than one digit after the point says, also when its page is a little larger.
 const STEP: f64 = 0.11;
 
@@ -112,15 +115,17 @@ fn sides_of(shape: &Heap, from: f64, to: f64, exact: Exact) -> Vec<Line> {
         (0..2).any(|k| by[1 - k] <= exact.near && wide[k] - by[k] <= exact.near)
     };
     let is_lost = |l: &Line| reach(l).into_iter().any(|by| (from..LOST).contains(&by));
-    let is_held =
-        |ends: [P; 2], own: &[usize]| ends.iter().all(|p| meets(*p, own, shape, exact.near));
+    let is_held = |ends: [P; 2], own: &[usize], line: &Line| {
+        let near = exact.near.max(HELD * off(line));
+        ends.iter().all(|p| meets(*p, own, shape, near))
+    };
     let mut out = Vec::new();
     for row in rows(all, exact) {
         let its = row.stretches.iter().filter(|s| {
             is_lost(&s.line)
                 && !s.is_curve
                 && !is_end(&s.line)
-                && is_held([s.line.0, s.line.1], &s.own)
+                && is_held([s.line.0, s.line.1], &s.own, &s.line)
         });
         let before = out.len();
         out.extend(its.map(|s| s.line));
@@ -128,7 +133,7 @@ fn sides_of(shape: &Heap, from: f64, to: f64, exact: Exact) -> Vec<Line> {
             && let Some(line) = whole(&row, from, to)
             && let [first, .., last] = row.joints[..]
             && !is_end(&line)
-            && is_held([first, last], &row.own())
+            && is_held([first, last], &row.own(), &line)
         {
             out.push(line);
         }

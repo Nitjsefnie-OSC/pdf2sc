@@ -50,9 +50,16 @@ A file can draw that side in pieces: 2, 3, 5 or 20 of one length or of unequal l
 | before | **61** |
 | now | **0** |
 
-One of the 110 straight ones gets a needless row about a slant: its ends are off by 0.05 points, and its side is in 20 pieces. It is not among the 66. The true rate is higher: of 720 straight bars of 4 and 12 mm with ends off by 0.01 or 0.05 points, 60 draws of chance each, 38 (5 %) get such a row.
+One of the 110 straight ones gets a needless row about a slant: its ends are off by 0.05 points, and its side is in 20 pieces. It is not among the 66. The true rate is higher: see the next table.
 
-2926 more bars were counted once and are not in CI: those 720, and bars with a round corner above the leaning side, with a side that leans by up to 0.58 points, and with a hollow curve of 0.1 to 1.3 points, in all five kinds of files. Wrong by more than 0.25 % without a word: before **347**, now **9**, each in a file whose lines do not meet. No part was lost.
+[chance.py](chance.py) draws bars of 1 to 12 mm in files whose ends are off by chance, by up to 0.005, 0.01, 0.02 or 0.05 points: leaning in one line or in five pieces, with a round corner, hollow, whole rounds, and straight ones. Each name is its own seed, so the same bars come again. It is not in CI. With 20 draws of each (`--draws 20`), 10,000 bars:
+
+| | wrong by more than 0.25 %, without a word | straight ones with a needless row about a slant |
+|---|---|---|
+| before | **2142** of 8000 | 1 of 2000 |
+| now | **33** of 8000 | 57 of 2000, all in the 1600 whose ends are off |
+
+No part was lost or changed, and no question is new. The worst of the 33 is 1.07 % too large. More draws of the hard ones (`--only`, `--first 1000`) found 1.19 %: the known gaps of [the decision](../../docs/decisions/78-nothing-left-out.md) say where.
 
 These counts are from the code of the importer without SolidCraft around it. CI runs the same bars in SolidCraft, and none is wrong by more than 0.25 % without a word there either. The table that `run.py` prints has 18 others under "wrong": they are off by less than that, by 0.15 % at most in the count without SolidCraft, and nobody can tell their slant from the rounding of the file.
 

@@ -37,14 +37,14 @@
 
 | | Right | Wrong and marked | Wrong and not marked | Missed | Pictures refused |
 |---|---|---|---|---|---|
-| `main` at a3c4fa0b | 4942 | 294 | 7 | 2114 | 0 |
+| `main` at acc3963b | 4942 | 294 | 7 | 2114 | 0 |
 | With this | 5873 | 209 | 0 | 1183 | 0 |
 
-By resolution, before and after: 1110 and 1319 right at 100 dpi, 1267 and 1477 at 150, 1312 and 1541 at 200, 1253 and 1536 at 300. More of the right ones have a doubt of their own now, 2577 instead of 2165: each at a line without arrows, and each with a point among specks.
+By resolution, before and after: 1110 and 1319 right at 100 dpi, 1267 and 1477 at 150, 1312 and 1541 at 200, 1253 and 1536 at 300. More of the right ones have a doubt of their own now, 2633 instead of 2208: each at a line without arrows, and each with a point among specks.
 
 Not each picture gained: 232 have more right sizes, and 16 have fewer, 19 sizes in all. Most of those are at 100 dpi. One sheet has fewer over all its pictures, the one with two units at each line (`18-both-units`): 66 instead of 69.
 
-**Parts.** 256 pictures of sheets with small print, 100 to 300 dpi, some without a length, were opened in SolidCraft. `main` gave 49 right parts, each marked, and this gives these 49 and 13 more. Both give the same 8 wrong ones, each marked. The other sheets end with a question.
+**Parts.** 256 pictures of sheets with small print, 100 to 300 dpi, some without a length, were opened in SolidCraft. `main` at a3c4fa0b gave 49 right parts, each marked, and this gives these 49 and 13 more. Both give the same 8 wrong ones, each marked. The other sheets end with a question.
 
 ## What this does not say
 

@@ -16,12 +16,17 @@ GH = """#!/usr/bin/env python3
 import json, os, sys
 with open(os.environ["ASKED"], "a") as out:
     out.write(json.dumps(sys.argv[1:]) + "\\n")
-name = "create" if sys.argv[1:3] == ["issue", "create"] else "list" if "--paginate" in sys.argv else "runs" if "actions/workflows/" in " ".join(sys.argv) else ""
+said = " ".join(sys.argv)
+name = "create" if sys.argv[1:3] == ["issue", "create"] else "list" if "--paginate" in sys.argv else "runs" if "actions/workflows/" in said else "jobs" if "/jobs?" in said else "other"
 file = os.path.join(os.environ["ANSWERS"], name)
-if name and os.path.exists(file):
+if os.path.exists(file + ".once"):  # it fails only the first time, and says something all the same
+    os.remove(file + ".once")
+    sys.exit(print('{"message": "Server Error"}') or 1)
+if os.path.exists(file):
     print(open(file).read(), end="")
-sys.exit(1 if os.path.exists(file + ".fails") and name else 0)
+sys.exit(1 if os.path.exists(file + ".fails") else 0)
 """
+RUN = {"RUN": "5", "WORKFLOW": "7", "NAME": "CI", "CONCLUSION": "failure", "COMMIT": "a" * 40}
 
 
 def shell(text, step):
@@ -34,14 +39,16 @@ def ran(folder, script, answers):
     """(the code, what was asked of gh, what it said), with the shell that GitHub uses."""
     (folder / "bin").mkdir(exist_ok=True)
     (folder / "bin/gh").write_text(GH)
-    (folder / "bin/gh").chmod(0o755)
+    (folder / "bin/sleep").write_text("#!/bin/sh\n")
+    for program in ("gh", "sleep"):
+        (folder / "bin" / program).chmod(0o755)
     there, asked = folder / "answers", folder / "asked"
     there.mkdir(exist_ok=True)
     for old in [*there.iterdir(), *([asked] if asked.exists() else [])]:
         old.unlink()
     for name, what in answers.items():
         (there / name).write_text(what)
-    env = {**os.environ, "PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "ASKED": str(asked), "ANSWERS": str(there), "GH_REPO": "a/b", "GITHUB_SHA": "c" * 40, "TAG": "v1.2.3"}
+    env = {**os.environ, "PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "ASKED": str(asked), "ANSWERS": str(there), "GH_REPO": "a/b", "GITHUB_SHA": "c" * 40, "TAG": "v1.2.3", **RUN}
     done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], cwd=folder, env=env, capture_output=True, text=True, check=False)
     return done.returncode, [json.loads(line) for line in asked.read_text().splitlines()] if asked.exists() else [], done.stdout + done.stderr
 
@@ -56,6 +63,8 @@ def test_rights(_):
             assert "${{" not in run.split("\n      - ")[0]
     assert "event != 'pull_request' &&" in text and "head_repository.full_name == github.repository" in text and "branches: [main]" in text
     assert all(re.search(r"@[0-9a-f]{40}$", used) for used in re.findall(r"uses: (\S+)", TELL))
+    # Each red run waits for its turn, and a green one, whose job `text` is skipped, does not stand in the queue.
+    assert "concurrency:" not in text and "    concurrency: {group: tell, cancel-in-progress: false, queue: max}\n" in tell and "    needs: text\n" in tell
     names = re.search(r"workflows: \[(.*)\]", TELL)[1].split(", ")
     there = {re.search(r"^name: (.*)$", f.read_text(encoding="utf-8"), re.M)[1] for f in WORKFLOWS.glob("*.yml")}
     assert set(names) <= there, names
@@ -75,10 +84,32 @@ def test_tell(folder):
     code, asked, said = ran(folder, script, {"list": "31\n9\n"})
     assert code == 0, said
     assert asked[1] == ["issue", "comment", "9", "--body-file", "text/body.md"] and not any("create" in a for a in asked)
-    # When GitHub does not answer, nothing is opened, or there would be one more each time.
+    # When GitHub does not answer, it is asked once more, and then nothing is opened, or there would be one more each time.
     code, asked, _ = ran(folder, script, {"list": "", "list.fails": ""})
-    assert code != 0 and len(asked) == 1
+    assert code != 0 and len(asked) == 2 and not any("create" in a for a in asked)
+    for what in ("list", "other"):
+        code, asked, said = ran(folder, script, {"list": "9\n", f"{what}.once": ""})
+        assert code == 0 and ["issue", "comment", "9", "--body-file", "text/body.md"] in asked and not any("create" in a for a in asked), said
+    code, asked, said = ran(folder, script, {"create": "https://github.com/a/b/issues/12\n", "create.once": ""})
+    assert code == 0 and [a[0] for a in asked].count("issue") == 2 and sum("--paginate" in a for a in asked) == 2, "it looks for an open issue again before the second try"
     assert not (folder / "hacked").exists()
+
+
+def test_text(folder):
+    """Each run that is not green gives a text: with the answer of GitHub, after a second try, with no job in it, and with no answer at all."""
+    script = shell(TELL, "What the run says")
+    (folder / "scripts").symlink_to(WORKFLOWS.parents[1] / "scripts")
+    job = {"name": "open", "conclusion": "cancelled", "head_sha": "a" * 40, "run_url": "https://api.github.com/repos/a/b/actions/runs/5", "steps": []}
+    jobs, none = json.dumps({"jobs": [job]}), "GitHub named no job"
+    for answers, words in (({"jobs": jobs, "runs": "b" * 40}, "The job `open` was cut off"), ({"jobs": jobs, "jobs.once": ""}, "The job `open` was cut off"), ({"jobs": '{"jobs": []}'}, none),
+                           ({"jobs": '{"jobs": null}'}, none), ({"jobs": ""}, none), ({"jobs": json.dumps({"jobs": [{**job, "conclusion": "success"}]})}, none),
+                           ({n: "" for n in ("jobs.fails", "runs.fails", "other.fails")}, none), ({"jobs": '{"jobs": [3]}'}, none)):
+        subprocess.run(["rm", "-rf", *(str(folder / made) for made in ("kept", "text", "jobs.json"))], check=True)
+        code, _, said = ran(folder, script, answers)
+        assert code == 0, (answers, said)
+        body = (folder / "text/body.md").read_text()
+        for part in (words, "The workflow `CI` is red. GitHub calls it `failure`.", "Commit `" + "a" * 40, "https://github.com/a/b/actions/runs/5"):
+            assert part in body, (answers, part, body)
 
 
 def test_release(folder):

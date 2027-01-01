@@ -5,7 +5,7 @@ python3 scripts/groups.py list                           each group, on each mer
 
 tests/groups.json has the groups. A command in it is for bash, starts in the top folder and gets its places as variables (`places`). A group that
 takes longer than its budget gets a warning at that moment. One that would take the job to its limit is ended here, so that the job is red and names
-it: GitHub calls a job that it cuts off "cancelled", and tells nobody. scripts/daily.py runs the groups once a day. Original code."""
+it: GitHub calls a job that it cuts off "cancelled", and tells nobody. One that had fewer sheets than the list says is red too. scripts/daily.py runs the groups once a day. Original code."""
 
 import collections
 import concurrent.futures
@@ -94,6 +94,15 @@ def told(file):
     return (sum(r["sheets"] for r in rows) if rows else None), [one for r in rows for one in r["red"]]
 
 
+def too_few(what, sheets):
+    """A sentence when a group had fewer sheets than the list says, or told no number any more. `least`: new seeds can leave out a few."""
+    least = what.get("least", what.get("sheets"))
+    if least is None or (sheets or 0) >= least:
+        return ""
+    return (f"It is red because it had {'no' if sheets is None else sheets} sheets or cases, and tests/groups.json says {least}{' or more' if 'least' in what else ''}. "
+            "Were some taken away on purpose? Then change the number there, in this pull request")
+
+
 def run(name, about, what, scratch, *, root=ROOT, env=None, until=None, loud=True):
     """One group, as a row of the result. `what`: its "merge" or "daily" in the list. `env`: all of its variables. `until`: when it is ended, by time.monotonic()."""
     folder = pathlib.Path(scratch) / re.sub(r"[^\w-]", "-", name)
@@ -124,8 +133,12 @@ def run(name, about, what, scratch, *, root=ROOT, env=None, until=None, loud=Tru
     reader.join(10)
     state = state or ("green" if process.returncode == 0 else "red")
     sheets, red = told(file)
+    sheets = heard.sheets if sheets is None else sheets
+    if state == "green" and (why := too_few(what, sheets)):
+        state = "red"
+        heard.line(why)
     red = (red + heard.red) if state != "green" else []
-    row = {"name": name, "about": about, "is": state, "sheets": heard.sheets if sheets is None else sheets, "minutes": round((time.monotonic() - start) / 60, 2), "most": most,
+    row = {"name": name, "about": about, "is": state, "sheets": sheets, "minutes": round((time.monotonic() - start) / 60, 2), "most": most,
            "run": what["run"], "red": red, "found": heard.found, "finds": heard.finds, "says": "" if state == "green" else "\n".join(heard.last)}
     return plain(plain(row, folder / "scratch"), root)
 

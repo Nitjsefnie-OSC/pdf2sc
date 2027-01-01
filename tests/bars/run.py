@@ -37,12 +37,15 @@ from told import told  # noqa: E402
 WORKERS = int(os.environ.get("WORKERS", "4"))
 # At 5:1 this bar is as short on the paper as it is wide, and views that are squares can be those of a plate.
 ASKED = ("square-12mm-5to1-lean", "square-0.48in-5to1-lean")
+# These others were wrong with a mark before #350.
+ONCE = ("trapezoid-0.2mm-2to1-lean", "trapezoid-0.008in-2to1-lean", "chamfer-0.2mm-2to1-lean", "chamfer-0.2mm-5to1-lean", "chamfer-0.4mm-2to1-lean",
+        "chamfer-0.008in-2to1-lean", "chamfer-0.008in-5to1-lean", "chamfer-0.016in-2to1-lean", "chamfer-0.08in-1to2-lean")
 STATES = ("right", "marked", "question", "wrong, marked", "wrong", "error")
 
 
 def small():
-    """Each shape at 1:1 and 1:2, mm and inch, with the widths at which a side falls below one point."""
-    return [n for n in make.names() if n.split("-")[2] in ("1to1", "1to2") and float(n.split("-")[1][:-2]) in (0.4, 0.6, 1, 2, 0.016, 0.024, 0.04)]
+    """Each shape at 1:1 and 1:2, mm and inch, with the widths at which a side falls below one point, and the others that were wrong once."""
+    return [n for n in make.names() if n in ONCE or n.split("-")[2] in ("1to1", "1to2") and float(n.split("-")[1][:-2]) in (0.4, 0.6, 1, 2, 0.016, 0.024, 0.04)]
 
 
 def written(folder, name):

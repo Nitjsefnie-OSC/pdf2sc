@@ -1,6 +1,6 @@
 """The sheets that stay on each merge when the whole group runs once a day (#458): sharp.json, the test by its name without "test_".
 
-Each sheet that came out wrong before a repair is there, and one or more of each form. Each has what it gives today, "part", "question" or
+Each sheet that came out wrong before a repair is there, one or more of each form, and one in first angle where a form has that (test_sharp.py). Each has what it gives today, "part", "question" or
 "wrong, marked", and the small run is red when it gives something else, also something better: the whole group counts how many sheets of a form
 give their part, and a few sheets cannot. Original code."""
 

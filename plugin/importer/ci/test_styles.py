@@ -1,6 +1,6 @@
 """The untidy made-up sheets (#266) through the importer: each part in each style, once.
 python3 test_styles.py <package folder> <empty folder> [solidcraft-cli]                    all pairs, as once a day
-python3 test_styles.py <package folder> <empty folder> [solidcraft-cli] --small            each part once and each style once, as in a pull request
+python3 test_styles.py <package folder> <empty folder> [solidcraft-cli] --small            each part once, each style once, and each part in first angle, as in a pull request
 python3 test_styles.py <package folder> <empty folder> [solidcraft-cli] --more 100 5       all pairs in the looks 100 to 104
 python3 test_styles.py <package folder> <empty folder> [solidcraft-cli] --more 100 5 --styles one-pen,scan    the same in these styles only
 python3 test_styles.py <package folder> <empty folder> [solidcraft-cli] --write <file>  writes known.json new; the file: {"why it is so": ["part/style", ...]}
@@ -47,6 +47,12 @@ def seed_of(part, style):
         if (look["angle"], look["angle_symbol"]) == ANGLES[part]:
             return seed
     raise ValueError(f"{part}: no seed under 100 has {ANGLES[part]}")
+
+
+def small(known):
+    """[(part, style)] as on each merge. A mirrored part comes from first angle, so each part that has it in the style "angle" is there."""
+    pairs = small_set(lambda name: row_of(known, name).get("is") == "question")
+    return pairs + [(part, "angle") for part, (way, _) in ANGLES.items() if way == "first" and (part, "angle") not in pairs]
 
 
 def one(host, path, names_unit):
@@ -138,7 +144,7 @@ def main():
     ask.add_argument("package")
     ask.add_argument("scratch")
     ask.add_argument("cli", nargs="?", default="solidcraft-cli")
-    ask.add_argument("--small", action="store_true", help="each part once and each style once, not all pairs")
+    ask.add_argument("--small", action="store_true", help="each part once, each style once and each part in first angle, not all pairs")
     ask.add_argument("--more", nargs=2, type=int, metavar=("FIRST", "COUNT"), help="all pairs in these other looks; only a wrong part without a mark fails")
     ask.add_argument("--styles", help="with --more: only these styles, as in one-pen,scan")
     ask.add_argument("--write", type=pathlib.Path, metavar="REASONS", help="write known.json new; the file has the reasons for what is new in it")
@@ -151,7 +157,7 @@ def main():
             ask.error(f"--styles goes with --more, and the styles are {', '.join(STYLES)}")
         pairs = [(part, style) for part, style in pairs if style in only]
     if said.small:
-        pairs = small_set(lambda name: row_of(known, name).get("is") == "question")
+        pairs = small(known)
     seeds = range(said.more[0], sum(said.more)) if said.more else [None]
     jobs = [(part, style, seed_of(part, style) if seed is None else seed) for seed in seeds for part, style in pairs]
     found = run(said.package, pathlib.Path(said.scratch).resolve(), said.cli, jobs)

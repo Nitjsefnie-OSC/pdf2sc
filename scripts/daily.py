@@ -1,4 +1,4 @@
-"""All groups of tests at their full size, with new made-up sheets each day (#458), the same on a computer of our own and in made-up-sheets.yml:
+"""All groups of tests at their full size, with new made-up sheets each day (#458), the same on any computer and in made-up-sheets.yml:
 
 python3 scripts/daily.py <folder> [--cores 4] [--seed 20818] [--only levels,looks.2] [--without chrome] [--minutes 40]
 

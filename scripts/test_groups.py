@@ -83,7 +83,12 @@ def test_workflows(_):
         assert set(re.findall(r"rustup default (\S+)", file.read_text(encoding="utf-8"))) <= {daily.RUST}, file.name
     sheets = (WORKFLOWS / "made-up-sheets.yml").read_text(encoding="utf-8")
     assert re.findall(r'^      - "(.*)"$', sheets, re.M) == daily_plan.paths(LISTED), "python3 scripts/daily_plan.py paths has what belongs there"
-    assert "schedule:" not in sheets and "secrets." not in sheets and ": write" not in sheets
+    assert "secrets." not in sheets and ": write" not in sheets
+    # Once a day, not at the start of an hour, and only on main of this repository. A release goes by the run of a person, and a pull request by its own.
+    (at, hour), = re.findall(r'^  schedule: \[\{cron: "(\d+) (\d+) \* \* \*"\}\]', sheets, re.M)
+    assert int(at) % 2 and 5 < int(at) < 55 and int(hour) < 24
+    assert "if: github.event_name != 'schedule' || (github.repository == 'mkinney/pdf2sc' && github.ref == 'refs/heads/main')" in sheets
+    assert "always() && needs.plan.result != 'skipped'" in sheets
 
 
 def row(folder, run, **more):
@@ -105,6 +110,20 @@ def test_run(folder):
     assert [(c["sheet"], c["again"]) for c in got["red"]] == [("NEW FAULT: x", "z")] and got["found"] == 1 and got["finds"][0]["again"] == "q"
 
 
+def test_too_few(folder):
+    """A group that is green and had fewer sheets than the list says is red, and says why. More are no fault, and a group without a number has none."""
+    count = {"count": r"(\d+) sheets"}
+    got, _ = row(folder / "a", 'echo "6 sheets"', sheets=7, **count)
+    assert got["is"] == "red" and got["sheets"] == 6 and "it had 6 sheets or cases, and tests/groups.json says 7." in got["says"]
+    got, _ = row(folder / "b", "true", sheets=7, **count)
+    assert got["is"] == "red" and "it had no sheets" in got["says"]
+    for nth, (said, more) in enumerate((("7", {"sheets": 7}), ("8", {"sheets": 7}), ("6", {"sheets": 7, "least": 6}), ("6", {"sheets": None}))):
+        got, _ = row(folder / f"c/{nth}", f'echo "{said} sheets"', **more, **count)
+        assert got["is"] == "green" and got["says"] == "", more
+    got, _ = row(folder / "d", 'echo "5 sheets"', sheets=7, least=6, **count)
+    assert got["is"] == "red" and "says 6 or more" in got["says"]
+
+
 def test_cut(folder):
     """A group that is ended takes all that it started with it, and a long one is named before that."""
     pid = folder / "pid"
@@ -122,7 +141,7 @@ def test_cut(folder):
 def test_merge(folder):
     """All groups of a job run, also after a red one; the job is red, and the slowest ten are told."""
     def one(name, run, **more):
-        return {"name": name, "about": "x", "needs": [], "job": "j", "merge": {"run": run, "sheets": 1, "minutes": 1, "most": 1}, **more}
+        return {"name": name, "about": "x", "needs": [], "job": "j", "merge": {"run": run, "sheets": None, "minutes": 1, "most": 1}, **more}
     groups.load = lambda: {"jobs": {"j": 10}, "groups": [one("a", "false"), one("b", "true"), one("c", "true", beside=True)]}
     os.environ["GITHUB_STEP_SUMMARY"] = str(folder / "summary")
     try:

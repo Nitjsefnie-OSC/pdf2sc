@@ -1,9 +1,9 @@
 """The hunt for a wrong part without a mark (#301): made-up sheets that an honest draftsman could draw, each with the part that it
 means, through the importer and SolidCraft without a window. All parts are made up; none is a real part.
 
-python3 -I tests/hunt/run.py <package folder> <empty folder> [solidcraft-cli]                     all sheets, against known.json
+python3 -I tests/hunt/run.py <package folder> <empty folder> [solidcraft-cli]                     all sheets, against known.json, as in a pull request
 python3 -I tests/hunt/run.py <package folder> <empty folder> [solidcraft-cli] --only bar @5       these, or a batch, with all that the report says
-python3 -I tests/hunt/run.py <package folder> <empty folder> [solidcraft-cli] --small             the sheets of each fault that was found, as in a pull request
+python3 -I tests/hunt/run.py <package folder> <empty folder> [solidcraft-cli] --small             the sheets of each fault that was found
 python3 -I tests/hunt/run.py <package folder> <empty folder> [solidcraft-cli] --write             writes known.json new; a new row needs its reason by hand
 
 A sheet is right, marked, a question (no part, and the reason), "wrong, marked" or wrong. A mark is "check this" at a size, or `CHECK: ` before the

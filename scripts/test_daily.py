@@ -35,7 +35,7 @@ def made_up(folder, some):
     root = folder / "repo"
     (root / "tests").mkdir(parents=True)
     (root / "tests/groups.json").write_text(json.dumps({"jobs": {}, "groups": [
-        {"name": n, "about": f"about {n}", "needs": [], "paths": [f"{n}/**"], "daily": {"run": run, "sheets": 1, "minutes": 1, **more}} for n, (run, more) in some.items()]}))
+        {"name": n, "about": f"about {n}", "needs": [], "paths": [f"{n}/**"], "daily": {"run": run, "sheets": None, "minutes": 1, **more}} for n, (run, more) in some.items()]}))
     (root / "kept.txt").write_text("as in the commit")
     for words in (("init", "-q"), ("add", "."), ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "first")):
         daily.git(root, *words)

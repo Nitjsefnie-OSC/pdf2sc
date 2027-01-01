@@ -35,10 +35,15 @@ def name_of(job):
     return " ".join(str(word) for word in job if word is not None)
 
 
+def jobs_of():
+    """[(crowd, part, seed, a hole without a size)]"""
+    jobs = [(crowd, part, seed, None) for crowd in CROWDS for part in PARTS for seed in range(SEEDS)]
+    return jobs + [(crowd, "cover", 0, hole) for crowd in CROWDS if comes(crowd, "cover") == "part" for hole in HOLES]
+
+
 def main(package, scratch, cli="solidcraft-cli", small=False):
     start, scratch = time.monotonic(), pathlib.Path(scratch).resolve()
-    jobs = [(crowd, part, seed, None) for crowd in CROWDS for part in PARTS for seed in range(SEEDS)]
-    jobs += [(crowd, "cover", 0, hole) for crowd in CROWDS if comes(crowd, "cover") == "part" for hole in HOLES]
+    jobs = jobs_of()
     if small:
         jobs = list(chosen("crowded", {name_of(job): job for job in jobs}).values())
     hosts = queue.SimpleQueue()

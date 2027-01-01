@@ -23,9 +23,16 @@
    "question": ["blind-side 0", "either-back 0", "either-pad 0", "either-slant 0", "flat-pad 0", "luck slanted front-side 0", "luck slanted hollow front-above 0", "luck slanted hollow front-side 0", "luck slanted three 0", "round-root 0", "slanted 0", "three-heights 0 without size 0", "undercut 0", "unseen-pad 0"],
    "part": ["corners 0", "corners 0 without size 0", "one-step 0", "one-step 0 without size 0", "pad 0", "pad 0 without size 0", "side-hole 0", "side-hole 0 without size 0", "three-view-step 0", "three-view-step 0 without size 0", "two-steps 0", "two-steps 0 without size 0"],
    "wrong, marked": ["slanted edge front-above 0", "slanted-back 0"]
+  },
+  "in first angle, for each form that had none here": {
+   "part": ["one-step 1", "rim 3", "window 3", "deep-rim 1", "slanted edge front-side 0", "slanted edge front-side holes 0", "slanted edge three 2", "luck slanted hollow three 0", "luck slanted three 4", "luck hollow two views 4", "luck hollow 5"],
+   "question": ["either-back-holes 2", "unseen-floor 1", "unseen-pad 2", "slanted 1", "round-root 1", "slanted edge front-above 2", "slanted edge front-above holes 0", "luck slanted hollow front-side 3"]
   }
  },
  "crowded": {
+  "gave a part without the hole in the first form of #367, and nothing named the hole (the answer in #399)": {
+   "question": ["logo cover 0 large", "logo cover 0 small", "frame cover 0 large", "frame cover 0 small", "all cover 0 large", "all cover 0 small"]
+  },
   "gave no part before #367: one of each crowd and part": {
    "part": ["all cover 0", "all sleeve 0", "frame cover 0", "frame sleeve 0", "logo cover 0", "logo sleeve 1", "noted cover 0", "noted sleeve 0", "picture cover 0", "picture sleeve 0", "steps cover 0", "steps sleeve 0", "turns cover 0", "turns sleeve 0"]
   },
@@ -36,15 +43,9 @@
   "one of each other crowd and part, and each size of a hole without a size": {
    "question": ["arcs cover 0", "arcs sleeve 0", "circles cover 0", "circles sleeve 0"],
    "part": ["hatch cover 0", "hatch sleeve 0", "plain cover 0", "plain sleeve 0"]
-  }
- },
- "laid": {
-  "gave no part before #373, #374 and #375: one of each form": {
-   "part": ["eitherway even-inch-fits 0", "eitherway even-mm-fits 0", "eitherway middle-inch-fits 0", "eitherway middle-mm-fits 0", "eitherway saddle-mm-uncut 0", "leftout plate-inch-none 0", "leftout plate-inch-view 0", "leftout plate-mm-none 0", "leftout plate-mm-view 0", "leftout shaft-inch-view 0", "leftout shaft-mm-view 0", "meeting across-inch-drawn 0", "meeting across-inch-none 0", "meeting across-inch-simple 0", "meeting across-mm-drawn 0", "meeting across-mm-none 0", "meeting across-mm-simple 0", "meeting alike-inch-drawn 0", "meeting alike-inch-none 0", "meeting alike-inch-simple 0", "meeting alike-mm-drawn 0", "meeting alike-mm-none 0", "meeting alike-mm-simple 0", "meeting groove-inch-drawn 0", "meeting groove-inch-none 0", "meeting groove-inch-simple 0", "meeting groove-mm-drawn 0", "meeting groove-mm-none 0", "meeting groove-mm-simple 0", "meeting into-inch-drawn 0", "meeting into-inch-none 0", "meeting into-inch-simple 0", "meeting into-mm-drawn 0", "meeting into-mm-none 0", "meeting into-mm-simple 0", "meeting slant-inch-drawn 0", "meeting slant-inch-none 0", "meeting slant-inch-simple 0", "meeting slant-mm-drawn 0", "meeting slant-mm-none 0", "meeting slant-mm-simple 0"]
   },
-  "one of each other form": {
-   "question": ["eitherway beside-inch-fits 0", "eitherway beside-mm-fits 0", "eitherway cut-inch-behind 0", "eitherway cut-inch-fits 0", "eitherway cut-mm-behind 0", "eitherway cut-mm-fits 0", "eitherway groove-inch-neither 0", "eitherway groove-inch-unsized 0", "eitherway groove-mm-neither 0", "eitherway groove-mm-unsized 0", "eitherway mirrored-inch-fits 0", "eitherway mirrored-mm-fits 0", "eitherway saddle-mm-double-beside 0", "eitherway saddle-mm-double-beside-bare 0", "eitherway saddle-mm-double-elsewhere 0", "eitherway saddle-mm-double-elsewhere-bare 0", "eitherway saddle-mm-double-sized 0", "eitherway saddle-mm-double-sized-bare 0", "eitherway saddle-mm-fits 0", "eitherway saddle-mm-half-beside 0", "eitherway saddle-mm-half-beside-bare 0", "eitherway saddle-mm-half-elsewhere 0", "eitherway saddle-mm-half-elsewhere-bare 0", "eitherway saddle-mm-half-sized 0", "eitherway saddle-mm-half-sized-bare 0", "eitherway saddle-mm-larger-beside 0", "eitherway saddle-mm-larger-beside-bare 0", "eitherway saddle-mm-larger-elsewhere 0", "eitherway saddle-mm-larger-elsewhere-bare 0", "eitherway saddle-mm-larger-sized 0", "eitherway saddle-mm-larger-sized-bare 0", "eitherway slanted-inch-neither 0", "eitherway slanted-inch-unsized 0", "eitherway slanted-mm-fits 0", "eitherway slanted-mm-neither 0", "eitherway slanted-mm-unsized 0", "leftout plate-inch-line 0", "leftout plate-mm-line 0", "leftout shaft-inch-line 0", "leftout shaft-mm-line 0", "meeting across-inch-lacks 0", "meeting across-inch-wrong 0", "meeting across-mm-lacks 0", "meeting across-mm-wrong 0", "meeting alike-inch-lacks 0", "meeting alike-inch-wrong 0", "meeting alike-mm-lacks 0", "meeting alike-mm-wrong 0", "meeting groove-inch-lacks 0", "meeting groove-inch-wrong 0", "meeting groove-mm-lacks 0", "meeting groove-mm-wrong 0", "meeting into-inch-lacks 0", "meeting into-inch-wrong 0", "meeting into-mm-lacks 0", "meeting into-mm-wrong 0", "meeting slant-inch-lacks 0", "meeting slant-inch-slot 0", "meeting slant-inch-wrong 0", "meeting slant-mm-lacks 0", "meeting slant-mm-slot 0", "meeting slant-mm-wrong 0"],
-   "part": ["eitherway groove-inch-fits 0", "eitherway groove-mm-fits 0", "eitherway slanted-inch-fits 0", "leftout plate-inch-all 0", "leftout plate-mm-all 0", "leftout shaft-inch-all 0", "leftout shaft-mm-all 0"]
+  "turns left out without a question in the first two forms of #367: the other looks (the second review of #399)": {
+   "part": ["turns cover 1", "turns sleeve 1", "all cover 1", "all sleeve 1"]
   }
  }
 }

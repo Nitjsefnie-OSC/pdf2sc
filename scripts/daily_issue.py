@@ -1,10 +1,12 @@
 """The text of the issue for a run that is red or was cut off (#458). It sends nothing: it has no network and no token.
 
 python3 scripts/daily_issue.py <result.json> [--since <the last green commit>] (--dry | --out <folder>)
-python3 scripts/daily_issue.py [<result.json>] --jobs <jobs.json> [--times <folder>] [--since <commit>] (--dry | --out <folder>)
+python3 scripts/daily_issue.py [<result.json>] [--jobs <jobs.json>] [--times <folder>] [--since <commit>] [--conclusion failure --name CI
+    --commit <commit> --run <address>] (--dry | --out <folder>)
 
 The first is for scripts/daily.py. The second is for a run of a workflow: `jobs.json` is the answer of GitHub on the jobs of the run, and the folder
-has the times-*.json of scripts/groups.py, when there are some. --dry prints the title, the labels and the text. --out writes them as `title`, `labels`
+has the times-*.json of scripts/groups.py, when there are some. With --conclusion, what GitHub said about the run itself, a run that is not green is
+told also when that answer is empty or names no job, as of a workflow with a mistake in its file. --dry prints the title, the labels and the text. --out writes them as `title`, `labels`
 (one in each line) and `body.md`. When all is green there is nothing to tell: nothing is written.
 
 One issue is open at a time. Who sends the text looks for an open issue with this title, and comments there when there is one.
@@ -23,6 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SHEETS, LINES, COMMITS = 20, 25, 40  # the most of a group, of its log and of main
 WIDE, MOST = 300, 60000  # signs of a line and of a text; GitHub takes 65536
 IS = {"red": "red", "cut": "cut off"}
+GREEN = "success", "skipped"
 HOW = {"cancelled": "was cut off at its limit, or stopped by hand", "timed_out": "was cut off at its limit", "failure": "is red"}
 
 
@@ -91,6 +94,10 @@ def body(head, rows, lost, since, log, short):
     wrong = sum(case["wrong_part"] for r in bad for case in r["red"])
     seed = "" if head.get("seed") is None else f", seed {head['seed']}"
     out = [f"Commit {code(head['commit'])}{seed}."]
+    if head.get("conclusion"):
+        out.append(f"The workflow {code(head.get('name'))} {HOW.get(head['conclusion'], 'did not pass')}. GitHub calls it {code(head['conclusion'])}.")
+        if not lost and not bad:
+            out.append("GitHub named no job that did not pass: the page of the run says more.")
     if head.get("run"):
         out.append(f"The run: {head['run']}")
     if wrong:
@@ -111,9 +118,9 @@ def body(head, rows, lost, since, log, short):
 
 
 def text(head, rows, jobs=(), since=None, log=None):
-    """(the labels, the text), or None when all is green. `head`: commit, seed, run (an address of GitHub), ended."""
-    lost = [j for j in jobs if j.get("conclusion") not in ("success", "skipped")]
-    if not lost and head.get("ended", True) and all(r["is"] == "green" for r in rows):
+    """(the labels, the text), or None when all is green. `head`: commit, seed, run (an address of GitHub), ended, name and conclusion of the run."""
+    lost = [j for j in jobs if j.get("conclusion") not in GREEN]
+    if not lost and head.get("conclusion") in (None, *GREEN) and head.get("ended", True) and all(r["is"] == "green" for r in rows):
         return None
     made = body(head, rows, lost, since, log, False)
     if len(made) > MOST:
@@ -126,12 +133,17 @@ def text(head, rows, jobs=(), since=None, log=None):
 
 def load(said):
     """(head, rows, jobs)"""
-    head, rows, jobs = {"commit": "unknown"}, [], []
+    head, rows, jobs = {"commit": said.commit or "unknown", "run": said.run, "name": said.name, "conclusion": said.conclusion}, [], []
     if said.jobs:
-        jobs = json.loads(said.jobs.read_text(encoding="utf-8"))["jobs"]
-        first = jobs[0] if jobs else {}
+        try:
+            jobs = json.loads(said.jobs.read_text(encoding="utf-8"))["jobs"] or []
+        except (KeyError, TypeError, ValueError):
+            if not said.conclusion:
+                raise
+    if jobs:
+        first = jobs[0]
         run = re.fullmatch(r"https://api\.github\.com/repos/([\w.-]+/[\w.-]+/actions/runs/\d+)", first.get("run_url", ""))
-        head = {"commit": first.get("head_sha", "unknown"), "run": run and f"https://github.com/{run[1]}"}
+        head |= {"commit": said.commit or first.get("head_sha", "unknown"), "run": said.run or run and f"https://github.com/{run[1]}"}
     if said.times:
         rows = [row for file in sorted(said.times.rglob("times-*.json")) for row in json.loads(file.read_text(encoding="utf-8"))]
     if said.result:
@@ -147,13 +159,17 @@ def main(words=None):
     ask.add_argument("result", nargs="?", type=pathlib.Path, help="the result.json of scripts/daily.py")
     ask.add_argument("--jobs", type=pathlib.Path, help="beside it or in its place: the answer of GitHub on the jobs of a run")
     ask.add_argument("--times", type=pathlib.Path, help="with --jobs: the folder with its times-*.json")
+    ask.add_argument("--conclusion", help="what GitHub says about the whole run, as in failure; it is enough alone")
+    ask.add_argument("--name", help="with --conclusion: the name of the workflow")
+    ask.add_argument("--commit", help="with --conclusion: the commit of the run")
+    ask.add_argument("--run", help="with --conclusion: the address of the run")
     ask.add_argument("--since", help="the commit of the last green run")
     how = ask.add_mutually_exclusive_group(required=True)
     how.add_argument("--dry", action="store_true", help="only print it")
     how.add_argument("--out", type=pathlib.Path, help="write title, labels and body.md there")
     said = ask.parse_args(words)
-    if not (said.result or said.jobs):
-        ask.error("give a result.json, or --jobs")
+    if not (said.result or said.jobs or said.conclusion):
+        ask.error("give a result.json, --jobs or --conclusion")
     head, rows, jobs = load(said)
     made = text(head, rows, jobs, said.since, commits(said.since, head["commit"]))
     if made is None:

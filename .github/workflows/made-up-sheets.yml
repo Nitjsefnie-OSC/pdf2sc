@@ -1,9 +1,11 @@
-# All groups of tests at their full size, with new made-up sheets each day (#266, #458), in jobs side by side. scripts/daily.py runs them, the same
-# script as once a day on a computer of our own; docs/decisions/458-merge-and-daily.md says what runs where, and tests/groups.json has the list.
+# All groups of tests at their full size, with new made-up sheets each day (#266, #458), in jobs side by side. scripts/daily.py runs them;
+# docs/decisions/458-merge-and-daily.md says what runs where, and tests/groups.json has the list.
+# Once a day on main, also when nothing changed there since the last green run: the new sheets are the point. tell.yml tells a red one.
 # By hand, also for a branch: Actions > Made-up sheets > Run workflow. A release needs such a run, green on its commit: choose its tag there.
 # With a pull request: only the groups that it changes something of, and that are not on each merge at their full size.
 name: Made-up sheets
 on:
+  schedule: [{cron: "47 4 * * *"}] # not at the start of an hour, when GitHub is busy and can drop a run
   workflow_dispatch:
     inputs:
       seed:
@@ -14,7 +16,6 @@ on:
     paths: # python3 scripts/daily_plan.py paths
       - ".github/workflows/made-up-sheets.yml"
       - "plugin/importer/ci/test_crowded.py"
-      - "plugin/importer/ci/test_laid.py"
       - "plugin/importer/ci/test_levels.py"
       - "plugin/importer/ci/test_plates.py"
       - "plugin/importer/ci/test_styles.py"
@@ -30,18 +31,13 @@ on:
       - "scripts/groups.py"
       - "tests/bars/**"
       - "tests/groups.json"
-      - "tests/hunt/**"
       - "tests/sheets/aged.py"
       - "tests/sheets/areas.py"
       - "tests/sheets/crowded.py"
-      - "tests/sheets/eitherway.py"
       - "tests/sheets/heights.py"
       - "tests/sheets/known.json"
-      - "tests/sheets/laid.py"
-      - "tests/sheets/leftout.py"
       - "tests/sheets/levels.py"
       - "tests/sheets/make.py"
-      - "tests/sheets/meeting.py"
       - "tests/sheets/more_parts.py"
       - "tests/sheets/plates.py"
       - "tests/sheets/raster.py"
@@ -59,6 +55,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   plan:
+    # The timer counts only on main of this repository, and not in a fork.
+    if: github.event_name != 'schedule' || (github.repository == 'mkinney/pdf2sc' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -109,7 +107,7 @@ jobs:
   # Green only when each group has a green result: one without a result was cut off.
   report:
     needs: [plan, groups]
-    if: ${{ always() && needs.plan.outputs.jobs != '[]' }}
+    if: ${{ always() && needs.plan.result != 'skipped' && needs.plan.outputs.jobs != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -12,7 +12,7 @@ use std::ops::Range;
 
 /// Points: no letter of a size is larger, as in shapes.rs.
 const LARGEST: f64 = 30.0;
-/// With more of them, or with more corners in all, the page is a picture that is made of shapes, and none is kept.
+/// With more paths that have them, or with more corners in all, the page is a picture that is made of shapes, and none is kept.
 const MOST: usize = 8000;
 const MOST_POINTS: usize = 500_000;
 
@@ -143,7 +143,7 @@ impl Page {
             self.shapes.points += shape.rings.iter().map(Vec::len).sum::<usize>();
             self.shapes.all.push(shape);
         }
-        if self.shapes.all.len() > MOST || self.shapes.points > MOST_POINTS {
+        if self.shapes.paths > MOST || self.shapes.points > MOST_POINTS {
             self.shapes.all = Vec::new();
             self.shapes.full = true;
         }
@@ -182,4 +182,26 @@ fn kept<T>(all: &mut Vec<T>, gone: &HashSet<usize>) {
         at += 1;
         !gone.contains(&(at - 1))
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kept(paths: usize, parts: usize) -> usize {
+        let mut page = Page::new(100.0, 100.0, false);
+        for path in 0..paths {
+            let ring = || vec![[1.0, 1.0], [2.0, 1.0], [2.0, 2.0]];
+            let shapes = (0..parts).map(|_| Shape::new(path, vec![ring()]));
+            page.keep(shapes.collect(), &[]);
+        }
+        page.shapes.all.len()
+    }
+
+    #[test]
+    fn letters_in_many_pieces_do_not_fill_the_page_sooner() {
+        assert_eq!(kept(5000, 4), 20_000);
+        assert_eq!(kept(MOST + 1, 1), 0);
+        assert_eq!(kept(5000, 40), 0);
+    }
 }

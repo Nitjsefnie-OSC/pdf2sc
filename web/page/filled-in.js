@@ -1,7 +1,7 @@
 // The unit and the scale that the page fills in by itself (#30), for a new work and for one that goes over to another
 // drawing (#7), and the largest size with them. Original code.
 
-import { fillAssumed } from "./assumed.js";
+import { chosen, fillAssumed } from "./assumed.js";
 import { isThickness } from "./thickness.js";
 import { unitChanged } from "./general.js";
 import { distance } from "./geometry.js";
@@ -42,6 +42,14 @@ export function setUnit(work, unit) {
   const kept = work.dimensions.filter((d) => isTyped(d) && d.unit !== unit).map((d) => inUnit(d, unit));
   for (const d of work.dimensions) if (LENGTHS.includes(d.kind)) d.unit = unit;
   return kept.join("");
+}
+
+// The same by a press of the person: then nothing is assumed about the unit any more.
+export function unitByPerson(work, unit) {
+  const kept = setUnit(work, unit);
+  work.drawing.unit_from = "person";
+  chosen(work, "unit");
+  return kept;
 }
 
 // The unit that is filled in, for a new work or an old one that was saved without a unit. Returns what setUnit does.

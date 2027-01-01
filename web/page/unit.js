@@ -62,6 +62,9 @@ function missing({ state, none, units, foreign, marks, both, scan }, filled) {
   return n ? `Only ${n} of ${n + marks.none} sizes ${n === 1 ? "says" : "say"} ${WORDS[unit]}, please check.` : `${scan ? "The page found no unit on the scan" : "Not on the drawing"}, please check.`;
 }
 
+// The words of the drawing name one unit, and its scale fits the lengths only in the other one (#421): `stated` is that of the words.
+export const wordsAgainst = (unit, result) => (result?.stated && result.stated !== unit ? `But the words of the drawing say ${WORDS[result.stated]}, please check.` : "");
+
 // What speaks against this unit on the drawing; "" when nothing does.
 function against(unit, result) {
   // Neither of the two units is right then, so no choice takes this away.
@@ -69,6 +72,8 @@ function against(unit, result) {
   const own = ownOf(result);
   if (own && own !== unit && byFractions(result)) return "The sizes are fractions, as on a drawing in inches, please check.";
   if (own && own !== unit) return result.unit ? `The drawing says ${WORDS[own]}, please check.` : `The lengths fit the scale only in ${WORDS[own]}, please check.`;
+  const words = wordsAgainst(unit, result);
+  if (words) return words;
   const other = unit === "mm" ? "inch" : "mm";
   const n = result?.marks?.[other];
   return n ? `But ${n} ${sizesSay(n, other)}, please check.` : "";

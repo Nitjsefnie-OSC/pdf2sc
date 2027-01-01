@@ -9,7 +9,7 @@ import unittest
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from make import clear  # noqa: E402
-from middles import FORMS, Plate, sheet  # noqa: E402
+from middles import FORMS, LITTLE, Plate, sheet  # noqa: E402
 from styles import Luck, looks  # noqa: E402
 
 SEEDS = range(4)
@@ -36,6 +36,8 @@ def by_hand(form, p):
         "half-holes": pair, "half": pair, "between": pair,
         "between-four": [(x + u, y + v, small) for u in (-p.b, p.b) for v in (-p.e, p.e)],
     }.get(form, [])
+    if form.startswith("said-"):
+        holes = [(x - p.b - LITTLE[p.unit], p.c, small), pair[1]]
     volume = p.long * p.deep * p.high - sum(math.pi / 4 * d**2 * p.high for *_, d in holes)
     return volume + (2 * p.b * p.high * p.deep if form in STEPPED else 0), holes
 

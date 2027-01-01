@@ -309,9 +309,13 @@ pub fn ready(
         _ => (1.0, "mm", 3),
     };
     let long = READ.map(|k| tidy((high[k] - low[k]) / by, digits).to_string());
-    // The page has no size to show a mark at where the sizes that lead to such a place were measured.
-    let not = built.odd.iter().chain(&built.missing).chain(&built.not);
-    let not = not.filter(|t| !of_the_sheet(t));
+    // The page has no size to show a mark at where the sizes that lead to such a place were measured. A place that has its mark at a
+    // size of the page is not said again.
+    let marks: Vec<&String> = check.range(..given).flat_map(|c| c.1).collect();
+    let marked = |t: &String| marks.iter().any(|mark| mark.contains(t));
+    let places = built.odd.iter().chain(&built.missing);
+    let places = places.filter(|t| !marked(t));
+    let not = places.chain(&built.not).filter(|t| !of_the_sheet(t));
     let not = not.cloned().collect();
     Ok(Ready {
         measures: format!("{} {sign}", long.join(" x ")),

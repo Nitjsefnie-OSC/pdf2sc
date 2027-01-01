@@ -6,13 +6,15 @@
 
 use super::about::{About, Run, is_about, too_large};
 use super::axes::{EXACT, middle_of};
+use super::distances::speaks_of_a_distance;
 use super::follows::{EQUAL, Long, long, reach, step, tell};
-use super::given::{Sizes, Turn};
-use super::num::Num;
+use super::given::{Sizes, Turn, without_places};
+use super::heard::{HEARD, MOST, listen};
+use super::num::{Num, sizes_in};
 use super::page::{P, View, dist, near};
 use super::places::{AGREE, Solver};
 use super::sides::{page_at, runs};
-use super::{Given, Res};
+use super::{Given, Res, stop};
 use crate::file::{File, Kind};
 use crate::unusable::unusable;
 
@@ -21,8 +23,17 @@ const ONE_PLACE: f64 = 0.6;
 
 /// Notes at each view along which way the sheet has a length that could not be read, such as a letter whose number stands in a table.
 /// It can be the one that would follow from the middle line, and it can say something else. So can a length whose line was not found,
-/// unless it is larger than the view: the same rule as where a size is missing (lack.rs).
-pub fn unread_lengths(views: &mut [View], file: &File, turn: &Turn, sizes: &Sizes) {
+/// unless it is larger than the view: the same rule as where a size is missing (lack.rs). So can a distance in a note, and a length for
+/// reference that leads to no place; one that does is compared later (heard.rs).
+pub fn unread_lengths(views: &mut [View], file: &File, turn: &Turn, sizes: &Sizes) -> Res<()> {
+    let (astray, slanted) = listen(views, file, sizes)?;
+    let notes = file.dimensions.iter().filter(|d| d.kind == Kind::Note);
+    let notes = notes.filter_map(|d| d.text.clone());
+    let words = file.dimensions.iter().filter_map(|d| d.words.as_deref());
+    let mut texts = notes
+        .chain(words.map(without_places))
+        .chain(file.texts.iter().cloned());
+    let any = sizes.no_middle || slanted || texts.any(|t| speaks_of_a_distance(&t));
     let lines = file.unread.iter().flatten();
     let lines = lines.map(|l| l.map(|p| turn.at(p)));
     let lengths = unusable(file, turn).into_iter();
@@ -31,7 +42,7 @@ pub fn unread_lengths(views: &mut [View], file: &File, turn: &Turn, sizes: &Size
     let placed = placed
         .into_iter()
         .filter_map(|u| <[P; 2]>::try_from(u.points).ok());
-    let all: Vec<[P; 2]> = lines.chain(placed).collect();
+    let all: Vec<[P; 2]> = lines.chain(placed).chain(astray).collect();
     let aside = sizes.aside.iter().map(|a| &a.0);
     let sizes: Vec<&Given> = sizes.used.iter().chain(aside).collect();
     for v in views {
@@ -41,8 +52,9 @@ pub fn unread_lengths(views: &mut [View], file: &File, turn: &Turn, sizes: &Size
             let is = |l: &[P; 2]| ends.iter().any(|at| is_about(l, &whole(*at), v));
             v.unread[k] = all.iter().any(is);
         }
-        v.lost = lost.iter().any(|u| !too_large(u, v, &sizes));
+        v.lost = any || lost.iter().any(|u| !too_large(u, v, &sizes));
     }
+    Ok(())
 }
 
 /// Whether such a length can be about the line of this view: it runs along the same axis as the paper's k of it, in any view, or its line
@@ -150,6 +162,26 @@ impl Middle {
         solver.solve()
     }
 
+    /// The first size for reference among these numbers. None when something of the part lies at the line, because then they can be
+    /// about that, and it does not have to be in the middle.
+    fn by_reference(&self, solver: &Solver, off: &Num) -> Option<String> {
+        let v = &solver.views[self.view];
+        let ends = v.lines.iter().chain(&v.dashed).flat_map(|l| [l.0, l.1]);
+        let rounds = v.arcs.iter().chain(&v.dashed_arcs).map(|c| c.centre);
+        if ends
+            .chain(rounds)
+            .any(|p| near(p[self.k], self.at, ONE_PLACE))
+        {
+            return None;
+        }
+        let is = |i: &usize| {
+            let its = solver.sizes.iter().find(|s| s.size == *i);
+            its.is_some_and(|s| s.reference)
+        };
+        let first = sizes_in(&off.text()).find(is);
+        first.map(|i| format!("{{{i}}}"))
+    }
+
     /// The line and the two ends of the view: two of them give the third. False when the line cannot be used.
     fn halves(&self, solver: &mut Solver, told: &mut Vec<String>) -> Res<bool> {
         let ([low, high], at) = (self.ends, self.at);
@@ -161,7 +193,15 @@ impl Middle {
         let (left, right) = (half(solver, low, at), half(solver, at, high));
         let step = match (whole, left, right) {
             // The numbers say it already, or they say something else: then they win, and the line is not used.
-            (_, Some(a), Some(b)) => return Ok((a.value - b.value).abs() <= AGREE),
+            (_, Some(a), Some(b)) => {
+                let off = a.sub(&b).times(0.5);
+                if off.value.abs() > MOST
+                    && let Some(name) = self.by_reference(solver, &off)
+                {
+                    return Err(stop(HEARD, &name));
+                }
+                return Ok(2.0 * off.value.abs() <= AGREE);
+            }
             (_, Some(a), None) => (at, high, a),
             (_, None, Some(b)) => (low, at, b),
             (Some(all), None, None) => (low, at, all.times(0.5)),

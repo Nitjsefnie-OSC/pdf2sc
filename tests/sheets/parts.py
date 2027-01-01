@@ -78,6 +78,7 @@ class Long:
     said: float | None = None  # another number than it measures: a fault of the sheet
     letter: str = ""  # it stands there and no number; a table has the numbers
     old: tuple = ()  # (another number that stood there and is crossed out, the letter of the change)
+    reference: bool = False  # in round brackets: it follows from the others
 
 
 @dataclass(frozen=True)

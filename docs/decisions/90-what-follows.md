@@ -42,9 +42,12 @@
 | A place with a size, and on the other side of the line the same thing drawn without one | It is as far from the line |
 
 - The line has to run along nine tenths of the view, and to lie within 0.12 points of its middle: as far as the places of a file are rounded. Anything else within 0.6 points beside it, such as the middle of a hole, and it is not used.
-- It is not used where sizes say something else, nor where the sheet has a length that way that could not be read, as a letter whose number stands in a table: that length can say something else. A length whose line was not found can be about any place, so it counts each way, unless it is [larger than the whole view](201-assumed.md#what-speaks-against-it).
+- It is not used where sizes say something else, nor where the sheet has a length that way that could not be read, as a letter whose number stands in a table: that length can say something else. A length whose line was not found can be about any place, so it counts each way, unless it is [larger than the whole view](201-assumed.md#what-speaks-against-it). So does a distance in a note, such as `HOLES 62 APART` or `31 FROM CENTER LINE`, and here also one that would agree: nobody can tell which place it is about.
+- Each length for reference is compared with the places that the line gives ([heard.rs](../../plugin/src/build/heard.rs)). One that agrees within its rounding, at most 0.05 mm, changes nothing. When it says something else, or can be read as another number too, its number wins. When these lengths contradict each other or the line, there is a question, or each of them that the part goes by says "check this".
 - On a sheet with a section a chain line that goes on beyond its view can be the line of the cut, so it says nothing there. One that ends inside of its view still counts.
-- What is not used stays a question, as before. What can go wrong: something stands beside the middle by less than the lines show, and the sheet does not say so.
+- What is not used stays a question, as before.
+- **What a person sees:** a part instead of a question, with a line under "Assumed" for each place that the middle line gave, and no "check this" at it.
+- **What can go wrong:** a hole, a step or the line itself stands beside the middle by less than 0.12 points on the paper, no number on the sheet says so, and the part is wrong by that little without a mark.
 
 **Dropped.**
 - To pass over a word or a count in silence when all sizes are there. The first form of these rules did: `CENTERED` at a rib beside the middle was in no list any more.

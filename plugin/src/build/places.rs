@@ -28,13 +28,14 @@ pub struct Round {
     pub given: usize,
 }
 
+#[derive(Clone)]
 struct Step {
     from: usize,
     to: usize,
     by: Num,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Axis {
     /// Places on the page, counted from the lowest end of the part.
     marks: Vec<f64>,
@@ -109,6 +110,7 @@ impl Axis {
     }
 }
 
+#[derive(Clone)]
 pub struct Solver<'a> {
     pub views: &'a [View],
     pub sizes: &'a [Given],

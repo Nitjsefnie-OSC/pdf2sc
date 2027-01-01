@@ -4,6 +4,7 @@
 
 pub mod block;
 pub mod key;
+pub mod middle;
 pub mod post;
 pub mod sheet;
 pub mod shop;

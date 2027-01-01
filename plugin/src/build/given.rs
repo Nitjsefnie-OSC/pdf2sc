@@ -27,7 +27,7 @@ const REFERENCE: &str = "for reference";
 const FROM_ZERO: &str = " places from the zero";
 
 /// The words beside a length without how many places are that far from its zero: that says nothing about its line or about a hole.
-fn without_places(words: &str) -> String {
+pub(super) fn without_places(words: &str) -> String {
     let Some((before, behind)) = words.split_once(FROM_ZERO) else {
         return words.into();
     };
@@ -195,6 +195,8 @@ pub struct Sizes {
     pub noted: bool,
     /// The part is tried as a turned one with holes beside its axis (axis_holes.rs).
     pub beside_axis: bool,
+    /// No place follows from a middle line (heard.rs).
+    pub no_middle: bool,
 }
 
 impl Sizes {
@@ -307,13 +309,14 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             general,
             measured: is_measured(d),
             one_reading: d.other_readings.is_empty(),
+            reference: matches!(role(d), Some(Role::Reference)),
             ..Given::new(size, d.kind)
         };
         let mut depths = depths(size);
         one.depth = depths.next();
         let two = depths.next().is_some();
         one.noted = out.noted && is_meant(&one);
-        if matches!(role(d), Some(Role::Reference)) {
+        if one.reference {
             out.aside.push((one, d.confirmed && d.value.is_some()));
             continue;
         }

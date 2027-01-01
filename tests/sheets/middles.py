@@ -28,6 +28,10 @@ SIZES = {
 }
 
 
+# Less than a quarter of a point on the paper.
+LITTLE = {"mm": 0.07, "inch": 0.003}
+
+
 class Plate:
     """The numbers of one sheet. `x`, `y`: where the middle of the outline is."""
 
@@ -158,6 +162,16 @@ def between_four(p):
                   (p.upright(), p.level()))
 
 
+def said(way):
+    """As half-holes, but the left hole is farther from the line by so little that it looks even. A size for reference says so."""
+    def form(p):
+        two = p.hole(p.x - p.b - LITTLE[p.unit], p.c), p.hole(p.x + p.b, p.c)
+        one = {"end": to_hole((0, 0), two[0], "below", 1), "line": to_hole((p.x, 0), two[0], "below"), "between": to_hole(two[0].at, two[1], "above")}[way]
+        return p.part("PLATE", two, (*p.whole(), to_hole((p.x, 0), two[1], "below"), dataclasses.replace(one, reference=True),
+                                     to_hole((0, 0), two[0], "left"), named(two[1], count=2)), (p.upright(),))
+    return form
+
+
 def beside(form):
     """The same sheet, and its upright middle line is a little beside the middle of the outline, with all that is measured from it."""
     def moved(p):
@@ -197,6 +211,9 @@ FORMS = {
     "half-holes": ("two equal holes, one of them with a size from the middle line", half_holes, None),
     "between": ("two equal holes with one size between them", between, None),
     "between-four": ("four equal holes with one size each way", between_four, None),
+    "said-end": ("two holes that look even, and a size for reference from the end to the left one says that they are not", said("end"), None),
+    "said-line": ("the same with a size for reference from the left hole to the middle line", said("line"), None),
+    "said-between": ("the same with a size for reference between the holes", said("between"), None),
     "off-one-line": ("as one-line, the middle line a little off the middle", beside(one_line), BESIDE),
     "off-on-line": ("as on-line, the middle line a little off the middle", beside(on_line), BESIDE),
     "off-two-lines": ("as two-lines, the upright line a little off the middle", beside(two_lines), BESIDE),

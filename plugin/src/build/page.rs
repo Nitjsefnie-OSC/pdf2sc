@@ -77,7 +77,23 @@ pub struct View {
     pub unread: [bool; 2],
     /// Whether the sheet has a length whose line was not found and that has room in it (middle_line.rs).
     pub lost: bool,
+    /// The lengths for reference about it (heard.rs).
+    pub heard: Vec<Heard>,
     pub role: Role,
+}
+
+/// A length for reference with both ends at places of its view (heard.rs).
+#[derive(Clone)]
+pub struct Heard {
+    pub size: usize,
+    pub ends: [P; 2],
+    /// The paper's way that it runs along. None: aslant.
+    pub k: Option<usize>,
+    pub mm: f64,
+    /// How far it can be off, as it is rounded.
+    pub slack: f64,
+    /// It can be read as another number too, so the line does not prove it.
+    pub unsure: bool,
 }
 
 pub fn near(a: f64, b: f64, by: f64) -> bool {
@@ -219,6 +235,7 @@ impl View {
             axes: Vec::new(),
             unread: [false; 2],
             lost: false,
+            heard: Vec::new(),
             role: Role::Front,
         }
     }

@@ -84,6 +84,23 @@ fn a_hole_that_can_be_missing_is_said_beside_measured_sizes_too() {
     assert!(crosses(&can), "{can}");
 }
 
+/// The same cross beside sizes that lead to the hole: the mark stands at these, and the page does not say it twice.
+#[test]
+fn a_hole_that_can_be_missing_is_said_once() {
+    let mut d = plate_drawing(BESIDE);
+    d.sizes.extend([
+        across(30.0, 100.0, 190.0, 130.0),
+        down(40.0 / 3.0, 150.0, 190.0, 370.0),
+    ]);
+    d.chain
+        .extend([[120.0, 165.0, 140.0, 165.0], [130.0, 155.0, 130.0, 175.0]]);
+    let can = said(&d.file(), json!({}));
+    assert_eq!(can["state"], "can", "{can}");
+    let words = "two middle lines cross in ";
+    assert!(can["check"].to_string().contains(words), "{can}");
+    assert!(!can["not"].to_string().contains(words), "{can}");
+}
+
 #[test]
 fn what_speaks_against_it_reaches_the_rule() {
     let file = plate(BESIDE);

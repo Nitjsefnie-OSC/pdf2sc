@@ -35,6 +35,7 @@ pub mod deep;
 mod detail;
 mod diagonal;
 pub mod diameters;
+mod distances;
 pub mod divided;
 pub mod drawn_holes;
 mod drawn_turns;
@@ -57,6 +58,7 @@ pub mod harmless;
 pub mod hatched;
 mod heads;
 pub mod heaps;
+pub mod heard;
 mod hole_ends;
 pub mod in_line;
 mod in_pieces;
@@ -215,6 +217,8 @@ pub struct Given {
     pub measured: bool,
     /// Its text can be read in one way only.
     pub one_reading: bool,
+    /// The drawing has it for reference only. `own` can be taken off, and this stays.
+    pub reference: bool,
     /// It is the one of holes around the axis, or of the circle through their middles.
     pub bolt: Option<bolt_circle::Bolt>,
 }
@@ -242,6 +246,7 @@ impl Given {
             general: false,
             measured: false,
             one_reading: true,
+            reference: false,
             bolt: None,
         }
     }

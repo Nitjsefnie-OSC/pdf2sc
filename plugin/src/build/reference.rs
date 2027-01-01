@@ -2,12 +2,14 @@
 //! Provenance: original code.
 
 use super::given::Sizes;
+use super::heard::HEARD;
 use super::num::sizes_in;
 use super::page::{P, circle, dist, near};
 use super::plan::Plan;
 use super::unplaced::is_round;
 use super::{Given, Res, Stop, stop};
 use crate::file::Kind;
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 /// A round that has no other size than one for reference is made with that one. `turned`: diameters stand beside each other
@@ -78,5 +80,42 @@ pub fn by_reference(all: &Sizes, made: impl Fn(Sizes) -> Res<Plan>) -> Res<Plan>
             "{name} is for reference only, and it is taken because no other size gives this place"
         )
     }));
+    Ok(plan)
+}
+
+/// What a length for reference has that contradicts a middle line.
+pub const OFF_THE_LINE: &str = "does not fit a middle line that is drawn in the middle of its view";
+
+/// `made`, and it is kept which length for reference spoke against a middle line.
+pub fn noted(heard: &RefCell<Option<String>>, made: Res<Plan>) -> Res<Plan> {
+    made.inspect_err(|why| {
+        if why.rule == HEARD {
+            heard.borrow_mut().get_or_insert_with(|| why.about.clone());
+        }
+    })
+}
+
+/// `made`, and when there is no part because of such a length, once more as if the sheet had no middle line. The lengths for reference
+/// that the part goes by then have a mark, because the drawing contradicts itself.
+pub fn or_without(
+    all: Sizes,
+    heard: &RefCell<Option<String>>,
+    made: impl Fn(Sizes) -> Res<Plan>,
+) -> Res<Plan> {
+    let first = made(all.clone());
+    let Some(name) = first.as_ref().err().and_then(|_| heard.borrow().clone()) else {
+        return first;
+    };
+    let aside: BTreeSet<usize> = all.aside.iter().map(|s| s.0.size).collect();
+    let mut plan = made(Sizes {
+        no_middle: true,
+        ..all
+    })?;
+    let text =
+        format!("{name} is for reference only and {OFF_THE_LINE}: the part goes by the numbers");
+    let its = plan.sizes.iter().filter(|i| aside.contains(i));
+    let its = its.map(|i| (*i, text.clone()));
+    plan.rounded.extend(its);
+    plan.assumed.push(text);
     Ok(plan)
 }

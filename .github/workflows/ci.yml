@@ -309,7 +309,7 @@ jobs:
       - name: Untidy made-up sheets, each part once and each style once, against the list of what is not right yet (#266)
         run: python3 plugin/importer/ci/test_styles.py target/pdf2sc-open "$RUNNER_TEMP/made-up" --small
       - name: Made-up sheets on which not each shape is a view of the part (#301), blocks that look like a flat plate from above (#382), parts whose places have different heights (#362), tapped holes from the side (#371), their notes in other words (#372), notes that settle the depth (#371), sheets with far more lines than the part has (#367), and those of #373 to #375, sizes that run to a middle line (#383), and chain lines without a round (#384)
-        run: for so in causes plates levels tapped worded settled crowded laid; do python3 plugin/importer/ci/test_$so.py target/pdf2sc-open "$RUNNER_TEMP/$so" || exit 1; done; python3 plugin/importer/ci/test_middles.py target/pdf2sc-open "$RUNNER_TEMP/middles" --least 32 && python3 plugin/importer/ci/test_middles.py target/pdf2sc-open "$RUNNER_TEMP/chains" --of chains --least 17
+        run: for so in causes plates levels tapped worded settled crowded laid; do python3 plugin/importer/ci/test_$so.py target/pdf2sc-open "$RUNNER_TEMP/$so" || exit 1; done; python3 plugin/importer/ci/test_middles.py target/pdf2sc-open "$RUNNER_TEMP/middles" --least 40 && python3 plugin/importer/ci/test_middles.py target/pdf2sc-open "$RUNNER_TEMP/chains" --of chains --least 17
       - name: Whole parts, each with one thing that a drawing standard allows, against the list of what is not right yet (#301)
         run: python3 -I tests/charts/whole/run.py target/pdf2sc-open
       - name: Sheets that were made to get a wrong part, 24 of 138, against the list of those that do (#301)

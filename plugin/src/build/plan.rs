@@ -18,6 +18,7 @@ use super::flat_plan::flat_plan;
 use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::given::{Sizes, Turn, sizes_of};
 use super::hatched::HATCH;
+use super::heard::HEARD;
 use super::lack::with_lack;
 use super::levels::{Fits, levels};
 use super::look_hidden::{ASSUMED, bare};
@@ -30,7 +31,7 @@ use super::over::{hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
-use super::reference::{by_reference, hint, only_for_reference};
+use super::reference::{by_reference, hint, noted, only_for_reference, or_without};
 use super::rounded::by_its_print;
 use super::rounding::with_rounding;
 use super::scale::{drawn_otherwise, on_part, scale};
@@ -50,6 +51,7 @@ use super::which_end::Ends;
 use super::{Given, Res, Stop, known, stop, work};
 use crate::file::{File, Kind, Unit};
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 pub use super::plan_told::Which;
@@ -144,11 +146,13 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
     let other = chosen.reading.is_some();
     no_thickness(file, &chosen.groups, &all)
         .or_else(|why| if other { Ok(()) } else { Err(why) })?;
-    let made = |all| with_rounding(file, all, |all| made(file, chosen, first, &turn, all));
-    match either(&all, made) {
+    let heard = RefCell::new(None);
+    let one = |all| noted(&heard, made(file, chosen, first, &turn, all));
+    let made = |all| with_rounding(file, all, one);
+    or_without(all, &heard, |all| match either(&all, made) {
         // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
         Err(why) if all.aside.is_empty() => Err(why),
-        Err(why) if [NO_SIZE, COUNT, EITHER, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
+        Err(why) if [NO_SIZE, COUNT, EITHER, MIDDLE, WHICH, HEARD].contains(&why.rule.as_str()) => {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
             by_reference(&all, made).map_err(|other| {
@@ -162,7 +166,7 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
             })
         }
         out => out,
-    }
+    })
 }
 
 fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
@@ -250,7 +254,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             let told = level(&mut views, &all, file);
             assumed.extend(told.iter().map(|t| on_part(t, &file.drawing)));
             across(&views, groups, &mut all.used);
-            super::middle_line::unread_lengths(&mut views, file, turn, &all);
+            super::middle_line::unread_lengths(&mut views, file, turn, &all)?;
             let found = side_holes::place(&mut views, groups, &all, first, by, &mut assumed);
             let lacks = |why| with_lack(why, file, turn, &views, &all, None);
             (side_found, sizes) = found.map_err(lacks)?;

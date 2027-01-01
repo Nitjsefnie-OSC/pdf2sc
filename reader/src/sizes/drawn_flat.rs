@@ -1,6 +1,6 @@
 //! What the sizes say about a ring that is drawn a little flatter than round (#598, flat_rounds.rs). A Ø or R at it that fits both its
 //! ways by the scale says that it is a circle, and nothing is marked. Two different sizes at it say that it is none. Else it is a circle
-//! with a mark: at its size, or for the whole sheet when it has none.
+//! with a mark: at its size, and for the whole sheet.
 //! Provenance: original code.
 
 use super::ground::{Ground, Round};
@@ -23,15 +23,18 @@ pub struct FlatRound {
     pub long: f64,
     pub percent: u32,
     pub is_narrow: bool,
+    /// A size stands at it, which has the doubt then. It does not prove that the ring is round.
+    pub has_size: bool,
 }
 
 impl FlatRound {
-    fn of(round: &Round, flat: &Flat) -> Self {
+    fn of(round: &Round, flat: &Flat, has_size: bool) -> Self {
         Self {
             centre: round.centre,
             long: flat.long,
             percent: flat.percent(),
             is_narrow: flat.is_narrow(),
+            has_size,
         }
     }
 }
@@ -51,29 +54,22 @@ impl fmt::Display for FlatRound {
 /// What came out for the rings of a page.
 #[derive(Default)]
 pub struct Judged {
-    /// The circles that no size stands at.
-    pub unsaid: Vec<FlatRound>,
+    /// The circles that no size proves.
+    pub unproved: Vec<FlatRound>,
     /// The middles of those that are no circles.
     pub ovals: Vec<Point>,
 }
 
 impl Judged {
-    /// The circles without a size but for those in a sign of the sheet, such as that of the projection.
-    pub fn seen_on(&self, signs: &[[Point; 4]], projections: &[Point]) -> Vec<FlatRound> {
-        let is_in = |c: Point, sign: &[Point; 4]| {
-            let ends = |k: usize| {
-                let all = sign.iter().map(move |p| p[k]);
-                all.clone().fold(f64::MAX, f64::min)..=all.fold(f64::MIN, f64::max)
-            };
-            [0, 1].iter().all(|k| ends(*k).contains(&c[*k]))
+    /// These circles but for those of a symbol of the projection: they lie inside of its box, whole. `symbols`: the lower and the higher
+    /// corner of each box.
+    pub fn outside(&self, symbols: &[[Point; 2]]) -> Vec<FlatRound> {
+        let is_in = |f: &FlatRound, [low, high]: &[Point; 2]| {
+            let half = f.long / 2.0;
+            (0..2).all(|k| low[k] <= f.centre[k] - half && f.centre[k] + half <= high[k])
         };
-        let is_sign = |f: &&FlatRound| {
-            !signs.iter().any(|s| is_in(f.centre, s))
-                && !projections
-                    .iter()
-                    .any(|p| distance(*p, f.centre) < 2.0 * f.long)
-        };
-        self.unsaid.iter().filter(is_sign).copied().collect()
+        let is_of_part = |f: &&FlatRound| !symbols.iter().any(|s| is_in(f, s));
+        self.unproved.iter().filter(is_of_part).copied().collect()
     }
 }
 
@@ -141,10 +137,9 @@ pub fn judge(sizes: &mut [Size], ground: &Ground, per_point: Option<f64>) -> Jud
         } else if at.iter().any(|s| confirms(s, flat, per_point)) {
             continue;
         }
-        let drawn = FlatRound::of(round, flat);
-        if at.is_empty() {
-            out.unsaid.push(drawn);
-        }
+        let drawn = FlatRound::of(round, flat, !at.is_empty());
+        // An oval too: in a second reading it stays a circle.
+        out.unproved.push(drawn);
         for s in sizes.iter_mut().filter(its) {
             // Of several holes with one size the flattest one is named.
             let before = s.doubts.iter_mut().find_map(|d| match d {
@@ -161,16 +156,28 @@ pub fn judge(sizes: &mut [Size], ground: &Ground, per_point: Option<f64>) -> Jud
     out
 }
 
+fn said_of(all: &[FlatRound]) -> Option<String> {
+    let most = all.iter().max_by_key(|f| f.percent)?;
+    Some(match all.len() {
+        1 => format!("1 round is drawn {most}, and no size proves that it is a circle"),
+        n => format!(
+            "{n} rounds are not drawn quite round, one of them {most}, and no size proves that they are circles"
+        ),
+    })
+}
+
 impl Sizes {
-    /// What a person is told of the rings without a size that were taken as circles.
+    /// What a person is told of the rings that were taken as circles and that no size proves.
     pub fn flat_said(&self) -> Option<String> {
-        let most = self.flat.iter().max_by_key(|f| f.percent)?;
-        Some(match self.flat.len() {
-            1 => format!("1 round is drawn {most}, and no size says that it is a circle"),
-            n => format!(
-                "{n} rounds are not drawn quite round, one of them {most}, and no size says that they are circles"
-            ),
-        })
+        said_of(&self.flat)
+    }
+
+    /// The same of those without a size. Each other one is named at its size.
+    pub fn flat_alone(&self) -> Option<(Vec<FlatRound>, String)> {
+        let alone = self.flat.iter().filter(|f| !f.has_size).copied();
+        let alone: Vec<FlatRound> = alone.collect();
+        let said = said_of(&alone)?;
+        Some((alone, said))
     }
 }
 

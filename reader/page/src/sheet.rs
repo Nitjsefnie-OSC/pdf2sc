@@ -247,10 +247,6 @@ pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
         ));
     }
     out.extend(sizes.holes.iter().flat_map(off));
-    let flat = sizes.flat_said();
-    out.extend(flat.map(|said| {
-        format!("{said}. It was taken so: look whether the drawing means an oval there.")
-    }));
     out.extend(assumed::told(page, sizes));
     out
 }

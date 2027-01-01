@@ -392,7 +392,7 @@ pub struct Sizes {
     pub way: f64,
     pub frames: Vec<InFrame>,
     pub joined: Vec<[Point; 4]>,
-    /// The rings a little flatter than round that were taken as circles without a size, and the middles of those that are none.
+    /// The rings a little flatter than round that were taken as circles and that no size proves, and the middles of those that are none.
     pub flat: Vec<FlatRound>,
     pub(crate) ovals: Vec<Point>,
     /// The table that some of the sizes are from.

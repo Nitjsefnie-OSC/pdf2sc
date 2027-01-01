@@ -150,6 +150,13 @@ impl Ring<'_> {
                 && l.iter()
                     .all(|p| (0.4 * long..long).contains(&distance(*p, self.centre)))
         };
+        // Another O is a ring too. Both are narrower along the word than they are high, and most flat holes side by side are not.
+        let high = axis_of(self.flat);
+        let rings = page.arcs.iter().filter(|(a, p)| {
+            let its = a.flat.as_deref().and_then(axis_of);
+            its.is_some() && its == high && same(p)
+        });
+        let rings: Vec<Area> = rings.map(|(a, _)| of_arc(a).0).collect();
         // What stands beside it, whole, and as high as it is. A word can run up too.
         let is_beside = |k: usize, sign: f64| {
             let from = if sign > 0.0 {
@@ -160,8 +167,9 @@ impl Ring<'_> {
             let mut window = [0.0; 4];
             (window[k], window[k + 2]) = (from, from + BESIDE * long);
             (window[1 - k], window[3 - k]) = (b[1 - k] - slip, b[3 - k] + slip);
-            let its = strokes.iter().filter(|s| lies_in(s.0, window));
-            let all = its.map(|s| s.0).reduce(both);
+            let others = rings.iter().filter(|_| high == Some(1 - k));
+            let its = strokes.iter().map(|s| &s.0).chain(others);
+            let all = its.filter(|a| lies_in(**a, window)).copied().reduce(both);
             all.is_some_and(|a| a[3 - k] - a[1 - k] > 0.85 * (b[3 - k] - b[1 - k]))
         };
         // A hole of a pattern has a middle line in its direction too, and then another line or the round of the pattern crosses that.

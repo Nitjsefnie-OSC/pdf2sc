@@ -526,6 +526,7 @@ reader/tests/crowded.rs	7
 reader/tests/dates.rs	3
 reader/tests/ends.rs	6
 reader/tests/flat_rounds.rs	8
+reader/tests/flat_rounds_named.rs	8
 reader/tests/for_some_sizes.rs	4
 reader/tests/fractions.rs	3
 reader/tests/frame_inside.rs	3

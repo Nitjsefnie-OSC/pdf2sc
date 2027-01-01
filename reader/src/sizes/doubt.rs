@@ -299,7 +299,7 @@ impl fmt::Display for Doubt {
             ),
             Self::DrawnFlat(round) => write!(
                 f,
-                "Its circle is drawn {round}, and nothing else says that it is one. Look whether it is a circle or an oval."
+                "Its circle is drawn {round}, and its number does not prove that it is one. Look whether it is a circle or an oval."
             ),
             Self::Where(place) => write!(
                 f,

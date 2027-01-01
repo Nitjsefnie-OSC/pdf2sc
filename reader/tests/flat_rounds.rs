@@ -162,7 +162,8 @@ fn a_ring_up_to_4_percent_off_has_its_diameter() {
             let is_marked = size.doubts.iter().any(is_flat);
             assert_eq!(is_marked, percent > 1, "{what}: {:?}", size.doubts);
             assert_eq!(size.sure(), percent <= 1, "{what}: {:?}", size.doubts);
-            assert!(all.flat.is_empty(), "{what}");
+            assert!(all.flat_alone().is_none(), "{what}");
+            assert_eq!(all.flat.len(), usize::from(is_marked), "{what}");
         }
     }
 }
@@ -229,7 +230,7 @@ fn a_number_for_several_holes_speaks_for_each() {
             .concat();
         let round = ring([HALF, HALF]) + &leader("3X \\33011", HALF);
         let (_, all) = read(&(scaled() + &round + &all));
-        assert!(all.flat.is_empty(), "{flat}");
+        assert!(all.flat_alone().is_none(), "{flat}");
         at_ring(&all).doubts.iter().any(is_flat)
     };
     assert!(!other(0.985));

@@ -294,8 +294,10 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         return Err(Refusal::Crowded);
     }
     let arrows = drawn.arrows.before_tips();
-    let (signs, projections) = sheet_signs(page, &ground, (&runs, &sheet), (&sizes, &arrows));
-    let flat = rings.seen_on(&signs, &projections);
+    let (signs, symbols) = sheet_signs(page, &ground, (&runs, &sheet), (&sizes, &arrows));
+    let flat = rings.outside(&symbols);
+    let middle = |[low, high]: &[[f64; 2]; 2]| [0, 1].map(|k| (low[k] + high[k]) / 2.0);
+    let projections = symbols.iter().map(middle).collect();
     let views = sheet.views.iter().map(|v| v.text.clone()).collect();
     let mut scale = weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref());
     scale.views = views;

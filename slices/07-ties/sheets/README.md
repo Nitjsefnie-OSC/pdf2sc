@@ -105,6 +105,8 @@ The made-up cases, each way with sizes of our own:
 | a note of two rows at a leader | 3 | 2 | 0 | 0 | 0 | 5 |
 | all | 106 | 7 | 30 | 3 | 0 | 146 |
 
+The 3 right ones of "a small round at a leader" are threads: their arrow is at the hole, but its round was not found, and nothing says so ([#549](https://github.com/mkinney/pdf2sc/issues/549)).
+
 **Private drawings, counts only.** 440 values were picked on 220 sheets. AI agents said twice, without seeing the other answer, which arrows belong to each; no person checked it. 77 are no test: 65 measure something else (a note, a table), 9 have no line, 2 were answered in two ways and 1 was unsure. The other 363:
 
 | measured at | right | right, marked | asked | wrong, marked | WRONG | of |

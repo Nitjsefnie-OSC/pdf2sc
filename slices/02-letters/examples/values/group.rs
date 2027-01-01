@@ -4,6 +4,7 @@
 
 use crate::boxes::{Around, Lines};
 use crate::cells::place;
+use crate::left::{Left, Why, has_tip, is_mixed};
 use crate::rows::{Row, Sign};
 use hayro::hayro_interpret::kurbo::{Affine, Rect, Shape};
 
@@ -94,7 +95,13 @@ pub enum Says {
 }
 
 /// A row at its place on the page: one part, or more when limits stand in it or the lines of a frame.
-fn parts(row: Row, shapes: &[usize], lines: &Lines, says: &[Says]) -> Vec<Part> {
+fn parts(
+    row: Row,
+    shapes: &[usize],
+    lines: &Lines,
+    says: &[Says],
+    left: &mut Vec<Left>,
+) -> Vec<Part> {
     let own = row.signs.iter().map(|s| s.area);
     let (Some(own), Some(there)) = (own.reduce(|a, b| a.union(b)), place(&row)) else {
         return Vec::new();
@@ -104,6 +111,7 @@ fn parts(row: Row, shapes: &[usize], lines: &Lines, says: &[Says]) -> Vec<Part> 
     let mut signs: Vec<Placed> = Vec::new();
     // Before which signs something stood that is no writing: an arrow between two sizes.
     let mut breaks: Vec<f64> = Vec::new();
+    let mut no_writing: Vec<Left> = Vec::new();
     // A small box that stands close around its letter was put into their row: it is the box, and no sign.
     let areas: Vec<Rect> = row.signs.iter().map(|s| s.area).collect();
     let holds =
@@ -114,6 +122,19 @@ fn parts(row: Row, shapes: &[usize], lines: &Lines, says: &[Says]) -> Vec<Part> 
         sign.area = sign.path.bounding_box();
         if says[*shape] == Says::Nothing {
             breaks.push(sign.area.center().x);
+            no_writing.push(Left {
+                why: if has_tip(&sign.path) {
+                    Why::Tip
+                } else {
+                    Why::Other
+                },
+                area: sign.area,
+                turned: row.turned,
+                signs: vec![Placed {
+                    sign,
+                    shape: *shape,
+                }],
+            });
             continue;
         }
         // The square of a size stands in its row: one that stands alone is a piece of the drawing.
@@ -131,6 +152,10 @@ fn parts(row: Row, shapes: &[usize], lines: &Lines, says: &[Says]) -> Vec<Part> 
             sign,
             shape: *shape,
         });
+    }
+    // A row with nothing else in it is a piece of the drawing, and was never at a value.
+    if !signs.is_empty() {
+        left.append(&mut no_writing);
     }
     let foot = to.y;
     let part = |signs: Vec<Placed>, cap: f64, foot: f64| Part {
@@ -167,7 +192,7 @@ fn is_number(part: &Part, says: &[Says]) -> bool {
     part.signs.iter().all(|s| says[s.shape] == Says::Digit)
 }
 
-fn gap(a: Rect, b: Rect) -> f64 {
+pub fn gap(a: Rect, b: Rect) -> f64 {
     let x = (a.x0.max(b.x0) - a.x1.min(b.x1)).max(0.0);
     let y = (a.y0.max(b.y0) - a.y1.min(b.y1)).max(0.0);
     x.hypot(y)
@@ -228,31 +253,24 @@ impl Groups {
     }
 }
 
-/// Do digits lie over each other? Then two texts are printed on one place, and nobody knows which digit is of which.
-fn is_mixed(part: &Part, says: &[Says]) -> bool {
-    let digit = |s: &&Placed| says[s.shape] == Says::Digit;
-    let areas: Vec<Rect> = part
-        .signs
-        .iter()
-        .filter(digit)
-        .map(|s| s.sign.area)
-        .collect();
-    areas.iter().enumerate().any(|(i, a)| {
-        areas[..i].iter().any(|b| {
-            let wide = a.x1.min(b.x1) - a.x0.max(b.x0);
-            let high = a.y1.min(b.y1) - a.y0.max(b.y0);
-            wide > 0.3 * a.width().min(b.width()) && high > 0.3 * a.height().min(b.height())
-        })
-    })
-}
-
-/// The values of a page, from its rows with the shapes of their signs. `says`: for each shape.
-pub fn values(rows: Vec<(Row, Vec<usize>)>, lines: &Lines, says: &[Says]) -> Vec<Value> {
+/// The values of a page, from its rows with the shapes of their signs, and what was left out. `says`: for each shape.
+pub fn values(
+    rows: Vec<(Row, Vec<usize>)>,
+    lines: &Lines,
+    says: &[Says],
+) -> (Vec<Value>, Vec<Left>) {
     let mut all: Vec<Part> = Vec::new();
+    let mut left: Vec<Left> = Vec::new();
     for (row, shapes) in rows {
-        all.extend(parts(row, &shapes, lines, says));
+        all.extend(parts(row, &shapes, lines, says, &mut left));
     }
-    all.retain(|p| !is_mixed(p, says));
+    let (mixed, mut all): (Vec<Part>, Vec<Part>) = all.into_iter().partition(|p| is_mixed(p, says));
+    left.extend(mixed.into_iter().map(|p| Left {
+        why: Why::Mixed,
+        area: p.area,
+        turned: p.turned,
+        signs: p.signs,
+    }));
     for part in all.iter_mut().filter(|p| !p.alone) {
         part.around = lines.around(part.area, part.cap, part.turned);
     }
@@ -327,5 +345,5 @@ pub fn values(rows: Vec<(Row, Vec<usize>)>, lines: &Lines, says: &[Says]) -> Vec
                 .then(a.area.x0.total_cmp(&b.area.x0))
         });
     }
-    out
+    (out, left)
 }

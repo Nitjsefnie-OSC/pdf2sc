@@ -2,7 +2,7 @@
 
     python3 -I slices/02-letters/tests/draftforge/cut.py FOLDER      writes cases.tsv beside this file
 
-FOLDER has the sheets as PDF, as `tools/draftforge/topdf.py` of #511 makes them from the SVG of the set: there each line of text is one
+FOLDER has the sheets as PDF, as `tools/draftforge/topdf.py` makes them from the SVG of the set: there each line of text is one
 `BT ... ET` with its letters, and the table of the font says which letter each code is. So the true text comes out of the sheet itself,
 and nobody reads it by eye. The outlines of the letters come from `pdftocairo -svg` (poppler, a program that runs by hand for this and is
 no part of anything here). Names, titles and numbers of drawings are left out. Original code, no packages.

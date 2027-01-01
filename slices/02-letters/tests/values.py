@@ -10,12 +10,16 @@ and so no test. ANSWERS has each different value once, with how often it comes: 
 What is printed is counts by kind, and no value.
 
 A gap counts. `4` with a lower limit of `0` is never `40`, and a sign of a surface finish of which only the number is read is wrong.
+Where two digits stand apart by more than 0.42 of a capital, one number (`40`) and two (`4` and `0`) look the same: what would be right
+for one of them is `cannot tell`, and never right. Several sure texts for one piece of writing are wrong, wherever they are cut.
 Original code, no packages; it shares no code with the reader.
 """
 
 import argparse
 import collections
+import copy
 import csv
+import itertools
 import pathlib
 import re
 import subprocess
@@ -26,7 +30,7 @@ sys.path.insert(0, str(HERE))
 import catalogue  # noqa: E402
 
 TOOL = HERE.parents[2] / "target" / "release" / "examples" / "values"
-VERDICTS = ("right", "right, marked", "wrong, marked", "WRONG", "nothing")
+VERDICTS = ("right", "right, marked", "wrong, marked", "WRONG", "nothing", "cannot tell")
 KINDS = ("plain sizes", "radii and chamfers", "holes and threads", "tolerances", "signs", "Chinese notes", "the rest")
 FINISH = {"finish": "surface finish, machined", "finish-raw": "surface finish, not machined", "finish-any": "surface finish, any way"}
 # What a reader of letters can say for each of them.
@@ -35,6 +39,10 @@ LIMITS, ROW = " ¦ ", " ⏎ "
 GEOMETRIC = set("⌖⏥∥⟂◎⌯↗⏤⌭⌓")
 NARROW = "\u2009"  # a narrow gap, until it is known what stands on both sides of it
 WIDE = "\u2003"  # a wide one
+UNCLEAR = "\u200a"  # one beside a narrow digit, as 1 is, that can be no more than its room
+GAPS = {"_": NARROW, "__": WIDE, "~": UNCLEAR}  # as `values cut` writes them
+OPEN = "\u2007"  # between two digits that can be of one number or of two
+MOST = 8  # so many of them in one value are tried in every way
 NUMBER = r"\d*\.?\d+"
 
 
@@ -47,31 +55,50 @@ class Part:
         self.around = head[len(self.kind):]
         self.box = [int(n) for n in sides.split(",")]
         self.says, self.loose, self.two = None, False, False
+        self.open = None  # what it says with OPEN in it, where nobody can tell one number from two
 
     def name(self, labels):
         """What it says, or None when a shape of it has no label. A shape that is no writing is left out."""
         out = ""
         for key in self.keys:
-            label = {"_": NARROW, "__": WIDE}.get(key) or labels.get(key)
+            label = GAPS.get(key) or labels.get(key)
             if label is None:
                 return None
             if label != "none":
                 out += label if label in FINISH else catalogue.NAMES.get(label, label)
-        # Digits of one number can stand wide: a narrow gap between two of them is no blank, and the reader may say either.
-        between = rf"(?<=[\d.]){NARROW}(?=[\d.])"
+        # At the point of a number a narrow gap is no blank, as some fonts leave much room there, and the reader may say either.
+        between = rf"(?<=[\d.])[{NARROW}{UNCLEAR}](?=[\d.])"
+        out = re.sub(rf"(?<=\d)[{NARROW}{UNCLEAR}](?=\d)", OPEN, out)
         self.loose = bool(re.search(between, out))
-        out = re.sub(between, "", out).replace(NARROW, " ")
+        out = re.sub(between, "", out).replace(NARROW, " ").replace(UNCLEAR, " ")
         # Two numbers far apart in one row are two values, but a 0 behind a size is its limit.
         out = re.sub(rf"(?<=[\d°]){WIDE}(?=0(\.0+)?($|[^\d.]))", LIMITS, out)
         self.two = bool(re.search(rf"[\d°.]{WIDE}[\d.]", out))
-        self.says = " ".join(out.replace(WIDE, " ").split())
+        out = re.sub(" +", " ", out.replace(WIDE, " ")).strip(" ")
+        self.open = out if OPEN in out else None
+        self.says = out.replace(OPEN, "")
         return self.says
 
     def join(self, other):
         """Another piece of the same row, to the right."""
         a, b = self.box, other.box
         self.box = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+        if self.open or other.open:
+            self.open = f"{self.open or self.says} {other.open or other.says}"
         self.kind, self.says, self.loose, self.two = "main", f"{self.says} {other.says}", self.loose or other.loose, self.two or other.two
+
+    def saying(self, says):
+        out = copy.copy(self)
+        out.says, out.open = says, None
+        return out
+
+    def ways(self):
+        """What it can say: each OPEN is nothing (`40`), or it parts two numbers as a limit is parted from its size (`4 ¦ 0`)."""
+        if not self.open:
+            return [self.says]
+        first, *rest = self.open.split(OPEN)
+        every = itertools.product(("", LIMITS), repeat=len(rest)) if len(rest) <= MOST else ([""] * len(rest), [LIMITS] * len(rest))
+        return [first + "".join(gap + piece for gap, piece in zip(gaps, rest)) for gaps in every]
 
 
 def rows_of(parts):
@@ -144,6 +171,17 @@ def middle_in(text, part, slack=60):
 
 def judge(parts, sure, texts):
     """One of VERDICTS. Each part has to be read right, and as a text of its own, or behind a blank where a text runs on."""
+    if not any(p.open for p in parts):
+        return judged(parts, sure, texts)
+    first = judged(parts, sure, texts)
+    for says in itertools.product(*(p.ways() for p in parts)):
+        if judged([p.saying(s) for p, s in zip(parts, says)], sure, texts).startswith("right"):
+            return "cannot tell"
+    return first
+
+
+def judged(parts, sure, texts):
+    """`judge`, where it is known what each part says."""
     parts = [p for p in parts if p.says]
     if not any(c not in "\ufffd " for _, letters in texts for c in letters):
         return "nothing"
@@ -154,6 +192,9 @@ def judge(parts, sure, texts):
         # A blank may stand in a number whose digits stand wide; two texts for one number may not.
         each = [plain(t[1]).replace(" ", "") if part.loose else t[1] for t in own]
         if plain(" ".join(each)) != plain(want):
+            good = False
+        # Each sure text is taken for a value of its own: a loose 5 of `Ø5` for a length. Only a limit may be one.
+        elif sure and len(own) > 1 and [plain(t) for t in each] != [plain(t) for t in part.says.split(LIMITS)]:
             good = False
         left = [t for t in left if t not in own]
     if not good or left:
@@ -285,7 +326,7 @@ def main():
         return
     cases = table_of(given.cases)
     if given.what == "open":
-        keys = collections.Counter(k for c in cases for p in c["parts"].split("|") for k in p.split(" ")[2:] if k.strip("_"))
+        keys = collections.Counter(k for c in cases for p in c["parts"].split("|") for k in p.split(" ")[2:] if k not in GAPS)
         none = {k: n for k, n in keys.items() if labels.get(k) is None}
         print(f"{len(keys)} shapes at {sum(keys.values())} places; {len(none)} at {sum(none.values())} places have no label, "
               f"{sum(k not in a for k in none)} of them were never looked at")

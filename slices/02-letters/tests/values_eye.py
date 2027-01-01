@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import values  # noqa: E402
 
-COLOURS = dict(zip(values.VERDICTS, ("#1b8f3a", "#8cc63f", "#f0a000", "#d11a1a", "#999999")))
+COLOURS = dict(zip(values.VERDICTS, ("#1b8f3a", "#8cc63f", "#f0a000", "#d11a1a", "#999999", "#7a5cc0")))
 FONTS = ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf")
 SIGNS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf",
          "/usr/share/fonts/truetype/noto/NotoSansMath-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSansSymbols-Regular.ttf")
@@ -178,7 +178,7 @@ def shapes(cases, out, lists):
     out.mkdir(parents=True, exist_ok=True)
     known, seen, first = values.list_of(lists), collections.Counter(), {}
     for case in values.table_of(cases):
-        keys = [k for p in case["parts"].split("|") for k in p.split(" ")[2:] if k.strip("_")]
+        keys = [k for p in case["parts"].split("|") for k in p.split(" ")[2:] if k not in values.GAPS]
         for which, key in enumerate(keys):
             if key not in known:
                 seen[key] += 1

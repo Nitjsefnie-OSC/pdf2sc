@@ -14,6 +14,9 @@
 //! With `--labels LIST` behind OUT, shapes that are no writing (`none`) are left out, and two numbers below each other stay two
 //! sizes. LIST: `key<TAB>label`, as `tests/values.py agreed` writes it.
 //!
+//! What is left out is never silent: `left.tsv` has each row whose digits lie over each other, and each arrow tip and other shape at a
+//! value that is no writing (`left.rs`), and the counts are printed.
+//!
 //! `ask` takes any table with the columns `cap`, `wide`, `high` and `ink`, so made-up cases go the same way.
 //!
 //! It opens the files that are named and nothing else, and has no network. Provenance: original code.
@@ -22,6 +25,7 @@ mod boxes;
 mod case;
 mod cells;
 mod group;
+mod left;
 #[allow(dead_code)]
 #[path = "../catalogue/rows.rs"]
 mod rows;
@@ -34,7 +38,8 @@ mod take;
 
 use boxes::Lines;
 use group::Says;
-use hayro::hayro_interpret::kurbo::{Affine, Point, Shape};
+use hayro::hayro_interpret::kurbo::{Affine, Point, Rect, Shape};
+use left::{Left, Why};
 use rows::Row;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write;
@@ -70,7 +75,8 @@ fn each<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Result<
     Ok(all.into_iter().map(|(_, r)| r).collect())
 }
 
-type Taken = Result<(Vec<Row>, Lines), String>;
+/// The rows of a page, what can stand around them, and the boxes of its filled arrow tips.
+type Taken = Result<(Vec<Row>, Lines, Vec<Rect>), String>;
 
 /// What a list of labels (`key<TAB>label`) says about each shape.
 fn says(labels: Option<&str>, keys: &[u64]) -> Result<Vec<Says>, String> {
@@ -90,25 +96,51 @@ fn says(labels: Option<&str>, keys: &[u64]) -> Result<Vec<Says>, String> {
     Ok(keys.iter().map(|k| one(k).unwrap_or_default()).collect())
 }
 
+/// The filled arrow tips that stand nearer to a value than a blank is wide.
+fn heads_at(values: &[group::Value], heads: &[Rect]) -> Vec<Left> {
+    let parts: Vec<&group::Part> = values.iter().flat_map(|v| &v.parts).collect();
+    let near = |head: &&Rect| {
+        parts.iter().any(|p| {
+            let area = group::level(p.turned).transform_rect_bbox(**head);
+            group::gap(area, p.area) < rows::BLANK * p.cap
+        })
+    };
+    let one = |area: &Rect| Left {
+        why: Why::Head,
+        signs: Vec::new(),
+        area: *area,
+        turned: 0.0,
+    };
+    heads.iter().filter(near).map(one).collect()
+}
+
+/// The box on the page of an area that is turned to be read level.
+fn corners(area: Rect, turned: f64) -> String {
+    let b = group::level(-turned).transform_rect_bbox(area);
+    format!("{:.1},{:.1},{:.1},{:.1}", b.x0, b.y0, b.x1, b.y1)
+}
+
 fn cut(out: &Path, labels: Option<&str>, files: &[String]) -> Result<String, String> {
     let taken: Vec<Taken> = each(files, |file| {
         let taken = take::take(file)?;
         let lines = Lines::of(&taken.marks, &taken.lines);
         let mut rows = rows::rows(&taken.marks);
         rows.extend(cells::cells(&taken.marks, &rows, &lines));
-        Ok((rows, lines))
+        let heads = taken.lines.iter().filter(|m| m.filled);
+        let heads = heads.map(|m| m.on_page().bounding_box()).collect();
+        Ok((rows, lines, heads))
     })?;
     let mut shapes = shapes::Shapes::default();
     let mut sheets = Vec::new();
     let mut refused = 0;
     for (sheet, one) in taken.into_iter().enumerate() {
         match one {
-            Ok((rows, lines)) => {
+            Ok((rows, lines, heads)) => {
                 let rows = rows.into_iter().map(|r| {
                     let which = shapes.add(&r);
                     (r, which)
                 });
-                sheets.push((sheet, rows.collect::<Vec<_>>(), lines));
+                sheets.push((sheet, rows.collect::<Vec<_>>(), lines, heads));
             }
             Err(why) => {
                 refused += 1;
@@ -117,7 +149,7 @@ fn cut(out: &Path, labels: Option<&str>, files: &[String]) -> Result<String, Str
         }
     }
     let mut on: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); shapes.kinds.len()];
-    for (sheet, rows, _) in &sheets {
+    for (sheet, rows, ..) in &sheets {
         for which in rows.iter().flat_map(|(_, which)| which) {
             on[*which].insert(*sheet);
         }
@@ -126,20 +158,43 @@ fn cut(out: &Path, labels: Option<&str>, files: &[String]) -> Result<String, Str
     let says = says(labels, &keys)?;
     let mut table = String::from("sheet\tplace\tturned\tcap\twide\thigh\tparts\tink\n");
     let mut count = 0;
-    for (sheet, mut rows, lines) in sheets {
+    let mut out_of = String::from("sheet\tplace\twhat\tkey\tink\n");
+    let mut by: HashMap<&str, usize> = HashMap::new();
+    for (sheet, mut rows, lines, heads) in sheets {
         rows.retain(|(row, which)| !row.alone || on[which[0]].len() >= ALONE);
-        for value in group::values(rows, &lines, &says) {
+        let (values, mut left) = group::values(rows, &lines, &says);
+        left.extend(heads_at(&values, &heads));
+        for one in left {
+            *by.entry(one.why.name()).or_insert(0) += 1;
+            let key = match (one.why, one.signs.first()) {
+                (Why::Tip | Why::Other, Some(s)) => format!("{:016x}", keys[s.shape]),
+                _ => String::new(),
+            };
+            let what = format!("{:?}", one.why).to_lowercase();
+            let place = corners(one.area, one.turned);
+            let mut ink = String::new();
+            for placed in &one.signs {
+                let sign = &placed.sign;
+                let from = one.area.origin();
+                case::ink(
+                    &mut ink,
+                    &take::corners(&sign.path, 0.05),
+                    sign.filled,
+                    sign.pen,
+                    from,
+                );
+            }
+            let ink = ink.trim_end();
+            let _ = writeln!(out_of, "{sheet}\t{place}\t{what}\t{key}\t{ink}");
+        }
+        for value in values {
             let first = &value.parts[0];
             let whole = value.parts.iter().map(|p| p.area);
             let whole = whole.reduce(|a, b| a.union(b)).unwrap_or(first.area);
-            let on_page = group::level(-first.turned).transform_rect_bbox(whole);
             let _ = writeln!(
                 table,
-                "{sheet}\t{:.1},{:.1},{:.1},{:.1}\t{:.1}\t{}",
-                on_page.x0,
-                on_page.y0,
-                on_page.x1,
-                on_page.y1,
+                "{sheet}\t{}\t{:.1}\t{}",
+                corners(whole, first.turned),
                 first.turned,
                 case::line(&value, &keys)
             );
@@ -148,10 +203,14 @@ fn cut(out: &Path, labels: Option<&str>, files: &[String]) -> Result<String, Str
     }
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     std::fs::write(out.join("cases.tsv"), table).map_err(|e| format!("cases.tsv: {e}"))?;
+    let of = |why: Why| format!("{} {}", by.get(why.name()).unwrap_or(&0), why.name());
+    let said = Why::ALL.map(of);
+    std::fs::write(out.join("left.tsv"), out_of).map_err(|e| format!("left.tsv: {e}"))?;
     Ok(format!(
-        "{} sheets ({refused} refused), {count} values, {} shapes",
+        "{} sheets ({refused} refused), {count} values, {} shapes\nleft out: {}",
         files.len(),
-        keys.len()
+        keys.len(),
+        said.join(", ")
     ))
 }
 

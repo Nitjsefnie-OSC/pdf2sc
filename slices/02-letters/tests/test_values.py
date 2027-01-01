@@ -153,6 +153,56 @@ class Judge(unittest.TestCase):
         self.assertEqual(values.judge([wide], True, [([0, 0, 800, 800], "2 .5")]), "right")
         self.assertEqual(values.judge([wide], True, [([0, 0, 400, 800], "2."), ([500, 0, 800, 800], "5")]), "WRONG")
 
+    def test_several_sure_texts_for_one_piece_of_writing_are_wrong_wherever_it_is_cut(self):
+        for first, second in (("Ø", "5"), ("R", "5"), ("-", "0.2"), ("60", "°"), ("M8", "-6H"), ("1.", "6")):
+            texts = [([0, 0, 300, 800], first), ([350, 0, 800, 800], second)]
+            self.assertEqual(values.judge([part(first + second)], True, texts), "WRONG", f"{first} and {second}")
+            self.assertEqual(values.judge([part(first + second)], True, [([0, 0, 800, 800], first + second)]), "right")
+        texts = [([0, 0, 300, 800], "Ø"), ([350, 0, 800, 800], "5")]
+        self.assertEqual(values.judge([part("Ø5")], False, texts), "right, marked")  # a doubt is shown
+
+    def test_a_limit_is_a_text_of_its_own_also_when_it_was_cut_in_one_row_with_its_size(self):
+        limited = part("25 ¦ 0")
+        self.assertEqual(values.judge([limited], True, [([0, 0, 400, 800], "25"), ([600, 0, 800, 800], "0")]), "right")
+        self.assertEqual(values.judge([limited], True, [([0, 0, 100, 800], "2"), ([150, 0, 800, 800], "5 0")]), "WRONG")
+
+    def cut(self, words, labels="4 0 1 5 . R Ø"):
+        """A row as `values cut` writes it, with a sign for the key of each shape."""
+        out = values.Part(f"main 0,0,800,800 {words}")
+        out.name({c: c for c in labels.split()})
+        return out
+
+    def test_a_wide_gap_between_two_digits_is_cannot_tell_and_never_right(self):
+        whole, two = [([0, 0, 800, 800], "40")], [([0, 0, 300, 800], "4"), ([500, 0, 800, 800], "0")]
+        for gap in "_~":
+            row = self.cut(f"4 {gap} 0")
+            self.assertEqual(row.says, "40")
+            for sure in (True, False):
+                for texts in (whole, two, [([0, 0, 800, 800], "4 0")]):
+                    self.assertEqual(values.judge([row], sure, texts), "cannot tell", texts)
+            # What is right in neither way is wrong.
+            self.assertEqual(values.judge([row], True, [([0, 0, 800, 800], "46")]), "WRONG")
+            self.assertEqual(values.judge([row], False, [([0, 0, 300, 800], "4")]), "wrong, marked")
+            self.assertEqual(values.judge([row], False, []), "nothing")
+        self.assertEqual(values.judge([self.cut("4 0")], True, whole), "right")
+
+    def test_a_wide_gap_allows_no_cut_at_another_place(self):
+        row = self.cut("Ø 1 ~ 5 . 5")
+        self.assertEqual(values.judge([row], True, [([0, 0, 800, 800], "Ø15.5")]), "cannot tell")
+        self.assertEqual(values.judge([row], True, [([0, 0, 100, 800], "Ø"), ([150, 0, 800, 800], "15.5")]), "WRONG")
+        self.assertEqual(values.judge([row], True, [([0, 0, 500, 800], "Ø15."), ([600, 0, 800, 800], "5")]), "WRONG")
+
+    def test_a_wide_gap_stays_open_when_pieces_of_a_row_are_joined_and_beside_a_limit(self):
+        row = self.cut("1 ~ 5")
+        row.join(part("↧ 4", (900, 0, 1500, 800)))
+        self.assertEqual(values.judge([row], True, [([0, 0, 1500, 800], "15 ↧ 4")]), "cannot tell")
+        size = [self.cut("1 ~ 5"), part("-0.2", (1000, 500, 1500, 900), "small")]
+        self.assertEqual(values.judge(size, True, [([0, 0, 800, 800], "15"), ([1000, 500, 1500, 900], "-0.2")]), "cannot tell")
+
+    def test_a_gap_at_a_point_or_a_letter_is_no_doubt(self):
+        self.assertEqual(values.judge([self.cut("1 . _ 5")], True, [([0, 0, 800, 800], "1.5")]), "right")
+        self.assertEqual(values.judge([self.cut("R ~ 1 5")], True, [([0, 0, 800, 800], "R15")]), "right")
+
     def test_plus_minus_needs_no_blank_before_it_but_its_place(self):
         size = [part("35.5"), part("±0.1", (1000, 0, 1500, 800), "small")]
         self.assertEqual(values.judge(size, True, [([0, 0, 1500, 800], "35.5±0.1")]), "right")

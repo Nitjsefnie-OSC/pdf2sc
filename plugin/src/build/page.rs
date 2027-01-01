@@ -74,6 +74,8 @@ pub struct View {
     /// The two middle lines across all of it, which a sheet can measure from (axes.rs).
     pub axes: Vec<Line>,
     pub role: Role,
+    /// The bites at its rim are whole circles here, which cross it (rims.rs).
+    pub bitten: bool,
 }
 
 pub fn near(a: f64, b: f64, by: f64) -> bool {
@@ -214,6 +216,7 @@ impl View {
             middles: Vec::new(),
             axes: Vec::new(),
             role: Role::Front,
+            bitten: false,
         }
     }
 

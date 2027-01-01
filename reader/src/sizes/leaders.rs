@@ -77,6 +77,18 @@ pub fn circle_at(ground: &Ground, arrow: &Arrow, circles: &[Circle]) -> Option<u
     }
     best.map(|b| b.1)
         .or_else(|| touched(ground, arrow, circles))
+        .or_else(|| in_the_middle(arrow, circles))
+}
+
+/// A bite at a rim has its middle beside the part, where a middle mark stands, and a leader can end there: it means the only arc
+/// about that place (#475). A person sets it by eye, and a short arc says little about its middle: up to a tenth of its radius off.
+fn in_the_middle(arrow: &Arrow, circles: &[Circle]) -> Option<usize> {
+    let about = |c: &&Circle| {
+        !c.dash && c.radius >= 0.8 && distance(arrow.tip, c.centre) < (0.1 * c.radius).max(0.5)
+    };
+    let mut all = circles.iter().enumerate().filter(|(_, c)| about(c));
+    let (first, c) = all.next()?;
+    (all.next().is_none() && c.sweep < 4.0).then_some(first)
 }
 
 /// A leader that a person drew by hand does not aim at the middle: its tip on the edge of one circle only, and not along that

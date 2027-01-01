@@ -334,14 +334,14 @@ pub fn candidates(
             let own = r.clone();
             parts.push((Run { low, high, ..own }, 0.0));
         }
+        let mut whole = r.clone();
+        for b in block {
+            (whole.x0, whole.x1) = (whole.x0.min(b.x0), whole.x1.max(b.x1));
+            (whole.low, whole.high) = (whole.low.min(b.low), whole.high.max(b.high));
+        }
         // The only size of a callout can stand at its line with all its words: .250 TYP over HOLE SPACING.
         if block.len() > 1 && sized[tops[i]].len() == 1 {
-            let mut whole = r.clone();
-            for b in block {
-                (whole.x0, whole.x1) = (whole.x0.min(b.x0), whole.x1.max(b.x1));
-                (whole.low, whole.high) = (whole.low.min(b.low), whole.high.max(b.high));
-            }
-            parts.push((whole, 0.2));
+            parts.push((whole.clone(), 0.2));
         }
         let pairs = drawn.pairs.iter().enumerate();
         for (k, d) in pairs.filter(|_| item.main.sort != Sort::Radius) {
@@ -360,7 +360,9 @@ pub fn candidates(
             continue;
         }
         for (k, l) in drawn.leaders.iter().enumerate() {
-            let scores = block.iter().filter_map(|b| at_leader(b, &l.path));
+            // A leader ends beside its first row, also where the longest one keeps it away from that (#475).
+            let all = block.iter().filter_map(|b| at_leader(b, &l.path));
+            let scores = all.chain(at_leader(&whole, &l.path).map(|s| s + 0.2));
             let place = Place {
                 circle: Some(l.circle),
                 leader: Some(k),

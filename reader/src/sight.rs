@@ -50,6 +50,11 @@ impl Text {
         crate::shape::area_of(all.iter().flatten())
     }
 
+    /// Did only the second reader of a picture see it (scan/second.rs)? Each number of it has a doubt.
+    pub(crate) fn is_second(&self) -> bool {
+        self.unclear.iter().any(|d| d.second)
+    }
+
     /// Can it be two texts that only look like one? Letters of two sizes touch in it (4 with a small 5 can mean 4.5), or some are
     /// much smaller than others.
     pub fn is_mixed(&self) -> bool {
@@ -108,6 +113,16 @@ pub enum Sight {
 }
 
 impl Letter {
+    /// Not too small or too large to be read, and at a place.
+    pub fn is_readable(&self) -> bool {
+        self.em > 0.0
+            && self.height > 0.5
+            && self.height < 500.0
+            && [self.at[0], self.at[1], self.width]
+                .iter()
+                .all(|n| n.is_finite())
+    }
+
     fn signs(&self) -> impl Iterator<Item = char> {
         self.text.chars().filter(|_| self.by_shape)
     }

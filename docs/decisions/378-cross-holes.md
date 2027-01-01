@@ -12,10 +12,18 @@
 
 - THRU in a solid body: through.
 - A depth: from the outside of the round body.
-- THRU in a hollow body: as the walls in another view show it, one wall or both. When it is one, this is marked. When no view shows it, both are cut, and this is marked.
+- THRU in a hollow body: as the walls in another view show it, one wall or both. When it is one, this is marked. When no view shows for sure that it is both, both are cut, and this is marked (next part).
 - No word, and another view shows the walls: as far as they go, marked.
 - No word, no bore, and no hidden line in any view: through, marked, as at a hole in a plate ([201-assumed.md](201-assumed.md)).
 - All else is a question.
+
+**One wall or both.** One rule for each hollow part, not only for a turned one: a tube, a square tube, a block with a wide hole or a window, and a part of levels ([far_wall.rs](../../plugin/src/build/far_wall.rs)).
+
+- A part is hollow for a hole when something wider than that hole lies across its way. A blind hole counts when it goes so far.
+- The far wall is known only by lines that nothing else can have drawn: no other hole with a size of its own, and no edge, can have a line at that place in that view. Two equal holes, each with a THRU of its own, draw the same lines in the view of the end, so they do not show it. Holes that share one size are equally deep.
+- When it is not known, both walls are cut, and this is marked at the size of the hole. In SolidCraft its comment begins with "check this: One wall or both?", the page marks the size, and the panel that opens a saved file names the hole with its size.
+
+**The note of a thread** is taken for a hole across the axis only when no bore and no other hole with a size of its own can be the one that it means. Else it is a question. A diameter of the outside of the part is no such hole.
 
 **Where it is.** A size along the axis. Without one, its place is measured from the lines under the rules of [201-assumed.md](201-assumed.md), marked "check this".
 

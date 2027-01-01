@@ -31,7 +31,7 @@ pub fn reach(r: f64, given: Option<&Given>) -> [f64; 2] {
 
 /// From where to where along `axis` something else than this hole may have drawn a line that looks like a wall of it: another
 /// round, a slot, a window, a step of the outline, a hidden edge or a hole from behind, in each view that looks the way the hole goes.
-fn others(solver: &Solver, view: usize, round: &Round, axis: usize) -> Vec<[f64; 2]> {
+pub(super) fn others(solver: &Solver, view: usize, round: &Round, axis: usize) -> Vec<[f64; 2]> {
     let deep = toward(solver.views[view].role).0;
     let middle = [0, 1].map(|j| solver.on(view, j, round.arc.centre[j]));
     let r = round.arc.radius;

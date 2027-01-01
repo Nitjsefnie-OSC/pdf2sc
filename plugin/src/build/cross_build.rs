@@ -4,25 +4,18 @@
 //! Provenance: original code; plane geometry. The rule is docs/decisions/378-cross-holes.md.
 
 use super::corners::Side;
-use super::cross_holes::{CrossHoles, ONE_WALL, level};
+use super::cross_holes::{CrossHoles, level};
 use super::cross_sizes::{NOT_PLAIN, Sized};
 use super::diameters::Diameters;
+use super::far_wall::{Across, ONE_WALL, Shown, in_doubt};
 use super::num::Num;
-use super::page::{Arc, Group, Line, Role, TOUCH, View, near};
+use super::page::{Arc, Group, Line, Role, TOUCH, View};
+use super::places::{Round, Solver};
 use super::sides::{runs, toward};
 use super::steps::{Cut, How, Script};
 use super::unseen::taken;
 use super::walls::NO_DEPTH_AT_ALL;
 use super::{Draft, Given, Res, stop};
-
-/// What the other views show of the walls of a hole.
-enum Shown {
-    Both(&'static str),
-    /// Only in the wall on the side of the eye that sees the circle.
-    Near(&'static str),
-    Other,
-    Nothing,
-}
 
 /// The round body where a hole goes through it, on the page: from the axis to the outside, and to the wall of a bore.
 struct Body {
@@ -69,7 +62,7 @@ impl CrossHoles {
             let body = Body::new(&views[self.side], arc);
             let body = body.ok_or_else(|| stop(NOT_PLAIN, &given.name()))?;
             let outer = known.radius(body.outer, &[arc.centre[0]], true)?;
-            let (cut, how) = self.reach(arc, given, &body, &outer, draft)?;
+            let (cut, how) = self.reach((arc, given), &body, &outer, &sized.holes, draft)?;
             let centre = [along.clone(), Num::zero()];
             let round = Side::Circle(centre, given.num().times(0.5));
             let name = format!("hole {n} across the axis");
@@ -94,10 +87,10 @@ impl CrossHoles {
     /// How far a hole goes, and that in words.
     fn reach(
         &self,
-        arc: &Arc,
-        given: &Given,
+        (arc, given): (&Arc, &Given),
         body: &Body,
         outer: &Num,
+        holes: &[(Arc, Given, Num)],
         draft: &mut Draft,
     ) -> Res<(Cut, String)> {
         let (name, sign) = (given.name(), toward(Role::Front).1);
@@ -131,79 +124,81 @@ impl CrossHoles {
             return Ok(both());
         }
         let is_bare = || self.drawn.iter().all(|v| !v.shows_hidden());
-        match self.shown(arc, body) {
-            Shown::Both(_) if given.through => Ok(both()),
-            Shown::Both(view) => {
-                draft.takes(given.noted, format!(
-                    "the hole {name} goes through: the drawing does not say it, and {view} shows its walls from side to side"
-                ));
-                Ok(both())
-            }
+        let shown = self.shown((arc, body), hollow, holes)?;
+        match shown {
             Shown::Near(view) => {
                 draft.takes(
                     false,
                     format!("the hole {name} {ONE_WALL}: {view} shows its walls in that one"),
                 );
-                Ok((blind(outer.clone()), "through one wall".into()))
+                return Ok((blind(outer.clone()), "through one wall".into()));
+            }
+            Shown::Both { by, own } if own || !hollow => {
+                if !given.through {
+                    draft.takes(given.noted, format!(
+                        "the hole {name} goes through: the drawing does not say it, and {by} shows its walls from side to side"
+                    ));
+                }
             }
             // Of the 3D parts that were looked at one had it through one wall, and the sheet said THRU (#378).
-            _ if given.is_through() => {
-                draft.takes(false, format!(
-                    "the hole {name} goes through both walls of the hollow part: the drawing says THRU, and no view shows whether it is one wall or both"
-                ));
-                Ok(both())
+            _ if hollow && (given.is_through() || matches!(shown, Shown::Both { .. })) => {
+                if let Some(told) = in_doubt(given, shown) {
+                    draft.takes(false, told);
+                }
             }
-            Shown::Nothing if is_bare() && !hollow => {
-                draft.takes(given.noted, taken(given));
-                Ok(both())
-            }
-            Shown::Nothing | Shown::Other => Err(stop(NO_DEPTH_AT_ALL, &name)),
+            Shown::Nothing if is_bare() && !hollow => draft.takes(given.noted, taken(given)),
+            _ => return Err(stop(NO_DEPTH_AT_ALL, &name)),
         }
+        Ok(both())
     }
 
-    /// What the other views show of the walls of a hole.
-    fn shown(&self, arc: &Arc, body: &Body) -> Shown {
-        let side = &self.drawn[self.side];
-        let y = (side.y0 + side.y1) / 2.0;
-        let chord = |r: f64| (r * r - arc.radius * arc.radius).max(0.0).sqrt();
-        let (far, inner) = (chord(body.outer), chord(body.inner));
-        for (i, v) in self.drawn.iter().enumerate() {
-            // Along which way of the paper the hole goes there, and its sign away from the eye of the view from the side.
-            let along = |k: &usize| runs(v.role)[*k].0 == toward(Role::Front).0;
-            let Some(k) = (0..2).find(along).filter(|_| i != self.side) else {
-                continue;
-            };
-            let middle = [(v.x0 + v.x1) / 2.0, (v.y0 + v.y1) / 2.0][k];
-            let across = if k == 0 { y } else { arc.centre[0] };
-            let spans = |sign: f64| -> Vec<[f64; 2]> {
-                let its = self.walls.iter().filter(|(n, l)| {
-                    let at = across + sign * arc.radius;
-                    *n == i && near(l.0[1 - k], at, TOUCH) && near(l.1[1 - k], at, TOUCH)
-                });
-                let along = |p: [f64; 2]| (p[k] - middle) * runs(v.role)[k].1;
-                its.map(|(_, l)| [along(l.0).min(along(l.1)), along(l.0).max(along(l.1))])
-                    .collect()
-            };
-            let walls = [spans(-1.0), spans(1.0)];
-            if walls.iter().all(Vec::is_empty) {
-                continue;
+    /// What the other views show of the walls of a hole. `holes`: all holes across the axis, with their sizes.
+    fn shown(
+        &self,
+        (arc, body): (&Arc, &Body),
+        hollow: bool,
+        holes: &[(Arc, Given, Num)],
+    ) -> Res<Shown> {
+        let sizes: Vec<Given> = holes.iter().map(|h| h.1.clone()).collect();
+        let round = |(n, (arc, given, _)): (usize, &(Arc, Given, Num))| Round {
+            arc: *arc,
+            radius: given.num().times(0.5),
+            // Equal holes with one size are equally deep.
+            given: sizes.iter().position(|s| s.size == given.size).unwrap_or(n),
+        };
+        let rounds: Vec<Round> = holes.iter().enumerate().map(round).collect();
+        let mut solver = Solver::new(&self.drawn, &sizes)?;
+        let all = rounds.iter().map(|r| (self.side, r.clone()));
+        solver.radii = all.collect();
+        let Some(round) = rounds.iter().find(|r| r.arc == *arc) else {
+            return Ok(Shown::Nothing);
+        };
+        let lines = |i: usize| {
+            let its = self.walls.iter().filter(|(n, _)| *n == i);
+            its.map(|(_, l)| *l).collect()
+        };
+        let middle = self.drawn[self.side].size()[1] / 2.0;
+        let pieces = |i: usize, at: f64| {
+            // Along the axis the walls of the hole stand at the middle of the round body, across it beside that.
+            let up = runs(Role::Front)[1].0;
+            let beside = runs(self.drawn[i].role).iter().any(|r| r.0 == up);
+            let off = if beside { at - middle } else { 0.0 };
+            let chord = |r: f64| (r * r - off * off).max(0.0).sqrt();
+            let (far, near) = (chord(body.outer), chord(body.inner));
+            let whole = [middle - far, middle + far];
+            if hollow {
+                vec![[whole[0], middle - near], [middle + near, whole[1]]]
+            } else {
+                vec![whole]
             }
-            // A straight line may stand for the mouth: then the walls end at the outline.
-            let covers = |low: f64, high: f64| {
-                let one = |s: &[f64; 2]| s[0] < low + TOUCH && s[1] > high - TOUCH;
-                walls.iter().all(|w| w.iter().any(one))
-            };
-            let has = |low: f64, high: f64| {
-                let mut all = walls.iter().flatten();
-                all.any(|s| s[0] < high - TOUCH && s[1] > low + TOUCH)
-            };
-            let view = v.called();
-            return match (covers(-far, -inner), covers(inner, far)) {
-                (true, true) => Shown::Both(view),
-                (true, false) if inner > TOUCH && !has(-inner, far) => Shown::Near(view),
-                _ => Shown::Other,
-            };
-        }
-        Shown::Nothing
+        };
+        let across = Across {
+            solver: &solver,
+            view: self.side,
+            round,
+            lines: &lines,
+            pieces: &pieces,
+        };
+        Ok(across.shown())
     }
 }

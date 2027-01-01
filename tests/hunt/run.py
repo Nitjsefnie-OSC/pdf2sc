@@ -8,7 +8,8 @@ python3 -I tests/hunt/run.py <package folder> <empty folder> [solidcraft-cli] --
 
 A sheet is right, marked, a question (no part, and the reason), "wrong, marked" or wrong. A mark is "check this" at a size, or `CHECK: ` before the
 name of the part. A wrong part without a mark is red, unless known.json has it with its reason; one that does better is red too. A truth can
-name the states that are right for its sheet (`comes`): any other one is red. The sheets
+name the states that are right for its sheet (`comes`): any other one is red. It can also say at how many sizes the question "one wall or
+both?" has to stand (`asks`): another number is "not asked so", and red. The sheets
 stay in the empty folder, each with its truth. Original code; draws with tests/drawings/pen.py.
 """
 
@@ -40,6 +41,7 @@ CASES = {name: draw for batch in BATCHES.values() for name, draw in batch.items(
 SMALL = ("bar", "metric-only", "metric-stamp", "metric-note", "inch-form", "inch-plain", "inch-plating-mm", "inch-film-mm", "inch-tolerance-film", "inch-amount-film", "inch-torque-screw", "inch-broken-units-in", "inch-broken-decimal-inch", "inch-short-tolerance-film", "mm-torque", "mm-pipe", "mm-plating-pipe", "revised",
          "revised-in-the-block", "struck-only", "struck-x", "struck-note", "struck-row", "two-sheets", "two-sheets-hidden", "two-sheets-hidden-said",
          "one-of-two", "bent-with-a-hole", "fold-line", "fold-up", "roll-rad")
+ONE_OR_BOTH = "One wall or both?"
 STATES = {(True, True): "marked", (True, False): "right", (False, True): "wrong, marked", (False, False): "wrong"}
 
 
@@ -95,6 +97,9 @@ def one(host, path, truth, **options):
     out += [f"built: {built}", f"truth: {round(truth['volume_mm3'], 3)}, {truth['box_mm']}", *([f"errors: {reply['errors']}"] if reply.get("errors") else [])]
     # A sheet whose size is in doubt on its face (crossed out) may not give a part without a mark, whatever the part is.
     same = is_same(measured["bodies"], holes["holes"], truth) and not (truth.get("needs_a_mark") and not marks)
+    asks = sum(ONE_OR_BOTH in p["comment"] for p in listed["parameters"])
+    if asks != truth.get("asks", asks):
+        return "not asked so", [*out, f"{asks} sizes ask \"{ONE_OR_BOTH}\", and it has to be {truth['asks']}"]
     return STATES[same, bool(marks)], out
 
 
@@ -122,7 +127,7 @@ def against(known, found):
     out += [f"{name}: in known.json, and there is no such sheet" for name in known if name not in CASES]
     for name, (now, _, _, comes) in found.items():
         listed = known.get(name, {}).get("is")
-        if now != listed and (listed or now in ("wrong", "error")):
+        if now != listed and (listed or now in ("wrong", "error", "not asked so")):
             out.append(f"{name}: {now}, and known.json " + (f"says {listed}" if listed else "does not have it"))
         elif comes and now not in comes:
             out.append(f"{name}: {now}, and it has to be {' or '.join(comes)}")
@@ -154,7 +159,7 @@ def main():
     found = run(said.package.resolve(), said.scratch.resolve(), said.cli, names)
     for name, (now, lines, about, _) in found.items():
         print(f"{name}: {now}. {about}")
-        if said.only or now.startswith(("wrong", "error")):
+        if said.only or now.startswith(("wrong", "error", "not")):
             print("\n".join(f"    {line}" for line in lines))
     count = collections.Counter(now for now, *_ in found.values())
     print("\n" + ", ".join(f"{n} {now}" for now, n in sorted(count.items())) + f", of {len(found)} sheets")

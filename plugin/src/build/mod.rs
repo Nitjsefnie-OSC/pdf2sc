@@ -49,6 +49,7 @@ pub mod equal_chamfers;
 pub mod explain;
 mod faces;
 pub mod far_side;
+pub mod far_wall;
 pub mod fine_sides;
 pub mod flat;
 pub mod flat_holes;
@@ -63,6 +64,7 @@ pub mod hatched;
 mod heads;
 pub mod heaps;
 mod hole_ends;
+mod hollows;
 pub mod in_line;
 mod in_pieces;
 mod in_rows;
@@ -302,6 +304,8 @@ pub struct Draft {
     along: Vec<([f64; 2], Vec<f64>)>,
     holes: usize,
     bosses: usize,
+    /// The round holes of a plate or a block, as they were cut.
+    bored: Vec<hollows::Bored>,
     /// The sizes that the holes of a plate or a block are drilled by.
     drilled: BTreeSet<usize>,
     /// The floors that a question names (sheet.rs).
@@ -328,6 +332,7 @@ impl Draft {
             along: Vec::new(),
             holes: 0,
             bosses: 0,
+            bored: Vec::new(),
             drilled: BTreeSet::new(),
             asked: Vec::new(),
             deep: Vec::new(),

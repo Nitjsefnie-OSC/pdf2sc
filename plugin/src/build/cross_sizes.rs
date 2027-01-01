@@ -3,10 +3,10 @@
 //! Provenance: original code; plane geometry. The rule is docs/decisions/378-cross-holes.md.
 
 use super::bent::unsized_round;
-use super::cross_holes::CrossHoles;
-use super::look_thread::shown_as;
+use super::cross_holes::{CrossHoles, level};
+use super::look_thread::{EITHER, shown_as, with_size};
 use super::num::Num;
-use super::page::{Arc, View, dist, near, way_of};
+use super::page::{Arc, Line, TOUCH, View, circle, dist, near, way_of};
 use super::places::Solver;
 use super::round_sizes::ONE_OF_MORE;
 use super::thread_depth::deep_told;
@@ -32,6 +32,16 @@ pub struct Sized {
 
 fn is_at(side: &View, c: &Arc, s: &Given) -> bool {
     s.kind == Kind::Diameter && own(side, s).is_some_and(|a| a.id == c.id)
+}
+
+/// Whether a diameter is one of the outside of the part: the view from the side has an edge so far from the axis, and nothing hidden
+/// there. No thread of a hole is about it.
+fn is_outside(side: &View, s: &Given) -> bool {
+    let axis = (side.y0 + side.y1) / 2.0;
+    circle(&s.points).is_some_and(|(_, r)| {
+        let at = |l: &Line| level(l) && near((l.0[1] - axis).abs(), r, TOUCH);
+        side.lines.iter().any(at) && !side.dashed.iter().any(at)
+    })
 }
 
 impl CrossHoles {
@@ -72,6 +82,16 @@ impl CrossHoles {
                 rest.push(note);
                 continue;
             };
+            // A bore or another hole that has its size can be the one of this note, as in unplaced.rs.
+            let can: Vec<Given> = sizes
+                .iter()
+                .filter(|s| !is_outside(side, s))
+                .cloned()
+                .collect();
+            if let Some(s) = with_size(&can, &note, tap) {
+                let about = format!("{{{}}}, {}", note.size, s.name());
+                return Err(stop(EITHER, &about));
+            }
             if !note.confirmed {
                 let name = format!("{{{}}}", note.size);
                 return Err(stop("a size that nobody has confirmed", &name));

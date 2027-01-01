@@ -4,6 +4,7 @@
 //! Provenance: original code; plane geometry. The rule is docs/decisions/378-cross-holes.md.
 
 use super::axis_holes::is_at;
+use super::far_wall::ONE_WALL;
 use super::given::Turn;
 use super::lack::Lack;
 use super::page::{Arc, Line, Role, TOUCH, View, circle, dist, near};
@@ -17,8 +18,6 @@ use crate::file::{File, Kind};
 const EVEN: f64 = 0.2;
 /// Points: two views that stand in line, and are as large.
 const IN_LINE: f64 = 1.0;
-/// In the text about a hole that only one wall of a hollow part has.
-pub const ONE_WALL: &str = "goes through one wall only";
 /// Nobody sees it: the first question stays.
 pub const NO_HOLE: &str = "a turned part without a hole across it";
 

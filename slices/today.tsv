@@ -8,9 +8,11 @@ plugin/importer/src/again_part.rs	11
 plugin/importer/src/again_sheet.rs	11
 plugin/importer/src/again_strokes.rs	11
 plugin/importer/src/all_outputs.rs	road
+plugin/importer/src/also_said.rs	10b
 plugin/importer/src/answers.rs	10b
 plugin/importer/src/as_drawn.rs	5
 plugin/importer/src/ask.rs	12
+plugin/importer/src/brief.rs	10b
 plugin/importer/src/built.rs	road
 plugin/importer/src/choice.rs	8
 plugin/importer/src/circles.rs	12
@@ -176,6 +178,7 @@ plugin/src/build/of_a_size.rs	5
 plugin/src/build/one_plate.rs	9
 plugin/src/build/one_width.rs	5
 plugin/src/build/open_windows.rs	10b
+plugin/src/build/other_scale.rs	8
 plugin/src/build/outer.rs	5
 plugin/src/build/ovals.rs	5
 plugin/src/build/over.rs	11
@@ -258,6 +261,7 @@ reader/src/numbered.rs	2
 reader/src/on_picture.rs	5
 reader/src/one_pen.rs	5
 reader/src/one_pen_heads.rs	5
+reader/src/one_pen_rows.rs	5
 reader/src/opaque.rs	1
 reader/src/own_letters.rs	2
 reader/src/packed.rs	1
@@ -511,6 +515,7 @@ reader/src/views_alone.rs	5
 reader/src/work.rs	1
 reader/tests/asides.rs	4
 reader/tests/balloons.rs	3
+reader/tests/bent_at_rim.rs	6
 reader/tests/by_color.rs	5
 reader/tests/callouts.rs	3
 reader/tests/contradictions.rs	3

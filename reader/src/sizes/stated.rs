@@ -35,10 +35,12 @@ fn is_of_sizes(sizes: &Sizes, unit: Unit) -> bool {
     }
 }
 
-/// The same page without the words that state its unit, when its own scale is against them (#421). None: they hold.
+/// The same page without the words that state its unit, when its own scale is against them (#421). None: they hold. `tried`: how
+/// `first` was read.
 pub fn without_stated(
     page: &Page,
     first: &Sizes,
+    tried: Try,
     known: &HashSet<usize>,
 ) -> Result<Option<Sizes>, Refusal> {
     let is_stated = first.by == Some(By::Words) && first.both.is_none() && first.word.is_none();
@@ -51,7 +53,7 @@ pub fn without_stated(
     };
     let deaf = Try {
         is_deaf: true,
-        ..Try::default()
+        ..tried
     };
     let without = read_as(page, None, deaf, known)?;
     let scale = &without.scale;

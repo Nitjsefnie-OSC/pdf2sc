@@ -66,6 +66,7 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | `large-arrows` | arrows as long as those of a large sheet that was printed small |
 | `zero-edge` | each length is counted from one zero edge: a row of numbers along a side of a view, each at the end of a thin line without arrows, and one of them is `0`. Where two places are close, a line steps aside. The 0 is at the low or at the high end of the row. The part is the same as in `tidy` |
 | `wrong-unit` | the title block names the other unit, with a general tolerance as that one has it: both are left over from a template. The scale beside them fits the lines only in the right unit ([#421](https://github.com/mkinney/pdf2sc/issues/421)). The unit may not be taken in silence |
+| `one-pen-strokes` | `one-pen` and `strokes` at once, as simple CAD programs draw: each dash of a hidden line or a centre line is a line of its own, and its pen, which draws the sizes too, is 0.82 of the edges, 0.9 of them, or just as wide |
 
 ## Troubles of pictures
 
@@ -252,6 +253,23 @@ python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-no
 
 [test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
 
+## Sheets with round bites at the rim
+
+[rims.py](rims.py) makes sheets of a turned part with a hub (`knob`) and of a round plate (`disc`) with 3, 4, 6 or 8 equal round bites around the rim, in mm and in inch ([#475](https://github.com/mkinney/pdf2sc/issues/475)). The note stands at one bite and says how many there are. The bites are arcs and no whole circles. `python3 -I tests/sheets/rims.py --list` names the sheets, and `rims.py knob-mm-8` makes one:
+
+| How | The sheet | What has to come out |
+|---|---|---|
+| none | as it is drawn | the part |
+| `rows` | the note has three rows, and its leader ends at the middle of a bite, beside the part | the part |
+| `behind` | one bite is not drawn in the view of the end | a question |
+| `larger` | one bite is a little larger | a question |
+| `off` | one bite stands a little off the circle | a question |
+| `aside` | one bite stands a little aside | a question |
+| `more` | the note says one more than there are | a question |
+| `ring` | as many holes as wide stand on a second circle | a question |
+
+Some `knob` sheets have as many whole holes between the bites and the hub: in one flange (`holes`, and `holes-bare` without any hidden line: the part), or before a second flange that the bites do not reach (`two`, with the walls of the holes drawn in both: the part; `two-bare`, where the holes can go through one flange or both: a question). [test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft. Of the 64 without whole holes that have to become a part, 4 are still a question: a short length between slashes, with its number in the line, is not read as one. Of the 24 with whole holes one is still a question: a round is not found where its size is marked.
+
 ## Sheets that do not name their projection
 
 [eitherway.py](eitherway.py) makes sheets without a word or a sign for first or third angle, in mm and in inch ([#375](https://github.com/mkinney/pdf2sc/issues/375)): a block with a groove on one side (`groove`), one with a slanted end (`slanted`), one that is the same from both sides (`even`), one whose two readings are mirror images (`mirrored`), one with two holes that cross in its middle (`middle`) or 0.04 mm beside it (`beside`), and two whose view from the side is a section: one that is the same from above and from below (`cut`), and one whose mirror image is another part (`saddle`). Even seeds are drawn in third angle, odd ones in first:
@@ -302,7 +320,7 @@ python3 -I tests/sheets/score_dual.py target/release/examples/sizes --seeds 3 --
 
 | When | What |
 |---|---|
-| in each pull request that changes more than text | a small set: each part once, each style once, and each part in first angle, 40 sheets |
+| in each pull request that changes more than text | a small set: each part once, each style once, and each part in first angle, 41 sheets |
 | once a day on `main`, and by hand, [made-up-sheets.yml](../../.github/workflows/made-up-sheets.yml) | each part in each style, with a table of part by style; and the same in five looks that no day had before, where only a wrong part without a mark fails. Of the kinds that fail most on real sheets there are more looks: 20 with one pen for all lines, and 10 of each kind of scan |
 | in a pull request that changes the sheets or the test | all pairs too |
 
@@ -369,6 +387,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [eitherway.py](eitherway.py), [test_eitherway.py](test_eitherway.py) | the sheets that do not name their projection, and their test |
 | [leftout.py](leftout.py), [test_leftout.py](test_leftout.py) | the sheets that leave hidden lines out, and their test |
+| [rims.py](rims.py), [test_rims.py](test_rims.py) | the sheets with round bites at the rim, and their test |
 | [laid.py](laid.py), [meeting.py](meeting.py), [test_meeting.py](test_meeting.py) | how a sheet with views of its own is laid out; the sheets whose holes end in a curve, and their test |
 | [heights.py](heights.py), [areas.py](areas.py), [slants.py](slants.py), [levels.py](levels.py), [test_levels.py](test_levels.py) | parts whose places have different heights, or one slanted edge, how they look from a side, their sheets, and their test |
 | [tapped.py](tapped.py), [test_tapped.py](test_tapped.py) | the sheets with a tapped hole from the side, and their test |

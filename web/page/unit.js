@@ -97,6 +97,8 @@ function onPage(unit, result) {
   const words = wordsAgainst(unit, result);
   if (words) return words;
   const other = unit === "mm" ? "inch" : "mm";
+  // The reader took this one, and the sheet names both (reader/src/sizes/unit_rule.rs).
+  if (result?.unit && result.units?.length > 1) return `But the drawing names ${WORDS[other]} too, please check.`;
   const n = result?.marks?.[other];
   return n ? `But ${n} ${sizesSay(n, other)}, please check.` : "";
 }

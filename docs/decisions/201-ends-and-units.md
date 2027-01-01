@@ -5,15 +5,16 @@
 | What | Taken when | Else |
 |---|---|---|
 | **An outlined arrow**: three strokes that close a triangle | the line runs into its back, and another straight line passes its tip | it is no arrow |
-| **A V that opens away from its line**, and **a dot** | another straight line passes its tip or middle; a dot is a small filled round | it is no arrow |
+| **A V that opens away from its line** | another straight line passes its tip | it is no arrow |
+| **A dot**, a small filled round, and **an open circle** ([#558](https://github.com/mkinney/pdf2sc/issues/558), [#559](https://github.com/mkinney/pdf2sc/issues/559)), 0.8 to 6 points wide | the line aims at its middle and stops there or at its rim, and another straight line, or the round edge of something larger that is not dashed, passes that middle. An open circle with a middle line from rim to rim, the same way as the dimension line, is a small hole and no end, but at a round edge this is not asked | it is no arrow |
 | **Half an arrow** ([#188](https://github.com/mkinney/pdf2sc/issues/188)): a filled triangle with one side on its line, from the tip back, and the third corner beside the line, level with the end of that side or behind it, up to 1.8 times as far from the tip | its line or round line goes on behind it, and another line or curve passes its tip; the corner stands 0.1 to 0.6 times as far beside the line as it stands behind the tip | it is no half arrow |
 | **The unit behind a word in other languages**, such as `Einheit: mm` or `单位 mm` | the unit stands right behind the word, and the word stands alone | the sheet names no unit, as before |
 | **One size in two units**: in one text or above each other, with brackets, with both units named, or as bare numbers | one is the other one converted, to the last digit that it shows; whole inches and fractions within 1 %. Round brackets above or below, and a bar between two numbers, count from two such sizes on, bare numbers above each other from three, and then only when most sizes of the sheet are so | they stay two sizes, or the number in brackets stays a question |
 | **1, 2, 3, 4 in equal steps** along the frame of a sheet | four or more in one row, not in circles; the same row stands across from it, and all other texts between the two | they are numbers like any other |
 
-**The ends of a V and a dot do not say their direction.** They are only taken in pairs, as slashes are.
+**The ends of a V, a dot and an open circle do not say their direction.** A length takes them only in pairs, as it takes slashes. A leader has one end, so one such end is enough for it: the line and the edge that it touches say where it points.
 
-**Such an end at a circle is not taken:** a round is no straight line that passes its tip. The size stays without that line, as before.
+**A dot or an open circle at a round edge is taken** (changed for #558 and #559; before, no such end at a circle was). The leader of a diameter ends on the edge of its hole, and mostly no straight line passes there: without this rule a sheet with such ends loses the size of each hole that has a leader, as the `Ø12` of the plate in both issues. The old reason was that a round is no straight line that passes the tip. It also kept small holes out, but the middle of a small hole does not lie on the edge of a larger one. It can lie on the circle through a row of holes: dashed, that circle does not count; drawn as a whole line it still does, which is a known fault ([#596](https://github.com/mkinney/pdf2sc/issues/596)). A V at a round edge is not taken, as before.
 
 **Which of two units** (changed for [#301](https://github.com/mkinney/pdf2sc/issues/301), skill 3). One of the two numbers is the one that the designer meant, the other was converted and rounded. The reader looks first which one was converted, then at what the sheet says about itself. The first step that gives an answer wins:
 

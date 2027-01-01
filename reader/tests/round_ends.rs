@@ -145,6 +145,27 @@ fn a_small_hole_in_a_round_row_is_no_end() {
     assert!(size.is_none_or(|s| s.points.is_empty()), "{all:#?}");
 }
 
+/// A circle at the end of a line stays on the page: the size of a small hole there still finds it.
+#[test]
+fn a_small_hole_at_the_end_of_a_line_keeps_its_hole() {
+    let line = "60 200 m 198 200 l S\n".to_owned() + &cuts(60.0, 200.0, 140.0, 30.0);
+    let arm = "201.41 198.59 m 230 170 l S\n201.41 198.59 m 207.21 194.49 l 205.51 192.79 l f\n";
+    let hole = round(200.0, 200.0, 2.0) + arm + &text("\\3302", 233.0, 166.5);
+    let all = read(&(line + &hole));
+    others_are_sure(&all);
+    let is_end = |[tip, _]: &[[f64; 2]; 2]| (tip[0] - 200.0).hypot(tip[1] - 200.0) < 0.1;
+    assert!(all.arrows.iter().any(is_end), "{:?}", all.arrows);
+    // The sheet has half a mm for each point.
+    let size = all.sizes.iter().find(|s| s.value == Some(2.0));
+    let size = size.unwrap_or_else(|| panic!("{all:#?}"));
+    assert_eq!((size.kind, size.fits), (Kind::Diameter, Some(true)));
+    let on = |p: &[f64; 2]| ((p[0] - 200.0).hypot(p[1] - 200.0) - 2.0).abs() < 0.1;
+    assert!(
+        size.points.len() == 3 && size.points.iter().all(on),
+        "{size:?}"
+    );
+}
+
 /// Nothing goes through the middle: a dot on a face, a letter at the end of a line.
 #[test]
 fn a_round_that_nothing_goes_through_is_no_end() {

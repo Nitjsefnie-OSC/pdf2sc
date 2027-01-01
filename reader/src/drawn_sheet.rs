@@ -13,7 +13,7 @@ impl Page {
     /// Reads the drawn letters, when the numbers of this page are not text.
     pub(crate) fn read_drawn(&mut self) {
         let shapes = std::mem::take(&mut self.shapes).all;
-        if shapes.is_empty() || !self.has_drawn_numbers() {
+        if shapes.is_empty() || !self.can_have_drawn_numbers() {
             return;
         }
         // Words alone, as of a logo, say nothing of a size: the page stays as it is.

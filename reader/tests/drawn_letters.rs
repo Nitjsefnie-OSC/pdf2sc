@@ -7,11 +7,14 @@ use common::{text, with};
 use pdf2sc_reader::sizes::{Doubt, Size};
 use pdf2sc_reader::{Drawing, Page};
 
-fn page(form: &str) -> Page {
+fn bytes(form: &str) -> Vec<u8> {
     let here = env!("CARGO_MANIFEST_DIR");
     let path = format!("{here}/../tests/drawn-letters/032-slotted-tidy.{form}.pdf");
-    let bytes = std::fs::read(path).expect("the sheet");
-    Drawing::open(bytes)
+    std::fs::read(path).expect("the sheet")
+}
+
+fn page(form: &str) -> Page {
+    Drawing::open(bytes(form))
         .expect("a PDF")
         .read(0)
         .expect("a page")
@@ -82,4 +85,39 @@ fn a_sheet_with_real_text_is_left_as_it_is() {
     let page = with(&sheet).read().expect("a page");
     assert!(page.drawn_letters.is_none());
     assert_eq!(page.texts.len(), 4);
+}
+
+/// A sheet with no text at all and with few letters: two sizes, and no title block that would show that letters are drawn here.
+#[test]
+fn few_letters_are_enough_where_no_text_is() {
+    let all = bytes("outlines");
+    let high = page("outlines").height;
+    // The letters stand one in a line of the file, each with its matrix. Blanks take the place of those of other texts.
+    let is_kept = |line: &str| {
+        let m: Vec<f64> = (line.split(' ').skip(1).take(6))
+            .filter_map(|n| n.parse().ok())
+            .collect();
+        let [.., x, y] = m[..] else { return true };
+        [[376.0, 432.0], [42.0, 214.0]]
+            .iter()
+            .any(|at| (x - at[0]).hypot(high - y - at[1]) < 20.0)
+    };
+    let mut few = Vec::new();
+    for line in all.split_inclusive(|b| *b == b'\n') {
+        let text = String::from_utf8_lossy(line);
+        let is_letter = text.starts_with("q ") && text.trim_end().ends_with("f* Q");
+        if !is_letter || is_kept(&text) {
+            few.extend_from_slice(line);
+        } else {
+            few.extend(std::iter::repeat_n(b' ', line.len() - 1).chain(*b"\n"));
+        }
+    }
+    assert_ne!(few, all);
+    let page = Drawing::open(few).unwrap().read(0).expect("a page");
+    let sizes = page.sizes().expect("sizes");
+    let values: Vec<Option<f64>> = sizes.sizes.iter().map(|s| s.value).collect();
+    assert!(
+        values.contains(&Some(98.0)) && values.contains(&Some(52.0)),
+        "{values:?}"
+    );
 }

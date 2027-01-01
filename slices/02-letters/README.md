@@ -292,7 +292,7 @@ The picture reader is the first user, for one kind of row: those of a picture wh
 
 Many programs write no text into a PDF but draw each letter as one filled shape ([#492](https://github.com/mkinney/pdf2sc/issues/492)). `reader/src/scan/drawn.rs` reads them with the net and the rows of the picture reader:
 
-1. `reader/src/shape.rs` (slice 1) keeps each small filled path whole, with all its outlines. Only when the sheet has drawn letters and no number that is text stands at a line are they looked at: a sheet with real text stays as it is.
+1. `reader/src/shape.rs` (slice 1) keeps each small filled path whole, with all its outlines. They are looked at only when the sheet has no text at all, or has drawn letters in rows and no number that is text stands at a line: a sheet with real text stays as it is.
 2. `drawn/heights.rs` finds how high the letters are. Each height is read by itself, and each way in which letters are turned too.
 3. `drawn/ink.rs` paints only these shapes, 24 pixels high, each row apart from the others. No line of the drawing is ever in that picture. Narrow letters are painted as wide as usual ones.
 4. `drawn/alike.rs`: letters with the same outline are one letter on the whole sheet. When two looks at it differ, none of them is sure.

@@ -40,12 +40,12 @@ pub enum NoSizes {
 }
 
 impl Page {
-    /// Are its letters drawn, and is no number that is text at a line?
-    pub(crate) fn has_drawn_numbers(&self) -> bool {
-        !self.scanned
-            && self.texts.len() < FEW
-            && letters_drawn(self)
-            && numbers_at_lines(self).is_none()
+    /// Can its numbers be drawn? Where the page has no text at all, its few letters need not look like rows. Else they have to, and no
+    /// number that is text stands at a line.
+    pub(crate) fn can_have_drawn_numbers(&self) -> bool {
+        let has_rows =
+            || self.texts.len() < FEW && letters_drawn(self) && numbers_at_lines(self).is_none();
+        !self.scanned && (self.texts.is_empty() || has_rows())
     }
 
     /// None: a size stands at a line, or there are sizes and nothing says that the others are missing.

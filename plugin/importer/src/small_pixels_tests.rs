@@ -119,8 +119,8 @@ fn small_ink_right_beside_a_line_has_a_row() {
     assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
 }
 
-/// From two pixels on, at each of these resolutions, at these places of a picture in color. Below, up to 1.75 pixels, some were lost when
-/// it was measured. At other places larger ones are lost, and on a picture all in black up to 5 pixels (#606).
+/// These sizes at these places of a picture in color, and no promise for others: small shapes can be lost without a row, mostly on an
+/// all-black picture (#606).
 /// `cargo test --release -p pdf2sc-importer --lib small_pixels_tests -- --ignored --nocapture`
 #[test]
 #[ignore = "takes minutes"]

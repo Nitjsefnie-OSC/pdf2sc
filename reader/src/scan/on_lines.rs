@@ -1,5 +1,5 @@
-//! Small ink that stands on a line of a picture (#361): a corner that is cut off by three pixels, a V in an edge, a hole of three pixels on
-//! a leader. No place of it is further from a line that was found than the soft rim of that line, so leftover.rs takes it for the line's own.
+//! Small ink that stands on a line of a picture (#361): a corner that is cut off, a V in an edge, a hole on a leader. Not each one is
+//! found (#606). No place of it is further from a line that was found than the soft rim of that line, so leftover.rs takes it for the line's own.
 //! But a line is as dark across on all of its way, and here it is darker. So the lines are painted once more, each as it is on most of its
 //! way here, and what the picture has beyond that is a mark.
 //! Provenance: original code; the median as the usual value is textbook statistics.

@@ -1,6 +1,7 @@
 //! Small shapes in another pen or color than the edges (#361): holes, slots, steps, notches and bosses of 0.5 to 6 mm on the paper. What
-//! the pen or the color leaves out of the part has to stand in the report, however small it is, or there is no part. The pictures here are in
-//! color; what is still lost on a picture is in #606. Original code.
+//! the pen or the color leaves out of the part has to stand in the report, however small it is, or there is no part. That is
+//! for a PDF and for the pictures in color here: on a picture small shapes can be lost without a row, mostly on an all-black one (#606).
+//! Original code.
 
 use crate::one_pen::NO_COLORS;
 use crate::small_drawn_tests::{COLORS, Dice, Drawn, MM, SHAPES, Shape, Small};

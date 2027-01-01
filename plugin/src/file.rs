@@ -94,6 +94,13 @@ pub struct File {
     /// The tip of each arrow on the sheet, and a place one point before it, out of the arrow (build/inside.rs). Never in a file.
     #[serde(skip)]
     pub arrows: Vec<[[f64; 2]; 2]>,
+    /// The corners of each drawn sign that belongs to the sheet or to a text for sure (build/signs.rs). Never in a file.
+    #[serde(skip)]
+    pub signs: Vec<[[f64; 2]; 4]>,
+    /// The middles of the texts in the title block, in tables and at the edge of the sheet, and of the sign of the projection
+    /// (build/title_block.rs). None: the sheet is not there, as with a saved file. Never in a file.
+    #[serde(skip)]
+    pub in_cells: Option<Vec<[f64; 2]>>,
     /// The sizes beside which the sheet says how often they are there, also once, by their numbers. Never in a file.
     #[serde(skip)]
     pub counted: BTreeSet<usize>,
@@ -106,6 +113,9 @@ pub struct File {
     /// All whole lines are equally wide on the sheet, and the importer has made some thinner for their color alone. Never in a file.
     #[serde(skip)]
     pub by_color: bool,
+    /// Which part of those with places of different height is asked for, from 0 (build/levels/). Never in a file.
+    #[serde(skip)]
+    pub levels: Option<usize>,
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
@@ -131,6 +141,9 @@ pub struct Drawing {
     /// Why the sheet's general tolerance is not clear, so that no size has it: each size says so. Never in a file.
     #[serde(skip)]
     pub general_open: Option<String>,
+    /// A note calls each size without a tolerance basic: also one that stands in a note, which has no role in a file. Never in a file.
+    #[serde(skip)]
+    pub all_basic: bool,
     #[serde(deserialize_with = "given")]
     pub scale: Option<Scale>,
     #[serde(default = "nothing")]

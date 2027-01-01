@@ -70,7 +70,7 @@ fn with_stop_there_is_no_part_and_the_report_asks() {
     assert!(summary.ends_with(asks), "{summary}");
     let first = "No part: it could be a flat plate, but the drawing does not say so.";
     assert_eq!(rows[0], first);
-    let why = |r: &String| r == "Look here: One size was not found on the drawing";
+    let why = |r: &String| r == "Look here: One length stands at no view of the part";
     assert!(rows.iter().any(why), "{rows:#?}");
 }
 
@@ -78,6 +78,8 @@ fn with_stop_there_is_no_part_and_the_report_asks() {
 #[test]
 fn beside_a_number_that_cannot_be_read_the_report_does_not_ask() {
     let mut file = pdf2sc_plugin::file::read(&sheet()).expect("a file");
+    // Without the size at the thin line of the third view, which would be the first reason.
+    file.dimensions.pop();
     file.unusable.push(pdf2sc_plugin::unusable::Unusable {
         kind: pdf2sc_plugin::file::Kind::Length,
         text: "8?".into(),
@@ -106,7 +108,7 @@ fn the_plate_is_made_and_the_report_has_what_the_other_views_show() {
     // Each view is a row, and the sizes that only they have are one.
     for row in [
         "View 3 in the upper middle, about 10 mm wide and about 40 mm high",
-        "The sizes 10 mm, 4 mm, which are not at the plate",
+        "Compare the sizes 10 mm, 4 mm: they are not at the plate",
     ] {
         assert!(rows.iter().any(|r| r == row), "{rows:#?}");
     }
@@ -245,7 +247,7 @@ fn there_is_one_word_about_the_thickness() {
     }
 }
 
-/// The third view of this sheet shows a step. Then nobody may read that no other view shows one (#211).
+/// The third view of a sheet can show a step. Then nobody may read that no other view shows one (#211).
 #[test]
 fn a_step_that_one_view_shows_is_said_as_it_is() {
     let said =
@@ -256,9 +258,10 @@ fn a_step_that_one_view_shows_is_said_as_it_is() {
     );
 }
 
-/// The same order as on the page (plugin/src/first.rs): with the projection there is a part with its step, and the plate has none.
+/// The importer makes no part of this step in either projection: so it names the step, and does not ask for the projection first (#375).
+/// It is no flat plate either.
 #[test]
-fn a_sheet_without_its_projection_is_asked_for_that_and_not_for_a_plate() {
+fn a_step_that_no_projection_makes_is_named_and_not_a_plate() {
     let bytes = changed(&step_in_lines(), |f| {
         f["drawing"]["projection"] = Value::Null
     });
@@ -266,7 +269,7 @@ fn a_sheet_without_its_projection_is_asked_for_that_and_not_for_a_plate() {
     assert!(got.is_none());
     assert_eq!(
         rows[0],
-        "No part: it does not say if it is first or third angle projection."
+        "No part: one view has a pocket, rib or step that no other shows."
     );
     assert!(!summary.contains("flat plate"), "{summary}");
 }

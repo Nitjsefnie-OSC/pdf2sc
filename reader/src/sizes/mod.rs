@@ -22,6 +22,7 @@ mod bores;
 mod boxes;
 mod brackets;
 mod budget;
+mod called_basic;
 mod callouts;
 mod captions;
 mod circled;
@@ -31,6 +32,7 @@ mod depth;
 mod doubt;
 mod doubt_plain;
 mod drawn;
+mod drawn_numbers;
 mod drawn_words;
 mod dual;
 mod dual_text;
@@ -45,6 +47,7 @@ mod further;
 mod gather;
 mod general;
 mod geometry;
+mod glued;
 mod grids;
 mod ground;
 mod guard;
@@ -54,9 +57,12 @@ mod hole_rows;
 mod hole_table;
 mod idle;
 mod in_pictures;
+mod inspected;
+mod inspection;
 mod join;
 mod kinds;
 mod leaders;
+mod left_out;
 mod letters;
 mod level;
 mod levels;
@@ -68,16 +74,21 @@ mod main_unit;
 mod marks;
 mod meaning;
 mod measure;
+mod measured_at;
 mod named;
 mod near;
 mod no_sizes;
 mod none;
+mod not_clear;
 mod notation;
 mod note;
+mod note_places;
+mod note_units;
 mod notes;
 mod odd;
 mod one_side;
 mod order;
+mod other_words;
 mod own;
 mod own_line;
 mod pairs;
@@ -100,6 +111,7 @@ mod said;
 mod scale;
 mod seams;
 mod second;
+mod sheet_signs;
 mod sign;
 mod sign_beside;
 mod size_table;
@@ -116,10 +128,12 @@ mod sums;
 mod swapped;
 mod symbol;
 mod symbol_alone;
+mod symbol_pic;
 mod synonyms;
 mod threads;
 mod times;
 mod title;
+mod title_values;
 mod tried;
 mod tries;
 mod tubes;
@@ -127,6 +141,7 @@ mod turned;
 mod twice;
 mod twin;
 mod two_lines;
+mod unclear;
 mod underline;
 mod understood;
 mod unit;
@@ -134,13 +149,19 @@ mod unit_lean;
 mod unit_scale;
 mod unit_signs;
 mod unit_word;
+mod unowned;
 mod unsaid;
+mod untoleranced;
 mod value;
 mod whole;
 mod word_behind;
 mod words;
 mod words_of;
 mod works;
+mod zero_edge;
+mod zero_lines;
+mod zero_meant;
+mod zero_rows;
 mod zones;
 
 pub use agree::Common;
@@ -156,6 +177,7 @@ pub use facts::{
 pub use frames::InFrame;
 pub use general::{General, Open, Question};
 pub use hole_table::{Holes, Off};
+pub use inspected::Numbered;
 pub use kinds::{Kinds, Other, Proof, SheetKind, Witness};
 pub use main_unit::Sign as MainSign;
 pub use meaning::{Meaning, meaning};
@@ -179,6 +201,7 @@ pub use value::Tolerance;
 pub use works::Work;
 
 pub(crate) use asides::asides;
+pub(crate) use called_basic::call_basic;
 pub(crate) use hole_rows::read;
 
 use crate::shapes::Point;
@@ -243,8 +266,10 @@ pub struct Size {
     pub fits: Option<bool>,
     /// Only for reference, by brackets or by REF.
     pub reference: bool,
-    /// In a box: its tolerance stands in a frame.
+    /// In a box: its tolerance stands in a frame. Or a note calls each plain size so (`General::basic`).
     pub basic: bool,
+    /// Measured from the place with the 0 of a row of numbers (zero_edge.rs). How many places a count such as 2X says stands in its words.
+    pub from_zero: bool,
     pub doubts: Vec<Doubt>,
     /// What a person can want to know, and that asks nothing.
     pub told: Vec<String>,
@@ -286,6 +311,12 @@ pub struct Left {
     /// This very text was taken, or is asked, as the general tolerance or as a field of the title block. Another text with the
     /// same letters is not.
     pub used: bool,
+}
+
+impl Left {
+    pub fn middle(&self) -> Point {
+        [0, 1].map(|k| self.corners.iter().map(|p| p[k]).sum::<f64>() / 4.0)
+    }
 }
 
 /// One size of the sheet in both units, as it is written there.
@@ -330,6 +361,9 @@ pub struct Sizes {
     /// The numbers 1 to this one stand in circles of one size, each once, and no note has such a number. They are taken as those of
     /// an inspection plan, and no size asks because of them.
     pub plan: Option<usize>,
+    /// All numbers in circles that were taken so by their form, each with the size beside it (inspection.rs). They were left out before
+    /// the sizes were read, and are in no other list here.
+    pub numbered: Vec<Numbered>,
     /// What says that the sheet shows several parts: each kind of sign once. `are_several` says whether they are enough.
     pub assembly: Vec<Sign>,
     /// What holds for the sizes without a tolerance of their own. It is written into none of them.
@@ -341,6 +375,10 @@ pub struct Sizes {
     pub arrows: Vec<[Point; 2]>,
     /// Around each word or number that is drawn as lines or shapes on a sheet with texts. Nobody has read them.
     pub drawn: Vec<[f64; 4]>,
+    /// The corners of each drawn sign that belongs to the sheet or to a text for sure, and to no view (sheet_signs.rs).
+    pub signs: Vec<[Point; 4]>,
+    /// The middle of each sign of the projection.
+    pub projections: Vec<Point>,
     /// How many texts nobody sees, or that stand far outside of the page.
     pub unseen: usize,
     /// For who shows the page: the way in which most letters run, in degrees clockwise, the tolerance frames in words, and where the

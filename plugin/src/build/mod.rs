@@ -11,6 +11,7 @@ pub mod alike;
 pub mod all_through;
 pub mod angles;
 pub mod apart;
+mod apart_curves;
 pub mod aside;
 mod axes;
 pub mod axis_holes;
@@ -36,12 +37,16 @@ mod diagonal;
 pub mod diameters;
 pub mod divided;
 pub mod drawn_holes;
+mod drawn_turns;
+mod drill_points;
 pub mod ends;
 pub mod enlarged;
 pub mod equal;
 pub mod equal_chamfers;
 pub mod explain;
+mod faces;
 pub mod far_side;
+pub mod fine_sides;
 pub mod flat;
 pub mod flat_holes;
 pub mod flat_plan;
@@ -51,18 +56,24 @@ pub mod frame;
 pub mod from_lines;
 pub mod given;
 pub mod harmless;
+pub mod hatched;
 mod heads;
 pub mod heaps;
+mod hole_ends;
 pub mod in_line;
 mod in_pieces;
+mod in_rows;
 mod inside;
 pub mod known;
 pub mod lack;
+pub mod left_lines;
 mod lengths;
 pub mod letters;
+pub mod levels;
 pub mod look;
 pub mod look_ask;
 mod look_bend;
+mod look_curve;
 pub mod look_hidden;
 pub mod look_middle;
 mod look_mouth;
@@ -74,8 +85,10 @@ mod mouth_cuts;
 mod mouths;
 pub mod net;
 mod no_drill;
+mod no_flat_side;
 pub mod no_round;
 pub mod not_to_scale;
+mod noted_turns;
 pub mod num;
 pub mod of_a_size;
 mod one_plate;
@@ -94,7 +107,9 @@ mod plan_told;
 mod plate_side;
 pub mod prism;
 pub mod readings;
+mod ready;
 pub mod reference;
+mod round_edges;
 pub mod round_sizes;
 pub mod rounded;
 mod rounding;
@@ -106,18 +121,28 @@ mod side_drill;
 pub mod side_holes;
 mod side_walls;
 pub mod sides;
-pub mod slots;
+pub mod signs;
+mod slots;
 pub mod small_sides;
 pub mod speaks;
 pub mod steps;
+mod stopped;
 mod straight;
 pub mod strokes;
 mod sure_scale;
+pub mod tap_drill;
+pub mod tap_lines;
+mod tap_marks;
+pub mod tap_words;
 pub mod thread_depth;
 pub mod thread_groups;
+mod thread_note;
 pub mod thread_table;
+mod thread_words;
 pub mod threads;
+mod title_block;
 pub mod tolerances;
+mod too_full;
 pub mod true_scale;
 pub mod turned;
 pub mod turned_reading;
@@ -132,55 +157,13 @@ mod which_side;
 pub mod windows;
 pub mod work;
 mod zigzag;
+mod zigzag_index;
 
 use crate::file::Kind;
 use num::Num;
-use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-
-/// Why the part is not built.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Stop {
-    /// The rule, in the words of tools/roundtrip where that has it too.
-    pub rule: String,
-    /// Which size or place: `{3}` stands for size 3, `<12.5>` for so many points on the page.
-    pub about: String,
-    /// The one length that is missing here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gap: Option<Gap>,
-    /// What has no size here, for lack.rs, which says what can be taken there. Never in a file.
-    #[serde(skip)]
-    open: Option<Box<lack::Open>>,
-    #[serde(skip)]
-    pub lack: Option<Box<lack::Lack>>,
-}
-
-/// From an end of a view that has its place to a place that has none.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Gap {
-    /// Points of the page as it is turned.
-    pub from: page::P,
-    pub to: page::P,
-    /// Such as "the left edge of the front view".
-    pub end: String,
-}
-
-pub type Res<T> = Result<T, Stop>;
-
-pub fn stop(rule: &str, about: &str) -> Stop {
-    Stop {
-        rule: rule.into(),
-        about: about.into(),
-        gap: None,
-        open: None,
-        lack: None,
-    }
-}
-
-/// So long on the page: what that is on the part is said later, where the scale is known.
-fn measured(points: f64) -> String {
-    format!("<{points:.2}>")
-}
+use stopped::measured;
+pub use stopped::{Gap, Res, Stop, stop};
 
 /// How deep a hole is.
 #[derive(Clone, Debug, PartialEq)]
@@ -225,6 +208,8 @@ pub struct Given {
     pub wider: bool,
     /// The thread of a hole whose size is its drill.
     pub tap: Option<threads::Tap>,
+    /// How a view shows the drilled hole of its thread from the side.
+    pub drilled: Option<tap_drill::Drilled>,
     /// Its tolerance, fit or role, when SolidCraft can take it.
     pub own: Option<own::Own>,
     /// The tolerance is the general one of the drawing.
@@ -255,6 +240,7 @@ impl Given {
             centered: None,
             wider: false,
             tap: None,
+            drilled: None,
             own: None,
             general: false,
             measured: false,
@@ -268,6 +254,13 @@ impl Given {
         self.shared.clone().unwrap_or_else(own)
     }
 
+    /// Its own number in the file, that of its depth, and that of the point of its drill.
+    fn own_sizes(&self) -> [Option<usize>; 3] {
+        let point = self.drilled.as_ref().and_then(|d| d.point.as_ref());
+        let of = |d: Option<&Depth>| d.map(|d| d.size);
+        [Some(self.size), of(self.depth.as_ref()), of(point)]
+    }
+
     /// Whether the sheet says that this hole goes through.
     fn is_through(&self) -> bool {
         self.through || self.noted
@@ -275,14 +268,6 @@ impl Given {
 
     fn name(&self) -> String {
         format!("{{{}}}", self.size)
-    }
-
-    fn what(&self) -> &'static str {
-        if self.kind == Kind::Radius {
-            "radius"
-        } else {
-            "diameter"
-        }
     }
 }
 
@@ -316,6 +301,10 @@ pub struct Draft {
     drilled: BTreeSet<usize>,
     /// The floors that a question names (sheet.rs).
     asked: Vec<(usize, f64)>,
+    /// Those whose depth a note says.
+    deep: Vec<(usize, f64)>,
+    /// Which other parts these views fit too (levels/).
+    levels: Option<levels::Fits>,
 }
 
 impl Draft {
@@ -336,6 +325,8 @@ impl Draft {
             bosses: 0,
             drilled: BTreeSet::new(),
             asked: Vec::new(),
+            deep: Vec::new(),
+            levels: None,
         }
     }
 
@@ -349,6 +340,12 @@ impl Draft {
         if !all.contains(&told) {
             all.push(told);
         }
+    }
+
+    /// Keeps the last floor when it is that of a hole whose note says how deep it is: the axis, and how far along it on the page.
+    fn noted(&mut self, views: &[page::View], given: &Given, floors: &[explain::Floor]) {
+        let floor = floors.last().filter(|_| given.depth.is_some());
+        self.deep.extend(floor.and_then(|f| f.on_page(views)));
     }
 
     /// What was taken for the holes, asked about or not: unseen.rs looks for what speaks against each of them.

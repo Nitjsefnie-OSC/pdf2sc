@@ -22,7 +22,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import flat  # noqa: E402
 import shop  # noqa: E402
-from asked import STOP, asks, names_what_it_lacks  # noqa: E402
+from asked import STOP, asks, names_what_it_lacks, no_plate_with_a_step  # noqa: E402
 from assumed import assumes  # noqa: E402
 from bevel import has_its_bevel  # noqa: E402
 from both_units import both_units  # noqa: E402
@@ -100,8 +100,9 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
     reply, (measured, holes, listed) = host.open(path, MEASURE, HOLES, LIST)
     report = reply["loss_report"]
     assert not reply.get("errors"), (name, reply)
-    # What was guessed is the first line, and nothing else is called a guess.
-    begins = "Built, but " if any(i["code"] == "guess" for i in report["items"]) else "The part is built, but nobody has checked it yet."
+    # What was guessed is the first line, and nothing else is called a guess. A name with CHECK has its reason there (#358).
+    unsure = "check it" if reply["name"].startswith("CHECK") and " doubtful: look for" not in report["summary"] else "nobody has checked it yet."
+    begins = "Built, but " if any(i["code"] == "guess" for i in report["items"]) else f"The part is built, but {unsure}"
     assert report["summary"].startswith(begins), (name, report)
     got, its = volume_and_box(name, measured)
     assert near(got, volume), (name, got, volume)
@@ -182,12 +183,14 @@ def says_what_is_not_used(host, scratch):
     for i, (code, words, in_review, data) in enumerate(with_more()):
         path = scratch / f"more-{i}.pdf"
         path.write_bytes(data)
-        for then, bodies, _ in ways if in_review else ways[:1]:
+        for then, bodies, next_step in ways if in_review else ways[:1]:
             reply, (measured,) = host.open(path, MEASURE, then=then)
             report = reply["loss_report"]
             assert len(measured["bodies"]) == bodies, (path.name, then, report)
             assert any(i["code"] == code and words in i["title"] + i["message"] for i in report["items"]), (path.name, then, report)
-            assert "Next: check the points below " in report["summary"], (path.name, then, report)
+            # With notes only and no doubt, the line says where the drawing is, and no row has to (#358).
+            quiet = then == ways[0][0] and not any(i["severity"] == "dropped" or i["code"] == "drawing" for i in report["items"])
+            assert f"Next: {next_step if quiet else 'check the points below '}" in report["summary"], (path.name, then, report)
         print(f"the plate with more on it, {code}: said", flush=True)
 
 
@@ -217,7 +220,7 @@ def names_what_it_cannot_read(host, scratch):
         reply, (measured,) = host.open(path, MEASURE)
         rows = [i["title"] for i in reply["loss_report"]["items"]]
         assert not measured["bodies"] and rows[0] == "No part: one size was not found on the drawing.", (words, rows)
-        assert f'The size "{words}": it cannot be read for sure' in rows, (words, rows)
+        assert f'The size "{words}": it cannot be read for sure. Compare it' in rows, (words, rows)
         print(f'the plate with "{words}": no part, and the size is named', flush=True)
 
 
@@ -339,8 +342,8 @@ def sample(host, name, why, plates):
         full_sheet(host, name)
     elif name == PIN:
         the_step_pin(host)
-    elif name.startswith("plain/") or why is None and name.startswith("bars/"):
-        return  # test_plain.py and tests/bars/run.py compare each with its part
+    elif name.startswith("plain/") or why is None and name.startswith(("bars/", "one-or-several/")):
+        return  # test_plain.py and tests/bars/run.py compare each with its part; one-or-several/README.md says what is not
     elif why is None:
         assert name == SHOP or name in BY_EDGES, f"{name}: its volume is not known here"
         path = ROOT / "tests" / name
@@ -372,7 +375,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     jobs += [lambda host, folder, one=one: sample(host, *one, plates) for one in samples.items()]
     jobs += [typed_answers, depth_and_thickness, saved_flat_plate, says_what_is_not_used, asks_on_a_full_sheet, names_what_it_cannot_read]
     jobs += [lambda host, folder: goes_through(host, folder, MEASURE, LIST)]
-    more = (assumes, asks, names_what_it_lacks, has_its_bevel, both_units)
+    more = (assumes, asks, no_plate_with_a_step, names_what_it_lacks, has_its_bevel, both_units)
     jobs += [lambda host, folder, test=test: test(host, folder, MEASURE) for test in more]
     jobs += [lambda host, folder: saved_sizes(host), lambda host, folder: the_unit_is_chosen(host, plates)]
     jobs += [lambda host, folder: from_pictures(host, plates)]

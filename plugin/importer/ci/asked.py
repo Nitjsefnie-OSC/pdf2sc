@@ -33,8 +33,8 @@ def edge(s, *hidden):
     s.across((0, 0), (THICK, 0), -34, str(THICK), THICK)
 
 
-def plate():
-    """Its third view shows a step that the others do not have."""
+def plate(step=0.35):
+    """Its third view has a line that the others do not have. It is thinner than an edge; as thick as one it shows a step (#382)."""
     s = sheet("PLATE")
     outline(s)
     x, y, wide, high = WINDOW
@@ -50,7 +50,7 @@ def plate():
     edge(s, y, 26, 34, y + high)
     s.view(700, FRONT[1])
     box(s, THICK, HIGH)
-    s.edge([(4, 0), (4, HIGH)])
+    s.edge([(4, 0), (4, HIGH)], width=step)
     s.across((0, 0), (4, 0), -34, "4", 4)
     return s
 
@@ -86,7 +86,7 @@ def line():
 
 # How the first line begins, the question with STOP, the volume, and a row of the report.
 SHEETS = {
-    "plate": (plate, "Built as one flat plate, 10 mm thick.", "it could be a flat plate", THICK * (LONG * HIGH - WINDOW[2] * WINDOW[3]) - rod(8, THICK), "View 3 at the right, about 10 mm wide"),
+    "plate": (plate, "Built as one flat plate, 10 mm thick.", "it could be a flat plate", THICK * (LONG * HIGH - WINDOW[2] * WINDOW[3]) - rod(8, THICK), "Compare view 3 at the right, about 10 mm wide"),
     "many": (many, "Built, but 50 sizes were missing: they are measured from the lines.", "but its lines show them", THICK * LONG * HIGH - len(HOLES) * rod(4, THICK), " sizes: measured from the "),
     "line": (line, "Built although one line does not fit: View ", "one line does not fit the others", (80 * 10 + 30 * 10) * 20, "one line does not fit it. Is it right?"),
 }
@@ -129,6 +129,20 @@ def asks(host, scratch, measure):
     assert math.isclose(measured["bodies"][0]["volume_mm3"], volume, rel_tol=1e-6), (measured, volume)
     assert any(f"you typed it, and the edge of the plate says {THICK} mm" in r for r in rows), rows
     print(f"asked, plate: {volume:.3f} mm3 with 8 mm typed, and both numbers named", flush=True)
+
+
+def no_plate_with_a_step(host, scratch, measure):
+    """The same sheet, but the line is an edge: it is no flat plate, at the first drop, with Stop and with a typed thickness (#382)."""
+    path = scratch / "asked-step.pdf"
+    path.write_bytes(plate(step=1.0).pdf())
+    for options in ({}, STOP, {"how_thick": THICK}):
+        reply, (measured,) = host.open(path, measure, **options)
+        said = " ".join(f"{i['title']} {i['message']}" for i in reply["loss_report"]["items"])
+        assert not measured["bodies"] and "could be a flat plate" not in said, (options, reply)
+        # With Stop no plate is tried: it is no longer offered, and the reason names the same view.
+        its = "the view from the right" if options == STOP else "It is no flat plate: view 3 at the right"
+        assert its in said, (options, said)
+    print("asked, step: no flat plate where a view shows a step, and the report names the view", flush=True)
 
 
 # A text on a sheet that needs no guess, and whether the part can lack something without it.

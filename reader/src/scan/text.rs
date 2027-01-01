@@ -63,7 +63,9 @@ impl Said {
     pub fn doubt(&mut self, first: bool) {
         let mut all = self.text.chars();
         let sign = if first { all.next() } else { all.last() };
-        let Some(sign) = sign.filter(char::is_ascii_digit) else {
+        // Before the point of .500 a 1 can be lost, and behind that of 2.
+        let is_of_number = |c: &char| c.is_ascii_digit() || ".,".contains(*c);
+        let Some(sign) = sign.filter(is_of_number) else {
             return;
         };
         let u = 0.2 * self.cap;
@@ -74,6 +76,7 @@ impl Said {
             at: [self.at[0] + a * u - b * v, self.at[1] + b * u + a * v],
             sign,
             other: None,
+            second: false,
         });
     }
 }
@@ -370,6 +373,7 @@ fn said(signs: &[Sign], row: &Row) -> Option<Said> {
                 at: row.place(u, v),
                 sign: c,
                 other: s.other,
+                second: false,
             });
         }
         before = Some(s);

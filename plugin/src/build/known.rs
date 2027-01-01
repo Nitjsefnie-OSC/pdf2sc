@@ -115,6 +115,7 @@ fn without_lines(file: &File) -> File {
             unit_from: d.unit_from,
             general_tolerance: d.general_tolerance.clone(),
             general_open: d.general_open.clone(),
+            all_basic: d.all_basic,
             scale: d.scale.clone(),
             projection: d.projection.clone(),
             lines: nothing(),
@@ -129,10 +130,13 @@ fn without_lines(file: &File) -> File {
         texts: file.texts.clone(),
         unread: file.unread.clone(),
         arrows: file.arrows.clone(),
+        signs: file.signs.clone(),
+        in_cells: file.in_cells.clone(),
         counted: file.counted.clone(),
         not_to_scale: file.not_to_scale.clone(),
         unusable: file.unusable.clone(),
         by_color: file.by_color,
+        levels: file.levels,
     }
 }
 

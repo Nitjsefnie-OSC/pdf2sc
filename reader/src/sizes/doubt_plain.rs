@@ -15,6 +15,9 @@ impl Doubt {
             Self::Beside => {
                 "Something is drawn beside this number that cannot be read. Compare it with the drawing."
             }
+            Self::UnreadSign => {
+                "A sign in a circle stands beside it that nobody has read, because it is drawn as lines. It was taken as a number of an inspection. A letter there, such as M or L, changes what the size means: compare it with the drawing."
+            }
             Self::CrossedBar => {
                 "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction."
             }
@@ -34,6 +37,18 @@ impl Doubt {
             Self::SquareBrackets => "It stands in square brackets: often the size in another unit.",
             Self::NotJoined => "Not joined to a line of the drawing.",
             Self::DoesNotFit => "The number does not fit the length of its line.",
+            Self::ZeroPlaced => {
+                "It is measured from the zero of its row, and no line was found there. The other numbers of the row say where it is: look whether they are measured from that place."
+            }
+            Self::OtherZero => {
+                "It fits a zero, but not the one that is likelier its own. Look from where it is measured."
+            }
+            Self::TwoZeros => {
+                "It fits more than one place: from two zeros, or to two parts of its line. Look from where to where it is measured."
+            }
+            Self::ZeroUnproved => {
+                "It is measured from the zero of its row, and nothing on the sheet confirms the length. Look from where it is measured."
+            }
             Self::Underlined => {
                 "It is underlined: the sheet calls this size not to scale. It was taken as it is written."
             }
@@ -80,7 +95,7 @@ impl Doubt {
                 "Some lines of this sheet fit their numbers in mm, and others in inches. Look in which unit this one is."
             }
             Self::DepthUnit => {
-                "This depth names no unit, and that of its hole is not sure. It was taken in the unit of the sheet. Look whether that is meant."
+                "It names no unit, and the other numbers of its note do not say for sure which one it has. It was taken in the unit of the sheet. Look whether that is meant."
             }
             Self::WhichCircle => {
                 "One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is."

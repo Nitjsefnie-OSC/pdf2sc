@@ -89,6 +89,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::DrawnText => "what is drawn beside it was not read",
         Doubt::OddSign => "what sign stands before it?",
         Doubt::Beside => "what is drawn beside it?",
+        Doubt::UnreadSign => "what is the sign in the circle beside it?",
         Doubt::CrossedBar => "is it a fraction?",
         Doubt::TwoSigns | Doubt::NoSign => "is it a diameter or a radius?",
         Doubt::LengthOrDiameter => EITHER,
@@ -114,7 +115,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::AsNear | Doubt::OnlyFits | Doubt::Swapped(_) => {
             "which of two lines does it belong to?"
         }
-        Doubt::OtherScale(_) => "does it belong to this line?",
+        Doubt::OtherScale(_) | Doubt::WeakScale(..) => "does it belong to this line?",
         Doubt::Narrow => "its line is too short to confirm it. Is the number right?",
         Doubt::Pushed => "another number stands at its line too",
         Doubt::OtherCircle => "which of two circles does it mean?",

@@ -14,6 +14,10 @@ mod as_drawn;
 mod as_drawn_tests;
 mod ask;
 #[cfg(test)]
+mod basic_same_tests;
+#[cfg(test)]
+mod basic_tests;
+#[cfg(test)]
 mod bite_tests;
 #[cfg(test)]
 mod boss_tests;
@@ -26,6 +30,9 @@ mod check_tests;
 mod choice;
 #[cfg(test)]
 mod choice_tests;
+mod circles;
+#[cfg(test)]
+mod circles_tests;
 #[cfg(test)]
 mod color_tests;
 pub mod compare;
@@ -33,12 +40,16 @@ pub mod compare;
 mod component;
 #[cfg(test)]
 mod count_tests;
+mod curves;
 mod cutters;
 mod design;
 mod doubts;
 #[cfg(test)]
 mod drawn_tests;
 mod edges;
+mod either_way;
+#[cfg(test)]
+mod facts_tests;
 mod features;
 #[cfg(test)]
 mod form_tests;
@@ -52,9 +63,12 @@ mod holes_tests;
 mod hollow;
 #[cfg(test)]
 mod in_line_tests;
+#[cfg(test)]
+mod inspected_tests;
 mod kept;
 #[cfg(test)]
 mod let_pass_tests;
+mod levels;
 mod mark;
 mod measured;
 #[cfg(test)]
@@ -71,6 +85,7 @@ mod named_tests;
 mod no_sign;
 #[cfg(test)]
 mod no_sign_tests;
+mod not_built;
 mod not_to_scale;
 #[cfg(test)]
 mod not_to_scale_tests;
@@ -95,10 +110,14 @@ mod path;
 #[cfg(test)]
 mod pictured_tests;
 #[cfg(test)]
+mod pitches_tests;
+#[cfg(test)]
 mod plain_report_tests;
 #[cfg(test)]
 mod plain_tests;
 mod points;
+#[cfg(test)]
+mod quiet_tests;
 mod report;
 mod rows;
 #[cfg(test)]
@@ -108,6 +127,8 @@ mod same_part_tests;
 #[cfg(test)]
 mod sane;
 pub mod saved;
+#[cfg(test)]
+mod saved_circles_tests;
 #[cfg(test)]
 mod saved_tests;
 mod several;
@@ -132,6 +153,8 @@ mod stands;
 mod stands_tests;
 mod surfaces;
 #[cfg(test)]
+mod tapped_tests;
+#[cfg(test)]
 mod tests;
 mod texts;
 mod thick;
@@ -145,6 +168,7 @@ mod unit;
 mod unit_tests;
 #[cfg(test)]
 mod unit_word_tests;
+mod unread;
 mod volume;
 mod want;
 mod without;
@@ -252,6 +276,7 @@ fn one_way(
         .sizes_in(want.unit)
         .map_err(|why| Why::new(why.to_string()));
     if let Ok(sizes) = &sizes {
+        page.without_numbers(&sizes.numbered);
         page.thin_by_color(sizes);
         page.without_pictures(sizes);
     }

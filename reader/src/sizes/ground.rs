@@ -3,6 +3,7 @@
 
 use super::geometry::{Area, around, box_of};
 use super::near::{Near, Work};
+use crate::pen::TakenOut;
 use crate::shapes::{Point, distance};
 use crate::{Page, Text};
 use std::cell::Cell;
@@ -66,6 +67,8 @@ pub struct Ground {
     pub fills: Vec<Vec<Point>>,
     /// What nobody looks into.
     pub opaque: Vec<Area>,
+    /// It was read from a picture: a short line is up to two degrees aslant.
+    pub pictured: bool,
     pub texts: Vec<Text>,
     /// Of each of these texts its numbers in `Page::texts`: more than one when it stands there twice.
     pub on_page: Vec<Vec<usize>>,
@@ -132,17 +135,22 @@ impl Ground {
     /// The same whatever the order in which a program wrote its lines and texts, and from whichever end a line was drawn. What
     /// lies more than the page's own size outside of it is left out.
     pub fn new(page: &Page) -> Self {
-        Self::without(page, &HashSet::new())
+        Self::of(page, &HashSet::new(), &TakenOut::default())
     }
 
-    /// The same without these texts of the page.
+    /// The same without these texts of the page, and with the circles that were taken out of it.
     pub fn without(page: &Page, known: &HashSet<usize>) -> Self {
+        Self::of(page, known, &page.taken_out)
+    }
+
+    fn of(page: &Page, known: &HashSet<usize>, more: &TakenOut) -> Self {
         let (width, height) = (page.width, page.height);
         let far = width.max(height);
         let area = [-far, -far, width + far, height + far];
         let mut lines: Vec<Line> = page
             .lines
             .iter()
+            .chain(&more.lines)
             .filter_map(|(ends, pen)| {
                 let whole = on(area, ends[0]) && on(area, ends[1]);
                 let [a, b] = if whole { *ends } else { clipped(*ends, area)? };
@@ -164,6 +172,7 @@ impl Ground {
         let mut arcs: Vec<Round> = page
             .arcs
             .iter()
+            .chain(&more.arcs)
             .filter(|(a, _)| {
                 let ([x, y], r) = (a.centre, a.radius);
                 r < 100.0 * far
@@ -219,6 +228,7 @@ impl Ground {
             arcs,
             fills,
             opaque: page.opaque.0.clone(),
+            pictured: page.scanned,
             texts,
             on_page,
             near: Near::new(&work),
@@ -234,6 +244,23 @@ impl Ground {
         };
         ground.index();
         ground
+    }
+
+    /// The same without these texts, lines and arcs.
+    pub fn leave_out(&mut self, texts: &HashSet<usize>, shapes: &HashSet<Shape>) {
+        fn keep<T>(all: &mut Vec<T>, is_out: impl Fn(usize) -> bool) {
+            let mut i = 0;
+            all.retain(|_| {
+                i += 1;
+                !is_out(i - 1)
+            });
+        }
+        keep(&mut self.texts, |i| texts.contains(&i));
+        keep(&mut self.on_page, |i| texts.contains(&i));
+        keep(&mut self.lines, |i| shapes.contains(&Shape::Line(i)));
+        keep(&mut self.arcs, |i| shapes.contains(&Shape::Arc(i)));
+        self.near = Near::new(&self.work);
+        self.index_lines();
     }
 
     /// The box of a small filled shape.
@@ -265,6 +292,10 @@ impl Ground {
                 }
             }
         }
+        self.index_lines();
+    }
+
+    fn index_lines(&mut self) {
         for (i, l) in self.lines.iter().enumerate() {
             self.near.add(Shape::Line(i), box_of(&l.ends));
         }
@@ -319,6 +350,7 @@ fn once(texts: Vec<(usize, &Text)>, work: &Work) -> (Vec<Text>, Vec<Vec<usize>>)
             .find(|i: &usize| out[*i].text == t.text && distance(out[*i].at, t.at) < 0.9);
         if let Some(i) = twin {
             out[i].unsure |= t.unsure;
+            out[i].unclear.extend(t.unclear.iter().cloned());
             numbers[i].push(number);
         } else {
             places.at(out.len(), t.at);

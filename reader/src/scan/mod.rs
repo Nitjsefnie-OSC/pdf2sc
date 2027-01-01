@@ -13,10 +13,12 @@ mod dots;
 mod fit;
 mod floors;
 mod grey;
+mod head;
 mod heavy;
 mod is_text;
 mod joined;
 mod leader;
+mod light;
 mod lines;
 #[cfg(test)]
 mod looks;
@@ -30,6 +32,7 @@ mod pens;
 mod profile;
 mod rejoined;
 mod rounds;
+mod second;
 mod shade;
 mod sharp;
 mod sheet;
@@ -43,14 +46,19 @@ mod text;
 mod thin;
 mod through;
 mod tidy;
+#[cfg(test)]
+mod tips;
 mod tones;
 mod twofold;
 mod walls;
+mod wash;
 mod ways;
 mod words;
+mod worn;
 
+pub use light::Light;
 pub use open::{Format, format_of};
-pub use sheet::Doubtful;
+pub use sheet::{Doubtful, Quality};
 
 use crate::{Page, Refusal};
 use grey::{Grey, Ink, Pieces};
@@ -89,20 +97,28 @@ impl Shot {
     /// The page as the rules for the sizes know it, in points.
     pub fn read(&self) -> Result<Page, Refusal> {
         let paper = self.pic.paper().ok_or(Refusal::Photo)?;
-        let ink = self.pic.ink(paper, REACH);
-        let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-        let seen = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
-        let most = (MOST_PIXELS / self.pic.g.len() as f64).sqrt();
+        let (mut ink, mut all, mut seen) = looked(&self.pic, paper)?;
+        let washed = wash::washed(&self.pic, paper, seen);
+        if let Some(pic) = &washed {
+            (ink, all, seen) = looked(pic, paper)?;
+        }
+        let pic = washed.as_ref().unwrap_or(&self.pic);
+        let edge_blur = pic.edge_blur(&ink, paper);
+        let no_grey = pic.has_no_grey();
+        let most = (MOST_PIXELS / pic.g.len() as f64).sqrt();
         let k = (CAP / seen).min(3.0).min(most).max(1.0);
-        let page = if k > 1.05 {
+        let mut page = if k > 1.05 {
             drop((ink, all));
-            let large = self.pic.enlarged(k);
+            let large = pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            traced(&large, ink, all, paper)?.page()
+            let trace = traced(&large, ink, all, paper, (pic, k), edge_blur)?;
+            trace.page(large, paper, no_grey)
         } else {
-            traced(&self.pic, ink, all, paper)?.page()
+            let trace = traced(pic, ink, all, paper, (pic, 1.0), edge_blur)?;
+            trace.page(pic.clone(), paper, no_grey)
         };
+        page.washed = washed.is_some();
         if page.lines.is_empty() && page.arcs.is_empty() {
             let shaded = page.images > 0;
             return Err(if shaded {
@@ -113,6 +129,14 @@ impl Shot {
         }
         Ok(page)
     }
+}
+
+/// The ink of a picture, its pieces, and how high its letters are.
+fn looked(pic: &Grey, paper: u8) -> Result<(Ink, Pieces, f64), Refusal> {
+    let ink = pic.ink(paper, REACH);
+    let all = ink.pieces().ok_or(Refusal::TooMuch)?;
+    let seen = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
+    Ok((ink, all, seen))
 }
 
 #[derive(Clone, Copy)]
@@ -136,12 +160,21 @@ impl<'a> Look<'a> {
     }
 }
 
-fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
+/// `first`: the picture as it came, but without its watermark, and how many times as large `pic` is.
+fn traced(
+    pic: &Grey,
+    mut ink: Ink,
+    mut all: Pieces,
+    paper: u8,
+    first: (&Grey, f64),
+    edge_blur: f64,
+) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
     let frame = crowd::frame(&all, [pic.w, pic.h]);
     let tones = tones::Tones::of(pic, &ink, paper, cap);
-    let (mut all, mut dropped) = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
+    let gone = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
+    let (mut all, mut dropped, erased) = gone;
     if let Some(t) = &tones {
         dropped.extend(t.without_mixed(&mut all));
     }
@@ -179,8 +212,13 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         said.extend(own);
     }
     twofold::told(&mut said, &all.list, &mut words.taken);
-    beside::doubted(&mut said, &all.list, &dropped);
+    beside::doubted(&mut said, &[&all.list[..], &erased].concat(), &dropped);
     let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
+    // Behind all that says what is a letter and what is a line: a number from here changes nothing of the drawing.
+    if load.leaves_time() {
+        let more = second::rows(first, &said, paper);
+        second::added(&mut said, &more, first.1);
+    }
     let is_line = |i: usize| !words.taken.contains(&all.id[i]);
     let look = Look {
         pic,
@@ -221,6 +259,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     continued::continued(&mut found, &round, sight.slip(), cap);
     let round = [round, found.bows.clone()].concat();
     let mut arrows = arrows::arrows_on(layers, &mut found.strokes, &round);
+    worn::second(ink, cap, &mut found.strokes, &mut arrows);
     leader::reached(&mut found.strokes, &arrows, &sight);
     arrows.extend(arrows::arrows_on_bows(layers, &mut found.bows));
     if let Some(p) = part {
@@ -228,12 +267,16 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         found.bows.extend(p.bows);
     }
     leader::unweighed(&mut found.strokes, &arrows);
+    let (fit_px, skew) = sheet::measure_strokes(&found.strokes, [pic.w, pic.h], cap);
     let slack = tidy::Slack::of(cap);
     tidy::levelled(&mut found, &slack);
     tidy::cornered(&mut found.strokes, &slack);
     meet::joined(&mut found, &slack);
     tidy::to_circles(&mut found.strokes, &found.bows, &slack);
     tidy::tipped(&mut arrows, &found.strokes, &slack);
+    // What the thinning makes of a wide head looks like a sign before the number.
+    let of_head = |s: &lines::Stroke| arrows.iter().any(|a| a.has_barb([s.a, s.b]));
+    found.strokes.retain(|s| !of_head(s));
     let pens = pens::Pens::of(&found);
     let mut lines = pens::drawn(&found.strokes, &pens, cap);
     axes::centered(&mut lines, &found.bows, cap);
@@ -241,6 +284,10 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     Ok(sheet::Trace {
         size: [pic.w, pic.h],
         cap,
+        enlarged: first.1,
+        edge_blur,
+        fit_px,
+        skew,
         lines,
         left: found.left,
         bows: found.bows,
@@ -255,8 +302,13 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
 
 /// The pieces that can be letters. A number that touches its line stands free when the long lines are out; of what is cut so, only
 /// pieces as large as a letter are taken, as the rest are ends of lines. Behind them those that are as large as a letter and were
-/// taken for the barb of an arrow or the edge of a line: one of them can be a digit all the same (beside.rs).
-fn letters(ink: &Ink, whole: Pieces, cap: f64) -> Option<(Pieces, Vec<grey::Piece>)> {
+/// taken for the barb of an arrow or the edge of a line: one of them can be a digit all the same (beside.rs). And so can one that went
+/// whole as a line: where the title block has small letters, a 1 of a size is as long as a line. These have no number of their own.
+fn letters(
+    ink: &Ink,
+    whole: Pieces,
+    cap: f64,
+) -> Option<(Pieces, Vec<grey::Piece>, Vec<grey::Piece>)> {
     let mut cut = ink.without_lines((LINE * cap) as usize).pieces()?;
     let mut from = vec![0_u16; cut.list.len() + 1];
     for (own, old) in cut.id.iter().zip(&whole.id) {
@@ -289,7 +341,15 @@ fn letters(ink: &Ink, whole: Pieces, cap: f64) -> Option<(Pieces, Vec<grey::Piec
         }
         large && !barb
     });
-    Some((cut, barbs))
+    let left = cut.list.iter().map(|p| from[usize::from(p.id)]);
+    let left: std::collections::HashSet<u16> = left.collect();
+    let erased = whole.list.iter().filter(|p| !left.contains(&p.id));
+    let erased = erased.map(|p| grey::Piece {
+        id: beside::ERASED,
+        ..*p
+    });
+    let erased = erased.collect();
+    Some((cut, barbs, erased))
 }
 
 /// Higher than a capital, slim, and not one plain stroke.

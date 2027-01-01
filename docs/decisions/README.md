@@ -35,6 +35,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [201-hole-table.md](201-hole-table.md) | A table of holes, and sizes that are measured from the axes of a view |
 | [201-more-sheets-read.md](201-more-sheets-read.md) | Sheets that lie, letters without a table, the projection symbol, and a chamfer around a hole |
 | [301-round-or-flat.md](301-round-or-flat.md) | When a number without the sign Ø is a diameter, a length or a question |
+| [370-zero-edge.md](370-zero-edge.md) | When a number in a row from a zero edge is sure |
 | [303-assumed-about-the-sheet.md](303-assumed-about-the-sheet.md) | What was assumed about the whole sheet goes with the work |
 | [311-sheet-facts.md](311-sheet-facts.md) | What the texts say about the whole sheet, each fact with how sure it is |
 
@@ -46,6 +47,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [57-tolerances.md](57-tolerances.md) | Tolerances on the dimensions of the part |
 | [62-tap-drill.md](62-tap-drill.md) | A thread without a drill gets the usual one, and what else is assumed |
 | [78-nothing-left-out.md](78-nothing-left-out.md) | Nothing of the drawing is left out in silence |
+| [358-quiet-report.md](358-quiet-report.md) | Proposed: a row is red only when the part may lack something, and what a plugin can do about the report's window |
 | [90-what-follows.md](90-what-follows.md) | What follows from the sheet without a number of its own |
 | [102-one-part-of-a-sheet.md](102-one-part-of-a-sheet.md) | One part of a sheet, and what a shop drawing leaves to the reader |
 | [109-one-width.md](109-one-width.md) | A sheet with one width of line for everything |
@@ -54,6 +56,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [201-axis-holes.md](201-axis-holes.md) | A hole beside the axis of a turned part |
 | [201-dashes.md](201-dashes.md) | Hidden lines that the file has as single short strokes |
 | [201-drawn-holes.md](201-drawn-holes.md) | Holes in another line, corners like holes, and the axes of a sheet |
+| [362-levels.md](362-levels.md) | Proposed: parts whose places have different heights, and when two of them fit |
 
 ## SolidCraft: the plugin, the files, the release
 
@@ -90,3 +93,5 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [115-free-sheets.md](115-free-sheets.md) | Free drawings with their 3D models: a list, and which licences count |
 | [115-old-us-sheets.md](115-old-us-sheets.md) | Ten old US sheets, as scans and drawn new, are in the tests |
 | [266-made-up-sheets.md](266-made-up-sheets.md) | Made-up sheets with their truth and their labels |
+| [415-kernel-for-tests.md](415-kernel-for-tests.md) | The LGPL geometry kernel below build123d, for tests only |
+| [417-old-books.md](417-old-books.md) | Proposed: plates from textbooks that were printed before 1931 |

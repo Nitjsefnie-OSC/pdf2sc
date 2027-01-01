@@ -6,6 +6,7 @@ use super::arrows::Arrows;
 use super::balloons::balloons_of;
 use super::blocks::{Parts, parts};
 use super::geometry::{Area, holds};
+use super::glued::unread_scale;
 use super::ground::Ground;
 use super::letters::upper;
 use super::marks::{at_check, at_surface, in_circle, in_hexagon, stacked_scale};
@@ -46,6 +47,8 @@ pub enum Why {
     Joined,
     /// A tolerance that stands at no size, or as near to two.
     Tolerance,
+    /// The 0 of a row of sizes from one edge: a place, and no size (zero_edge.rs).
+    Nil,
     /// A finish, a hardness and so on: by its words, wherever it stands (works.rs).
     Work(Work),
 }
@@ -54,6 +57,11 @@ pub enum Why {
 pub const IN_TABLE: &str = "in a table";
 
 impl Why {
+    /// Whether the text stands between lines of the sheet: in its title block, in a table or at its edge.
+    pub fn is_in_cell(self) -> bool {
+        matches!(self, Self::Title | Self::Table | Self::Zone)
+    }
+
     pub fn said(self) -> &'static str {
         match self {
             Self::Title => "in the title block",
@@ -69,6 +77,7 @@ impl Why {
             Self::Strange => "a letter of it cannot be read",
             Self::Second => "the same size in another unit",
             Self::Joined => "taken by a size beside it",
+            Self::Nil => "the zero of a row of sizes",
             Self::Work(work) => work.said(),
             Self::Tolerance => "a tolerance that belongs to no size for sure",
         }
@@ -117,22 +126,25 @@ pub fn way_of(ground: &Ground) -> f64 {
     best.map_or(0.0, |b| b.2 / b.1)
 }
 
+/// What stands in a cell of the frame around this run.
+pub(super) fn in_cell(r: &Run, runs: &[Run], i: usize) -> String {
+    let Some(f) = r.frame.as_ref().filter(|f| i < f.cells()) else {
+        return String::new();
+    };
+    let own = runs.iter().filter(|o| {
+        let [u, v] = r.local(o.middle());
+        o.same_way(r) && u > f.posts[i] && u < f.posts[i + 1] && v > f.low && v < f.high
+    });
+    let own: Vec<&str> = own.map(|o| o.text.as_str()).collect();
+    own.join(" ")
+}
+
 /// Is the frame around this run surely one of a tolerance: no words in the first cell, and a number in the second one?
 fn is_tolerance(r: &Run, runs: &[Run]) -> bool {
-    let Some(f) = r.frame.as_ref().filter(|f| f.cells() > 1) else {
-        return false;
-    };
-    let said = |i: usize| -> String {
-        let own = runs.iter().filter(|o| {
-            let [u, v] = r.local(o.middle());
-            o.same_way(r) && u > f.posts[i] && u < f.posts[i + 1] && v > f.low && v < f.high
-        });
-        own.map(|o| o.text.as_str()).collect()
-    };
-    let number = said(1);
+    let number = in_cell(r, runs, 1);
     let number = number.trim_start_matches(['S', 'Ø', ' ', '.', ',']);
     number.starts_with(|c: char| c.is_ascii_digit())
-        && !said(0).contains(|c: char| c.is_ascii_alphanumeric())
+        && !in_cell(r, runs, 0).contains(|c: char| c.is_ascii_alphanumeric())
 }
 
 fn is_label(text: &str) -> bool {
@@ -213,6 +225,8 @@ pub fn sheet_of(ground: &Ground, runs: &[Run], arrows: &Arrows) -> Sheet {
     let mut found: Vec<(Said, Point, bool, bool)> = Vec::new();
     let mut views: Vec<Said> = Vec::new();
     let mut others = Vec::new();
+    // On a picture: the scales that were not read whole. They speak against another one, and are none alone.
+    let mut unread: Vec<String> = Vec::new();
     for (i, r) in runs.iter().enumerate() {
         let at = turned(turn, r.middle());
         let in_title = parts.in_title(at);
@@ -220,11 +234,15 @@ pub fn sheet_of(ground: &Ground, runs: &[Run], arrows: &Arrows) -> Sheet {
         let label = names_scale(&up) || up.contains("SIZE");
         let said = scale_of(&r.text);
         let is_scale = stacked.contains(&i) || (said.is_some() && label) || says_none(&r.text);
+        let says_no_scale = said.is_none();
         // The scale below or behind the name of a view is that of the view, also when the sheet names no other one.
         match said.filter(|_| in_title || label) {
             Some(s) if !in_title && of_view(runs, i) => views.push(s),
             Some(s) => found.push((s, at, in_title, label)),
             None => {}
+        }
+        if ground.pictured && says_no_scale && (in_title || !of_view(runs, i)) {
+            unread.extend(unread_scale(&r.text));
         }
         others.push(why(
             ground,
@@ -264,7 +282,7 @@ pub fn sheet_of(ground: &Ground, runs: &[Run], arrows: &Arrows) -> Sheet {
         let same = |s: &Said| (s.of / s.to - first.of / first.to).abs() < 1e-9;
         list.iter().all(same).then(|| first.clone())
     };
-    let scale = one(&in_block)
+    let mut scale = one(&in_block)
         .or_else(|| one(&block))
         .or_else(|| one(&named).filter(|_| block.is_empty()));
     let beside = found
@@ -276,6 +294,15 @@ pub fn sheet_of(ground: &Ground, runs: &[Run], arrows: &Arrows) -> Sheet {
     for s in asked.filter(|_| scale.is_none()).unwrap_or_default() {
         if !unsure.contains(&s.text) {
             unsure.push(s.text);
+        }
+    }
+    if let Some(s) = &scale {
+        let digits = |t: &str| t.replace(|c: char| !c.is_ascii_digit(), "");
+        unread.retain(|u| digits(u) != digits(&s.text));
+        if !unread.is_empty() {
+            unsure.push(s.text.clone());
+            unsure.append(&mut unread);
+            scale = None;
         }
     }
     Sheet {

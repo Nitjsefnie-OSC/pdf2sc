@@ -26,7 +26,7 @@ pub struct Meaning {
 pub fn meaning(texts: Vec<Text>, unit: Option<Unit>) -> Result<Meaning, Refusal> {
     let mut page = Page::new(SHEET[0], SHEET[1], false);
     page.texts = texts;
-    let sizes = read(&page, unit)?;
+    let sizes = read(&page, unit, false)?;
     let unit = unit.or(sizes.unit);
     let mut ground = Ground::new(&page);
     let runs = runs_of(&mut ground);
@@ -59,6 +59,7 @@ fn size(main: Reading, r: &Run) -> Size {
         fits: None,
         reference: main.reference,
         basic: false,
+        from_zero: false,
         doubts: main.doubts,
         told: main.told,
         alike: Vec::new(),

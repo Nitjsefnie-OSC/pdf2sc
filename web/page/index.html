@@ -15,6 +15,7 @@ fonts or images from another site. The script adds a second policy after loading
 <body>
 <main>
 <h1>pdf2sc <small>Mark and check the sizes on a shop drawing</small></h1>
+<p class="wip"><strong>Work in progress: not ready for real work yet</strong> Most real drawings do not become a finished part yet, and the page can misread a size. You are welcome to try it. Compare every size with your drawing before you make anything. The next release comes when pdf2sc is useful for everyday drawings.</p>
 
 <ol id="path-steps" class="steps way" aria-label="The three steps"><li data-way="open"><b>1</b> Open</li><li data-way="check"><b>2</b> Check</li><li data-way="part"><b>3</b> Get the part</li></ol>
 <p id="reading-now" class="buttons" hidden><span>The page is reading your scan.</span> <button id="stop-reading" type="button">Stop reading, I mark by hand</button></p>
@@ -128,6 +129,11 @@ fonts or images from another site. The script adds a second policy after loading
 <details id="make-unused-more"><summary id="make-unused-count"></summary><ul id="make-unused-rest" class="more"></ul></details>
 </div>
 <p id="make-instead"></p>
+<div id="make-told" class="caution" hidden>
+<p id="make-told-above"></p>
+<ul id="make-told-list" class="more"></ul>
+<details id="make-told-more"><summary id="make-told-count"></summary><ul id="make-told-rest" class="more"></ul></details>
+</div>
 <p class="buttons"><button id="make-save" type="button" class="main" hidden>Save for SolidCraft</button> <button id="make-to-size" type="button" hidden>Look at this size</button></p>
 <div id="make-done" class="result good" role="status" hidden>
 <p><b id="make-name"></b> is saved, usually in your Downloads folder. In SolidCraft press File, then Open, and choose it. The drawing is in it too<span id="make-hidden">, hidden</span>: whoever gets the file can see it.</p>
@@ -238,7 +244,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p><label for="count">How many times <small>(4 for "4 HOLES")</small></label>
 <input id="count" class="short" type="number" min="1" max="10000" step="1" value="1"></p>
 <p><label for="in-view">In which view</label> <select id="in-view"></select></p>
-<p id="role-field"><label for="role">What kind of size</label> <select id="role"><option value="">An ordinary one</option><option value="basic">An exact one, in a box</option><option value="reference">Only for reference</option></select></p>
+<p id="role-field"><label for="role">What kind of size</label> <select id="role"><option value="">An ordinary one</option><option value="basic">An exact one (basic)</option><option value="reference">Only for reference</option></select></p>
 </details>
 <p class="buttons">
 <button id="add" type="submit" class="main">Add</button>

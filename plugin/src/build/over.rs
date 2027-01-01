@@ -2,11 +2,12 @@
 //! the lines of a size. They are counted and told before and after the part is built.
 //! Provenance: original code; the distances are those of our own drawings (tools/roundtrip/sheet.py).
 
-use super::inside::{Known, can_be_edge};
+use super::inside::{Known, can_be_edges};
+use super::left_lines::KNOWN;
 use super::letters::{LETTERS, letters_in};
 use super::look_thread::Threaded;
 use super::of_a_size::{ARROW, ends_at, from_line, is_between, runs_along};
-pub use super::of_a_size::{drawn_for, goes_on};
+pub use super::of_a_size::{across_round, drawn_for, goes_on};
 use super::one_width::{COLORED, LOOSE};
 use super::page::{Arc, Group, Line, P, View, circle, dist, near, outlines};
 use super::turned::aslant;
@@ -16,8 +17,6 @@ use crate::file::Kind;
 /// Shorter lines and smaller rounds than these are arrows and letters; in a small view they are a share of it.
 const SHORT: f64 = 6.0;
 const SHARE: f64 = 0.2;
-/// More slanted lines than this in a view of a plate or a block are the hatching of a section.
-pub const HATCH: usize = 4;
 
 /// The same where the width does not say that the line is no edge of this view (one_width.rs). A mark at an edge needs no
 /// extension line, so a line that only ends there or goes on behind it is none. A leader does end at an edge: that of a
@@ -194,7 +193,7 @@ pub struct Over {
     pub told: Vec<String>,
     /// What was taken for no edge by its color, in the same way.
     pub by_color: Vec<String>,
-    /// One of those of `told` can be an edge: it is no leader, no middle line and no hatching (inside.rs).
+    /// One of those of `told` can be an edge (inside.rs).
     pub can_be_edge: bool,
 }
 
@@ -231,11 +230,6 @@ pub fn passed_over(
             (mine, rounds) = (Vec::new(), Vec::new());
         }
         let letters = letters_in(groups, v);
-        let (many, if_so) = match mine.len() + rounds.len() + letters {
-            0 => continue,
-            1 => ("1 line".to_string(), "it is an edge"),
-            n => (format!("{n} lines"), "they are edges"),
-        };
         let known = Known {
             arrows,
             view: v,
@@ -243,11 +237,26 @@ pub fn passed_over(
             lines: &lines,
             arcs: &arcs,
         };
-        out.can_be_edge |= letters > 0 || can_be_edge(&known, &mine, &rounds);
-        out.told.push(format!(
-            "{many} inside of {}, {what} (if {if_so}, this is not the whole part)",
-            v.called()
-        ));
+        let open = can_be_edges(&known, &mine, &rounds) + letters;
+        let line = |n: usize| format!("{n} {}", if n == 1 { "line" } else { "lines" });
+        let others = mine.len() + rounds.len() + letters - open;
+        if others > 0 {
+            let its = v.called();
+            out.told
+                .push(format!("{} inside of {its}, {KNOWN}", line(others)));
+        }
+        if open > 0 {
+            out.can_be_edge = true;
+            let if_so = match open {
+                1 => "it is an edge",
+                _ => "they are edges",
+            };
+            out.told.push(format!(
+                "{} inside of {}, {what} (if {if_so}, this is not the whole part)",
+                line(open),
+                v.called()
+            ));
+        }
     }
     Ok(out)
 }

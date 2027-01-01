@@ -485,9 +485,21 @@ version = "0.1.0"
 dependencies = [
  "pdf2sc-plugin",
  "pdf2sc-reader",
+ "pdf2sc-reader-page",
  "png",
  "serde_json",
  "wit-bindgen",
+]
+
+[[package]]
+name = "pdf2sc-letters"
+version = "0.1.0"
+dependencies = [
+ "hayro",
+ "pdf2sc-reader",
+ "pdf2sc-sheet",
+ "png",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -507,6 +519,7 @@ dependencies = [
  "hayro",
  "hayro-interpret",
  "image-webp",
+ "pdf2sc-letters",
  "pdf2sc-sheet",
  "png",
  "serde_json",
@@ -518,6 +531,7 @@ dependencies = [
 name = "pdf2sc-reader-page"
 version = "0.1.0"
 dependencies = [
+ "pdf2sc-plugin",
  "pdf2sc-reader",
  "serde_json",
 ]

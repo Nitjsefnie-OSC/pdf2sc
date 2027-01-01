@@ -49,7 +49,8 @@ fn a_note_about_a_shape_that_the_part_lacks_stands_in_the_name() {
     let (is_marked, rows) = with(&text("2 X 45\u{b0}", 0));
     assert!(is_marked, "{rows:#?}");
     assert!(
-        rows.iter().any(|r| r == "The note \"2 X 45\u{b0}\""),
+        rows.iter()
+            .any(|r| r == "Compare the note \"2 X 45\u{b0}\": it is not used"),
         "{rows:#?}"
     );
 }
@@ -60,8 +61,8 @@ fn a_note_that_is_left_out_is_looked_at_whole() {
     let long = "2 X 0.5 ON THE OUTER SIDE OF BOTH LONG ENDS AS AGREED WITH THE SHOP, CHAMFERED";
     for note in ["1/8\" X 45\u{b0} CHAMFER", long] {
         let (is_marked, rows) = with(&text(note, 0));
-        let start: String = format!("The note \"{note}").chars().take(40).collect();
-        assert!(rows.iter().any(|r| r.starts_with(&start)), "{rows:#?}");
+        let start: String = format!("he note \"{note}").chars().take(39).collect();
+        assert!(rows.iter().any(|r| r.contains(&start)), "{rows:#?}");
         assert!(is_marked, "{note}: {rows:#?}");
     }
 }
@@ -85,15 +86,20 @@ fn symbol() -> String {
     [circle(3.0), circle(6.0), cone].concat()
 }
 
-/// If the symbol is read wrong, the part is mirrored: a row says so, and the name too.
-#[test]
-fn a_projection_from_the_symbol_stands_in_the_name() {
+/// The sheet with the symbol, and no words for it.
+pub fn by_symbol() -> Vec<u8> {
     let mut bytes = sheet("forms-fractions");
     let words = b"(THIRD ANGLE)";
     let at = bytes.windows(words.len()).position(|w| w == words);
     let at = at.expect("the words");
     bytes[at + 1..at + words.len() - 1].fill(b' ');
-    let (is_marked, rows) = opened(onto(bytes, &symbol()));
+    onto(bytes, &symbol())
+}
+
+/// If the symbol is read wrong, the part is mirrored: a row says so, and the name too.
+#[test]
+fn a_projection_from_the_symbol_stands_in_the_name() {
+    let (is_marked, rows) = opened(by_symbol());
     let row = "Assumed: third-angle projection, from the symbol on the sheet";
     assert!(rows.iter().any(|r| r == row), "{rows:#?}");
     assert!(is_marked, "{rows:#?}");

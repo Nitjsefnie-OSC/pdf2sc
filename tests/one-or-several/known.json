@@ -1,0 +1,87 @@
+{
+  "04b-mismatched-small-part.pdf": {
+    "outcome": "wrong",
+    "today": "no part (the text that says how thick it is was not used)",
+    "why": "Fell into the flat-plate thickness prompt because of the two THK notes instead of reporting two separate parts."
+  },
+  "05a-broken-shaft.png": {
+    "outcome": "wrong",
+    "today": "not sure (its views do not line up with each other)",
+    "why": "The raster reader does not join the zigzag break lines back into one view as the PDF path does."
+  },
+  "06a-split-section-gap.pdf": {
+    "outcome": "wrong",
+    "today": "several parts (its views do not line up with each other)",
+    "why": "The two hatched halves of SECTION A-A are split into separate heaps instead of grouped into one section view."
+  },
+  "06b-plate-and-two-pads.pdf": {
+    "outcome": "wrong",
+    "today": "no part (the text that says how thick it is was not used)",
+    "why": "Fell into the flat-plate thickness prompt because of the three THK notes instead of reporting three separate parts."
+  },
+  "07a-loose-boss-in-view.png": {
+    "outcome": "wrong",
+    "today": "no part (one size was not found on the drawing)",
+    "why": "No part comes out of the picture either; here it stops at a size that it does not find."
+  },
+  "10b-block-and-plate-beside.pdf": {
+    "outcome": "wrong",
+    "today": "built one part (marked: CHECK)",
+    "why": "Merged the slotted block and the aligned drilled plate into one solid (even under Stop and tell me); only marked CHECK because the 20 THK and 8 THK notes went unused."
+  },
+  "11a-detail-beside-view.pdf": {
+    "outcome": "wrong",
+    "today": "no part (its sizes make another shape than the drawing shows)",
+    "why": "The dashed detail circle A around the slot without a matching circle around DETAIL A causes the solid check to fail."
+  },
+  "14b-two-plates-same-width.pdf": {
+    "outcome": "wrong",
+    "today": "built one part (marked: guess: it could be a flat plate, but the drawing does not say so)",
+    "why": "The two aligned plates of the same width fell into the line_up trap and built one flat plate using the second plate's width as thickness."
+  },
+  "14b-two-plates-same-width.png": {
+    "outcome": "wrong",
+    "today": "built one part (marked: guess: it could be a flat plate, but the drawing does not say so)",
+    "why": "Same as the PDF: fell into the line_up trap and built one marked flat plate from two separate plates."
+  },
+  "15b-two-plates-diff-holes.pdf": {
+    "outcome": "wrong",
+    "today": "no part (no view shows what one of its sides looks like)",
+    "why": "Treated the two aligned 54 x 40 mm plates with incompatible holes as one part and failed on missing side projection instead of reporting two parts."
+  },
+  "15b-two-plates-diff-holes.png": {
+    "outcome": "wrong",
+    "today": "no part (one length stands at no view of the part)",
+    "why": "Same as the PDF: did not identify the two aligned plates with different holes as two separate parts."
+  },
+  "16b-three-parts-in-row.pdf": {
+    "outcome": "wrong",
+    "today": "no part (no view shows what one of its sides looks like)",
+    "why": "Three plates lined up in a row by chance were treated as views of one part instead of three separate parts."
+  },
+  "16b-three-parts-in-row.png": {
+    "outcome": "wrong",
+    "today": "no part (one length stands at no view of the part)",
+    "why": "Same as the PDF: did not separate three aligned plates in a row into three parts."
+  },
+  "17b-circles-part-balloons.pdf": {
+    "outcome": "wrong",
+    "today": "built one part (marked: asks if one part)",
+    "why": "Part balloons alone count as one sign under decision 293, so the importer builds one marked part instead of reporting three parts."
+  },
+  "19b-item-1-and-item-2.pdf": {
+    "outcome": "wrong",
+    "today": "built one part (marked: asks if one part)",
+    "why": "Bare ITEM 1 and ITEM 2 without counts are treated as one sign, so the importer builds one marked part from the two aligned shapes."
+  },
+  "19b-item-1-and-item-2.png": {
+    "outcome": "wrong",
+    "today": "built one part (marked: asks if one part)",
+    "why": "Same as the PDF: bare ITEM 1 and ITEM 2 build one marked part instead of reporting two parts."
+  },
+  "21b-two-parts-each-two-views.pdf": {
+    "outcome": "wrong",
+    "today": "no part (how thick it is was not found)",
+    "why": "Two two-view parts whose front views share height fell into the flat-plate thickness prompt instead of reporting two parts."
+  }
+}

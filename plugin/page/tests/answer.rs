@@ -182,7 +182,9 @@ fn the_advice_is_for_somebody_on_the_page() {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/build");
     let files = std::fs::read_dir(folder).unwrap();
     let all: String = files
-        .map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap())
+        .map(|f| f.unwrap().path())
+        .filter(|f| f.is_file())
+        .map(|f| std::fs::read_to_string(f).unwrap())
         .collect();
     for (rule, words) in HERE {
         assert!(

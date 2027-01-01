@@ -33,6 +33,8 @@ pub struct Pair {
     pub alone: bool,
     /// It only looks like a place for a number (none.rs).
     pub none: bool,
+    /// No arrows: from the zero of a row to the line of a number (zero_edge.rs). `of` says nothing then.
+    pub row: bool,
     /// The circle that has this line as its diameter.
     pub circle: Option<usize>,
     /// Other places that share an arrow with this one.
@@ -95,6 +97,12 @@ impl Finder<'_> {
         self.arrows.tips.within(area)
     }
 
+    /// Does a tip that is `d` away lie on the line along `way`? The way of an arrow on a picture is that of its own short piece of line.
+    fn is_on(&self, way: Point, d: Point) -> bool {
+        let steep = if self.ground.pictured { 0.03 } else { 0.0 };
+        cross(way, d).abs() < (steep * dot(d, way).abs()).clamp(0.7, 1.5)
+    }
+
     /// The arrows that point against this one on its line, the nearest first; `side`: over its tip or behind it.
     fn partners(&self, i: usize, side: f64, [least, most]: [f64; 2]) -> Vec<(usize, f64)> {
         let a = self.arrow(i);
@@ -104,7 +112,7 @@ impl Finder<'_> {
             .into_iter()
             .filter(|k| *k != i && dot(a.way, self.arrow(*k).way) < -0.995)
             .map(|k| (k, minus(self.arrow(k).tip, a.tip)))
-            .filter(|(_, d)| cross(a.way, *d).abs() < 0.7)
+            .filter(|(_, d)| self.is_on(a.way, *d))
             .map(|(k, d)| (k, dot(d, a.way) * side))
             .filter(|(_, s)| *s > least)
             .collect();
@@ -121,7 +129,7 @@ impl Finder<'_> {
             .into_iter()
             .map(|k| self.arrow(k))
             .filter(|b| dot(b.way, way).abs() > 0.995)
-            .filter(|b| cross(way, minus(b.tip, at)).abs() < 0.7)
+            .filter(|b| self.is_on(way, minus(b.tip, at)))
             .map(|b| (dot(minus(b.tip, at), way), b.long))
             .filter(|(s, long)| *s > 0.8 && *s < far + long + 1.6)
             .map(|(s, _)| s)
@@ -210,6 +218,7 @@ impl Finder<'_> {
                 of: [i, k],
                 alone: false,
                 none: false,
+                row: false,
                 circle: None,
                 not: Vec::new(),
                 beside: Vec::new(),
@@ -224,7 +233,7 @@ impl Finder<'_> {
         let all = self.between(a.tip, along(a.tip, a.way, s)).into_iter();
         !all.map(|k| minus(self.arrow(k).tip, a.tip)).any(|d| {
             let on = dot(d, a.way);
-            cross(a.way, d).abs() < 0.7 && on > 0.8 && on < s - 0.8
+            self.is_on(a.way, d) && on > 0.8 && on < s - 0.8
         })
     }
 
@@ -259,6 +268,7 @@ impl Finder<'_> {
             of: [i, k],
             alone: self.is_free(i, s) && !(self.used.contains(&i) && self.used.contains(&k)),
             none: false,
+            row: false,
             circle: None,
             not: Vec::new(),
             beside: Vec::new(),

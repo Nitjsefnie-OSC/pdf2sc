@@ -60,6 +60,7 @@ fn common(c: &Common) -> Value {
 fn general(g: &General) -> Value {
     let state = match g.questions.is_empty() {
         // Taken, and a person has to look: that is not sure (docs/decisions/311-sheet-facts.md, point 4).
+        true if g.basic.is_some() => "basic",
         true if g.sure() && !g.alone.is_empty() => "marked",
         true if g.sure() => "read",
         true => "none",
@@ -105,6 +106,7 @@ fn as_json(got: &Sizes) -> Value {
         "sizes": got.sizes.iter().map(size).collect::<Vec<_>>(),
         "notes": got.notes.iter().map(note).collect::<Vec<_>>(),
         "general": general(&got.general), "plan": got.plan, "bare": got.bare,
+        "numbered": got.numbered.iter().map(|n| json!([n.number, n.beside])).collect::<Vec<_>>(),
         "title": {
             "part_name": field(&got.title.part_name), "drawing_number": field(&got.title.drawing_number),
             "revision": field(&got.title.revision), "material": field(&got.title.material),

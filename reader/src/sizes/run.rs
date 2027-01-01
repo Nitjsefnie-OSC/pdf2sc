@@ -7,6 +7,7 @@ use super::brackets::{Bracket, ring, set_aside};
 use super::filled;
 use super::geometry::{Area, box_of};
 use super::ground::Ground;
+use super::inspection::is_ringed;
 use super::level::{cut, zeros};
 use super::sign::{Sign, sign_in};
 use super::sign_beside::{Span, degree, first, has_round, minutes};
@@ -159,6 +160,14 @@ impl Run {
         all.map(|(i, l)| (i, l.map(|p| self.local(p)))).collect()
     }
 
+    /// Does this sign stand in it, or in a text that it has taken?
+    pub fn says(&self, sign: char) -> bool {
+        let more = [&self.after, &self.second].into_iter().flatten();
+        let limits = [&self.limits, &self.pair].into_iter().flatten().flatten();
+        let mut all = more.chain(limits).chain([&self.text]);
+        all.any(|t| t.contains(sign))
+    }
+
     pub fn has_digit(&self) -> bool {
         self.text.chars().any(|c| c.is_ascii_digit())
     }
@@ -267,6 +276,8 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
             // One text that was cut (`cells`, `apart`).
             || last.from.last() == r.from.first()
             || are_two(ground, last, &r)
+            || is_ringed(ground, last)
+            || is_ringed(ground, &r)
             || !posts(ground, last, last.x1, r.x0).is_empty();
         if apart {
             out.push(r);

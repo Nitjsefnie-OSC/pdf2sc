@@ -3,9 +3,12 @@
 //! Provenance: original code; plane geometry.
 
 use super::closed::closed_shapes;
-use super::frame::{Left, SMALL, encloses_nothing, from_line, hangs_on_frame, is_frame, place};
+use super::frame::{SMALL, encloses_nothing, frame, from_line, hangs_on_frame, place};
+use super::left_lines::{Left, Shape};
 use super::meets::{NOTHING, wider};
 use super::page::{Arc, Bounds, Group, Line, P, TOUCH, View, bounds, near};
+use super::signs::is_of_frame;
+use super::title_block::Block;
 use super::views::SMALL_SHAPE;
 use super::{Given, Res, stop};
 
@@ -15,6 +18,23 @@ const SIDES: usize = 5;
 const WIDE: f64 = 0.9;
 /// Points: the head of an arrow that is drawn as a closed shape is not longer, as ARROW (over.rs) with the width of its lines.
 const HEAD: f64 = 12.0;
+
+/// The place of the lines with long and short pieces among the other kinds (`no_other_view`).
+const CHAIN: usize = 2;
+
+/// Whether a level or upright line goes over a view, or along its side, from one side to the other: of a line with long and short
+/// pieces that is a middle line, also of half a view.
+fn goes_over((a, b): &Line, v: &View) -> bool {
+    let own = [v.x0, v.y0, v.x1, v.y1];
+    (0..2).any(|k| {
+        let across = 1 - k;
+        near(a[across], b[across], 0.3)
+            && a[k].min(b[k]) < own[k] + TOUCH
+            && own[k + 2] - TOUCH < a[k].max(b[k])
+            && own[across] - TOUCH < a[across]
+            && a[across] < own[across + 2] + TOUCH
+    })
+}
 
 /// Lines and arcs whose boxes touch each other.
 pub struct Heap {
@@ -43,6 +63,7 @@ pub fn heaps(group: &Group) -> Vec<Heap> {
     });
     let touch =
         |a: &Bounds, b: &Bounds| (0..2).all(|k| a[k] - 1.0 < b[k + 2] && b[k] - 1.0 < a[k + 2]);
+    // Each heap is the other way round until the end: a new line goes before the others, and thousands are not moved for it each time.
     let mut out: Vec<Heap> = Vec::new();
     for mut mine in lines.chain(arcs) {
         while let Some(i) = out.iter().position(|h| touch(&h.bounds, &mine.bounds)) {
@@ -54,10 +75,15 @@ pub fn heaps(group: &Group) -> Vec<Heap> {
                 a[2].max(b[2]),
                 a[3].max(b[3]),
             ];
-            mine.lines.append(&mut other.lines);
-            mine.arcs.append(&mut other.arcs);
+            other.lines.append(&mut mine.lines);
+            other.arcs.append(&mut mine.arcs);
+            (mine.lines, mine.arcs) = (other.lines, other.arcs);
         }
         out.push(mine);
+    }
+    for heap in &mut out {
+        heap.lines.reverse();
+        heap.arcs.reverse();
     }
     out
 }
@@ -80,7 +106,7 @@ impl Heap {
         self.size() > SMALL
     }
 
-    fn many(&self) -> usize {
+    pub fn many(&self) -> usize {
         self.lines.len() + self.arcs.len()
     }
 
@@ -102,10 +128,21 @@ impl Heap {
         let all: Vec<(Vec<Line>, [P; 2])> = straight
             .chain(round.map(|c| (c.pieces(), c.ends())))
             .collect();
+        // The box of each says at once of most that they are far from a place: a file can have thousands.
+        let boxes: Vec<Bounds> = all
+            .iter()
+            .map(|(lines, _)| bounds(&lines.iter().flat_map(|l| [l.0, l.1]).collect::<Vec<P>>()))
+            .collect();
+        let close = |b: &Bounds, p: P| {
+            b[0] - TOUCH <= p[0]
+                && p[0] <= b[2] + TOUCH
+                && b[1] - TOUCH <= p[1]
+                && p[1] <= b[3] + TOUCH
+        };
         let met = |i: usize, p: P| {
-            let others = all.iter().enumerate().filter(|(k, _)| *k != i);
-            let mut pieces = others.flat_map(|(_, other)| &other.0);
-            pieces.any(|l| from_line(p, *l) < TOUCH)
+            let others = boxes.iter().enumerate();
+            let mut others = others.filter(|(k, b)| *k != i && close(b, p));
+            others.any(|(k, _)| all[k].0.iter().any(|l| from_line(p, *l) < TOUCH))
         };
         let ends = |i: &usize| all[*i].1.iter().all(|p| met(*i, *p));
         (0..all.len()).filter(|i| !ends(i)).count()
@@ -245,25 +282,54 @@ pub fn no_other_view(
         Ok(found)
     };
     let mut hangs = Group::default();
+    let sheet = frame(all_groups, sizes, page);
     for (n, groups) in others.into_iter().enumerate() {
         let mut found = find(&groups, "a view in another kind of line")?;
         let lines = [&found.loose.lines[..], &found.others.lines[..]].concat();
         let may_be_a_view = |b: &Bounds| !inside(b) && !is_head(b, &lines);
-        for b in found.whole.into_iter().filter(may_be_a_view) {
-            left.count_shape(b, around(&b));
-            left.has_frame |= is_frame(&b, (all_groups, sizes, views), page);
+        for b in std::mem::take(&mut found.whole) {
+            if !may_be_a_view(&b) {
+                continue;
+            }
+            let shape = Shape {
+                bounds: b,
+                around_a_view: around(&b),
+            };
+            match sheet.filter(|(frame, _)| is_of_frame(&b, frame, views)) {
+                Some(frame) => left.blocks.push(Block {
+                    shape,
+                    pieces: found.pieces_of(&b),
+                    frame,
+                    counted: false,
+                }),
+                None => left.shapes.push(shape),
+            }
         }
         // Full lines only: a middle line that ends at the frame carries nothing.
         if n == 0 {
             (found.loose, hangs) = hangs_on_frame(&found.loose, all_groups, [sizes, aside], page);
         }
+        if n == CHAIN {
+            let over = |l: &Line| views.iter().any(|v| goes_over(l, v));
+            found.loose.lines.retain(|l| !over(l));
+        }
         left.loose.lines.append(&mut found.loose.lines);
         left.loose.arcs.append(&mut found.loose.arcs);
     }
-    find(
-        &[gone, &hangs],
-        "a view that touches the frame of the sheet",
-    )?;
+    let rule = "a view that touches the frame of the sheet";
+    let mut found = find(&[gone, &hangs], rule)?;
+    // Its lines are counted as those of the sheet, and it has to be known all the same.
+    for b in std::mem::take(&mut found.whole) {
+        left.blocks.extend(sheet.map(|frame| Block {
+            shape: Shape {
+                bounds: b,
+                around_a_view: around(&b),
+            },
+            pieces: found.pieces_of(&b),
+            frame,
+            counted: true,
+        }));
+    }
     let hangs = heaps(&hangs);
     let open = open_views(&hangs, views);
     for (mut h, open) in hangs.into_iter().zip(open) {

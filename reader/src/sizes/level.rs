@@ -33,6 +33,11 @@ pub fn is_signed(text: &str) -> bool {
     SIGNED.is(text)
 }
 
+/// A 0 alone, also as .000.
+pub fn is_zero(text: &str) -> bool {
+    ZERO.is(text)
+}
+
 /// The last number.
 fn amount(s: &str) -> f64 {
     let is = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',');

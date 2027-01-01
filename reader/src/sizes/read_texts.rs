@@ -8,8 +8,11 @@ use super::budget::Budget;
 use super::callouts::callouts;
 use super::doubt::Doubt;
 use super::dual_text::part_rows;
+use super::glued::spaced;
 use super::ground::Ground;
 use super::guard::unknown_beside;
+use super::inspected::Numbered;
+use super::inspection;
 use super::join::Item;
 use super::kinds;
 use super::letters::strange;
@@ -20,6 +23,7 @@ use super::run::{Run, runs_of};
 use super::seams::{Seen, Statements, Taken, Texts};
 use super::second::second_units;
 use super::two_lines::apart;
+use super::unclear::has_second;
 use super::words::read_drawn;
 use super::words_of::conversions;
 use super::works::set_aside;
@@ -37,14 +41,31 @@ pub fn take(runs: &[Run], others: &[Option<Why>], unit: Option<Unit>) -> Vec<Ite
     free.filter_map(|i| item(runs, i, unit)).collect()
 }
 
+/// The texts of the page as they are without the numbers that an inspector put on it (#366).
+fn without_numbers(page: &Page, known: &HashSet<usize>) -> (Vec<Run>, Ground, Vec<Numbered>) {
+    let mut ground = Ground::without(page, known);
+    let found = inspection::found(&ground);
+    if !found.is_empty() {
+        let numbered = inspection::take(&found, &mut ground);
+        let runs = runs_of(&mut ground);
+        if !inspection::is_named(&found, &runs) {
+            return (runs, ground, numbered);
+        }
+        ground = Ground::without(page, known);
+    }
+    (runs_of(&mut ground), ground, Vec::new())
+}
+
 /// Step 1 (slice 3): the texts of a page as a person sees them, and which of them belong to the sheet and not to the part.
 /// `known`: the texts of the page that something else has read. One page at a time in a thread: the limit on work is one counter
 /// for each thread, and only `sizes_of` says that it was reached, so what the steps show before that can be incomplete.
 pub fn texts_of<'a>(page: &'a Page, known: &HashSet<usize>) -> Texts<'a> {
     let budget = Budget::begin();
-    let mut ground = Ground::without(page, known);
-    let mut runs = runs_of(&mut ground);
+    let (mut runs, ground, numbered) = without_numbers(page, known);
     apart(&mut runs);
+    if page.scanned {
+        runs.iter_mut().for_each(|r| r.text = spaced(&r.text));
+    }
     let arrows = arrows_of(&ground);
     let unknown = unknown_beside(&ground, &arrows, &runs);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
@@ -67,6 +88,7 @@ pub fn texts_of<'a>(page: &'a Page, known: &HashSet<usize>) -> Texts<'a> {
         runs,
         sheet,
         unknown,
+        numbered,
     };
     Texts {
         seen,
@@ -158,12 +180,15 @@ pub(super) fn statements_as(texts: Texts<'_>, chosen: Option<Unit>, tried: Try) 
             seen.unknown.is_second(&seen.runs[main]);
         }
     }
+    let mut late = crowded;
+    let is_late = |i: &usize| has_second(&seen.runs[*i], &seen.ground);
+    late.extend((0..seen.runs.len()).filter(is_late));
     Statements {
         seen,
         arrows,
         named,
         taken,
-        crowded,
+        late,
         is_of_sheet,
         is_text,
         items,

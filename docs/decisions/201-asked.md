@@ -34,6 +34,7 @@ The part is made from one view. What the other views show and the plate does not
 
 It is not asked when the sheet says something else:
 
+- Another view that shows how thick the part is has a slanted line, a round, a step or a channel in the lines of the edges ([#382](https://github.com/mkinney/pdf2sc/issues/382)). It counts wherever it stands, also beside the front view and not in line with this one. It is known by its length: one of its two ways is as long as a side of this view. When both are, as on a block that is as high as it is deep, it counts too, unless it has the same lines as this view, mirrored or turned: that is the other face. Then the importer does not try the plate either, also not with a typed thickness, and when the views make no part, the report names the view that shows it.
 - Another view in line with this one shows a round, or a slot whose side ends inside the thickness.
 - The same in dashed lines: a wall or a floor that ends inside the thickness, a round, or the point of a drill.
 - A dashed round alone in the view itself: a hole from behind that ends inside.
@@ -43,13 +44,15 @@ It is not asked when the sheet says something else:
 - A text speaks of a depth, such as `BORE DEPTH 5` or `BLIND`.
 - The view is smaller than half of the largest one.
 
-**What can go wrong:** the part has a step which no view and no word shows. The report says "because it was made as one flat plate".
+A real plate with a bevel or a groove that its views alone do not make is a question now: the plate would come without it. So is a plain block that is as high as it is deep, when a view out of line shows the walls of its hole: nothing says which way of that view is the thick one. A line in a thinner pen than the edges is only named, as before.
+
+**What can go wrong:** the part has a step which no view and no word shows, or only a view in another scale. The report says "because it was made as one flat plate".
 
 ## What the lines show
 
 Up to 40 missing lengths are [measured without a question](201-assumed.md), each with its mark. The list is for what goes beyond that: more than 40 things, and rounds without a size. It is the same measuring, with the same rules for when the scale is sure, the same numbers, and the same things that speak against it. A size of the view proves the scale for a round, whichever way it runs.
 
-The list has all sizes that the part needs from the lines, also those that would be taken without it: the person sees them all before the yes. When measured sizes do not add up, even by a hundredth of a mm, there is no part.
+The list has all sizes that the part needs from the lines, also those that would be taken without it: the person sees them all before the yes. The depth of a drill behind its thread and the angle of its point are shown there as what they are, `a drill, 20 mm deep` and `the point of a drill: 118°`. The page writes no size for them: a yes is for them too, and the builder takes them at their thread, with their marks ([#371](https://github.com/mkinney/pdf2sc/issues/371)). When nothing else is missing, the list is not asked for them alone. When measured sizes do not add up, even by a hundredth of a mm, there is no part.
 
 ## One line that does not fit
 

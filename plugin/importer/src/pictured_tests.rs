@@ -7,14 +7,14 @@ use crate::sizes::{Read, Source, read};
 use crate::tried::{AT_FIRST, Answers, tried};
 use pdf2sc_reader::scan::Doubtful;
 use pdf2sc_reader::sizes::{Doubt, Says, Sizes, Topic, Unit};
-use pdf2sc_reader::{Drawing, Page};
+use pdf2sc_reader::{Drawing, Page, Text};
 
 /// As a picture shows it, and nothing on it was unclear.
 fn page(name: &str) -> Page {
     let path = format!("{}/../../tests/{name}.pdf", env!("CARGO_MANIFEST_DIR"));
     let drawing = Drawing::open(std::fs::read(path).expect("a file")).expect("a PDF");
     let mut page = drawing.read(0).expect("a page");
-    page.scanned = Some(Vec::new());
+    page.scanned = true;
     page
 }
 
@@ -52,11 +52,14 @@ fn each_parameter_says_that_it_is_from_a_picture() {
     let notes = sizes(&page, Unit::Inch).notes;
     let thread = notes.iter().find(|n| n.text.contains("#4-40"));
     let at = thread.expect("the thread").at;
-    page.scanned = Some(vec![Doubtful {
+    let here = |t: &&mut Text| t.text.contains("4-40") && (t.at[1] - at[1]).abs() < t.height;
+    let text = page.texts.iter_mut().find(here).expect("its text");
+    text.unclear = vec![Doubtful {
         at,
         sign: '4',
         other: Some('9'),
-    }]);
+        second: false,
+    }];
     for note in sizes(&page, Unit::Inch).notes {
         assert!(note.doubts.contains(&Doubt::Picture), "{note:?}");
     }
@@ -102,7 +105,7 @@ fn a_scale_on_a_picture_proves_nothing() {
         assert!(!matches!(signs.says(), Says::Likely(_)), "{name}");
     }
     let about = as_read(&page("unit/mm-by-title"), Unit::Inch).about;
-    let is_scale = |row: &[String; 2]| row[0].contains("does not fit the lines");
+    let is_scale = |a: &crate::sheet::About| a.row[0].contains("does not fit the lines");
     assert!(!about.iter().any(is_scale), "{about:?}");
 }
 
@@ -151,4 +154,55 @@ fn a_crowded_picture_marks_the_part_and_says_so() {
     let row = "Sizes may be missing: 500 small pieces of the picture were left out. Compare with the drawing";
     assert_eq!(rows, [row]);
     assert_eq!(crate::rows::behind(Topic::Crowded).0, "crowded");
+}
+
+/// What was taken out of a picture before it was read is said in one row, which has room for all of it.
+#[test]
+fn a_watermark_that_was_taken_out_is_a_row_of_the_report() {
+    let mut page = page("drawings/15-shop-sheet");
+    let rows = |page: &Page| {
+        let said = page.asides(&sizes(page, Unit::Inch));
+        let its = said.iter().filter(|a| a.topic == Topic::Washed);
+        its.flat_map(crate::rows::of_topic).collect::<Vec<_>>()
+    };
+    assert!(rows(&page).is_empty());
+    page.washed = true;
+    let all = rows(&page);
+    assert!(
+        all.len() == 1 && all[0].chars().count() <= crate::points::ROW,
+        "{all:?}"
+    );
+    assert_eq!(crate::rows::behind(Topic::Washed).0, "washed");
+}
+
+/// A general tolerance with an unclear number is no size of the file: each size that it can be for says so.
+#[test]
+fn an_unclear_general_tolerance_is_asked_and_not_written() {
+    let mut page = page("unit/mm-by-title");
+    let mut row = page.texts[0].clone();
+    row.text = "TOLERANCE ±0.1".into();
+    row.at = [40.0, 40.0];
+    (row.along, row.width) = ([1.0, 0.0], 0.56 * row.height * 14.0);
+    let at = [row.at[0] + 0.96 * row.width, row.at[1] - 0.35 * row.height];
+    page.texts.push(row);
+    let clear = sizes(&page, Unit::Mm);
+    assert!(
+        crate::sheet::general(&clear).is_some(),
+        "{:?}",
+        clear.general
+    );
+    let its = page.texts.iter_mut().last().expect("the row");
+    its.unclear = vec![Doubtful {
+        at,
+        sign: '1',
+        other: Some('7'),
+        second: true,
+    }];
+    let sizes = sizes(&page, Unit::Mm);
+    assert_eq!(crate::sheet::general(&sizes), None);
+    let open = crate::sheet::general_open(&sizes).expect("a question");
+    assert!(
+        open.contains("TOLERANCE ±0.1") && open.contains("not clear on the picture"),
+        "{open}"
+    );
 }

@@ -15,8 +15,8 @@ use super::no_round::{NO_ARC, NO_ROUND};
 use super::num::named;
 use super::page::TOO_MANY;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
-use super::thread_depth::UNCLEAR;
 use super::thread_groups::PIECES;
+use super::thread_note::UNCLEAR;
 use super::threads::{COUNTS, NOT_LISTED, RANGE, WORD};
 use super::unplaced::WHICH_ROUND;
 use super::unseen::NO_STEP;
@@ -72,9 +72,10 @@ pub fn advice(rule: &str) -> &'static str {
         "more lines close to each other than the builder can look through" => {
             "Between them could be a view of the part. A large table or a picture made of lines can be the reason."
         }
-        TOO_MANY
-        | "lines inside a view that form no closed window"
-        | "something inside of a window" => {
+        TOO_MANY => {
+            "The builder takes no such sheet for a simple part. It needs a PDF without what the reason names, if that is no part of the shape. Or draw the part with the sizes as parameters."
+        }
+        "lines inside a view that form no closed window" | "something inside of a window" => {
             "Are they letters or a picture, drawn as lines? The builder leaves out only a word that stands clear of the edges. It needs a PDF without them. Or draw the part with the sizes as parameters."
         }
         "a view that touches the frame of the sheet" => {

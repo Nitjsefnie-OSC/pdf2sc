@@ -2,8 +2,9 @@
 //! blind hole or a hole from the side, in full or in dashed lines.
 //! Provenance: original code; plane geometry.
 
+use super::hatched::HATCH;
 use super::heaps::{Heap, line_up};
-use super::over::{HATCH, other_lines};
+use super::over::other_lines;
 use super::page::{Arc, Bounds, Group, Line, P, View, dist, near, outlines};
 use super::{Given, turned::hatching};
 
@@ -86,6 +87,12 @@ pub fn against(of: &Heap, plate: &Heap, groups: &[Group]) -> bool {
         };
         return !of.arcs.iter().filter(|a| a.whole()).all(its);
     }
+    ends_inside(of, k, groups)
+}
+
+/// The same for a view that is thick along k, wherever it stands.
+pub fn ends_inside(of: &Heap, k: usize, groups: &[Group]) -> bool {
+    let b = of.bounds;
     let (dashed, rounds) = hidden(of, groups);
     let at_face = |v: f64| near(v, b[k], AT) || near(v, b[k + 2], AT);
     let along = |(p, q): &Line| near(p[k], q[k], 0.3) && !near(p[1 - k], q[1 - k], AT);
@@ -115,7 +122,7 @@ pub fn against(of: &Heap, plate: &Heap, groups: &[Group]) -> bool {
         let mut slanted = dashed.iter().filter(|l| !along(l) && !across(l));
         slanted.any(|l| ends_at(l, end))
     };
-    let ends_inside = |l: &Line| {
+    let is_open = |l: &Line| {
         let open = |end: &P| to_face(end) > GAP && !goes_on(l, end);
         let ends = [l.0, l.1];
         across(l)
@@ -125,5 +132,5 @@ pub fn against(of: &Heap, plate: &Heap, groups: &[Group]) -> bool {
     };
     of.arcs.iter().chain(&rounds).any(Arc::whole)
         || all().any(wall_to_floor)
-        || dashed.iter().any(|l| is_floor(l) || ends_inside(l))
+        || dashed.iter().any(|l| is_floor(l) || is_open(l))
 }

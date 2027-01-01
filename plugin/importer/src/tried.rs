@@ -5,11 +5,15 @@
 //! Decision: docs/decisions/188-asked-in-solidcraft.md. Provenance: original code; what can be taken, only `plugin/src` says.
 
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
+use crate::circles::asked;
 use crate::compare::are_alike;
+use crate::either_way::either_way;
 use crate::guesses::{Guesses, misfit};
 use crate::hollow::lacks_its_bore;
+use crate::levels::levels;
 use crate::model::Extent;
 use crate::not_to_scale::part;
+use crate::one_plate::nor_a_plate;
 use crate::part::{Built, Why};
 use crate::report::Said;
 use crate::sizes::Read;
@@ -18,6 +22,7 @@ use crate::texts::asks_for_more;
 use crate::thoughts::large;
 use crate::words::plain;
 use pdf2sc_plugin::answers::ONE_VIEW;
+use pdf2sc_plugin::build::fine_sides::{LOOSE, STRAIGHT};
 use pdf2sc_plugin::build::lost::TOO_SMALL;
 use pdf2sc_plugin::build::small_sides::small as small_of;
 use pdf2sc_plugin::build::views::NO_LINE_UP;
@@ -95,16 +100,25 @@ pub struct Tried {
     pub measures: String,
 }
 
+/// What the builder says about small sides is a guess, whichever way the part was built. `begins`: how its text does.
+fn taken_out(built: &mut Built, begins: &str) -> Option<String> {
+    let at = built.assumed.iter().position(|t| t.starts_with(begins))?;
+    let text = built.assumed.remove(at);
+    text.strip_prefix(begins).map(Into::into)
+}
+
 fn made(read: Read, asides: &[Aside]) -> Result<Tried, Why> {
     let (said, unit) = (Said::new(&read), read.unit_named());
     let mut guesses = read.guesses.clone();
     let its = read.file.drawing.unit.unwrap_or(Unit::Mm);
     let material = read.file.drawing.title_block.material.clone();
     let texts = read.file.texts.clone();
-    let built = part(read)?;
+    let mut built = part(read)?;
     guesses.steps += usize::from(built.odd.is_some());
     guesses.lacks = asks_for_more(asides, &built.texts, built.noted.as_deref());
     let texts = [texts, built.texts.clone()].concat();
+    guesses.straight = taken_out(&mut built, STRAIGHT);
+    guesses.loose = taken_out(&mut built, LOOSE);
     let first = built.features.first();
     let is_turned = first.is_some_and(|f| matches!(f.extent, Extent::Around { .. }));
     guesses.tube = lacks_its_bore(material.as_ref(), &texts, &built.solid, is_turned);
@@ -175,11 +189,25 @@ pub fn tried(
     asides: &[Aside],
 ) -> (Vec<[String; 2]>, Result<Tried, Why>) {
     let (rows, first, views) = by_all_shapes(read.clone(), typed, asides);
-    let some = || {
-        some_views(&read, &|read| {
-            let (rows, read) = answered(read, typed.thickness, Way::Views, asides);
+    let some = || some_views(&read, &|read| by_one_way(read, typed, Way::Views, asides));
+    let heights = |why: &Why| {
+        let way = match typed.doubt {
+            Doubt::Build => Way::Views,
+            Doubt::Stop => Way::Ask,
+        };
+        levels(&read, why, typed.doubt, &|read| {
+            let (rows, read) = answered(read, typed.thickness, way, asides);
             (rows, read.and_then(|read| made(read, asides)))
         })
+    };
+    // Places of different height, when nothing else explains the lines of all views. They are not made in both projections: more than
+    // one part is tried, so that one of them fits in one projection says nothing against the other.
+    let found = first.as_ref().err();
+    let found = found.and_then(|why| heights(views.as_ref().unwrap_or(why)));
+    let first = match found {
+        Some(Ok((rows, made))) => return (rows, Ok(made)),
+        Some(Err(why)) => Err(why),
+        None => first,
     };
     match (first, views) {
         (Ok(plate), Some(why)) if why.rule == NO_LINE_UP => {
@@ -198,7 +226,18 @@ pub fn tried(
     }
 }
 
-type Went = (Vec<[String; 2]>, Result<Tried, Why>);
+pub type Went = (Vec<[String; 2]>, Result<Tried, Why>);
+
+/// Where the small sides are that were built straight: `its`, what `more` of them the builder names, and the texts that were not used
+/// there. Each can be empty: when only a whole view is thin, the first one is.
+pub fn one_text(its: &str, more: &str, gone: &[String]) -> Option<String> {
+    let unused = format!("not used there: \"{}\"", gone.join("\", \""));
+    let more = more.split("; ").filter(|one| !its.contains(one));
+    let all = [its].into_iter().chain(more);
+    let all = all.chain((!gone.is_empty()).then_some(unused.as_str()));
+    let all: Vec<&str> = all.filter(|t| !t.is_empty()).collect();
+    (!all.is_empty()).then(|| all.join("; "))
+}
 
 /// A sheet with sides that are drawn smaller than what the builder takes as one place (#78). Looked at larger, they are in the part;
 /// when that gives none, they are built straight, and the part says so. None when there are no such sides.
@@ -215,11 +254,8 @@ fn with_small_sides(read: &Read, go: &dyn Fn(Read) -> Went) -> Option<Went> {
     let its = small.told(&read.file);
     let marked = |(rows, made): Went, gone: &[String]| {
         let made = made.map(|mut made| {
-            let unused = match gone {
-                [] => String::new(),
-                all => format!("; not used there: \"{}\"", all.join("\", \"")),
-            };
-            made.guesses.straight = Some(format!("{its}{unused}")).filter(|t| !t.is_empty());
+            let more = made.guesses.straight.take().unwrap_or_default();
+            made.guesses.straight = one_text(&its, &more, gone);
             made
         });
         (rows, made)
@@ -246,21 +282,33 @@ fn small_side(its: &str) -> Why {
     }
 }
 
+/// From the sizes to a part, in the projection of the sheet or in the one that fits.
+fn by_one_way(read: Read, typed: Answers, way: Way, asides: &[Aside]) -> Went {
+    either_way(read, way, &|read| {
+        let (rows, read) = answered(read, typed.thickness, way, asides);
+        (rows, read.and_then(|read| made(read, asides)))
+    })
+}
+
 /// The same from all shapes on the sheet. Last: why the views alone make no part, when it is a plate all the same.
 fn by_all_shapes(
     read: Read,
     typed: Answers,
     asides: &[Aside],
 ) -> (Vec<[String; 2]>, Result<Tried, Why>, Option<Why>) {
-    let go = |read: Read, way: Way| {
-        let (rows, read) = answered(read, typed.thickness, way, asides);
-        (rows, read.and_then(|read| made(read, asides)))
-    };
+    let go = |read: Read, way: Way| by_one_way(read, typed, way, asides);
     if typed.doubt == Doubt::Stop {
         // A side that would be lost is a question here, and no guess.
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
-        let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
+        let made = made.and_then(|made| {
+            let lost = lost.or_else(|| made.guesses.straight.clone());
+            lost.map_or(Ok(made), |its| Err(small_side(&its)))
+        });
+        let made = made.and_then(|made| match &made.guesses.circles {
+            Some(circles) => Err(asked(circles)),
+            None => Ok(made),
+        });
         return (rows, made, None);
     }
     let views = |read| go(read, Way::Views);
@@ -293,13 +341,14 @@ fn by_all_shapes(
         // Only the thickness is missing in the plate: that is what the person can say.
         (Err(views), Err(plate)) if lacks_thickness(&plate) => {
             let is_one_view = lacks_thickness(&views);
+            let views_why = views.clone();
             let why = if is_one_view {
                 plate
             } else {
                 or_a_plate(&views, plate)
             };
-            (other_rows, Err(why), None)
+            (other_rows, Err(why), Some(views_why))
         }
-        (Err(why), Err(_)) => (rows, Err(why), None),
+        (Err(why), Err(plate)) => (rows, Err(nor_a_plate(why, &plate)), None),
     }
 }

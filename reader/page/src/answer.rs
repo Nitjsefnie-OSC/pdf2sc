@@ -1,7 +1,7 @@
 //! The answer about one page of a PDF, as the page takes it.
 //! Provenance: the form is that of `readPage` in `web/page/read.js`, of this repository.
 
-use crate::{assumed, picture, sheet, size};
+use crate::{assumed, circles, picture, sheet, size};
 use pdf2sc_reader::sizes::{Both, By, Sizes};
 use pdf2sc_reader::{Drawing, Page, Refusal};
 use serde_json::{Value, json};
@@ -39,7 +39,9 @@ fn read(page: &Page, sizes: &Sizes) -> Value {
         y.then(x)
     });
     let on = [page.width, page.height];
-    let all = sizes.sizes.iter().map(|s| size::size(s, &sizes.frames));
+    let basic = sizes.general.basic.as_deref();
+    let all = sizes.sizes.iter();
+    let all = all.map(|s| size::size(s, &sizes.frames, basic));
     let off = sizes.holes.iter().flat_map(|h| &h.off).map(size::off);
     let all = all.chain(off);
     let all: Vec<Value> = all.chain(notes.iter().map(|n| size::note(n, on))).collect();
@@ -57,19 +59,30 @@ fn read(page: &Page, sizes: &Sizes) -> Value {
         "covered": page.pictured > sheet::PICTURE, "drawn": drawn, "picture": is_picture || drawn,
         "title": sheet::title(&sizes.title), "sizes": all, "others": sheet::others(page, sizes), "joined": sizes.joined,
         "tell": sheet::tell(page, sizes, &lost), "lost": lost, "plan": sizes.plan.unwrap_or(0),
-        "lines": page.linework(sizes.holes.as_ref()).filter(|l| !l.is_empty()).map(|l| sheet::lines(&l)), "projection": page.projection(),
-        "assumed": assumed::all(page, sizes),
+        "lines": null, "projection": page.projection(), "assumed": assumed::all(page, sizes),
     })
 }
 
-fn look(page: &Page) -> Value {
+/// The lines that the page saves for the builder: without the circles of an inspection that can be no hole. One that can be a hole stays,
+/// and the builder asks for its size.
+fn lines(page: &mut Page, sizes: &Sizes) -> Value {
+    circles::leave_out(page, sizes);
+    let all = page.linework(sizes.holes.as_ref());
+    json!(all.filter(|l| !l.is_empty()).map(|l| sheet::lines(&l)))
+}
+
+fn look(page: &mut Page) -> Value {
     if page.texts.is_empty() {
         let is_scan = page.pictured > SCAN || (page.lines.is_empty() && page.arcs.is_empty());
         let state = if is_scan { "scan" } else { "no text" };
         return none(state, sheet::comments(page), Vec::new());
     }
     match page.sizes() {
-        Ok(sizes) => read(page, &sizes),
+        Ok(sizes) => {
+            let mut out = read(page, &sizes);
+            out["lines"] = lines(page, &sizes);
+            out
+        }
         Err(why) => refused(why),
     }
 }
@@ -77,8 +90,8 @@ fn look(page: &Page) -> Value {
 /// `number`: which page, from 0. `width` and `height` are those that the places are for.
 pub fn answer(bytes: Vec<u8>, number: usize) -> Value {
     match Drawing::open(bytes).and_then(|d| d.look(number)) {
-        Ok(page) => {
-            let mut out = look(&page);
+        Ok(mut page) => {
+            let mut out = look(&mut page);
             out["width"] = json!(page.width);
             out["height"] = json!(page.height);
             out

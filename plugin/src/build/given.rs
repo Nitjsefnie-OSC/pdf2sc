@@ -3,7 +3,6 @@
 
 use super::all_through::{Note as AllThrough, is_meant, note as all_through};
 use super::angles::Angles;
-use super::counts::counts;
 use super::deep::depth_of;
 use super::flat::{is_thickness, slack};
 use super::not_to_scale::without_it;
@@ -11,11 +10,11 @@ use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{P, dist};
 use super::speaks::says_not_through;
-use super::thread_depth::with_depth;
-use super::threads::{COUNTS, Thread, thread};
+use super::thread_depth::{measured_of, with_depth};
+use super::thread_note::{Note, note};
 use super::{Depth, Given, Res, stop};
 use crate::assume::{AS_DRAWN, is_measured};
-use crate::file::{About, Dimension, Drawing, File, Kind, Unit};
+use crate::file::{About, Dimension, Drawing, File, Kind};
 use crate::general::Role;
 use crate::holds::{Whole, its_fit, role, whole};
 use crate::measure::tidy;
@@ -23,6 +22,18 @@ use std::collections::BTreeSet;
 
 /// What the page writes beside a size that the drawing has only for reference.
 const REFERENCE: &str = "for reference";
+
+/// Behind how many places a size in a row from a zero is for, as the reader writes it (`as_places` in reader/src/sizes/zero_edge.rs).
+const FROM_ZERO: &str = " places from the zero";
+
+/// The words beside a length without how many places are that far from its zero: that says nothing about its line or about a hole.
+fn without_places(words: &str) -> String {
+    let Some((before, behind)) = words.split_once(FROM_ZERO) else {
+        return words.into();
+    };
+    let before = before.trim_end_matches(|c: char| c.is_ascii_digit());
+    format!("{before} {behind}")
+}
 
 /// Whether the words beside a size say that it is only for reference.
 pub fn is_reference(words: &str) -> bool {
@@ -74,7 +85,7 @@ fn beside(words: &str, kind: Kind) -> Beside {
     let (mut out, mut other) = (Beside::default(), Vec::new());
     let mut before = String::new();
     // Whether a size is for reference only is asked in its own place.
-    let words = words.replace(REFERENCE, " ");
+    let words = without_places(&words.replace(REFERENCE, " "));
     // How long its line is says nothing about the size (not_to_scale.rs).
     let words = without_it(&words).unwrap_or(words);
     let its = its_fit(kind, &words);
@@ -159,44 +170,18 @@ impl Turn {
     }
 }
 
-/// A note about a thread, before it is known whether it is one of a hole that the builder needs.
-#[derive(Clone)]
-pub struct Note {
-    pub size: usize,
-    pub count: u32,
-    /// The text of the note says how many, and the file only one.
-    pub counted: bool,
-    pub confirmed: bool,
-    pub thread: Thread,
-    pub points: Vec<P>,
-    /// The one that the text of the note gives the hole.
-    pub depth: Option<Depth>,
-}
+impl Given {
+    pub(super) fn what(&self) -> &'static str {
+        if self.kind == Kind::Radius {
+            "radius"
+        } else {
+            "diameter"
+        }
+    }
 
-/// `4X` in the text counts where the file has the note once, as when the text was typed. Other numbers are a question.
-fn note(size: usize, d: &Dimension, text: &str, unit: Unit, turn: &Turn) -> Note {
-    let field = d.count as u32;
-    let said = counts(text);
-    let count = match said.as_slice() {
-        [] => Some(field),
-        &[n] if n > 0 && (field == 1 || field == n) => Some(n),
-        _ => None,
-    };
-    let thread = if count.is_some() {
-        thread(text, unit)
-    } else {
-        let said: Vec<String> = said.iter().map(u32::to_string).collect();
-        let about = format!("{} in its text, {field} beside it", said.join(" and "));
-        Thread::Open(COUNTS, about)
-    };
-    Note {
-        size,
-        count: count.unwrap_or(field),
-        counted: count.is_some_and(|n| n != field),
-        confirmed: d.confirmed,
-        thread,
-        points: d.points.iter().map(|p| turn.at(*p)).collect(),
-        depth: None,
+    /// There a word that says that it stands in the middle places nothing: it is one of the other words.
+    pub(super) fn on_a_turned_part(&mut self) {
+        self.other = self.other.take().or(self.centered.take());
     }
 }
 
@@ -252,7 +237,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
     };
     let depths = |size: usize| {
         let all = file.dimensions.iter().enumerate();
-        let its = all.filter(move |(_, d)| whose(d) == Some(size));
+        let its =
+            all.filter(move |(_, d)| whose(d) == Some(size) && !(d.of_thread && is_measured(d)));
         its.filter_map(move |(size, d)| {
             let value = depth_of(d, unit)?.value * factor;
             Some(Depth { size, value })
@@ -260,7 +246,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
     };
     for (size, d) in file.dimensions.iter().enumerate() {
         // The depth of a thread counts only where its note does.
-        if skip.contains(&size) || d.of_thread && d.kind == Kind::Note {
+        if skip.contains(&size) || d.of_thread && matches!(d.kind, Kind::Note | Kind::Angle) {
             continue;
         }
         let name = format!("{{{size}}}");
@@ -288,6 +274,12 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             }
             if let (Some(About::Thread), Some(text)) = (d.about, d.text.as_deref()) {
                 let one = note(size, d, text, unit, turn);
+                let [drill, point] = measured_of(file, size);
+                let one = Note {
+                    drill,
+                    point,
+                    ..one
+                };
                 out.threads.push(with_depth(one, depths(size).next()));
             }
             continue;

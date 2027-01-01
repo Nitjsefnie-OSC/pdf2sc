@@ -89,9 +89,9 @@ def plain(value, root):
 
 
 def told(file):
-    """(the sheets, the red ones) of what the tests wrote by told.py, or nothing."""
+    """(the sheets, the red ones, the finds) of what the tests wrote by told.py, or nothing."""
     rows = [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()] if file.exists() else []
-    return (sum(r["sheets"] for r in rows) if rows else None), [one for r in rows for one in r["red"]]
+    return (sum(r["sheets"] for r in rows) if rows else None), [one for r in rows for one in r["red"]], [one for r in rows for one in r.get("finds", ())]
 
 
 def too_few(what, sheets):
@@ -132,14 +132,14 @@ def run(name, about, what, scratch, *, root=ROOT, env=None, until=None, loud=Tru
         RUNNING.discard(process)
     reader.join(10)
     state = state or ("green" if process.returncode == 0 else "red")
-    sheets, red = told(file)
+    sheets, red, finds = told(file)
     sheets = heard.sheets if sheets is None else sheets
     if state == "green" and (why := too_few(what, sheets)):
         state = "red"
         heard.line(why)
     red = (red + heard.red) if state != "green" else []
     row = {"name": name, "about": about, "is": state, "sheets": sheets, "minutes": round((time.monotonic() - start) / 60, 2), "most": most,
-           "run": what["run"], "red": red, "found": heard.found, "finds": heard.finds, "says": "" if state == "green" else "\n".join(heard.last)}
+           "run": what["run"], "red": red, "found": heard.found + len(finds), "finds": (heard.finds + finds)[:FINDS], "says": "" if state == "green" else "\n".join(heard.last)}
     return plain(plain(row, folder / "scratch"), root)
 
 

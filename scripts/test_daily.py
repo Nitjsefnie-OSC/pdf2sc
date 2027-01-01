@@ -213,10 +213,10 @@ def test_told(folder):
     os.environ["TOLD"] = str(folder / "told")
     try:
         told.told(3, [("a 1", "make a 1", True)])
-        told.told(4)
+        told.told(4, finds=[("b 2: question", "make b 2")])
     finally:
         del os.environ["TOLD"]
-    assert groups.told(folder / "told") == (7, [{"sheet": "a 1", "again": "make a 1", "wrong_part": True}])
+    assert groups.told(folder / "told") == (7, [{"sheet": "a 1", "again": "make a 1", "wrong_part": True}], [{"sheet": "b 2: question", "again": "make b 2", "wrong_part": False}])
 
 
 if __name__ == "__main__":

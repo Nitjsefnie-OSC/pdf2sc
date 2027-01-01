@@ -3,7 +3,8 @@ python3 test_plates.py <package folder> <empty folder> [solidcraft-cli] [--seeds
 
 A block with a slope, a channel or a step gives that block or a question, never a flat plate, also not one with a mark, and also not when
 the person types a thickness. When a slope from end to end is all that stops the plate, the report names the view that shows it. A real
-plate gives the plate. The volume is what SolidCraft measures in the part that it built. Original code."""
+plate gives the plate. With other seeds than the first ones (--first) no part with its reason is no fault: it is told as a find, with its seed.
+The volume is what SolidCraft measures in the part that it built. Original code."""
 
 import argparse
 import collections
@@ -61,6 +62,14 @@ def judged(host, form, path):
     return now, why, "another part" if "wrong" in now else ""
 
 
+def sorted_out(results, new):
+    """(the sheets that make the test red, those that are only told). `results`: {(form, seed): what `judged` gives}. Nobody has looked at a `new` seed
+    before, so there a question is a find. A part that is wrong, a flat plate, also after a typed thickness, and a crash stay red."""
+    bad = {job: f"{now}: {bad}. {why}" for job, (now, why, bad) in results.items() if bad}
+    finds = {job: words for job, words in bad.items() if new and results[job][0] in ("question", "asked")}
+    return {job: words for job, words in bad.items() if job not in finds}, finds
+
+
 def main():
     ask = argparse.ArgumentParser(description="Opens the blocks and plates of plates.py with the importer.")
     ask.add_argument("package")
@@ -92,12 +101,12 @@ def main():
 
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         results = dict(zip(paths, pool.map(tried, paths)))
-    wrong, count = [], collections.defaultdict(collections.Counter)
-    for (form, seed), (now, why, bad) in results.items():
+    count = collections.defaultdict(collections.Counter)
+    for (form, seed), (now, why, _) in results.items():
         count[form][now] += 1
         print(f"{form} {seed}: {now}. {why}")
-        if bad:
-            wrong.append(f"{form} {seed}: {now}: {bad}. {why}")
+    red, finds = sorted_out(results, new=bool(said.first))
+    wrong = [f"{form} {seed}: {words}" for (form, seed), words in red.items()]
     if said.small:
         wrong += otherwise("plates", {f"{form} {seed}": now for (form, seed), (now, *_) in results.items()})
     # A few new seeds have sizes that fit on no paper. The known seeds all fit, and when many do not, the sheets are not what they should be.
@@ -106,9 +115,12 @@ def main():
     print("", *(f"not made: {one}" for one in no_room), sep="\n")
     for form, states in count.items():
         print(f"{form:20} " + ", ".join(f"{n} {now}" for now, n in states.items()))
+    print("", *(f"only told, no part is wrong: {form} {seed}: {words}" for (form, seed), words in finds.items()), sep="\n")
     print(f"\n{len(results)} sheets in {time.monotonic() - start:.0f} s", flush=True)
-    told(len(results), [(f"{form} {seed}", f"python3 -I tests/sheets/plates.py {form} --seed {seed}", now == "wrong") for (form, seed), (now, *_) in results.items()
-                        if any(line.startswith(f"{form} {seed}: ") for line in wrong)])
+    again = "python3 -I tests/sheets/plates.py {} --seed {}".format
+    told(len(results), [(f"{form} {seed}", again(form, seed), now == "wrong") for (form, seed), (now, *_) in results.items()
+                        if any(line.startswith(f"{form} {seed}: ") for line in wrong)],
+         [(f"{form} {seed}: {words}", again(form, seed)) for (form, seed), words in finds.items()])
     sys.exit("\n".join(["", *wrong, "", "To make a sheet again: python3 -I tests/sheets/plates.py <form> --seed <seed>"]) if wrong else 0)
 
 

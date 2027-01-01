@@ -65,6 +65,8 @@ It tests the commit that is checked out, in a copy of its own, without a token. 
 
 New seeds for the scanner fuzz can find a text that is read wrong. That is no fault of the commit, so the group stays green, as before; the finds stand in `result.json` under `finds`, each with the command that makes it a fixed case.
 
+So it is with the new blocks and plates of `plates-new` ([#531](https://github.com/mkinney/pdf2sc/issues/531)): a sheet that gives no part and a reason where the fixed seeds give the part, or the name of a view, stands under `finds`, with its seed. The group is red for a wrong part, a flat plate, a crash, a hang or too few sheets. The fixed seeds stay as strict as they were.
+
 ## A release
 
 [plugin-release.yml](../../.github/workflows/plugin-release.yml) goes on only when the workflow "Made-up sheets" is green for the same commit. A person starts that run: Actions > Made-up sheets > Run workflow > Use workflow from: the tag. Or:

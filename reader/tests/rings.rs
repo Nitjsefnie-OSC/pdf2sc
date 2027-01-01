@@ -131,8 +131,15 @@ fn a_count_holds_for_all_rings_of_the_note() {
     }
 }
 
-/// The left third of a round of 12 points: a bite at a rim whose middle lies beside the part. Its leader ends at that middle.
+/// The left third of a round of 12 points, with the rim through its two ends: a bite whose middle lies beside the part. Its leader ends
+/// at that middle.
 fn bite() -> String {
+    let [x, y] = AT;
+    corner() + &round(x - 6.0 - 792.0_f64.sqrt(), y, 30.0)
+}
+
+/// The same third without a rim, as at a round corner.
+fn corner() -> String {
     let ([x, y], r) = (AT, 12.0);
     let (c, s) = (-r * 0.5, r * 0.75_f64.sqrt());
     let k = 4.0 / 3.0 * (std::f64::consts::PI / 6.0).tan();
@@ -172,6 +179,13 @@ fn a_count_below_the_bolt_circle_is_that_of_the_holes() {
 fn a_leader_to_the_middle_of_two_arcs_has_no_place() {
     let wide = format!("q 2 0 0 2 {} {} cm\n{}Q\n", -AT[0], -AT[1], bite());
     let all = read(&(two() + &wide + &bite() + &rows()));
+    assert!(one(&all, "Ø12").points.is_empty(), "{all:?}");
+}
+
+/// Only a bite is meant by its middle: an arrow that ends at the middle of a round corner says nothing about the corner.
+#[test]
+fn a_leader_to_the_middle_of_a_round_corner_has_no_place() {
+    let all = read(&(two() + &corner() + &rows()));
     assert!(one(&all, "Ø12").points.is_empty(), "{all:?}");
 }
 

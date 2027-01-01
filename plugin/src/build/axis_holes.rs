@@ -48,6 +48,11 @@ pub(super) fn outside(v: &View) -> Option<Arc> {
     widest(&v.arcs).filter(|_| round)
 }
 
+/// The rim that this round crosses: then it is a bite, and else a hole, also in a view that has bites.
+fn bitten_rim(v: &View, round: &Arc) -> Option<Arc> {
+    outside(v).filter(|o| dist(round.centre, o.centre) + round.radius > o.radius - TOUCH)
+}
+
 fn widest(arcs: &[Arc]) -> Option<Arc> {
     let all = arcs.iter().copied();
     all.max_by(|a, b| a.radius.total_cmp(&b.radius))
@@ -99,14 +104,15 @@ pub(super) fn is_at(hole: &Arc, centre: P, radius: f64) -> bool {
 }
 
 /// The part as it was built before, or when there is none the one with holes beside its axis. The question is the one of the first
-/// way, unless the other one knows what can be measured, or that a hole can go through one flange or through more.
+/// way, unless the other one knows what can be measured, or that nothing says how far a hole goes.
 pub fn either(sizes: &Sizes, made: impl Fn(Sizes) -> Res<Plan>) -> Res<Plan> {
     let first = match made(sizes.clone()) {
         Err(why) => why,
         plan => return plan,
     };
     let can = |s: &Stop| !matches!(s.lack.as_deref(), None | Some(Lack::Not(_)));
-    let known = |s: &Stop| can(s) || [HOW_MANY, NOT_EVEN, COUNTS, GAP].contains(&s.rule.as_str());
+    let rules = [HOW_MANY, NO_DEPTH_AT_ALL, NOT_EVEN, COUNTS, GAP];
+    let known = |s: &Stop| can(s) || rules.contains(&s.rule.as_str());
     // What is taken without asking anybody goes before a round, which needs a yes.
     let by_itself = can(&first) && !matches!(first.lack.as_deref(), Some(Lack::Round(..)));
     let mut beside = sizes.clone();
@@ -275,6 +281,8 @@ pub fn turned_with_holes(
     for ring in rings(views, &mut found, &mut rest)? {
         is_plain(&ring.given, false)?;
         assumed.extend(ring.told);
+        let is_bite = |(a, _): &(Arc, _)| bitten_rim(&views[ring.view], a).is_some();
+        let bites = ring.holes.iter().all(is_bite);
         let all = ring.holes.into_iter();
         holes.push(Holes {
             view: ring.view,
@@ -283,7 +291,7 @@ pub fn turned_with_holes(
                 .map(|(arc, place)| hole(ring.view, arc, place))
                 .collect(),
             circle: Some(ring.circle),
-            bites: views[ring.view].bitten,
+            bites,
         });
     }
     for (view, arc) in found {
@@ -317,7 +325,7 @@ pub fn turned_with_holes(
         let two = |(_, o): (&Holes, &Hole)| {
             dist(o.arc.centre, h.arc.centre) < o.arc.radius + h.arc.radius
         };
-        let rim = outside(&views[g.view]).filter(|o| off + h.arc.radius > o.radius - TOUCH);
+        let rim = bitten_rim(&views[g.view], &h.arc);
         if meets(&clean[at], middle, off, h.arc.radius, rim.map(|o| o.radius))
             || each().take(n).any(two)
         {
@@ -357,7 +365,8 @@ pub fn turned_with_holes(
         });
     }
     let mut draft = turned(groups, &clean, at, &rest, known)?;
-    let bare = !is_cut && views.iter().all(|v| v.dashed.is_empty());
+    let none = |v: &View| v.dashed.is_empty() && !v.had_hidden;
+    let bare = !is_cut && views.iter().all(none);
     // What each size of a hole measures (#154).
     for (n, g) in (1..).zip(&holes) {
         if let Some(told) = g.how_far(&draft.along, bare)? {

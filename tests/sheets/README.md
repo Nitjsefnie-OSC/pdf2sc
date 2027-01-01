@@ -266,7 +266,7 @@ python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-no
 | `more` | the note says one more than there are | a question |
 | `ring` | as many holes as wide stand on a second circle | a question |
 
-[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft. Of the 64 that have to become a part, 4 are still a question: a short length between slashes, with its number in the line, is not read as one.
+Some `knob` sheets have as many whole holes between the bites and the hub: in one flange (`holes`, and `holes-bare` without any hidden line: the part), or before a second flange that the bites do not reach (`two`, with the walls of the holes drawn in both: the part; `two-bare`, where the holes can go through one flange or both: a question). [test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft. Of the 64 without whole holes that have to become a part, 4 are still a question: a short length between slashes, with its number in the line, is not read as one. Of the 24 with whole holes one is still a question: a round is not found where its size is marked.
 
 ## Sheets that do not name their projection
 

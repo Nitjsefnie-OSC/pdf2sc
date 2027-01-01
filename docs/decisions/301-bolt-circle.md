@@ -17,6 +17,8 @@ A flange has equal holes on a circle about its axis. The drawing gives the diame
 - each arc that is no piece of the rim begins and ends at the rim and goes into the part, and the pieces and the bites close the rim without a gap;
 - each edge in the view from the side that is as far out as the rim has the edges of a bite between its two ends: another flange that shows none stays a question.
 
+A whole hole in a bitten flange stays a hole: the bites prove nothing about its walls, and the rule above holds for it. A sheet that draws the hidden lines of its bites is no sheet without hidden lines.
+
 When the note counts more or fewer than there are, the question names both numbers, and no part is built with those that were found.
 
 **What can go wrong.** Holes that are meant to stand a little beside even places, by less than 0.3 points of the paper, are put evenly. The finished part is compared with all lines of the drawing as before: the dash-dot circle, each hole, and the size of the circle.

@@ -174,7 +174,10 @@ impl Rim {
                 .flat_map(|[a, b]| [up, down].map(|y| ([*a, y], [*b, y]))),
         );
         let dashed = v.dashed.iter().filter(|l| !of_bite(l)).copied().collect();
-        Some(with(v, lines, &[], dashed))
+        Some(View {
+            had_hidden: !v.dashed.is_empty(),
+            ..with(v, lines, &[], dashed)
+        })
     }
 }
 

@@ -46,13 +46,29 @@ class Rims(unittest.TestCase):
             first = part.bites()[0]
             self.assertAlmostEqual(a - (math.dist(first.at, (a, a)) - first.d / 2), deep, 9)
 
+    def test_whole_holes_go_through_what_they_stand_in(self):
+        # By hand: the area of a whole hole, how thick the bitten flange is, and the second flange: its volume, and from where to where.
+        hands = {"mm": (ROD * 5**2, 14, ROD * 50**2 * 10, (40, 50)), "inch": (ROD * 0.25**2, 0.5, ROD * 2.125**2 * 0.375, (1.75, 2.125))}
+        for unit, (hole, thick, second, (low, high)) in hands.items():
+            mm = 25.4 if unit == "inch" else 1
+            for n in (4, 6):
+                plain = rim("knob", unit, n, "fits").truth()["volume_mm3"] / mm**3
+                one, two = (rim("knob", unit, n, how).truth() for how in ("holes", "two"))
+                self.assertAlmostEqual(one["volume_mm3"] / mm**3 / (plain - n * hole * thick), 1, 7)
+                self.assertAlmostEqual(two["volume_mm3"] / mm**3 / (plain + second - n * hole * (thick + high - low)), 1, 7)
+                ends = [tuple(round(h[end][0] / mm, 9) for end in ("from", "to")) for h in two["holes_mm"]]
+                self.assertEqual(ends, [(0, thick)] * n + [(low, high)] * n)
+                # The box that is left is even about the axis, and so are the holes in it.
+                middle = [sum(h["from"][k] for h in one["holes_mm"]) / n - one["box_mm"][k] / 2 for k in (1, 2)]
+                self.assertLess(max(map(abs, middle)), 1e-6)
+
     def test_each_sheet_is_made_and_nothing_stands_upon_another_view(self):
         for name, (*_, how) in SHEETS.items():
             for seed in (0, 1):
                 s, truth = sheet(name, seed)
                 boxes = [v["box"] for v in s.labels["views"]]
                 self.assertTrue(all(apart(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:]), name)
-                self.assertEqual("must_ask" in truth, how not in ("fits", "rows"), name)
+                self.assertEqual("must_ask" in truth, how not in ("fits", "rows", "holes", "holes-bare", "two"), name)
 
     def test_a_sheet_shows_as_many_bites_as_its_name_says(self):
         for name, (shape, unit, n, how) in SHEETS.items():

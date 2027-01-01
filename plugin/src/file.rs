@@ -94,9 +94,10 @@ pub struct File {
     /// The ends of dimension lines whose number nobody could read. None: the sheet is not there, as with a saved file.
     #[serde(skip)]
     pub unread: Option<Vec<[[f64; 2]; 2]>>,
-    /// The sheet names sizes by letters, and a table has their numbers: nothing is measured in their place. Never in a file.
+    /// The person wants each guess marked, so what such a line is for may be measured (build/lack.rs). A yes to one odd line is not that,
+    /// and never where a table has the numbers of sizes that the sheet names by letters. Never in a file.
     #[serde(skip)]
-    pub lettered: bool,
+    pub past_unread: bool,
     /// The tip of each arrow on the sheet, and a place one point before it, out of the arrow (build/inside.rs). Never in a file.
     #[serde(skip)]
     pub arrows: Vec<[[f64; 2]; 2]>,

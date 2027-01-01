@@ -8,6 +8,20 @@ use super::sure_scale::Scale;
 use crate::file::Kind;
 use std::f64::consts::PI;
 
+impl Lack {
+    /// What the lines measure for it. Each kind stands here by its name, so that a new one cannot forget to say it.
+    pub fn measured(&mut self) -> Option<&mut Lines> {
+        match self {
+            Lack::Lines(l) | Lack::Drill(_, l) | Lack::Point(_, l) | Lack::Round(_, l) => Some(l),
+            Lack::Middle(_)
+            | Lack::Diagonal(_)
+            | Lack::Equal(..)
+            | Lack::Chamfers(..)
+            | Lack::Not(_) => None,
+        }
+    }
+}
+
 /// `part`: from where to where. None for all of the view.
 pub fn length(v: &View, k: usize, part: Option<P>, scale: &Scale) -> Result<Lack, String> {
     let [from, at] = part.unwrap_or(ends(v, k));

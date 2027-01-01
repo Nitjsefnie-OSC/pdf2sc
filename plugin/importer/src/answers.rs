@@ -239,11 +239,12 @@ pub fn answered(
 ) -> (Vec<[String; 2]>, Result<Read, Why>) {
     let mut read = read;
     read.file.despite = (way != Way::Ask).then_some(Yes::Any);
-    // What the person typed or a note says wins over a thickness that only another view gives the scale for (#469).
-    let is_said = thickness.is_some() || speaks(asides) || noted(&read.file, asides).is_some();
+    // What the person typed or any words of the sheet say wins over a thickness that only another view gives the scale for (#469).
+    let is_said = thickness.is_some() || speaks(&read.file, asides);
     // The numbers of a table are for several parts, and the lines are true for one of them at most.
-    read.file.lettered = asides.iter().any(|a| a.topic == Topic::Tables);
-    read.file.other_scale = way == Way::Views && !is_said && !read.file.lettered;
+    let lettered = asides.iter().any(|a| a.topic == Topic::Tables);
+    read.file.past_unread = way != Way::Ask && !lettered;
+    read.file.other_scale = way == Way::Views && !is_said && !lettered;
     let mut rows = Vec::new();
     let again = thickness.map(|mm| again(mm, &read.file));
     let has = has_thickness(&read.file);

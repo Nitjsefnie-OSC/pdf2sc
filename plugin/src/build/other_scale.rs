@@ -37,29 +37,39 @@ pub fn in_line(views: &[View], view: usize) -> Vec<InLine> {
     ways.filter_map(one).collect()
 }
 
-/// The scale of the first view in line that has one, as `borrow` allows it, and the sentence about it for the person.
+/// The scale of the first view in line that has one, as `borrow` allows it, and the sentence about it for the person. When another one
+/// in line has another scale, nobody knows which of them counts.
 pub fn lent(
     views: &[View],
     view: usize,
     scale: impl Fn(usize) -> Scale,
     borrow: impl Fn(&Sure, &InLine) -> Option<Sure>,
 ) -> Option<(Scale, String)> {
-    in_line(views, view).iter().find_map(|l| {
+    let all = in_line(views, view);
+    let mut all = all.iter().filter_map(|l| {
         let Scale::Sure(from) = scale(l.other) else {
             return None;
         };
-        let (sure, name) = (borrow(&from, l)?, views[l.other].called());
-        let told = format!(
-            " No size of its own view says the scale this way: that of {name} was taken, which lines up with it."
-        );
-        Some((Scale::Sure(sure), told))
-    })
+        Some((borrow(&from, l)?, views[l.other].called()))
+    });
+    let (sure, name) = all.next()?;
+    if let Some((_, other)) = all.find(|(s, _)| !s.agrees(&sure)) {
+        let why = format!("{name} and {other} line up with it and have different scales");
+        return Some((Scale::Unknown(why), String::new()));
+    }
+    let told = format!(
+        " No size of its own view says the scale this way: that of {name} was taken, which lines up with it."
+    );
+    Some((Scale::Sure(sure), told))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::build::Given;
     use crate::build::page::Role;
+    use crate::build::sure_scale::{borrowed, scale_of};
+    use crate::file::Kind;
 
     fn view(role: Role, [x0, y0]: [f64; 2], [x1, y1]: [f64; 2]) -> View {
         let corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -79,6 +89,43 @@ mod tests {
         // Not in line, and in a larger scale.
         assert!(found(view(Role::Right, [150.0, 9.0], [180.0, 59.0])).is_empty());
         assert!(found(view(Role::Right, [150.0, -25.0], [210.0, 75.0])).is_empty());
+    }
+
+    /// 100 points wide and 50 high or deep; so many mm of the part for a point of the page.
+    fn says(view: &View, by: f64) -> Scale {
+        let size = |n: usize, long: f64, ends: [[f64; 2]; 2]| Given {
+            value: long * by,
+            points: ends.to_vec(),
+            ..Given::new(n, Kind::Length)
+        };
+        let [x, y] = [view.x0, view.y0];
+        let wide = size(0, 100.0, [[x, y], [x + 100.0, y]]);
+        let high = size(1, 50.0, [[x, y], [x, y + 50.0]]);
+        scale_of(view, &[&wide, &high])
+    }
+
+    #[test]
+    fn two_views_in_line_with_different_scales_are_a_question() {
+        let views = [
+            view(Role::Right, [150.0, 0.0], [200.0, 50.0]),
+            view(Role::Front, [0.0, 0.0], [100.0, 50.0]),
+            view(Role::Above, [0.0, -60.0], [100.0, -10.0]),
+        ];
+        assert_eq!(in_line(&views, 0).len(), 2);
+        let found = |above: f64| {
+            let scale = |w: usize| says(&views[w], if w == 1 { 2.0 } else { above });
+            lent(&views, 0, scale, |from, l| {
+                borrowed(&views[0], &[], from, l)
+            })
+            .expect("a scale")
+        };
+        let (scale, told) = found(2.0);
+        assert!(matches!(scale, Scale::Sure(_)) && told.contains("that of the front view"));
+        let (scale, told) = found(3.0);
+        let Scale::Unknown(why) = scale else {
+            panic!("{scale:?}, {told}");
+        };
+        assert!(why.contains("front view") && why.contains("above"), "{why}");
     }
 
     #[test]

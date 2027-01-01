@@ -129,7 +129,7 @@ fn without_lines(file: &File) -> File {
         other_scale: file.other_scale,
         texts: file.texts.clone(),
         unread: file.unread.clone(),
-        lettered: file.lettered,
+        past_unread: file.past_unread,
         arrows: file.arrows.clone(),
         signs: file.signs.clone(),
         in_cells: file.in_cells.clone(),

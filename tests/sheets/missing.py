@@ -60,7 +60,8 @@ class How:
     blank: str = ""  # the name of a size whose number is not there
     drawn: float | None = None  # so many times APART the line of the size with two limits is from the upper one
     off: bool = False  # a plain size that is not what its line says
-    words: str = ""  # a note for the sheet
+    words: str = ""  # a note for the sheet; {high}: how high the plate is
+    material: str = "STEEL"  # the same for its field
 
 
 HOWS = {
@@ -70,6 +71,8 @@ HOWS = {
         "corner": How("the radius of the round corners is missing", "mark", ("corner",)),
         "lost": How("the place of one hole has a line and no number", "mark", blank="x"),
         "other": How("the view from the front has no size, and lines up with the one from above", "mark", ("high",)),
+        "other-noted": How("the view from the front has no size, and a note says the thickness by a letter", "question", ("high",), words="T = {high:g}"),
+        "other-field": How("the view from the front has no size, and the field MATERIAL says the thickness with more words", "question", ("high",), material="{high:g} PLATE HOT ROLLED"),
         "forbidden": How("the diameter of one hole is missing, and the sheet is not to scale", "question", ("small",), words="NOT TO SCALE"),
         "other-forbidden": How("the view from the front has no size, and the sheet is not to scale", "question", ("high",), words="NOT TO SCALE"),
     },
@@ -110,7 +113,7 @@ def plate(unit, how):
         "x": Long("above", (0, 0, 0), (u, v, 0), "below", 1), "v": Long("above", (long, 0, 0), (u, v, 0), "right"),
         "high": Long("front", (0, 0, 0), (0, 0, high), "left"),
         "big": Round("above", first, "left", through=True), "small": Round("above", second, "right", through=True)}
-    return Part("PLATE", unit, "STEEL", ("front", "above"), (Block((0, 0, 0), (long, deep, high), r=r),), (first, second), left(sizes, how))
+    return Part("PLATE", unit, how.material.format(high=high), ("front", "above"), (Block((0, 0, 0), (long, deep, high), r=r),), (first, second), left(sizes, how))
 
 
 def turned(unit, how, is_drawn=False):
@@ -227,7 +230,8 @@ def sheet(name, seed=0):
     part, true, view = made(kind, unit, how)
     s = laid.sheet(part, look, luck, {"missing": name, "seed": seed, "comes": how.comes}, view)
     if how.words:
-        s.is_other("note", s.put(40, s.height - 50, how.words), how.words)
+        words = how.words.format(high=PLATE[unit][2])
+        s.is_other("note", s.put(40, s.height - 50, words), words)
     truth = true.truth()
     if how.comes != "part":
         truth["must_ask"] = how.about

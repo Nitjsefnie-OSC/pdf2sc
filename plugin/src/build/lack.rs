@@ -156,7 +156,7 @@ pub fn with_lack(
         file,
     };
     let mut lack = sheet.lack(&open).unwrap_or_else(Lack::Not);
-    if let Lack::Lines(l) | Lack::Drill(_, l) | Lack::Round(_, l) = &mut lack {
+    if let Some(l) = lack.measured() {
         l.points.iter_mut().for_each(|p| *p = turn.back(*p));
     }
     stop.lack = Some(lack.into());
@@ -182,10 +182,7 @@ impl Stop {
     pub fn lacks_as(&self, other: &Stop) -> bool {
         let plain = |stop: &Stop| {
             let mut lack = stop.lack.as_deref().cloned();
-            if let Some(
-                Lack::Lines(l) | Lack::Drill(_, l) | Lack::Point(_, l) | Lack::Round(_, l),
-            ) = &mut lack
-            {
+            if let Some(l) = lack.as_mut().and_then(Lack::measured) {
                 l.way.clear();
                 l.more.clear();
             }
@@ -269,8 +266,8 @@ impl Sheet<'_> {
             },
         };
         let unread = self.unread.iter().flatten().any(|l| is_about(l, &about, v));
-        // Who wants the part with its guesses marked gets this one too, with a mark that says so (#469).
-        if unread && (self.file.despite.is_none() || self.file.lettered) {
+        // Who wants the part with its guesses marked gets this one too, with a mark that says so (#469). A yes to one odd line is not that.
+        if unread && !self.file.past_unread {
             return Err(NO_NUMBER.into());
         }
         if let Some(u) = self.can_be_about(&about, v) {
@@ -286,12 +283,12 @@ impl Sheet<'_> {
             ));
         }
         let mut found = found?;
-        match &mut found {
-            Lack::Lines(l) | Lack::Round(_, l) => {
-                l.more = by_other + if unread { UNREAD } else { "" }
-            }
-            _ if unread => return Err(NO_NUMBER.into()),
-            _ => {}
+        if unread && !matches!(found, Lack::Lines(_) | Lack::Round(..)) {
+            return Err(NO_NUMBER.into());
+        }
+        // The one place that says from where a measured value is, whatever it is.
+        if let Some(l) = found.measured() {
+            l.more = by_other + if unread { UNREAD } else { "" };
         }
         Ok(found)
     }
@@ -305,6 +302,8 @@ impl Sheet<'_> {
     fn scale_or_other(&self, view: usize, open: &Open) -> (Scale, String) {
         let own = self.scale(view);
         let lacks = match (&own, open) {
+            // An angle has no scale.
+            (_, Open::Point { .. }) => false,
             (Scale::Sure(s), Open::Place { k, .. } | Open::Drill { k, .. }) => !s.runs(*k),
             (own, _) => matches!(own, Scale::Unknown(_)),
         };

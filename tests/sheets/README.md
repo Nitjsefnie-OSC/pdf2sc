@@ -260,7 +260,7 @@ python3 -I tests/sheets/missing.py --list                  # the sheets, and wha
 python3 -I tests/sheets/missing.py plate-mm-round          # missing-plate-mm-round-0.pdf and its two files, in target/sheets
 ```
 
-The part and a mark have to come out when a size is not there (`round`, `place`, `corner`, `across`, `long`), when it has a line and no number (`lost`), when the view from the front has no size and lines up with the one from above (`other`), when another size has two limits and is drawn at one of them or beside both (`upper`, `lower`, `plain`), and when a drill ends at the shoulder of the part (`point`). Of `5 X 45.00°` the size is read and not measured (`angle`). A question has to come out when a size does not fit its line (`beyond`, `off`), and when the sheet says NOT TO SCALE (`forbidden`, `other-forbidden`).
+The part and a mark have to come out when a size is not there (`round`, `place`, `corner`, `across`, `long`), when it has a line and no number (`lost`), when the view from the front has no size and lines up with the one from above (`other`), when another size has two limits and is drawn at one of them or beside both (`upper`, `lower`, `plain`), and when a drill ends at the shoulder of the part (`point`). Of `5 X 45.00°` the size is read and not measured (`angle`). A question has to come out when a size does not fit its line (`beyond`, `off`), when the view from the front has no size and other words say the thickness (`other-noted`: `T = 12`, `other-field`: the field MATERIAL), and when the sheet says NOT TO SCALE (`forbidden`, `other-forbidden`).
 
 [test_missing.py](../../plugin/importer/ci/test_missing.py) opens two of each with SolidCraft.
 

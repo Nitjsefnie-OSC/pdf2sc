@@ -33,6 +33,13 @@ impl Sure {
         [points * self.by, LIMIT * self.by * (1.0 + beyond)]
     }
 
+    /// Whether both say the same of a line that is as long as their sizes, within what each of them can be off.
+    pub fn agrees(&self, other: &Sure) -> bool {
+        let long = |s: &Sure| s.longest.into_iter().flatten().fold(0.0, f64::max);
+        let points = long(self).min(long(other));
+        near(points * self.by, points * other.by, 4.0 * LIMIT * self.by)
+    }
+
     /// Whether a size of this view runs the same way.
     pub fn runs(&self, k: usize) -> bool {
         self.longest[k].is_some()

@@ -4,6 +4,7 @@
 
 mod agree;
 mod alone;
+mod amounts;
 mod angles;
 mod apart;
 mod areas;
@@ -79,6 +80,7 @@ mod near;
 mod no_sizes;
 mod none;
 mod not_clear;
+mod not_read;
 mod notation;
 mod note;
 mod note_places;
@@ -145,6 +147,7 @@ mod underline;
 mod understood;
 mod unit;
 mod unit_lean;
+mod unit_rule;
 mod unit_scale;
 mod unit_signs;
 mod unit_word;
@@ -337,7 +340,7 @@ pub struct Sizes {
     /// The one unit that the drawing names, and what says so.
     pub unit: Option<Unit>,
     pub by: Option<By>,
-    /// All that it names: more than one is a question.
+    /// All that it names: more than one is a question, also beside a `unit`, which is taken then with a mark.
     pub units: Vec<Unit>,
     pub marks: Marks,
     /// A unit that is not read: centimeters, meters or feet.

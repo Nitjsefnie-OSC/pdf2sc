@@ -132,7 +132,8 @@ plugin/src/build/which_end.rs plugin/src/build/look.rs 1
 plugin/src/build/which_side.rs plugin/src/build/explain.rs 1
 plugin/src/build/which_side.rs plugin/src/build/sheet.rs 1
 reader/src/lib.rs reader/src/linework.rs 1
-reader/src/page.rs reader/src/numbered.rs 2
+reader/src/page.rs reader/src/numbered.rs 1
+reader/src/page/device.rs reader/src/numbered.rs 1  # moved with its code out of page.rs, which was too long: the same use as before
 reader/src/page.rs reader/src/own_letters.rs 1
 reader/src/scan/sheet.rs reader/src/scan/text.rs 1
 reader/src/sizes/areas.rs reader/src/sizes/arrows.rs 1  # only hands the arrows on to blocks.rs, which asks them whether a rectangle is the frame of the sheet (#163)
@@ -219,7 +220,8 @@ reader/src/sizes/unit_signs.rs reader/src/sizes/scale.rs 1
 reader/src/sizes/unit_signs.rs reader/src/sizes/unit_scale.rs 2
 reader/src/sizes/unit_word.rs reader/src/sizes/main_unit.rs 1  # mm for inch and inch for mm
 reader/src/sizes/unit_word.rs reader/src/sizes/scale.rs 1  # whether the lines agree with the unit is a witness against a word (#340)
-reader/src/sizes/unit_word.rs reader/src/sizes/unit.rs 2  # the one list of words that name a unit
+reader/src/sizes/unit_word.rs reader/src/sizes/unit.rs 1  # the one list of words that name a unit
+reader/src/sizes/unit_word.rs reader/src/sizes/unit_rule.rs 2  # which of these words count, said once for the whole sheet (#46)
 reader/src/sizes/unsaid.rs reader/src/sizes/join.rs 1
 reader/src/sizes/unsaid.rs reader/src/sizes/kinds.rs 1
 reader/src/sizes/zero_edge.rs reader/src/sizes/scale.rs 1  # whether a number fits its length is one rule for all sizes, and finish.rs takes it from there too

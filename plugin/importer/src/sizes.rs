@@ -9,8 +9,9 @@ use crate::choice::Choice;
 use crate::circles;
 use crate::guesses::Guesses;
 use crate::holes;
+use crate::mixed;
 use crate::nothing;
-use crate::one_size::{is_doubtful, kind_of, words};
+use crate::one_size::{is_doubtful, unusable, words};
 pub use crate::opened::Source;
 use crate::pages::not_read;
 use crate::part::Why;
@@ -118,26 +119,7 @@ impl List {
 
     /// It can be the size that is missing somewhere, so nothing is measured in its place (docs/decisions/201-assumed.md).
     fn against(&mut self, size: &Size) {
-        // That it has no line, or stands at an odd place or by a word, says nothing against its number. Digits, a point or a unit
-        // beside it can.
-        let is_word = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() > 3;
-        let harmless = |d: &Doubt| match d {
-            Doubt::NotJoined | Doubt::Where(_) | Doubt::Picture => true,
-            Doubt::Near(t) => is_word(t) && !t.contains(|c: char| c.is_numeric()),
-            _ => false,
-        };
-        let sure = size.others.is_empty() && size.doubts.iter().all(harmless);
-        let unit = if self.unit == "inch" {
-            file::Unit::Inch
-        } else {
-            file::Unit::Mm
-        };
-        self.unusable.push(Unusable {
-            value: size.value.filter(|_| sure).map(|v| v * unit.factor()),
-            kind: kind_of(size.kind),
-            text: size.text.clone(),
-            points: size.points.clone(),
-        });
+        self.unusable.push(unusable(size, self.unit));
     }
 
     fn size(&mut self, size: &Size, per_point: Option<f64>) {
@@ -251,13 +233,10 @@ pub fn read(
     if let Some(why) = page.no_sizes(sizes) {
         return Err(nothing::why(&why));
     }
-    read_in(
-        page,
-        sizes,
-        source,
-        choice,
-        unit::taken(page, sizes, choice, on_doubt)?,
-    )
+    let mut taken = unit::taken(page, sizes, choice, on_doubt)?;
+    let again = mixed::again(page, sizes, choice, &mut taken);
+    let sizes = again.as_ref().unwrap_or(sizes);
+    read_in(page, sizes, source, choice, taken)
 }
 
 /// The same in this unit, also when there are no sizes.
@@ -340,15 +319,19 @@ pub fn read_in(
         Why::new(why)
     })?;
     // All that is in no size of the file, as the page hands it over too (web/page/make.js): a depth can stand in any of it.
-    // NTS near a size is about that size, and not about the whole sheet.
-    let mut near = sizes.sizes.iter().flat_map(|s| &s.doubts);
-    let is_near =
-        near.any(|d| matches!(d, Doubt::Near(t) | Doubt::NearBoth(t) if without_it(t).is_some()));
-    let left = sizes
-        .left
-        .iter()
-        .map(|l| &l.text)
-        .filter(|t| !(is_near && only_it(t)));
+    // NTS near a size is about that size, and not about the whole sheet. Another one can still be.
+    let is_its =
+        |d: &Doubt| matches!(d, Doubt::Near(t) | Doubt::NearBoth(t) if without_it(t).is_some());
+    let its = sizes.sizes.iter().filter(|s| s.doubts.iter().any(is_its));
+    let nearest = |s: &Size| {
+        let all = sizes.left.iter().enumerate();
+        let all = all.filter(|(_, l)| only_it(&l.text));
+        let apart = all.map(|(i, l)| (i, far([s.at, l.corners[0]]).min(far([s.at, l.corners[2]]))));
+        apart.min_by(|a, b| a.1.total_cmp(&b.1)).map(|a| a.0)
+    };
+    let its: BTreeSet<usize> = its.filter_map(nearest).collect();
+    let left = sizes.left.iter().enumerate();
+    let left = left.filter(|(i, _)| !its.contains(i)).map(|(_, l)| &l.text);
     let comments = page.comments.iter().map(|c| &c.text);
     file.texts = left.chain(comments).chain(&list.lost).cloned().collect();
     let places = sizes.left.iter().map(|l| (l.text.as_str(), &l.corners[..]));
@@ -361,6 +344,7 @@ pub fn read_in(
     let cells = cells.map(|l| l.middle());
     file.in_cells = Some(cells.chain(sizes.projections.iter().copied()).collect());
     file.by_color = page.by_color;
+    file.drawing.pixel = page.quality.map(|q| q.pixel);
     file.drawing.general_open = general_open(sizes);
     file.drawing.all_basic = sizes.general.basic.is_some();
     // The depth in the note of a thread is as sure as the note, and as the unit.

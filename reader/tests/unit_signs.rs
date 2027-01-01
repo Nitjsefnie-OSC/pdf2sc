@@ -53,28 +53,31 @@ fn no_sheet_speaks_for_the_other_unit() {
     assert!(right > 5, "{right}");
 }
 
+// At 1:2, one inch is 36 points. At 2:1, 12.5 mm are 70.87 points.
+const INCHES: [(&str, f64); 3] = [("4.50", 162.0), ("2.50", 90.0), ("1.25", 45.0)];
+const MM: [(&str, f64); 3] = [("22.5", 127.56), ("12.5", 70.87), ("7.5", 42.52)];
+const TORQUE: &str = "TIGHTEN SCREWS TO 25 POUND-INCHES";
+const PLATING: &str = "PLATING THICKNESS 0.005 MILLIMETERS";
+
+/// The units that a sheet with these sizes and notes names, how sure that is, and the unit that fits.
+fn unit(rows: [(&str, f64); 3], notes: &[&str]) -> (Vec<Unit>, Sure, Option<Unit>) {
+    let rows = rows.iter().enumerate();
+    let rows = rows.map(|(i, (n, long))| length(n, 60.0, 340.0 - 60.0 * i as f64, *long));
+    let notes = notes.iter().enumerate();
+    let notes = notes.map(|(i, n)| text(n, 60.0, 80.0 - 12.0 * i as f64));
+    let page = with(&rows.chain(notes).collect::<String>()).read().unwrap();
+    let sizes = page.sizes().unwrap();
+    let fits = unit_that_fits(&page, &sizes).and_then(|f| f.value);
+    let sure = sheet_facts(&page, &sizes).unit.sure;
+    (sizes.units.clone(), sure, fits.map(|v| v.unit))
+}
+
 /// #46: a note that gives the unit of one thing, as a film in mm, is not the unit of a sheet that has a word for the other one
 /// too, and a general tolerance in inches is against each word for mm.
 #[test]
 fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
-    // At 1:2, one inch is 36 points. At 2:1, 12.5 mm are 70.87 points.
-    const INCHES: [(&str, f64); 3] = [("4.50", 162.0), ("2.50", 90.0), ("1.25", 45.0)];
-    const MM: [(&str, f64); 3] = [("22.5", 127.56), ("12.5", 70.87), ("7.5", 42.52)];
-    let unit = |rows: [(&str, f64); 3], notes: &[&str]| {
-        let rows = rows.iter().enumerate();
-        let rows = rows.map(|(i, (n, long))| length(n, 60.0, 340.0 - 60.0 * i as f64, *long));
-        let notes = notes.iter().enumerate();
-        let notes = notes.map(|(i, n)| text(n, 60.0, 80.0 - 12.0 * i as f64));
-        let page = with(&rows.chain(notes).collect::<String>()).read().unwrap();
-        let sizes = page.sizes().unwrap();
-        let fits = unit_that_fits(&page, &sizes).and_then(|f| f.value);
-        let sure = sheet_facts(&page, &sizes).unit.sure;
-        (sizes.units.clone(), sure, fits.map(|v| v.unit))
-    };
     const FILM: &str = "FILM THICKNESS IN MM: 0.02 TO 0.05";
     const GENERAL: &str = "TOLERANCES \\2610.005 INCHES";
-    const TORQUE: &str = "TIGHTEN SCREWS TO 25 POUND-INCHES";
-    const PLATING: &str = "PLATING THICKNESS 0.005 MILLIMETERS";
     for notes in [
         [GENERAL, FILM],
         [GENERAL, "ALL DIMENSIONS IN MM"],
@@ -107,6 +110,9 @@ fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
         [TORQUE, "3. SCREW SIZES ARE IN", "MILLIMETERS."],
         [TORQUE, "SCREW SIZES ARE IN:", "MILLIMETERS"],
         [TORQUE, "FILM THICKNESS IN", "MM"],
+        [TORQUE, "3. PLATING THICKNESS 0.005", "MILLIMETERS."],
+        [TORQUE, "SCREW SIZES:", "MILLIMETERS."],
+        [TORQUE, "SCREW THREADS ARE", "METRIC"],
     ] {
         let both = vec![Unit::Mm, Unit::Inch];
         let wanted = (both, Sure::Asked, Some(Unit::Inch));
@@ -115,6 +121,8 @@ fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
     for notes in [
         ["PIPE SIZES ARE IN", "INCHES", PLATING],
         ["PIPE SIZES ARE IN", "INCHES UNLESS NOTED", PLATING],
+        ["SHIM THICKNESS 0.002", "INCHES.", PLATING],
+        ["TIGHTEN SCREWS TO 25 POUND-", "INCHES.", PLATING],
     ] {
         let (units, sure, fits) = unit(MM, &notes);
         let both = vec![Unit::Mm, Unit::Inch];
@@ -128,6 +136,10 @@ fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
             PLATING,
         ],
         ["CUT TO 2.5 IN", "INCHES UNLESS NOTED", PLATING],
+        ["DIMENSIONS ARE IN", "INCHES.", PLATING],
+        ["UNITS:", "INCHES", PLATING],
+        ["DIMENSIONS \\(", "INCHES\\)", PLATING],
+        ["DEBURR", "1. INCHES", PLATING],
     ] {
         let (units, sure, _) = unit(INCHES, &notes);
         assert_eq!((units, sure), (vec![Unit::Inch], Sure::Sure), "{notes:?}");
@@ -149,6 +161,82 @@ fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
     ] {
         let (units, sure, _) = unit(MM, &[note, TORQUE]);
         assert_eq!((units, sure), (vec![Unit::Mm], Sure::Sure), "{note}");
+    }
+}
+
+/// The note in two or three lines, broken at each of its blanks, and whole.
+fn broken(note: &str) -> Vec<Vec<String>> {
+    let words: Vec<&str> = note.split(' ').collect();
+    let mut all = Vec::new();
+    for i in 0..words.len() {
+        for j in i..words.len() {
+            let parts = [&words[..i], &words[i..j], &words[j..]];
+            let parts = parts.iter().filter(|part| !part.is_empty());
+            all.push(parts.map(|part| part.join(" ")).collect());
+        }
+    }
+    all
+}
+
+/// #46: where a note is broken says nothing about what its unit is said of. Beside an amount in the other unit, the unit of one
+/// thing is never that of the sheet without a mark, and the note of the sheet never gives the other unit.
+#[test]
+fn a_note_can_be_broken_at_each_of_its_words() {
+    const BOTH: [Unit; 2] = [Unit::Mm, Unit::Inch];
+    let ways = [
+        (INCHES, TORQUE, "MILLIMETERS"),
+        (INCHES, TORQUE, "\\(MM\\)"),
+        (MM, PLATING, "INCHES"),
+        (MM, PLATING, "\\(INCHES\\)"),
+    ];
+    for (rows, other, word) in ways {
+        // No list knows a GRUBBLE.
+        for note in [
+            "3. PLATING THICKNESS 0.005 @.",
+            "SCREW SIZES ARE IN @.",
+            "SCREW SIZES : @",
+            "GRUBBLE WIDTHS ARE @",
+            "GRUBBLE WIDTH IS 0.25 @, THEN POLISH.",
+            "COAT 0.005 @ AND POLISH",
+        ] {
+            for lines in broken(&note.replace('@', word)) {
+                let mut notes = vec![other];
+                notes.extend(lines.iter().map(String::as_str));
+                let (units, sure, _) = unit(rows, &notes);
+                assert_ne!(sure, Sure::Sure, "{notes:?}");
+                let is_cut = lines.iter().skip(1).any(|line| line.starts_with(word));
+                // (MM). with a point is not read as a unit.
+                if is_cut && !word.contains("MM") {
+                    assert_eq!((units, sure), (BOTH.into(), Sure::Asked), "{notes:?}");
+                }
+            }
+        }
+    }
+    for (rows, other, word, own) in [
+        (MM, TORQUE, "MILLIMETERS", Unit::Mm),
+        (INCHES, PLATING, "INCHES", Unit::Inch),
+    ] {
+        for note in [
+            "3. DIMENSIONS ARE IN @ UNLESS NOTED.",
+            "ALL DIMENSIONS IN @.",
+            "UNITS: @",
+        ] {
+            for lines in broken(&note.replace('@', word)) {
+                let mut notes = vec![other];
+                notes.extend(lines.iter().map(String::as_str));
+                let (units, sure, _) = unit(rows, &notes);
+                // The line with the name has the unit too, or waits for it.
+                let is_kept = lines.iter().any(|line| {
+                    let is_due = line.contains(word) || line.ends_with([':', 'N']);
+                    is_due && ["DIMENSIONS", "UNITS"].iter().any(|n| line.contains(n))
+                });
+                if is_kept {
+                    assert_eq!((units, sure), (vec![own], Sure::Sure), "{notes:?}");
+                } else {
+                    assert!(units.contains(&own), "{notes:?}: {units:?}");
+                }
+            }
+        }
     }
 }
 

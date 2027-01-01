@@ -78,19 +78,20 @@ Of the 607 that nobody can tell, 600 have the gap beside a narrow digit only, an
 
 ### What is left out
 
-`values cut` prints these counts and lists each place in `left.tsv`. They are in no row of the table. **The counts of arrows and of other pieces are lower bounds:** two kinds are dropped earlier, with the lines of the drawing, and are neither counted nor listed. These are a filled arrow whose hollow back has two straight sides, and a bare upright stroke.
+`values cut` prints these counts and lists each place in `left.tsv`. They are in no row of the table. **The counts of arrows and of other pieces are lower bounds:** each filled shape of four corners or fewer that is not in units of a font, and each bare upright stroke, is taken for a line of the drawing and dropped earlier, without a row in `left.tsv`. Such a shape can be a thick line, a square, an arrow whose hollow back has two straight sides, and also a minus or a decimal point ([#618](https://github.com/mkinney/pdf2sc/issues/618)). Only filled triangles close to a value are counted, in the last row.
 
 | left out | places | sheets |
 |---|---|---|
 | a row whose digits lie over each other, as two sizes printed on one place: no value is cut. The right answer there is to ask; what the reader says to it is not tested yet | 36 | 24 |
-| an arrow in the row of a value, drawn as strokes or filled with a hollow back (but not one of two straight sides): its label says that it is no writing, and the value is cut without it | at least 951 | 493 |
-| a line (but no upright stroke), a ring or another piece of the drawing in the row of a value, left out in the same way | at least 1,001 | 332 |
+| an arrow in the row of a value, drawn as strokes or filled with a hollow back (but not one of four corners): its label says that it is no writing, and the value is cut without it | at least 951 | 493 |
+| a line drawn as a stroke that is not upright, a ring or another piece of the drawing in the row of a value (but no filled shape of four corners or fewer), left out in the same way | at least 1,001 | 332 |
 | a filled arrow tip that stands closer to a value than 0.42 of a capital: a filled triangle is never taken for a letter | at least 1,724 | 705 |
 
 So these counts do not say what the reader makes of an arrow tip or of the end of a line that stands at a number. A tip that is one shape with a letter is not left out.
 
 **How sure these counts are:**
 
+- A minus or a square point that is drawn as a filled shape of four corners, not in units of a font, is missing from its value, and nothing says so. The value can then be counted as right though its true answer is another one: `-25` is cut as `25`, read as `25`, and right. How many values this touches is not known ([#618](https://github.com/mkinney/pdf2sc/issues/618)).
 - They were made before the last small repair of the judge: a limit behind a number with a loose point (`2.5 0`) was WRONG also when it was read right, and a blank at another place of such a number was let pass. They were not made again.
 - The labels were given by AI agents in two readings that did not see each other, not by a person. Where the two differ there is no answer.
 - 1,363 values have a shape without a sure label, most of them shapes that come only once. 425 more are a piece of a value, or two values in one cut. None of these 1,788 is in the table.

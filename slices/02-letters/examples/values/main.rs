@@ -15,7 +15,8 @@
 //! sizes. LIST: `key<TAB>label`, as `tests/values.py agreed` writes it.
 //!
 //! What is left out is printed as counts and listed in `left.tsv`: rows whose digits lie over each other, and arrow tips and other
-//! shapes at a value that are no writing. The counts are lower bounds: `left.rs` says which two kinds are not in them.
+//! shapes at a value that are no writing. The counts are lower bounds: each filled shape of four corners or fewer that is not in
+//! units of a font, and each bare upright stroke, is dropped without a row there, also when it is a minus or a point (#618).
 //!
 //! `ask` takes any table with the columns `cap`, `wide`, `high` and `ink`, so made-up cases go the same way.
 //!

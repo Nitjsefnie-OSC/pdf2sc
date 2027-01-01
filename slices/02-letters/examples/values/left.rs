@@ -1,5 +1,7 @@
-//! What is on a page and in no case: it is counted and named. The counts are lower bounds: a filled arrow whose hollow back has two
-//! straight sides and a bare upright stroke are taken out before (`is_line` in `examples/catalogue/rows.rs`) and are not counted.
+//! What is on a page and in no case: it is counted and named. The counts are lower bounds: each filled shape of four corners or
+//! fewer that is not in units of a font, and each bare upright stroke, is dropped before (`is_line` in `examples/catalogue/rows.rs`)
+//! without a row in `left.tsv`, also when it is a minus or a point of the value (#618). Only filled triangles close to a value are
+//! counted (`Why::Head`).
 //! Provenance: original code. That an arrow has two equal sides which meet in a sharp tip is ISO 129-1.
 
 use crate::group::{Part, Placed, Says};

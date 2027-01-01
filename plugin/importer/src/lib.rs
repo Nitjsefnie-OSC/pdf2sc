@@ -173,9 +173,9 @@ mod side_holes_tests;
 #[cfg(test)]
 mod silent_tests;
 mod sizes;
-mod small_hole;
 #[cfg(test)]
 mod small_drawn_tests;
+mod small_hole;
 #[cfg(test)]
 mod small_pixels_tests;
 #[cfg(test)]

@@ -62,6 +62,10 @@ pub enum Finding {
     NoWord { size: usize },
     /// The hidden lines of this view were not compared: it draws none, or it is a section.
     HiddenNotCompared { view: usize },
+    /// So many short strokes of the view are as wide as its edges, and nothing says whether they are edges, dashes or middle lines.
+    Undecided { view: usize, count: usize },
+    /// Only such strokes lie where the part has a line.
+    InDoubt { view: usize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -177,6 +181,9 @@ impl Finding {
             Finding::OneWidth => "The sheet has one width of line: only whether each edge of the part is drawn was checked.".to_string(),
             Finding::CannotDraw => "The part has a shape that the check cannot draw again: it was not compared in full.".to_string(),
             Finding::Twice { size: s, with, .. } => format!("The size {} follows from {}, and they agree.", size(*s), list(with)),
+            Finding::Undecided { view: v, count: 1 } => format!("1 short stroke of the {} view could not be told apart, so it was not compared.", view(*v)),
+            Finding::Undecided { view: v, count } => format!("{count} short strokes of the {} view could not be told apart, so they were not compared.", view(*v)),
+            Finding::InDoubt { view: v } => format!("No second check of one place in the {} view: only strokes that can be dashes or edges lie there. Compare it with the sheet.", view(*v)),
             Finding::HiddenNotCompared { view: v } => format!("The hidden lines of the {} view were not compared.", view(*v)),
         }
     }

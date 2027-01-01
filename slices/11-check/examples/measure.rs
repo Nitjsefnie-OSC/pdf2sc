@@ -246,6 +246,7 @@ fn main() {
     if scan {
         fine = Fine {
             near: 1.5,
+            meet: 1.2,
             ..Fine::default()
         };
         let mut luck = Luck(319);

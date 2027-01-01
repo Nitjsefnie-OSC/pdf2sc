@@ -5,7 +5,7 @@
 //! Provenance: original code; plane geometry. The rule for a hidden line and a middle line is that of ink.rs; that many programs write
 //! each dash as a line by itself is docs/decisions/201-dashes.md.
 
-use crate::dash::{AHEAD, Dash, MEET, dashes, dot, end, way, way_at};
+use crate::dash::{AHEAD, Dash, dashes, dot, end, gap_between, way_at};
 use crate::flat::Path;
 use crate::geo::{FULL, P2, far, turn};
 use crate::given::{Look, Stroke};
@@ -136,13 +136,7 @@ fn rows(strokes: &[Stroke], its: &[usize], solid: &[usize], view: usize, near: f
     let (mut all, strong) = (dashes(strokes, its), its);
     let ends: Vec<(P2, P2)> = all.iter().flat_map(|d| d.ends).collect();
     let goes_on = |e: usize, f: usize| {
-        let gap = far(ends[e].0, ends[f].0);
-        let across = way(ends[e].0, ends[f].0);
-        gap > MEET
-            && gap <= 0.9 * all[e / 2].long.max(all[f / 2].long)
-            && dot(ends[e].1, across) > AHEAD
-            && dot(ends[f].1, across) < -AHEAD
-            && dot(ends[e].1, ends[f].1) < -0.5
+        gap_between(ends[e], ends[f], all[e / 2].long.max(all[f / 2].long)).is_some()
     };
     let nearest: Vec<Option<(usize, f64)>> = (0..ends.len())
         .map(|e| {

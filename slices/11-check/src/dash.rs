@@ -47,6 +47,17 @@ pub fn way_at(path: &Path, p: P2) -> P2 {
     }
 }
 
+/// The gap from the end of one dash to that of the next one, when the one goes on to the other. `long`: how long the longer one is.
+pub fn gap_between(a: (P2, P2), b: (P2, P2), long: f64) -> Option<f64> {
+    let (gap, across) = (far(a.0, b.0), way(a.0, b.0));
+    let on = gap > MEET
+        && gap <= 0.9 * long
+        && dot(a.1, across) > AHEAD
+        && dot(b.1, across) < -AHEAD
+        && dot(a.1, b.1) < -0.5;
+    on.then_some(gap)
+}
+
 /// One stroke, or several that go on from one to the next without a corner, as a dash on a round that is drawn in short lines.
 pub struct Dash {
     /// The strokes by their number, in their order, and whether each is run through backwards.

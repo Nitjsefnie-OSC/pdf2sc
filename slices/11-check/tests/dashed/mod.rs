@@ -1,6 +1,9 @@
 //! Sheets whose hidden lines are drawn as one dashed line or as dashes that are lines of their own, in a pen as wide as wanted.
 //! Provenance: original code; the sheets are made up here, drawn by the projector of this slice.
 
+// Each test file takes what it needs of this.
+#![allow(dead_code)]
+
 use pdf2sc_check::check::{check, words};
 use pdf2sc_check::compare::Fine;
 use pdf2sc_check::dashes::put_together;
@@ -26,41 +29,48 @@ pub const VIEWS: [(Frame, P2, usize); 3] = [
 
 /// The strokes of a hidden line: 4 points and a gap of 2, each dash for itself, or the whole.
 pub fn hidden(path: Path, width: f64, own: bool) -> Vec<Stroke> {
-    let long = path.long();
-    if !own {
-        let dash = vec![4.0, 2.0];
-        return vec![Stroke { path, width, dash }];
+    if own {
+        return dashes(path, width, &[4.0, 2.0]);
     }
-    let n = (long / 6.0).ceil() as u32;
-    let piece = |i: u32| {
-        let (from, to) = (
-            f64::from(i) * 6.0 / long,
-            ((f64::from(i) * 6.0 + 4.0) / long).min(1.0),
-        );
-        let path = match path {
-            Path::Line { .. } => Path::Line {
-                a: path.at(from),
-                b: path.at(to),
-            },
-            Path::Arc {
-                c,
-                r,
-                from: begin,
-                sweep,
-            } => Path::Arc {
-                c,
-                r,
-                from: begin + from * sweep,
-                sweep: (to - from) * sweep,
-            },
-        };
-        Stroke {
-            path,
-            width,
-            dash: vec![],
-        }
+    let dash = vec![4.0, 2.0];
+    vec![Stroke { path, width, dash }]
+}
+
+/// A dashed line with each dash for itself. `pattern`: a dash, a gap, and so on.
+pub fn dashes(path: Path, width: f64, pattern: &[f64]) -> Vec<Stroke> {
+    let long = path.long();
+    let piece = |from: f64, to: f64| match path {
+        Path::Line { .. } => Path::Line {
+            a: path.at(from / long),
+            b: path.at(to / long),
+        },
+        Path::Arc {
+            c,
+            r,
+            from: begin,
+            sweep,
+        } => Path::Arc {
+            c,
+            r,
+            from: begin + from / long * sweep,
+            sweep: (to - from) / long * sweep,
+        },
     };
-    (0..n).map(piece).collect()
+    let (mut out, mut at) = (Vec::new(), 0.0);
+    for (i, step) in pattern.iter().cycle().enumerate() {
+        if at >= long {
+            break;
+        }
+        if i % 2 == 0 {
+            out.push(Stroke {
+                path: piece(at, (at + step).min(long)),
+                width,
+                dash: vec![],
+            });
+        }
+        at += step;
+    }
+    out
 }
 
 /// The sheet of these bodies in three views, with the lines of two sizes; `part`: what is held against it.

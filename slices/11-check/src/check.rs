@@ -2,7 +2,7 @@
 //! number is held against its line. All that differs or could not be asked is a finding of the verdict. Nothing is repaired.
 //! Provenance: original code. Decision: docs/decisions/319-check-slice.md.
 
-use crate::compare::{Fine, Odd, Which, compare, lay};
+use crate::compare::{Fine, Odd, Which, compare};
 use crate::count::{Moved, count, moves};
 use crate::dashes::put_together;
 use crate::draw::{cut_open, draw};
@@ -11,8 +11,10 @@ use crate::flat::Piece;
 use crate::geo::P2;
 use crate::given::{Cut, Given, Kind, Look, Place};
 use crate::ink::{Ink, ink, one_pen, thick_width};
+use crate::laid::{is_in_doubt, lay};
 use crate::model::{Model, value};
 use crate::ties::{Row, Tie, round_at, tie};
+use crate::undecided::undecided;
 use crate::verdict::{Finding, Verdict};
 
 /// No more findings of one view are told: a part that fits nowhere would give one for each of its lines.
@@ -42,6 +44,8 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
     for (v, look) in given.views.iter().enumerate() {
         let mut ink = ink(&strokes, &given.sizes, look, thick);
         ink.gap = ink.gap.max(gap(v));
+        ink.set_aside(undecided(&strokes, look, thick, fine.meet));
+        let open = ink.undecided.paths.len();
         if look.cut == Cut::Detail {
             // A detail shows a piece of another view again, larger. It is laid, so that its sizes find their places, and
             // not compared: its lines end where its circle does, and it adds no shape.
@@ -54,8 +58,20 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             _ => draw(&solid, &look.frame),
         };
         cannot |= drawn.cannot;
-        let Some(laid) = lay(&drawn.pieces, &ink, look, fine) else {
-            findings.push(Finding::Nowhere { view: v });
+        let laid = lay(&drawn.pieces, &ink, look, fine);
+        // Where too little is proven, nothing says where the view lies.
+        let in_doubt = match &laid {
+            Some(laid) => is_in_doubt(&drawn.pieces, &ink, look, fine, laid),
+            None => ink.thick.is_empty() && open > 0,
+        };
+        let Some(laid) = laid.filter(|_| !in_doubt) else {
+            findings.push(match in_doubt {
+                true => Finding::Undecided {
+                    view: v,
+                    count: open,
+                },
+                false => Finding::Nowhere { view: v },
+            });
             views.push((*look, None, ink));
             continue;
         };
@@ -86,6 +102,13 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
         findings.extend(odd.into_iter().take(MOST_LINES).map(line));
         if unasked.hidden {
             findings.push(Finding::HiddenNotCompared { view: v });
+        }
+        if unasked.in_doubt {
+            findings.push(Finding::InDoubt { view: v });
+        }
+        if unasked.undecided > 0 {
+            let count = unasked.undecided;
+            findings.push(Finding::Undecided { view: v, count });
         }
         let mark = |some: &mut Vec<bool>, seen: bool| {
             drawn

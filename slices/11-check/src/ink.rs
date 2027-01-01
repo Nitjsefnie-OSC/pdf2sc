@@ -8,6 +8,7 @@
 use crate::flat::Path;
 use crate::geo::{P2, far};
 use crate::given::{Look, Place, Size, Stroke};
+use crate::undecided::Undecided;
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Ink {
@@ -18,6 +19,18 @@ pub struct Ink {
     pub thin: Vec<Path>,
     /// The longest gap between two dashes that are strokes of their own; 0 where a dashed line is one stroke.
     pub gap: f64,
+    /// As wide as the edges, and not proven to be one (undecided.rs). None of them is in the other lists.
+    pub undecided: Undecided,
+}
+
+impl Ink {
+    /// Takes what is not proven out of the edges.
+    pub fn set_aside(&mut self, its: Undecided) {
+        let is = |p: &Path| its.paths.contains(p);
+        let (open, thick) = self.thick.iter().copied().partition(is);
+        self.thick = thick;
+        self.undecided = Undecided { paths: open, ..its };
+    }
 }
 
 /// No tick of an arrow is longer, in points.

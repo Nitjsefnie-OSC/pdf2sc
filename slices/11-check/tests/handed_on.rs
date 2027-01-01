@@ -3,11 +3,12 @@
 //! Provenance: original code, on cases that tools/truth.py wrote from the made-up sheets of this repository.
 
 use pdf2sc_check::check::{check, words};
-use pdf2sc_check::compare::{Fine, lay};
+use pdf2sc_check::compare::Fine;
 use pdf2sc_check::draw::{cut_open, draw};
 use pdf2sc_check::flat::Path;
 use pdf2sc_check::given::{Cut, Given, Stroke};
 use pdf2sc_check::ink::{ink, thick_width};
+use pdf2sc_check::laid::lay;
 use pdf2sc_check::told::read;
 use pdf2sc_check::verdict::State;
 

@@ -97,6 +97,7 @@ pub fn again(
     let fine = Fine {
         round: BULGE,
         near: slip(file.drawing.larger, wide),
+        meet: Fine::default().meet * file.drawing.larger.unwrap_or(1.0),
     };
     let (strokes, gaps) = strokes(file, plan, &views, fine.near);
     // From lengths and angles alone the builder draws a view of its own, which is not on the page: that is no witness.

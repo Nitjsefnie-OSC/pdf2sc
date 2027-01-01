@@ -5,6 +5,7 @@
 //! Provenance: original code. The four questions and the way to ask them of points along a line are those of
 //! plugin/src/build/look.rs. Not taken over: the scale that comes from the part itself, and laying a view middle on middle.
 
+use crate::dash::MEET;
 use crate::flat::{Path, Piece, dots};
 use crate::geo::P2;
 use crate::given::{Cut, Look};
@@ -40,6 +41,8 @@ pub struct Fine {
     pub near: f64,
     /// By which share a round can be drawn too wide, beside what all lines are off by. 0 where circles are given as circles.
     pub round: f64,
+    /// How far from each other the ends of two lines may lie that meet: 0.05 for a drawing from a CAD program.
+    pub meet: f64,
 }
 
 impl Default for Fine {
@@ -47,106 +50,8 @@ impl Default for Fine {
         Self {
             near: 0.7,
             round: 0.0,
+            meet: MEET,
         }
-    }
-}
-
-/// Where the corner 0, 0 of a view lies on the page, and how many of its marks found one of the sheet there.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Laid {
-    pub at: P2,
-    pub fit: usize,
-    pub of: usize,
-}
-
-fn marks(paths: &[Path]) -> Vec<P2> {
-    paths
-        .iter()
-        .flat_map(|p| match *p {
-            Path::Line { a, b } => vec![a, b],
-            Path::Arc { c, .. } => vec![c],
-        })
-        .collect()
-}
-
-/// The place where most fit: the densest heap of the ways from a mark of the part to a mark of the sheet, along one axis.
-fn densest(mut ways: Vec<f64>, near: f64, wanted: f64) -> Option<f64> {
-    ways.sort_by(f64::total_cmp);
-    let mut best: Option<(usize, f64)> = None;
-    let mut j = 0;
-    for i in 0..ways.len() {
-        while ways[j] < ways[i] - near {
-            j += 1;
-        }
-        let (count, middle) = (
-            i - j + 1,
-            ways[j..=i].iter().sum::<f64>() / (i - j + 1) as f64,
-        );
-        // Of two heaps that are as large, the one nearer to where the box of the view says.
-        let better = best.is_none_or(|(c, m)| {
-            count > c || (count == c && (middle - wanted).abs() < (m - wanted).abs())
-        });
-        if better {
-            best = Some((count, middle));
-        }
-    }
-    best.map(|b| b.1)
-}
-
-/// Lays the seen lines of the part on the thick ink of the view. None: the part or the view has no line.
-pub fn lay(pieces: &[Piece], ink: &Ink, look: &Look, fine: &Fine) -> Option<Laid> {
-    let seen: Vec<Path> = pieces
-        .iter()
-        .filter(|p| p.seen)
-        .flat_map(|p| look.paths([0.0, 0.0], &p.path))
-        .collect();
-    let (ours, theirs) = (marks(&seen), marks(&ink.thick));
-    if ours.is_empty() || theirs.is_empty() {
-        return None;
-    }
-    // Where the box of the part would lie in the box of the view: its left and its lower side.
-    let left = seen
-        .iter()
-        .map(|p| reach(p).0)
-        .fold(f64::INFINITY, f64::min);
-    let low = seen
-        .iter()
-        .map(|p| reach(p).3)
-        .fold(f64::NEG_INFINITY, f64::max);
-    let ways = |k: usize| {
-        ours.iter()
-            .flat_map(|o| theirs.iter().map(move |t| t[k] - o[k]))
-            .collect::<Vec<f64>>()
-    };
-    let at = [
-        densest(ways(0), fine.near, look.area.left - left)?,
-        densest(ways(1), fine.near, look.area.bottom - low)?,
-    ];
-    let fit = ours
-        .iter()
-        .filter(|o| {
-            theirs.iter().any(|t| {
-                (t[0] - o[0] - at[0]).abs() <= fine.near && (t[1] - o[1] - at[1]).abs() <= fine.near
-            })
-        })
-        .count();
-    Some(Laid {
-        at,
-        fit,
-        of: ours.len(),
-    })
-}
-
-/// (left, top, right, bottom) of a path.
-fn reach(p: &Path) -> (f64, f64, f64, f64) {
-    match *p {
-        Path::Line { a, b } => (
-            a[0].min(b[0]),
-            a[1].min(b[1]),
-            a[0].max(b[0]),
-            a[1].max(b[1]),
-        ),
-        Path::Arc { c, r, .. } => (c[0] - r, c[1] - r, c[0] + r, c[1] + r),
     }
 }
 
@@ -154,22 +59,32 @@ fn near_any(p: P2, paths: &[Path], near: f64) -> bool {
     paths.iter().any(|q| q.off(p) <= near)
 }
 
-/// What of `paths` is not in `others`: one finding for each path with a point that is not.
+/// Strokes that are not proven, and how near to them a place is not decided.
+struct Open<'a> {
+    paths: &'a [Path],
+    reach: f64,
+    /// Whether one of them had to say it.
+    asked: bool,
+}
+
+/// What of `paths` is not in `others`: one finding for each path with a point that is not. A point that only a stroke of `open` could
+/// show is none.
 fn missing(
     paths: &[(Path, Option<usize>)],
     others: &[&[Path]],
     near: f64,
     which: Which,
     keep: impl Fn(P2) -> bool,
+    open: &mut Open,
     out: &mut Vec<Odd>,
 ) {
     for (path, of) in paths {
         let all = dots(path, 1.5, near + 0.5);
-        let off: Vec<P2> = all
-            .iter()
-            .copied()
-            .filter(|p| keep(*p) && !others.iter().any(|o| near_any(*p, o, near)))
-            .collect();
+        let off = all.iter().copied();
+        let off = off.filter(|p| keep(*p) && !others.iter().any(|o| near_any(*p, o, near)));
+        let (told, off): (Vec<P2>, Vec<P2>) =
+            off.partition(|p| near_any(*p, open.paths, open.reach));
+        open.asked |= !told.is_empty();
         if let Some(first) = off.first() {
             let long = path.long() * off.len() as f64 / all.len() as f64;
             out.push(Odd {
@@ -193,6 +108,21 @@ pub struct Unasked {
     /// How many of the lines that differ are dashes of a section that the part does not have, the last ones of the list: a
     /// mark and no question, because a section can also show with dashes what stands before its cut.
     pub dashes: usize,
+    /// Strokes that are not proven to be edges, and are no edge of the part.
+    pub undecided: usize,
+    /// A line of the part lies where only such strokes are: whether the sheet has it was not asked.
+    pub in_doubt: bool,
+}
+
+/// What the part has as an edge from end to end, the builder has used as one.
+fn is_edge_of(stroke: &Path, seen: &[Path], near: f64) -> bool {
+    let close = |p: P2, q: P2| (p[0] - q[0]).hypot(p[1] - q[1]) <= near;
+    seen.iter().any(|edge| {
+        let ends = [edge.at(0.0), edge.at(1.0)];
+        let [a, b] = [stroke.at(0.0), stroke.at(1.0)];
+        let same = close(a, ends[0]) && close(b, ends[1]) || close(a, ends[1]) && close(b, ends[0]);
+        same && edge.off(stroke.at(0.5)) <= near
+    })
 }
 
 /// The four questions for one view that is laid at `at`. `slight`: edges that the sheet may show or leave out.
@@ -234,25 +164,50 @@ pub fn compare(
     };
     let mut out = Vec::new();
     let mut unasked = Unasked::default();
+    // A stroke that is not proven speaks neither for a line of the part nor against one.
+    let its = ink.undecided.paths.iter().copied();
+    let (used, open): (Vec<Path>, Vec<Path>) =
+        its.partition(|p| is_edge_of(p, &seen_paths, fine.near));
+    unasked.undecided = open.len();
+    let mut doubt = Open {
+        paths: &open,
+        reach: fine.near.max(ink.undecided.gap / 2.0 + 0.2),
+        asked: false,
+    };
+    let none = &mut Open {
+        paths: &[],
+        reach: 0.0,
+        asked: false,
+    };
     missing(
         &seen,
-        &[&ink.thick],
+        &[&ink.thick, &used],
         fine.near,
         Which::PartSeen,
         |_| true,
+        &mut doubt,
         &mut out,
     );
     if one_width {
         unasked.sheet_seen = true;
     } else {
-        missing(
-            &of_sheet(&ink.thick),
-            &[&seen_paths, &may_seen],
-            fine.near,
-            Which::SheetSeen,
-            in_box,
-            &mut out,
-        );
+        // One that is no longer than a dash can be one of a hidden line, also where it ends at two edges, as in a thin plate.
+        let can_be = |p: &&Path| p.long() <= ink.undecided.dash;
+        let (short, long): (Vec<&Path>, Vec<&Path>) = ink.thick.iter().partition(can_be);
+        let hidden_too: [&[Path]; 4] = [&seen_paths, &may_seen, &hidden_paths, &may_hidden];
+        for (some, others) in [(long, &hidden_too[..2]), (short, &hidden_too[..])] {
+            let some: Vec<Path> = some.into_iter().copied().collect();
+            let which = Which::SheetSeen;
+            missing(
+                &of_sheet(&some),
+                others,
+                fine.near,
+                which,
+                in_box,
+                none,
+                &mut out,
+            );
+        }
     }
     if matches!(look.cut, Cut::Section { .. }) || ink.dashed.is_empty() {
         unasked.hidden = !hidden.is_empty() || !ink.dashed.is_empty();
@@ -264,6 +219,7 @@ pub fn compare(
             fine.near,
             Which::SheetHidden,
             in_box,
+            none,
             &mut out,
         );
         unasked.dashes = out.len() - before;
@@ -276,6 +232,7 @@ pub fn compare(
             reach,
             Which::PartHidden,
             |_| true,
+            &mut doubt,
             &mut out,
         );
         missing(
@@ -284,9 +241,11 @@ pub fn compare(
             fine.near,
             Which::SheetHidden,
             in_box,
+            none,
             &mut out,
         );
     }
+    unasked.in_doubt = doubt.asked;
     (out, unasked)
 }
 
@@ -294,6 +253,7 @@ pub fn compare(
 mod tests {
     use super::*;
     use crate::draw::Frame;
+    use crate::laid::lay;
     use pdf2sc_sheet::Area;
 
     fn line(a: P2, b: P2, seen: bool) -> Piece {

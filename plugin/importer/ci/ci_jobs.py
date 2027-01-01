@@ -43,6 +43,7 @@ PARTS = {
         ("Their notes in other words (#372)", f"{HERE}/test_worded.py {{package}} {{scratch}}"),
         ("Notes that settle the depth (#371)", f"{HERE}/test_settled.py {{package}} {{scratch}}"),
         ("Sheets with far more lines than the part has (#367)", f"{HERE}/test_crowded.py {{package}} {{scratch}}"),
+        ("A number that found no use, beside equal rounds (#537)", "python3 -I tests/unused/run.py {package} {scratch}"),
         ("One kind of line drawn, simplified or left out (#373 to #375)", f"{HERE}/test_laid.py {{package}} {{scratch}}"),
     ),
     # Once a day (made-up-sheets.yml): more than a pull request has time for. {day}: the days since 1970, for looks that no day had before.

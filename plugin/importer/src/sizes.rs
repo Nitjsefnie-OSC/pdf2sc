@@ -112,8 +112,8 @@ impl List {
     /// The part is built without a size that cannot be used, when no place of it needs one. It is always said.
     fn unusable(&mut self, size: &Size, why: &str) {
         self.unused.push([short(&size.text, 80), why.into()]);
-        self.lost.push(size.text.clone());
-        self.lost.extend(size.words.iter().cloned());
+        let its = [&size.text].into_iter().chain(&size.words);
+        self.lost.extend(its.cloned());
         self.against(size);
     }
 
@@ -128,16 +128,16 @@ impl List {
             _ => false,
         };
         let sure = size.others.is_empty() && size.doubts.iter().all(harmless);
-        let unit = if self.unit == "inch" {
-            file::Unit::Inch
-        } else {
-            file::Unit::Mm
+        let unit = match self.unit {
+            "inch" => file::Unit::Inch,
+            _ => file::Unit::Mm,
         };
         self.unusable.push(Unusable {
             value: size.value.filter(|_| sure).map(|v| v * unit.factor()),
             kind: kind_of(size.kind),
             text: size.text.clone(),
             points: size.points.clone(),
+            corners: Some(size.corners),
         });
     }
 

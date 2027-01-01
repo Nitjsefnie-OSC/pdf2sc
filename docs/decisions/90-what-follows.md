@@ -55,7 +55,7 @@
 - What is not used stays a question, as before.
 - **What a person sees:** a part instead of a question, with a line under "Assumed" for each place that the middle line gave. "Check this" stands at it only beside a note with a number. "Stop and tell me" builds the same part with the same marks.
 - **What can go wrong:** a hole, a step or the line itself stands beside the middle by less than 0.12 points on the paper, no number on the sheet says so, and the part is wrong by that little without a mark. The same when the number is there and the reader has not found its text, when it stands between the lines of the title block or alone in a circle, or when a note says it in words without a digit. `2. CENTER TO CENTER` as the second note of a list is taken for a note without a number.
-- **What it costs:** COST
+- **What it costs:** a mark on right parts too. Counted on 1,628 made-up sheets with SolidCraft 0.76.0: no part that was right without a mark on `main` has one now, and 5 of the 208 home drawings, which had a mark for another reason already, have this one too, all for a note such as `6061 ALUMINUM`. Against the lists of wordings, the 4 sheets `plain-notes` of `middles.py` went from right to right with a mark: 40 of its 56 sheets with nothing off are right without one, and it was 44. A real drawing mostly has a note with a number, so there this mark will be common.
 
 **Dropped.**
 - To pass over a word or a count in silence when all sizes are there. The first form of these rules did: `CENTERED` at a rib beside the middle was in no list any more.

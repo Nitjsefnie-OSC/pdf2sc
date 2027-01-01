@@ -44,6 +44,11 @@ impl Stroke {
         distance(self.a, self.b)
     }
 
+    /// The middle of all its pixels.
+    pub fn middle(&self) -> Point {
+        self.sums.line().0
+    }
+
     pub fn way(&self) -> Point {
         let long = self.long().max(1e-9);
         minus(self.b, self.a).map(|v| v / long)

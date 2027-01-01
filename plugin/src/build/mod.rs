@@ -96,6 +96,7 @@ pub mod of_a_size;
 mod one_plate;
 pub mod one_width;
 pub mod open_windows;
+mod other_scale;
 pub mod outer;
 mod ovals;
 pub mod over;
@@ -126,6 +127,7 @@ mod side_walls;
 pub mod sides;
 pub mod signs;
 mod slots;
+pub mod small_lines;
 pub mod small_sides;
 pub mod speaks;
 pub mod steps;
@@ -227,6 +229,8 @@ pub struct Given {
     pub own: Option<own::Own>,
     /// The tolerance is the general one of the drawing.
     pub general: bool,
+    /// Its two limits stand there, or it may be off one way only: so many mm it may be less, and more.
+    pub limits: Option<[f64; 2]>,
     /// It was measured from the lines (assume.rs).
     pub measured: bool,
     /// Its text can be read in one way only.
@@ -256,6 +260,7 @@ impl Given {
             drilled: None,
             own: None,
             general: false,
+            limits: None,
             measured: false,
             one_reading: true,
             bolt: None,

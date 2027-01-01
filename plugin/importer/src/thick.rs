@@ -51,7 +51,7 @@ pub fn is_thickness(text: &str) -> bool {
 }
 
 /// Its words, numbers and signs, without the blanks. A number can touch its word: 8MM.
-fn pieces(text: &str) -> Vec<String> {
+pub fn pieces(text: &str) -> Vec<String> {
     let sort = |c: char| match c {
         '0'..='9' | '.' | ',' | '/' => 0,
         c if c.is_alphabetic() => 1,

@@ -40,6 +40,7 @@ mod bite_tests;
 mod boss_tests;
 #[cfg(test)]
 mod both_tests;
+mod brief;
 #[cfg(test)]
 mod by_shape_tests;
 #[cfg(test)]

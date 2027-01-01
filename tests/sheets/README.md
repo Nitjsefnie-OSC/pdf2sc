@@ -252,21 +252,6 @@ python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-no
 
 [test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft.
 
-## Sheets on which one size is missing
-
-[missing.py](missing.py) makes sheets of a plate with round corners and two holes (`plate`), of a turned part with a collar (`turned`), of one with a tapped hole (`shoulder`) and of a block with two chamfers (`chamfer`), in mm and in inch ([#469](https://github.com/mkinney/pdf2sc/issues/469)):
-
-```sh
-python3 -I tests/sheets/missing.py --list                  # the sheets, and what has to come out
-python3 -I tests/sheets/missing.py plate-mm-round          # missing-plate-mm-round-0.pdf and its two files, in target/sheets
-```
-
-The part and a mark have to come out when a size is not there (`round`, `place`, `corner`, `across`, `long`), when it has a line and no number (`lost`), when the view from the front has no size and lines up with the one from above (`other`), when another size has two limits and is drawn at one of them or beside both (`upper`, `lower`, `plain`), and when a drill ends at the shoulder of the part (`point`). Of `5 X 45.00°` the size is read and not measured (`angle`). A question has to come out when a size does not fit its line (`beyond`, `off`), when the view from the front has no size and other words say the thickness (`other-noted`: `T = 12`, `other-field`: the field MATERIAL), and when the sheet says NOT TO SCALE (`forbidden`, `other-forbidden`).
-
-`plate-mm-field-wrong` and the like have no size for the thickness, and say something about the stock in the field MATERIAL (`field`) or as a note (`note`): the 12 mm or 1/2 inch of the plate (`right`), another number (`wrong`: `10 PLATE HOT ROLLED`), or the same in other words (`steel`, `unit`, `behind`, `flat`, `from`, `short`). Each has to be a question, or the part with a mark at its thickness that names these words whole. `other` has no such words, and its mark names none.
-
-[test_missing.py](../../plugin/importer/ci/test_missing.py) opens two of each with SolidCraft, and twelve of each with `right` and `wrong`: the field was not read in some looks only.
-
 ## Sheets with round bites at the rim
 
 [rims.py](rims.py) makes sheets of a turned part with a hub (`knob`) and of a round plate (`disc`) with 3, 4, 6 or 8 equal round bites around the rim, in mm and in inch ([#475](https://github.com/mkinney/pdf2sc/issues/475)). The note stands at one bite and says how many there are. The bites are arcs and no whole circles. `python3 -I tests/sheets/rims.py --list` names the sheets, and `rims.py knob-mm-8` makes one:
@@ -401,7 +386,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [eitherway.py](eitherway.py), [test_eitherway.py](test_eitherway.py) | the sheets that do not name their projection, and their test |
 | [leftout.py](leftout.py), [test_leftout.py](test_leftout.py) | the sheets that leave hidden lines out, and their test |
-| [missing.py](missing.py), [test_missing.py](test_missing.py) | the sheets on which one size is missing, and their test |
+| [missing.py](missing.py), [test_missing.py](test_missing.py) | the sheets on which one size is missing ([missing.md](missing.md): which there are, and what has to come out), and their test |
 | [rims.py](rims.py), [test_rims.py](test_rims.py) | the sheets with round bites at the rim, and their test |
 | [laid.py](laid.py), [meeting.py](meeting.py), [test_meeting.py](test_meeting.py) | how a sheet with views of its own is laid out; the sheets whose holes end in a curve, and their test |
 | [heights.py](heights.py), [areas.py](areas.py), [slants.py](slants.py), [levels.py](levels.py), [test_levels.py](test_levels.py) | parts whose places have different heights, or one slanted edge, how they look from a side, their sheets, and their test |

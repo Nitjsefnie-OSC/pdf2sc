@@ -2,6 +2,7 @@
 //! And whether one of them asks for a shape that the part does not have.
 //! Provenance: original code; which words are about the shape, `reader/src/sizes/speaks.rs` says.
 
+use crate::brief::brief;
 use crate::thick::has_a_number;
 use pdf2sc_plugin::short;
 use pdf2sc_reader::sizes::{
@@ -12,6 +13,8 @@ use pdf2sc_reader::sizes::{
 const SHORT: usize = 60;
 /// Letters of the texts behind their row: with the words around them they stay under those of one row (points.rs).
 const TEXTS: usize = 700;
+/// Letters of one of them there.
+const ONE: usize = 120;
 
 /// In a title block FORM and BLANK are labels.
 fn asks(topic: Topic, text: &str) -> bool {
@@ -61,7 +64,11 @@ pub fn only_texts(asides: &[Aside]) -> Option<[String; 2]> {
                 Topic::Marks | Topic::Works => format!(" {why}"),
                 _ => place.into(),
             };
-            all.push((text, format!("\"{text}\"{why}"), turn(topic, text)));
+            all.push((
+                text,
+                format!("\"{}\"{why}", brief(text, ONE)),
+                turn(topic, text),
+            ));
         }
     }
     all.sort_by_key(|its| its.2);

@@ -16,6 +16,7 @@ from told import told  # noqa: E402
 import missing  # noqa: E402
 
 SEEDS = 2
+WHOLE = 90  # letters of a text that stands whole in a mark; a longer one is cut, and its last two words have the number
 LOOKS = 12  # of the sheets on which the field MATERIAL was not read in some looks
 NAMES = "The sheet also says"
 # What the mark of a sheet without such words has to say.
@@ -46,7 +47,8 @@ def comes_named(host, path, words, says):
         return "" if words else "no part", "question"
     marks = [p["comment"] for p in listed["parameters"] if p["comment"].startswith(MARK) and "No size was read for this length" in p["comment"]]
     named = [m for m in marks if NAMES in m]
-    if not (any(f'"{words}"' in m for m in named) if words else any(says in m for m in marks) and not named):
+    end = f'"{words}"' if len(words or "") <= WHOLE else f' {" ".join(words.split()[-2:])}"'
+    if not (any(end in m for m in named) if words else any(says in m for m in marks) and not named):
         return f"its marks: {marks}", "wrong"
     return "", "named" if words else "short"
 

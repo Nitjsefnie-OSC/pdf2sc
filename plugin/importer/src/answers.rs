@@ -4,6 +4,7 @@
 
 use crate::also_said::also_said;
 use crate::ask::Question;
+use crate::brief::brief;
 use crate::measured::measured;
 use crate::no_sign;
 use crate::one_plate::{one_plate, says_thickness};
@@ -294,7 +295,7 @@ pub fn answered(
             read.doubts.entry(last).or_default().extend(ask);
             let material = read.file.drawing.title_block.material.as_ref();
             for text in in_order(material, asides).into_iter().take(NOTES) {
-                let text = short(&text, TEXT);
+                let text = brief(&text, TEXT);
                 rows.push([
                     format!("Check the thickness: you typed {its}, the sheet says \"{text}\""),
                     "The part gets what you typed.".into(),
@@ -309,7 +310,7 @@ pub fn answered(
         // One note says it in words, and no view shows it (#301).
         thick(&mut read.file, note.mm);
         lacks.thickness = false;
-        let (its, text) = (long(note.mm, &read.file), short(&note.text, TEXT));
+        let (its, text) = (long(note.mm, &read.file), brief(&note.text, TEXT));
         let in_inch = match note.as_inch {
             true => " The drawing is in mm, and a fraction is inch stock: it was taken in inch.",
             false => "",

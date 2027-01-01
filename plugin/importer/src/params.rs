@@ -9,6 +9,9 @@ use pdf2sc_plugin::{CHECK, short};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Letters of all that is asked about a size, in its comment.
+pub const ASKED: usize = 600;
+
 /// One question about a size that is marked "check this".
 #[derive(Clone, Debug)]
 pub struct Check {
@@ -118,7 +121,7 @@ pub fn params(
                     whole: whole.clone(),
                 });
             }
-            format!("{CHECK}{} {mark}", short(&whole, 600))
+            format!("{CHECK}{} {mark}", short(&whole, ASKED))
         };
         out.all.push(json!({
             "name": call.args["name"], "expr": call.args["expression"], "unit": call.args["unit"], "comment": comment,

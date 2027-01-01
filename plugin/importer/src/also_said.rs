@@ -2,25 +2,27 @@
 //! decides whether `10 PLATE HOT ROLLED` is the thickness: the mark names it, and the person does.
 //! Provenance: original code; the rule is docs/decisions/201-assumed.md.
 
+use crate::brief::brief;
+use crate::params::ASKED;
 use crate::sizes::Read;
-use crate::thick::{has_a_number, is_size, names_stock, says_how_thick, speaks_of_it};
+use crate::thick::{has_a_number, is_size, names_stock, pieces, says_how_thick, speaks_of_it};
 use pdf2sc_plugin::assume::{NO_SIZE, is_measured};
 use pdf2sc_plugin::build::all_through::{Note, note};
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::file::{File, Kind};
-use pdf2sc_reader::sizes::{Aside, IN_TABLE, Topic, counts_sheets};
+use pdf2sc_reader::sizes::{Aside, IN_TABLE, Topic, Work, counts_sheets};
 
-/// So many texts stand in the mark. All of them are behind a row of the report then.
+/// So many texts stand in the mark, each in no more than so many letters. When that cuts something, all of them are whole behind a row
+/// of the report.
 const MOST: usize = 3;
-/// The turn of a text with no word for the stock or the thickness.
-const OTHERS: u8 = 2;
+const LETTERS: usize = 90;
 
 /// Which is named first.
 fn turn(text: &str) -> u8 {
     match text {
         t if names_stock(t) => 0,
         t if says_how_thick(t) => 1,
-        _ => OTHERS,
+        _ => 2,
     }
 }
 
@@ -30,6 +32,25 @@ fn has_size(field: &str) -> bool {
     speaks_of_it(field) || words.any(|w| !w.starts_with(char::is_alphabetic) && is_size(w))
 }
 
+/// Whether nothing but its own value stands in a text that the reader takes for a finish, a hardness and the like: one word and one
+/// number, or one from-to: Ra 3.2, 58-62 HRC. In a longer one a number can be that of the stock. It goes by no list of words. A number
+/// before the unit of a torque or a pressure stays open: 10 BAR is stock too.
+fn is_only_its_value(text: &str, why: &str) -> bool {
+    let all = &pieces(text);
+    let of = |is: fn(char) -> bool| (0..all.len()).filter(move |i| all[*i].contains(is));
+    let words: Vec<usize> = of(char::is_alphabetic).collect();
+    let numbers: Vec<usize> = of(|c| c.is_ascii_digit()).collect();
+    let is_one = match numbers[..] {
+        [_] => true,
+        [from, to] => {
+            to == from + 2 && ["-", "\u{2013}", "\u{b1}"].contains(&all[from + 1].as_str())
+        }
+        _ => false,
+    };
+    let is_open = |word: usize| why == Work::Torque.said() && numbers.iter().any(|n| *n < word);
+    is_one && matches!(words[..], [word] if !is_open(word))
+}
+
 /// Whether this text can be meant for a size. What the reader knows as something else is not: it has used it as a field of the title block
 /// or as the general tolerance, or says what it is.
 fn can_be_size(topic: Topic, [text, why]: &[String; 2]) -> bool {
@@ -37,8 +58,8 @@ fn can_be_size(topic: Topic, [text, why]: &[String; 2]) -> bool {
         Topic::Notes | Topic::TitleBlock | Topic::Hidden => true,
         // The others say how exact or how smooth something is.
         Topic::Marks => why == IN_TABLE,
-        // 3/8 PLATE, GALVANIZED is a coat and the stock.
-        Topic::Works => turn(text) < OTHERS,
+        // 3/8 HRS, ZINC .0002 is a coat and the stock.
+        Topic::Works => !is_only_its_value(text, why),
         _ => false,
     };
     is_open && has_a_number(text) && !counts_sheets(text)
@@ -77,7 +98,8 @@ fn unused(file: &File, asides: &[Aside], left: &[String], used: Option<&str>) ->
 
 /// `"A", "B" and 2 more`
 fn listed(all: &[String]) -> String {
-    let mut names: Vec<String> = all.iter().take(MOST).map(|t| format!("\"{t}\"")).collect();
+    let named = |t: &String| format!("\"{}\"", brief(t, LETTERS));
+    let mut names: Vec<String> = all.iter().take(MOST).map(named).collect();
     if all.len() > MOST {
         names.push(format!("{} more", all.len() - MOST));
     }
@@ -107,6 +129,7 @@ pub fn also_said(read: &mut Read, asides: &[Aside], used: Option<&str>) -> Optio
     } else {
         "one of them"
     };
+    let mut is_cut = all.len() > MOST || all.iter().any(|t| t.chars().count() > LETTERS);
     for (i, kind) in sizes {
         let what = match kind {
             Kind::Diameter => "diameter",
@@ -114,21 +137,21 @@ pub fn also_said(read: &mut Read, asides: &[Aside], used: Option<&str>) -> Optio
             Kind::Note => "depth",
             _ => "length",
         };
-        let asked = read.doubts.entry(i).or_default().iter_mut();
-        for ask in asked.filter(|q| q.whole.contains(NO_SIZE)) {
+        let asked = read.doubts.entry(i).or_default();
+        for ask in asked.iter_mut().filter(|q| q.whole.contains(NO_SIZE)) {
             let names = listed(&all);
             ask.whole += &format!(" The sheet also says {names}: is {is_it} this {what}?");
         }
+        let letters = asked.iter().map(|q| q.whole.chars().count() + 1);
+        is_cut |= letters.sum::<usize>() > ASKED;
     }
-    (all.len() > MOST).then(|| {
+    is_cut.then(|| {
         let names: Vec<String> = all.iter().map(|t| format!("\"{t}\"")).collect();
-        [
-            format!(
-                "Check {} texts: one can be a size that was measured",
-                all.len()
-            ),
-            format!("No size uses them: {}.", names.join(", ")),
-        ]
+        let row = match all.len() {
+            1 => "Check 1 text: it can be a size that was measured".into(),
+            n => format!("Check {n} texts: one can be a size that was measured"),
+        };
+        [row, format!("Used for no size: {}.", names.join(", "))]
     })
 }
 

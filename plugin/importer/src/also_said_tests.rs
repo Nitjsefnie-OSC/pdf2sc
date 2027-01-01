@@ -3,6 +3,8 @@
 
 use super::*;
 use crate::answers_tests::as_read;
+use crate::both_tests::common;
+use crate::thick_note::{noted, speaks};
 use crate::tried::{Answers, Doubt, tried};
 
 /// What the two rules of the review found unread: no list of words knows all of it.
@@ -22,6 +24,32 @@ const STOCK: [&str; 14] = [
     "DEEP 12",
     "HEIGHT OF THE PLATE IS 10",
 ];
+
+/// What the reader takes for something else, with the stock in it.
+const WORKS: [&str; 5] = [
+    "ANNEAL 3/8 HRS",
+    "CASE HARDEN 3/8 HRS",
+    "3/8 HRS, ZINC .0002",
+    "FINISH 10 HRS",
+    "10 BAR",
+];
+
+/// A note of more than 120 letters that ends so.
+fn long(end: &str) -> String {
+    format!(
+        "MATERIAL SHALL BE HOT ROLLED, CERTIFIED PER THE PURCHASE ORDER, FREE OF SCALE AND RUST, AND STORED INDOORS BEFORE ANY WORK BEGINS, {end}"
+    )
+}
+
+/// What the reader hands over for a sheet with these notes.
+fn read_from(texts: &[&str]) -> Vec<Aside> {
+    let row = |(i, t): (usize, &&str)| common::text(t, 20.0, 150.0 + 60.0 * i as f64);
+    let notes: String = texts.iter().enumerate().map(row).collect();
+    let mut page = common::with(&(common::drawn::two() + &notes));
+    page.box_ = "0 0 1200 400";
+    let page = page.read().expect("a page");
+    page.asides(&page.sizes().expect("its sizes"))
+}
 
 fn aside(topic: Topic, why: &str, texts: &[&str]) -> Aside {
     Aside {
@@ -124,4 +152,54 @@ fn what_is_used_is_not_named_and_a_coat_on_the_stock_is() {
     assert!(!all.contains(&"ZINC 8".into()), "{all:?}");
     let table = aside(Topic::Marks, IN_TABLE, &["PLATE 10"]);
     assert!(of(&[table], None).contains(&"PLATE 10".into()));
+}
+
+#[test]
+fn what_the_reader_takes_for_a_finish_or_the_like_is_named_when_more_stands_in_it() {
+    for text in WORKS {
+        let asides = read_from(&[text]);
+        let is_work = |a: &Aside| a.topic == Topic::Works && a.each[0][0] == text;
+        assert!(asides.iter().any(is_work), "{text}: {asides:?}");
+        let (mark, _) = mark(&asides, None);
+        assert!(mark.contains(&format!("\"{text}\"")), "{text}: {mark}");
+    }
+    for text in ["Ra 3.2", "58-62 HRC", "125 RMS", "1.25 KG", "TORQUE 25"] {
+        let asides = read_from(&[text]);
+        assert!(asides.iter().any(|a| a.topic == Topic::Works), "{text}");
+        let (mark, _) = mark(&asides, None);
+        assert!(!mark.contains(&format!("\"{text}\"")), "{text}: {mark}");
+    }
+}
+
+#[test]
+fn the_end_of_a_long_note_is_judged_and_shown() {
+    let file = as_read().file;
+    for end in ["10 THK", "10 PLATE", "10 HRS"] {
+        let text = long(end);
+        let asides = read_from(&[&text]);
+        // Words that are known are a question on a sheet without a typed thickness.
+        assert_eq!(speaks(&file, &asides), end != "10 HRS", "{end}");
+        let (mark, rows) = mark(&asides, None);
+        assert!(mark.contains(&format!(" {end}\"")), "{mark}");
+        let whole = |r: &[String; 2]| r[0].contains("can be a size") && r[1].contains(&text);
+        assert!(rows.iter().any(whole), "{rows:#?}");
+    }
+    // A sure note that cannot be read takes the thickness from no other one.
+    assert!(noted(&file, &read_from(&["10 MM THK"])).is_some());
+    let both = read_from(&["10 MM THK", &long("12 THK")]);
+    assert_eq!(noted(&file, &both), None);
+}
+
+#[test]
+fn of_three_long_notes_each_number_and_the_question_stand_in_the_mark() {
+    let texts = ["10 HRS", "11 HRS", "12 HRS"].map(long);
+    let texts = texts.each_ref().map(String::as_str);
+    let (marked, rows) = mark(&notes(&texts), None);
+    for end in ["10 HRS", "11 HRS", "12 HRS"] {
+        assert!(marked.contains(&format!(" {end}\"")), "{marked}");
+    }
+    assert!(marked.contains("is one of them this length?"), "{marked}");
+    let row = rows.iter().find(|r| r[0].starts_with("Check 3 texts"));
+    let row = row.expect("the row with all of them");
+    assert!(texts.iter().all(|t| row[1].contains(t)), "{row:?}");
 }

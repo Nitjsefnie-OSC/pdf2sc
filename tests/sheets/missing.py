@@ -94,8 +94,14 @@ STOCK = {
     "right": {"mm": "12 PLATE HOT ROLLED", "inch": "1/2 PLATE HOT ROLLED"}, "wrong": {"mm": "10 PLATE HOT ROLLED", "inch": "3/8 PLATE HOT ROLLED"},
     "steel": {"mm": "10 STEEL HOT ROLLED"}, "unit": {"mm": "10 MM STEEL HOT ROLLED"}, "behind": {"mm": "HOT ROLLED 10"}, "flat": {"mm": "10 FLAT BAR"},
     "from": {"inch": "MAKE FROM 3/8 PLATE, HOT ROLLED"}, "short": {"inch": "3/8 HRS"}}
+# More that only a note says: what the reader takes for a finish and the like, and a number behind letter 120.
+LONG = "MATERIAL SHALL BE HOT ROLLED, CERTIFIED PER THE PURCHASE ORDER, FREE OF SCALE AND RUST, AND STORED INDOORS BEFORE ANY WORK BEGINS, "
+NOTES = {
+    "anneal": {"inch": "ANNEAL 3/8 HRS"}, "case": {"inch": "CASE HARDEN 3/8 HRS"}, "zinc": {"inch": "3/8 HRS, ZINC .0002"}, "finish": {"mm": "FINISH 10 HRS"},
+    "bar": {"mm": "10 BAR"}, "longthk": {"mm": LONG + "10 THK"}, "longplate": {"mm": LONG + "10 PLATE"}, "longhrs": {"mm": LONG + "10 HRS"}}
 # {the sheet: its words}, in the field MATERIAL and as a note.
 NAMED = {f"plate-{unit}-{where}-{which}": text for which, both in STOCK.items() for unit, text in both.items() for where in ("field", "note")}
+NAMED |= {f"plate-{unit}-note-{which}": text for which, both in NOTES.items() for unit, text in both.items()}
 
 
 def form(name):

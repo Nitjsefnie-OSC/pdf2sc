@@ -1,5 +1,5 @@
 {
- "about": "docs/decisions/458-merge-and-daily.md says what goes where. \"merge\": what runs on each merge, in the job of this name, and with \"daily\" missing also once a day. \"daily\": what runs once a day in its place, or only then; \"times\": so many runs with PART from 0. \"minutes\": measured on a runner of GitHub with 4 cores, for one run, the longest that was seen. \"sheets\": a run with fewer is red; \"least\": so many at least, where new seeds can leave out a few. \"most\": the budget on a merge. \"needs\": what has to be built. \"paths\": a pull request that changes one of them runs the daily form too. \"jobs\": the limit of each job in minutes, as in its workflow.",
+ "about": "docs/decisions/458-merge-and-daily.md says what goes where. \"merge\": what runs on each merge, in the job of this name, and with \"daily\" missing also once a day. \"daily\": what runs once a day in its place, or only then; \"times\": so many runs with PART from 0. \"minutes\": measured on a runner of GitHub with 4 cores, for one run, the longest that was seen. \"sheets\": a lower bound, and a run with fewer is red; it stays when sheets are added, for the run counts them and prints the number (#600); \"least\": so many at least, where new seeds can leave out a few. \"most\": the budget on a merge. \"needs\": what has to be built. \"paths\": a pull request that changes one of them runs the daily form too. \"jobs\": the limit of each job in minutes, as in its workflow.",
  "jobs": {"rules": 10, "open-1": 15, "open-2": 15, "open-3": 15, "signs": 10, "large": 10, "damage": 10, "texts-1": 15, "texts-2": 15, "texts-3": 15, "texts-4": 15, "charts-texts": 15, "charts-clean": 15, "charts-rough": 15, "ways": 10, "compare": 10, "rust-importer": 20, "rust-others": 20, "plugin": 20, "roundtrip": 20},
  "groups": [
   {"name": "cases", "about": "SolidCraft opens drawings with it, and says why it does not open others", "needs": ["open"], "job": "open-1",
@@ -48,6 +48,9 @@
    "paths": ["tools/roundtrip/look*", "tools/roundtrip/sheet.py", "tools/roundtrip/sheet_look.py", "tools/roundtrip/test_looks.py"],
    "merge": {"run": "python3 tools/roundtrip/test_looks.py \"$PACKAGE\" \"$SCRATCH\"", "sheets": 21, "minutes": 0.25, "most": 1},
    "daily": {"run": "python3 tools/roundtrip/test_looks.py \"$PACKAGE\" \"$SCRATCH\" --chance $((SEED * 360 + PART * 120)) 120", "least": 70, "minutes": 1.4, "times": 3}},
+  {"name": "cadcraft-looks", "about": "Eight sheets by CADCraft that show something new, against the list of what each gives today; and the list of its looks (#566)", "needs": ["open"], "job": "open-2",
+   "paths": ["tests/cadcraft/**", "tools/roundtrip/cadcraft_*", "tools/roundtrip/test_cadcraft.py"],
+   "merge": {"run": "python3 -I tools/roundtrip/test_cadcraft.py \"$PACKAGE\" \"$SCRATCH\"", "sheets": 8, "minutes": 0.1, "most": 1}},
   {"name": "tapped", "about": "Tapped holes from the side (#371)", "needs": ["open"], "job": "open-3",
    "merge": {"run": "python3 plugin/importer/ci/test_tapped.py \"$PACKAGE\" \"$SCRATCH\"", "sheets": 128, "minutes": 0.63, "most": 2}},
   {"name": "worded", "about": "Their notes in other words (#372)", "needs": ["open"], "job": "open-3",

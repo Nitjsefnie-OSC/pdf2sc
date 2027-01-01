@@ -156,7 +156,7 @@ assert.deepEqual(failed, []);
   const { own, result } = await work(sheet(["3.50", "2.25", "1.50"], 72, 1));
   assert.deepEqual([own.drawing.unit, own.drawing.unit_from, topics(own)], ["inch", "drawing", []]);
   assert.deepEqual(why(own.drawing, result), { text: "From the drawing.", warning: "", check: false });
-  assert.match(question({ result })[0], /The title block says 1:1 and inches, and 3 lengths fit that: the scale is set\.$/);
+  assert.match(question({ result })[0], /The title block says 1:1 and inches, and 3 of 3 lengths fit that: the scale is set\.$/);
   assert.ok(!(await unitOf(own)).includes(MARK), await unitOf(own));
 }
 console.log("What was assumed about the whole sheet: ok, on the page, in the file and in the design.");

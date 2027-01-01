@@ -63,7 +63,7 @@ class Seen:
             self.broken.append(f"{name}: cut as {[h[0]['parts'] for h in here]}")
             return
         for part, (_, _, text) in zip(parts, want):
-            part.says = text
+            part.says, part.loose = text, values_made.WIDE_POINT in name
         sure, texts = values.texts_of(here[0][1])
         self.rows.append((name, way, values.judge(parts, sure, texts), values.LIMITS.join(t for _, t in texts)))
 
@@ -129,6 +129,17 @@ class Judge(unittest.TestCase):
         self.assertEqual(values.judge([part("40")], True, [([0, 0, 800, 800], "4 0")]), "WRONG")
         self.assertEqual(values.judge([part("4x Ø5")], True, [([0, 0, 800, 800], "4 x Ø5")]), "right")
 
+    def test_a_number_in_two_texts_is_wrong_also_when_its_digits_stand_wide(self):
+        wide = part("2.5")
+        wide.loose = True
+        self.assertEqual(values.judge([wide], True, [([0, 0, 800, 800], "2 .5")]), "right")
+        self.assertEqual(values.judge([wide], True, [([0, 0, 400, 800], "2."), ([500, 0, 800, 800], "5")]), "WRONG")
+
+    def test_plus_minus_needs_no_blank_before_it_but_its_place(self):
+        size = [part("35.5"), part("±0.1", (1000, 0, 1500, 800), "small")]
+        self.assertEqual(values.judge(size, True, [([0, 0, 1500, 800], "35.5±0.1")]), "right")
+        self.assertEqual(values.judge(size, True, [([0, 0, 1500, 800], "35.5 0.1"), ([1000, 0, 1100, 800], "±")]), "WRONG")
+
     def test_only_the_number_of_a_sign_is_wrong_and_not_half_right(self):
         sign = [part("3.2", (0, 0, 600, 500)), part("finish", (0, 500, 1400, 2000), "sign")]
         self.assertEqual(values.judge(sign, False, [([0, 0, 600, 500], "3.2")]), "wrong, marked")
@@ -141,6 +152,7 @@ class Judge(unittest.TestCase):
 
     def test_a_value_is_written_for_a_person(self):
         self.assertEqual(values.whole(self.LIMITED), "2xØ4 ¦ 0")
+        self.assertEqual(values.whole([part("+0.05"), part("Ø12 +0.03")]), "Ø12 ¦ +0.05 ¦ +0.03")
         self.assertEqual(values.whole([part("3.2"), part("finish", kind="sign")]), "surface finish, machined, 3.2")
         self.assertEqual(values.whole([part("⟂", (0, 0, 9, 9), around="[]"), part("0.02", (20, 0, 50, 9), around="[]")]), "[⟂][0.02]")
 

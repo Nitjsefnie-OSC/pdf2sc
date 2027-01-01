@@ -29,7 +29,7 @@ WAYS = {
     "hole note of two rows": ["4xØ6.6 ⏎ ⌴ Ø11 ↧ 6.5", "Ø5.5 ⏎ ⌴ Ø10 ↧ 5", "2xØ9 ⏎ ⌴ Ø15 ↧ 8.6", "Ø4.2 ↧ 13 ⏎ M5-6H ↧ 10", "3xØ3.4 ⏎ ⌴ Ø6.5 ↧ 3.5",
                               "Ø7 ⏎ ⌴ Ø11 ↧ 7"],
     "plus and minus": ["24±0.1", "Ø18±0.05", "6.5±0.2", "90±0.3", "45°±1°", "140±0.5"],
-    "two limits": ["Ø14 ¦ +0.03 ¦ 0", "36 ¦ +0.1 ¦ -0.2", "Ø22 ¦ -0.02 ¦ -0.04", "8 ¦ +0.05 ¦ -0.05", "Ø30 ¦ 0 ¦ -0.03", "12.5 ¦ +0.2 ¦ 0"],
+    "two limits": ["Ø14 ¦ +0.03 ¦ 0", "36 ¦ +0.1 ¦ -0.2", "Ø22 ¦ -0.02 ¦ -0.04", "8 ¦ +0.05 ¦ -0.05", "Ø30 ¦ 0 ¦ -0.03", "12.5 ¦ +0.2 ¦ 0", "104 ¦ 0 ¦ 0"],
     "a lower limit of 0 beside the size": ["4 ¦ 0", "2xØ4 ¦ 0", "Ø16 ¦ 0", "25 ¦ 0", "Ø7.5 ¦ 0", "60 ¦ 0"],
     "fit": ["Ø20H7", "Ø12g6", "Ø35k6", "10P9", "Ø8H8", "Ø50h7"],
     "finish, machined": ["√1.6", "√3.2", "√0.8", "√6.3", "√12.5", "√0.4"],
@@ -41,7 +41,9 @@ WAYS = {
     "number in a ring": ["(3)", "(1)", "(5)", "(8)", "(2)", "(A)"],
     "weld": ["◺4", "◺5", "◺3", "◺6", "◺8", "◺10"],
     "note in Chinese": ["Ø6 完全贯穿", "M4-6H 完全贯穿", "4-Ø5 贯穿", "其余 √", "2-M3 贯穿", "3-Ø4 完全贯穿"],
-    "two letters of a section": ["A-A", "B-B", "C-C", "D-D", "E-E", "F-F"]}
+    "two letters of a section": ["A-A", "B-B", "C-C", "D-D", "E-E", "F-F"],
+    "a wide gap behind the point": ["1․6", "7․5", "32․5", "±1․2", "R1․5", "Ø5․50"]}
+WIDE_POINT = "․"  # a point with a wide gap behind it, as in a font whose signs are all half an em wide
 
 
 def round_(x, y, r, n=24):
@@ -82,6 +84,9 @@ class Ink:
         for c in text:
             if c == " ":
                 x += 0.3 * size
+            elif c == WIDE_POINT:
+                self.body += drawn.row(self.font, size, x, y, ".")
+                x += self.wide(c, size)
             elif c in STROKES:
                 self.lines(STROKES[c], x, y, cap)
                 x += cap * max(u for line in STROKES[c] for u, _ in line) + 0.15 * size
@@ -93,6 +98,7 @@ class Ink:
     def wide(self, text, size):
         cap = capital(self.font, size)
         signs = {c: cap * max(u for line in STROKES[c] for u, _ in line) + 0.15 * size for c in text if c in STROKES}
+        signs[WIDE_POINT] = drawn.outline(self.font, ".")[1] * size + 0.55 * cap
         return sum(0.3 * size if c == " " else signs[c] if c in signs else drawn.outline(self.font, c)[1] * size for c in text)
 
     def value(self, text, size, x, y):
@@ -135,7 +141,7 @@ class Ink:
         rows = text.split(" ⏎ ")
         for n, row in enumerate(rows):
             self.words(row, size, x, y - 1.55 * cap * n)
-        return [("main", "", row) for row in rows]
+        return [("main", "", row.replace(WIDE_POINT, ".")) for row in rows]
 
 
 def cases():

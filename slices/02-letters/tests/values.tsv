@@ -32,6 +32,8 @@ weld: ◺4 in RoutedGothic	wrong, marked	4�
 weld: ◺6 in RoutedGothic	wrong, marked	6 �
 note in Chinese: 4-Ø5 贯穿 in RoutedGothic	wrong, marked	4-Ø5 ¦ �a� ¦ '
 note in Chinese: 3-Ø4 完全贯穿 in RoutedGothic	wrong, marked	3-Ø4 ¦ - ¦ �n ¦ '
+a wide gap behind the point: 1․6 in RoutedGothic	wrong, marked	. ¦ 6
+a wide gap behind the point: ±1․2 in RoutedGothic	wrong, marked	± ¦ . ¦ 2
 whole number: 230 in PathwayGothicOne	right, marked	230
 with a point: 0.8 in PathwayGothicOne	wrong, marked	08 ¦ .
 diameter: Ø0.6 in PathwayGothicOne	right, marked	Ø0.6
@@ -67,12 +69,14 @@ weld: ◺5 in PathwayGothicOne	wrong, marked	5 �
 weld: ◺8 in PathwayGothicOne	wrong, marked	8 �
 note in Chinese: Ø6 完全贯穿 in PathwayGothicOne	wrong, marked	Ø6 �z�n ¦ - ¦ '
 note in Chinese: 其余 √ in PathwayGothicOne	wrong, marked	�� ¦ ,�
+a wide gap behind the point: R1․5 in PathwayGothicOne	WRONG	R1. ¦ 5
 chamfer: C0.5 in Arimo	right, marked	C0.5
 thread: M20-6g in Arimo	right, marked	M20-6g
 hole note of two rows: 2xØ9 ⏎ ⌴ Ø15 ↧ 8.6 in Arimo	wrong, marked	2xØ9 ¦ Ø15 ↧ 8.6
 hole note of two rows: Ø7 ⏎ ⌴ Ø11 ↧ 7 in Arimo	wrong, marked	Ø7 ¦ Ø11 ↧ 7
 two limits: Ø14 ¦ +0.03 ¦ 0 in Arimo	wrong, marked	Ø140 ¦ +0.03
 two limits: 8 ¦ +0.05 ¦ -0.05 in Arimo	wrong, marked	8-0.05 ¦ +0.05
+two limits: 104 ¦ 0 ¦ 0 in Arimo	wrong, marked	1040 ¦ o
 a lower limit of 0 beside the size: Ø16 ¦ 0 in Arimo	WRONG	Ø160
 a lower limit of 0 beside the size: 60 ¦ 0 in Arimo	wrong, marked	600
 finish, machined: √1.6 in Arimo	WRONG	1.6
@@ -93,6 +97,8 @@ weld: ◺3 in Arimo	wrong, marked	3 �
 weld: ◺10 in Arimo	wrong, marked	10�
 note in Chinese: M4-6H 完全贯穿 in Arimo	wrong, marked	M4 6H �E�n ¦ - ¦ - ¦ '
 note in Chinese: 2-M3 贯穿 in Arimo	wrong, marked	2-M3 ¦ �a� ¦ '
+a wide gap behind the point: 32․5 in Arimo	WRONG	32. ¦ 5
+a wide gap behind the point: Ø5․50 in Arimo	WRONG	Ø5. ¦ 50
 depth: M5 ↧ 10 in Questrial	right, marked	M5 ↧ 10
 hole note of two rows: 4xØ6.6 ⏎ ⌴ Ø11 ↧ 6.5 in Questrial	wrong, marked	4xØ6.6 ¦ Ø1 1 ↧ 6.5
 hole note of two rows: Ø4.2 ↧ 13 ⏎ M5-6H ↧ 10 in Questrial	right, marked	Ø4.2 ↧ 13 ¦ M5-6H ↧ 10
@@ -119,6 +125,8 @@ weld: ◺4 in Questrial	wrong, marked	4
 weld: ◺6 in Questrial	wrong, marked	6
 note in Chinese: 4-Ø5 贯穿 in Questrial	wrong, marked	4-Ø5 ¦ �a� ¦ '
 note in Chinese: 3-Ø4 完全贯穿 in Questrial	wrong, marked	3 Ø4 �E�n ¦ - ¦ - ¦ '
+a wide gap behind the point: 1․6 in Questrial	WRONG	1. ¦ 6
+a wide gap behind the point: ±1․2 in Questrial	WRONG	± ¦ 1. ¦ 2
 radius: R60 in OldStandard	right, marked	R60
 thread: M10x1 in OldStandard	right, marked	M10x1
 count: 8xR3 in OldStandard	right, marked	8xR3
@@ -149,6 +157,8 @@ weld: ◺5 in OldStandard	wrong, marked	5 �
 weld: ◺8 in OldStandard	wrong, marked	8 �
 note in Chinese: Ø6 完全贯穿 in OldStandard	wrong, marked	Ø6 �E�n ¦ - ¦ '
 note in Chinese: 其余 √ in OldStandard	wrong, marked	�� ¦ ,�
+a wide gap behind the point: 7․5 in OldStandard	WRONG	7. ¦ 5
+a wide gap behind the point: R1․5 in OldStandard	WRONG	R1. ¦ 5
 whole number: 46 in CourierPrime	right, marked	46
 whole number: 1250 in CourierPrime	right, marked	1250
 with a point: 3.5 in CourierPrime	wrong, marked	3 ¦ . ¦ 5
@@ -170,6 +180,7 @@ plus and minus: Ø18±0.05 in CourierPrime	wrong, marked	Ø18±0. ¦ 05
 plus and minus: 45°±1° in CourierPrime	right, marked	45 ¦ °±1°
 two limits: Ø14 ¦ +0.03 ¦ 0 in CourierPrime	wrong, marked	Ø14 0 ¦ +o ¦ . ¦ 03
 two limits: 8 ¦ +0.05 ¦ -0.05 in CourierPrime	wrong, marked	8 ¦ - ¦ +o ¦ ° ¦ . ¦ . ¦ os ¦ os
+two limits: 104 ¦ 0 ¦ 0 in CourierPrime	wrong, marked	104 0 ¦ °
 a lower limit of 0 beside the size: Ø16 ¦ 0 in CourierPrime	right, marked	Ø16 0
 a lower limit of 0 beside the size: 60 ¦ 0 in CourierPrime	right, marked	60 0
 fit: Ø12g6 in CourierPrime	right, marked	Ø12g6
@@ -194,3 +205,5 @@ note in Chinese: M4-6H 完全贯穿 in CourierPrime	wrong, marked	M4 ¦ - ¦ 6H 
 note in Chinese: 2-M3 贯穿 in CourierPrime	wrong, marked	2 ¦ - ¦ M3 �n ¦ '
 two letters of a section: A-A in CourierPrime	right, marked	A ¦ - ¦ A
 two letters of a section: D-D in CourierPrime	wrong, marked	a ¦ - ¦ a
+a wide gap behind the point: 32․5 in CourierPrime	wrong, marked	32 ¦ . ¦ 5
+a wide gap behind the point: Ø5․50 in CourierPrime	wrong, marked	Ø5. ¦ 50

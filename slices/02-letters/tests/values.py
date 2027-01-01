@@ -77,6 +77,9 @@ def whole(parts):
     if framed:
         others = sorted(others, key=lambda p: p.box[0])
         text = "".join(p.around[0] + p.says + p.around[1] for p in others)
+    elif limited := len(others) == 2 and re.fullmatch(rf"[+-]{NUMBER}°?|0", others[0].says) and re.fullmatch(rf"(.*\d°?) ?([+-]{NUMBER}°?)", others[1].says):
+        # Limits as high as the size: the lower one stands in its row, and the upper one above it.
+        text = LIMITS.join((limited[1].strip(), others[0].says, limited[2]))
     else:
         text = ""
         for p in others:
@@ -197,6 +200,12 @@ def counts(rows):
         yield f"| {kind} | " + " | ".join(f"{made[v]:,}" for v in VERDICTS) + f" | {sum(made.values()):,} | {len(own):,} |"
 
 
+def is_in_pieces(text, read):
+    """Is every letter right, and only the texts are cut at a wrong place? Slice 3 joins texts, but nothing tells it that it should."""
+    bare = lambda t: sorted(plain(t.replace(LIMITS, "").replace(ROW, "")).replace(" ", ""))
+    return bare(text) == bare(read)
+
+
 def merged(cases, said, labels):
     """(the different values with what was read, places without an answer, places without any writing)"""
     found, unsure, empty = {}, 0, 0
@@ -246,7 +255,9 @@ def main():
         for r in rows:
             file.write("\t".join(str(len(v) if isinstance(v, set) else v) for v in (r[k] for k in ("kind", "says", "read", "verdict", "places", "sheets", "case"))) + "\n")
     print("\n".join(counts(rows)))
-    print(f"\n{unsure:,} places have a shape without a sure label and are no test; {empty:,} are no writing.")
+    pieces = sum(r["places"] for r in rows if r["verdict"] == "WRONG" and r["kind"] != "signs" and is_in_pieces(r["says"], r["read"]))
+    print(f"\n{pieces:,} of the WRONG have each letter right, and are cut into texts at a wrong place.")
+    print(f"{unsure:,} places have a shape without a sure label and are no test; {empty:,} are no writing.")
 
 
 if __name__ == "__main__":

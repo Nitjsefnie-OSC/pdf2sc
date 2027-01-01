@@ -40,6 +40,8 @@ pub struct Taken {
     /// What is no letter: lines that are longer than one, and the heads of arrows. The catalogue does not use them; the values
     /// (`examples/values`, #525) do.
     pub lines: Vec<Mark>,
+    /// Every stroke that is no longer than a letter, before those that touch are joined.
+    pub strokes: Vec<Mark>,
     too_much: bool,
     paths: usize,
     clips: Vec<Rect>,
@@ -329,8 +331,9 @@ pub fn take(file: &str) -> Result<Taken, String> {
     }
     let (fills, strokes) = std::mem::take(&mut out.marks)
         .into_iter()
-        .partition(|m| m.filled);
+        .partition::<Vec<Mark>, _>(|m| m.filled);
     out.marks = fills;
+    out.strokes = Vec::clone(&strokes);
     let (small, large) = joined(strokes);
     out.marks.extend(small);
     out.lines.extend(large);

@@ -22,7 +22,7 @@ fn hundredth(x: f64) -> i64 {
     (x * 100.0).round() as i64
 }
 
-fn ink(out: &mut String, lines: &[Vec<Point>], filled: bool, pen: f64, from: Point) {
+pub fn ink(out: &mut String, lines: &[Vec<Point>], filled: bool, pen: f64, from: Point) {
     let head = if filled {
         "F".to_string()
     } else {

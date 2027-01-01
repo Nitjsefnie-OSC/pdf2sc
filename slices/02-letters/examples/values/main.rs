@@ -4,6 +4,9 @@
 //!     cargo run --release -p pdf2sc-letters --example values -- cut OUT FILE.pdf ...      writes OUT/cases.tsv
 //!     cargo run --release -p pdf2sc-letters --example values -- ask CASES.tsv             says what is read, a line for each case
 //!
+//!     cargo run --release -p pdf2sc-letters --example values -- lines OUT FILE.pdf ...    writes OUT/lines.tsv
+//!
+//! `lines` writes all that is drawn on a page, for the question what a value measures (`slices/07-ties/sheets/values.py`).
 //! `cut` takes the rows and the shapes of the catalogue (`examples/catalogue`, #493), with the same keys, so a list of labels holds
 //! for both. A line of `cases.tsv`: the sheet by its number and never its name, where the value stands, how it is turned, and the
 //! case as `case.rs` describes it. What is cut out of a private drawing is private: then OUT lies outside of this repository.
@@ -31,6 +34,7 @@ mod take;
 
 use boxes::Lines;
 use group::Says;
+use hayro::hayro_interpret::kurbo::{Affine, Point, Shape};
 use rows::Row;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write;
@@ -151,6 +155,37 @@ fn cut(out: &Path, labels: Option<&str>, files: &[String]) -> Result<String, Str
     ))
 }
 
+/// Everything that is drawn on each page as ink, in hundredths of a point of the page: what a value measures (kind B) is in it.
+fn lines(out: &Path, files: &[String]) -> Result<String, String> {
+    let all: Vec<Result<String, String>> = each(files, |file| {
+        let taken = take::take(file)?;
+        let small = taken.marks.iter().filter(|m| m.filled);
+        let mut text = String::new();
+        for mark in small.chain(&taken.strokes).chain(&taken.lines) {
+            // What is too large for a letter when it is joined has come as its strokes already.
+            let size = mark.on_page().bounding_box().size().max_side();
+            let again = !mark.filled && mark.to_page == Affine::IDENTITY && size > 0.0;
+            if !again {
+                let drawn = take::corners(&mark.on_page(), 0.05);
+                case::ink(&mut text, &drawn, mark.filled, mark.pen, Point::ZERO);
+            }
+        }
+        Ok(text)
+    })?;
+    let mut table = String::from("sheet\tink\n");
+    for (sheet, text) in all.iter().enumerate() {
+        match text {
+            Ok(text) => {
+                let _ = writeln!(table, "{sheet}\t{}", text.trim_end());
+            }
+            Err(why) => eprintln!("sheet {sheet} is left out: {why}"),
+        }
+    }
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    std::fs::write(out.join("lines.tsv"), table).map_err(|e| format!("lines.tsv: {e}"))?;
+    Ok(format!("{} sheets", files.len()))
+}
+
 fn ask(file: &Path) -> Result<String, String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let mut lines = text.lines().filter(|l| !l.starts_with('#'));
@@ -192,6 +227,7 @@ fn main() {
     let done = match words.as_slice() {
         ["cut", out, "--labels", labels, _, ..] => cut(Path::new(out), Some(labels), &args[4..]),
         ["cut", out, _, ..] => cut(Path::new(out), None, &args[2..]),
+        ["lines", out, _, ..] => lines(Path::new(out), &args[2..]),
         ["ask", cases] => ask(Path::new(cases)),
         _ => Err("values cut OUT FILE.pdf ...   or   values ask CASES.tsv".into()),
     };

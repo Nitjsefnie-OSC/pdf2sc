@@ -218,6 +218,24 @@ fn a_tip_inside_of_a_hole_touches_nothing() {
     asks(&read(&page), "Ø30", "inside");
 }
 
+/// The middle of a bite at a rim can be meant as well as the rim on which it lies (#475): the number says which.
+#[test]
+fn a_tip_at_the_middle_of_a_bite_on_its_rim_needs_the_number() {
+    let (rim, bite) = (60.0, 15.0);
+    let middle = on(MIDDLE, rim, -50.0);
+    // Seen from the middle of the rim, half of the bite; and seen from the middle of the bite, half of its arc.
+    let gap = 2.0 * (bite / (2.0 * rim)).asin();
+    let half = (bite / (2.0 * rim)).acos();
+    let way = |degrees: f64| degrees.to_radians();
+    for (said, centre, radius) in [("Ø15", middle, bite), ("Ø60", MIDDLE, rim)] {
+        let mut page = scaled();
+        arc(&mut page, MIDDLE, rim, way(-50.0) + gap, TAU - 2.0 * gap);
+        arc(&mut page, middle, bite, way(130.0) - half, 2.0 * half);
+        leader(&mut page, middle, -5.0, said);
+        joined(&read(&page), said, centre, radius, said);
+    }
+}
+
 #[test]
 fn a_note_at_a_slanted_leader_is_no_size() {
     for said in ["SEE NOTE 4", "DEBURR", "POLISH 3 SIDES"] {

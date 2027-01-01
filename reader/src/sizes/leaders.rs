@@ -118,7 +118,17 @@ pub fn circles_at(ground: &Ground, arrow: &Arrow, circles: &[Circle]) -> Vec<Tou
             once.push(i);
         }
     }
-    let all = once;
+    let mut all = once;
+    // The middle of a bite is meant when the tip touches no round, and can be meant beside one that the arrow does not point at.
+    let is_clear = matches!(all[..], [one] if Some(one) == aimed || slip(&circles[one]) < ASKEW);
+    let bite = in_the_middle(ground, arrow, circles).filter(|i| !is_clear && !all.contains(i));
+    if let Some(circle) = bite.filter(|_| all.is_empty()) {
+        return vec![Touched {
+            circle,
+            needs: Needs::Nothing,
+        }];
+    }
+    all.extend(bite);
     let needs = match all[..] {
         [one] if Some(one) == aimed || slip(&circles[one]) < ASKEW => Needs::Nothing,
         [_] if !is_at_edge(ground, arrow) => Needs::Sign,
@@ -157,6 +167,34 @@ fn aimed_at(ground: &Ground, arrow: &Arrow, circles: &[Circle]) -> Option<usize>
         }
     }
     best.map(|b| b.1)
+}
+
+/// A bite at a rim has its middle beside the part, where a middle mark stands, and a leader can end there: it means the only arc
+/// about that place (#475). A person sets it by eye, and a short arc says little about its middle: up to a tenth of its radius off.
+fn in_the_middle(ground: &Ground, arrow: &Arrow, circles: &[Circle]) -> Option<usize> {
+    let about = |c: &&Circle| {
+        !c.dash && c.radius >= 0.8 && distance(arrow.tip, c.centre) < (0.1 * c.radius).max(0.5)
+    };
+    let mut all = circles.iter().enumerate().filter(|(_, c)| about(c));
+    let (first, c) = all.next()?;
+    let is = all.next().is_none() && c.sweep < 4.0 && is_bite(ground, c, circles);
+    is.then_some(first)
+}
+
+/// Whether an arc ends at a larger round on both sides, as a bite does at its rim. A round corner ends at straight edges.
+fn is_bite(ground: &Ground, c: &Circle, circles: &[Circle]) -> bool {
+    let ends = |i: &usize| {
+        let a = &ground.arcs[*i];
+        [a.from, a.from + a.sweep].map(|at| {
+            let (sin, cos) = at.sin_cos();
+            [a.centre[0] + a.radius * cos, a.centre[1] + a.radius * sin]
+        })
+    };
+    let ends: Vec<Point> = c.arcs.iter().flat_map(ends).collect();
+    circles.iter().any(|rim| {
+        let on = |p: &&Point| (distance(**p, rim.centre) - rim.radius).abs() < 0.8;
+        !rim.dash && rim.radius > c.radius && ends.iter().filter(on).count() >= 2
+    })
 }
 
 /// The lines from an arrow to its words: the one behind it, and the one that goes on over its tip, as from the middle of a

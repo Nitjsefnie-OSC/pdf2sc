@@ -105,6 +105,7 @@ mod read_steps;
 mod read_texts;
 mod reading;
 mod rings;
+mod round_ends;
 mod round_or_flat;
 mod rows;
 mod run;

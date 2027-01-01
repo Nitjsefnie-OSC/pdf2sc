@@ -1,14 +1,15 @@
-//! Arrows among the lines and filled shapes of a page: filled ones, open ones, and slashes. More ends are in ends.rs.
+//! Arrows among the lines and filled shapes of a page: filled ones, open ones, and slashes. More ends: ends.rs, round_ends.rs.
 //! Provenance: port of `arrowsOf` and what it needs in `web/page/read-lines.js`, of this repository; the forms are common
 //! practice.
 
-use super::ends::{beyond, dots, outlined, without};
+use super::ends::{beyond, outlined, without};
 use super::geometry::{
     along, around, back, box_of, cross, dot, grown, middle, minus, to_segment, unit,
 };
 use super::ground::{Ground, Shape};
 use super::half_heads::halves;
 use super::near::Near;
+use super::round_ends::small_rounds;
 use crate::shapes::{Point, distance};
 use std::f64::consts::FRAC_1_SQRT_2;
 
@@ -301,11 +302,17 @@ fn slashes(ground: &Ground, ends: &Near<usize>) -> Vec<Arrow> {
     out
 }
 
-pub fn arrows_of(ground: &Ground) -> Arrows {
+/// The lines by their ends.
+pub fn ends_of(ground: &Ground) -> Near<usize> {
     let mut ends = Near::new(&ground.work);
     for (i, l) in ground.lines.iter().enumerate() {
         l.ends.iter().for_each(|p| ends.at(i, *p));
     }
+    ends
+}
+
+pub fn arrows_of(ground: &Ground) -> Arrows {
+    let ends = ends_of(ground);
     let mut all: Vec<Arrow> = Vec::new();
     let mut tips = Near::new(&ground.work);
     let mut keep = |list: Vec<Arrow>, tips: &mut Near<usize>| {
@@ -324,7 +331,7 @@ pub fn arrows_of(ground: &Ground) -> Arrows {
     keep(open(ground, &ends, &tips), &mut tips);
     keep(beyond(ground, &ends, &tips), &mut tips);
     keep(slashes(ground, &ends), &mut tips);
-    keep(dots(ground, &ends), &mut tips);
+    keep(small_rounds(ground, &ends), &mut tips);
     keep(without(ground), &mut tips);
     Arrows { all, tips, ends }
 }

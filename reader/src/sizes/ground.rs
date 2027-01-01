@@ -87,7 +87,7 @@ pub struct Ground {
     /// The corners of what can be a filled arrow, and the middles of its sides: a line can end at its back.
     pub heads: Near<(usize, usize)>,
     corners: Near<(usize, usize)>,
-    /// What belongs to a bracket around a number, and is no part of a sign.
+    /// What belongs to a bracket around a number, or is the open circle at the end of a line, and is no part of a sign.
     pub aside: HashSet<Shape>,
     pub work: Work,
 }
@@ -274,6 +274,11 @@ impl Ground {
     /// Its corners; none when they are too many.
     pub fn blot_shape(&self, i: usize) -> &[Point] {
         self.blot_shapes.get(i).map_or(&[], Vec::as_slice)
+    }
+
+    /// The corners of all of them.
+    pub fn blot_shapes(&self) -> &[Vec<Point>] {
+        &self.blot_shapes
     }
 
     fn index(&mut self) {

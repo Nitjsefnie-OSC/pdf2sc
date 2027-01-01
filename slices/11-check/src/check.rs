@@ -99,6 +99,12 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             true => Finding::Unsure { view: v, odd },
             false => Finding::Line { view: v, odd },
         };
+        // The words for such rows name no place, so one of them says it for the view.
+        let mut told = false;
+        odd.retain(|o| {
+            let again = gap(v) > 0.0 && o.which == Which::SheetHidden;
+            !(again && std::mem::replace(&mut told, true))
+        });
         findings.extend(odd.into_iter().take(MOST_LINES).map(line));
         if unasked.hidden {
             findings.push(Finding::HiddenNotCompared { view: v });

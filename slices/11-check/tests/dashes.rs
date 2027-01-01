@@ -62,7 +62,8 @@ fn a_middle_line_of_strokes_is_neither_an_edge_nor_hidden() {
     }
     let (verdict, said) = verdict(&given);
     assert_ne!(verdict.state(), State::Asked, "{said}");
-    assert!(!said.contains("hidden line that"), "{said}");
+    let as_hidden = ["hidden line that", "where the part has no hidden"];
+    assert!(!as_hidden.iter().any(|w| said.contains(w)), "{said}");
     let whole = sheet(bodies, bodies, 1.0, false);
     assert_eq!(edges(&given), edges(&whole));
 }

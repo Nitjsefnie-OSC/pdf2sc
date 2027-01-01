@@ -211,3 +211,32 @@ fn a_view_has_one_mark_for_all_its_undecided_strokes() {
     );
     assert_eq!(found.state(), State::Marked, "{said}");
 }
+
+/// A note whose letters are strokes as wide as the edges, in rows one above the other: the strokes of some stand in line like dashes. It
+/// is not said that they are a hidden line, and the rows are named once.
+#[test]
+fn letters_in_strokes_are_not_called_a_hidden_line() {
+    let bodies = drilled(8.0);
+    let mut given = sheet(&bodies, &bodies, 0.5, false);
+    let area = given.views[0].area;
+    for (row, letter) in (0..5).flat_map(|row| (0..12).map(move |n| (row, n))) {
+        let corner = [5.0 + 6.0 * f64::from(letter), 9.0 + 6.4 * f64::from(row)];
+        let at = |i: u32| {
+            let up = if i % 2 == 0 { 4.4 } else { 0.0 };
+            let x = area.right - 90.0 + corner[0] + 0.2 * f64::from(i);
+            [x, area.top + corner[1] + up]
+        };
+        given.strokes.extend((0..20).map(|i| Stroke {
+            path: Path::Line {
+                a: at(i),
+                b: at(i + 1),
+            },
+            width: 1.0,
+            dash: vec![],
+        }));
+    }
+    let (_, said) = verdict(&given);
+    assert!(!said.contains("hidden line that the part"), "{said}");
+    let rows = said.matches("short strokes in a row where the part has no hidden line");
+    assert_eq!(rows.count(), 1, "{said}");
+}

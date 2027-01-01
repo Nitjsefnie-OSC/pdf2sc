@@ -147,6 +147,12 @@ impl Finding {
         let view = |i: usize| given.views.get(i).map_or("a", |v| v.frame.name());
         let list = |some: &[usize]| some.iter().map(|&i| size(i)).collect::<Vec<_>>().join(", ");
         match self {
+            // What these strokes are is not known, so they are not called a hidden line: letters in strokes can stand in such rows.
+            Finding::Unsure { view: v, odd } if odd.which == Which::SheetHidden => format!(
+                "The {} view has short strokes in a row where the part has no hidden {}. They are as wide as its edges, so the check is not sure: compare them.",
+                view(*v),
+                if odd.round { "circle or arc" } else { "line" },
+            ),
             Finding::Unsure { view, odd } => {
                 let line = Finding::Line { view: *view, odd: *odd };
                 format!("{} Its dashes are as wide as its edges, so the check is not sure: compare them.", line.words(given, model))

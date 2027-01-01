@@ -76,7 +76,7 @@ What counts is in [judge.py](../tools/draftforge/judge.py), which shares no code
 | dirty picture, third angle | 16 | 0 | 0 | 0 | 0 | 9 | 7 |
 
 - **Right (9):** key-1800472 (PDF and picture), key-1800323, key-1800011, link-2500059, pin-1600038, plate-600142-d1, plate-600847, plate-600005.
-- **Turned (3):** key-1800698, key-1800140, key-1800235. The view that stands at the left was taken for the front. The first of them is also 0.05 mm too short in one direction, because that size was taken from `(12.6)`, a rounded size in brackets; the exact one follows from two others.
+- **Turned (3):** key-1800698, key-1800140, key-1800235. The view that stands at the left was taken for the front. The first of them is also 0.05 mm too short in one direction, because that size was taken from `(12.6)`, a rounded size in brackets; the exact one follows from two others. All three have a mark, but it is about other things, such as a size that was measured: no line of their reports says that the front may be wrong ([#312](https://github.com/mkinney/pdf2sc/issues/312)).
 - **Why all 12 are marked,** as the first lines of their reports say: a size was missing and is measured from the lines, the unit is not named and taken as mm, sizes are in doubt, or a slanted side is too small to be built.
 
 **What this does not see.** Volume and box are the same for a part that is the mirror image, or that has a hole in the wrong place.

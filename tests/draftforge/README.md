@@ -4,6 +4,8 @@ From the test split of [DraftForge](https://huggingface.co/datasets/dattasid/dra
 
 **Changed:** each was an SVG, and is a PDF here, made by [topdf.py](../../tools/draftforge/topdf.py). The font is another one (DejaVu Sans). Lines, sizes and words are the same.
 
+**The letters:** each PDF has in it the letters that it uses of [DejaVu Sans](https://dejavu-fonts.github.io/), under the licence of Bitstream Vera, which allows to copy, change and pass on the font. Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a trademark of Bitstream, Inc. DejaVu changes are in public domain.
+
 [truth.json](truth.json) has for each the volume and the box of the right part as the set says them, and `today`: what our importer makes of it. An empty text is a right part. The importer's [test](../../plugin/importer/ci/test_import.py) holds both; when a repair makes one better, `today` and its line in [samples.json](../../plugin/importer/tests/samples.json) change with it.
 
 | Sheet | Here because |

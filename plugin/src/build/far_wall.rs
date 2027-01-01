@@ -40,6 +40,8 @@ pub struct Across<'a> {
     /// For a view, and how far along the axis across the hole there: from where to where along the hole there is material, from the
     /// lowest piece to the highest, all as `on` of the solver counts.
     pub pieces: &'a dyn Fn(usize, f64) -> Vec<[f64; 2]>,
+    /// For a view that looks along a hollow, and an axis across the hole there: where the sides of that hollow are.
+    pub sides: &'a dyn Fn(usize, usize) -> Vec<f64>,
 }
 
 impl Across<'_> {
@@ -69,7 +71,8 @@ impl Across<'_> {
         let j = (0..2).find(|j| runs(role)[*j].0 == axis)?;
         let middle = solver.on(self.view, j, arc.centre[j]).1;
         let walls = reach(arc.radius, Some(&solver.sizes[self.round.given]));
-        let others = others(solver, self.view, self.round, axis);
+        let hollow = (self.sides)(i, axis);
+        let others = others(solver, (self.view, self.round), axis, &hollow);
         let lines = (self.lines)(i);
         // Each line along the hole that is as far from its middle as a wall: on which side, where, and whether nothing else can be there.
         let along = lines.iter().filter(|l| near(l.0[k], l.1[k], 0.05));

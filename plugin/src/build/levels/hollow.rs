@@ -58,6 +58,7 @@ impl Body<'_> {
             round: round.clone(),
             cut: cut.clone(),
         };
-        self.part.says(&hole, &|_, _| walls.clone(), draft);
+        let pieces = |_: usize, _: f64| walls.clone();
+        self.part.says(&hole, (&pieces, &|_, _| Vec::new()), draft);
     }
 }

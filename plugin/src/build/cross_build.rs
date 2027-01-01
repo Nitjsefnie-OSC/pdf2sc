@@ -198,6 +198,7 @@ impl CrossHoles {
             round,
             lines: &lines,
             pieces: &pieces,
+            sides: &|_, _| Vec::new(),
         };
         Ok(across.shown())
     }

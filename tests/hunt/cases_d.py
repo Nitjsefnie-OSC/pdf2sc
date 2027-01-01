@@ -17,6 +17,10 @@ PIN = {"mm": (24, 60, 8, 38, 10, ("M6X1", 5, 6)), "inch": (1, 2.5, 0.25, 1.5, 0.
 BORE = {"mm": 14, "inch": 0.6}
 TWO = {"mm": 14, "inch": 0.5}  # the place of a second equal hole, through both walls
 SQUARE = {"mm": (30, 4), "inch": (1.2, 0.15)}  # a square tube: how wide it is, and its walls
+# Holes across a tube, and across a square tube, that are as wide as the hollow or nearly: just under it, equal to it, and just over it.
+AS_WIDE = {"mm": {"under": (13.87, 21.9), "equal": (14, 22), "over": (14.2, 22.2)},
+           "inch": {"under": (0.595, 0.895), "equal": (0.6, 0.9), "over": (0.61, 0.91)}}
+SAID = {"under": "just narrower than", "equal": "as wide as", "over": "just wider than"}
 STEP = {"mm": (34, 20), "inch": (1.4, 0.8)}  # the head at the left end of a stepped shaft: diameter and length
 COLLAR = {"mm": (36, 16), "inch": (1.5, 0.7)}  # the thick middle of a pin that is thinner at both ends: diameter and length
 AT, END, ABOVE = (150, 200), (560, 200), (150, 400)
@@ -61,16 +65,24 @@ def mouth(s, x, r, a, how, walls):
         s.edge([(x - a * math.cos(t), r + way * half(r, a * math.sin(t))) if how == "curve" else (x - a * math.cos(t), r + way * r) for t in turns])
 
 
+def edges_of(axis, h, long, x, a):
+    """The hidden edges of a hollow from end to end, so far on both sides of the axis. A hole that is wider takes a piece out of them."""
+    gone = half(a, h)
+    spans = ((0, x - gone), (x + gone, long)) if gone else ((0, long),)
+    return [((p, axis + way * h), (q, axis + way * h)) for way in (-1, 1) for p, q in spans]
+
+
 def across(unit, comes, about, words=" THRU", end=True, above=None, tapped=False, deep=False, bore=False, walls=2, step=False,
-           sign=True, shown=True, off=0.0, place=None, needs_a_mark=False, two=False, asks=0):
+           sign=True, shown=True, off=0.0, place=None, needs_a_mark=False, two=False, asks=0, wide=None, hidden=True):
     """`end`: with the view of the end, `above`: how the view from above has the mouth. `walls`: through how many it goes. `shown`: the
     other views have the walls of the hole. `off`: how far beside the axis it is. `place`: what the sheet says in place of where it is. `two`:
-    nearer to the left end there is an equal hole through both walls, with a THRU of its own."""
+    nearer to the left end there is an equal hole through both walls, with a THRU of its own. `wide`: the hole, when it is not that of PIN.
+    `hidden`: without it the sheet has no hidden line at all, and the bore says THRU."""
     def draw():
-        d, long, wide, x, depth, (thread, drill, outside) = PIN[unit]
+        d, long, plain, x, depth, (thread, drill, outside) = PIN[unit]
         b = BORE[unit] if bore else 0
-        wide = drill if tapped else wide
-        r, a = d / 2, wide / 2
+        hole = drill if tapped else wide or plain
+        r, a = d / 2, hole / 2
         s = pen.Sheet(size=11, unit=pen.MM if unit == "mm" else pen.INCH)
         s.frame([("TITLE", "CROSS HOLE"), *ROWS[unit]], notes=("MADE UP. NO REAL PART.",))
         u = lambda points: points / s.unit  # points of the paper in the part's own units
@@ -88,21 +100,22 @@ def across(unit, comes, about, words=" THRU", end=True, above=None, tapped=False
             box(s, long, d)
         axis = big / 2
         if b:
-            dashed(s, ((0, axis - b / 2), (long, axis - b / 2)), ((0, axis + b / 2), (long, axis + b / 2)))
-            s.across((long, axis - b / 2), (long, axis + b / 2), -34, f"{DIA}{said(b, unit)}", b, kind="diameter")
+            if hidden:
+                dashed(s, *edges_of(axis, b / 2, long, x, a))
+                s.across((long, axis - b / 2), (long, axis + b / 2), -34, f"{DIA}{said(b, unit)}", b, kind="diameter")
         middle(s, (-u(8), axis), (long + u(8), axis))
         s.across((0, 0), (long, 0), -60, said(long, unit), long)
         s.across((0, 0), (0, big), 40, f"{DIA if sign else ''}{said(big, unit)}", big, kind="diameter" if sign else "length")
         s.across((0, big), (x, big), 34, said(place or x, unit), x)
-        s.hole(x, axis + off, wide)
+        s.hole(x, axis + off, hole)
         if tapped:
             s.arc(*s.at(x, axis + off), outside / 2 * s.unit, width=0.35, dash="4 2")
-        text = f"{thread if tapped else DIA + said(wide, unit)}{words}" + (f" {DEEP}{said(depth, unit)}" if deep else "")
-        s.leader(x, axis + off, a, -50, 30, text, wide, drop=big * s.unit * 0.75)
+        text = f"{thread if tapped else DIA + said(hole, unit)}{words}" + (f" {DEEP}{said(depth, unit)}" if deep else "")
+        s.leader(x, axis + off, a, -50, 30, text, hole, drop=big * s.unit * 0.75)
         if two:
-            s.hole(TWO[unit], axis, wide)
+            s.hole(TWO[unit], axis, hole)
             s.across((0, big), (TWO[unit], big), 58, said(TWO[unit], unit), TWO[unit])
-            s.leader(TWO[unit], axis, a, -130, -30, text, wide, drop=big * s.unit * 0.75)
+            s.leader(TWO[unit], axis, a, -130, -30, text, hole, drop=big * s.unit * 0.75)
         # From where to where along the hole there is material at its walls, from the side of the eye of the front view.
         def spans(far, near, walls=walls):
             return [(-far, -near), (near, far)][:walls] if b else [(-far, depth - r)] if deep else [(-far, far)]
@@ -113,6 +126,8 @@ def across(unit, comes, about, words=" THRU", end=True, above=None, tapped=False
                 s.hole(axis, axis, d, centre=False)
             if b:
                 s.hole(axis, axis, b, centre=False)
+                if not hidden:
+                    s.leader(axis, axis, b / 2, 50, 30, f"{DIA}{said(b, unit)} THRU", b, drop=big * s.unit * 0.75)
             for p, q in spans(half(r, a), half(b / 2, a), 2 if two else walls) if shown else ():
                 dashed(s, ((axis + p, axis - a), (axis + q, axis - a)), ((axis + p, axis + a), (axis + q, axis + a)))
             if deep and shown:
@@ -139,15 +154,22 @@ def across(unit, comes, about, words=" THRU", end=True, above=None, tapped=False
     return draw
 
 
-def square(unit, comes, about, shown, asks):
-    """A square tube with a hole THRU across it. `shown`: the view of the end has the walls of the hole. This is no turned part."""
+def beside(a, h):
+    """How much of a round of the radius `a` is farther than `h` from a line through its middle, on both sides together."""
+    return 2 * (a * a * math.acos(h / a) - h * half(a, h)) if a > h else 0
+
+
+def square(unit, comes, about, shown, asks, hole=None):
+    """A square tube with a hole THRU across it. `shown`: the view of the end has the walls of the hole. `hole`: how wide it is, when it
+    is not that of PIN. This is no turned part."""
     def draw():
-        (wide, wall), long, d, x = SQUARE[unit], *(PIN[unit][i] for i in (1, 2, 3))
+        (wide, wall), long, plain, x = SQUARE[unit], *(PIN[unit][i] for i in (1, 2, 3))
+        d, window = hole or plain, wide - 2 * wall
         s = pen.Sheet(size=11, unit=pen.MM if unit == "mm" else pen.INCH)
         s.frame([("TITLE", "SQUARE TUBE"), *ROWS[unit]], notes=("MADE UP. NO REAL PART.",))
         s.view(*AT)
         box(s, long, wide)
-        dashed(s, ((0, wall), (long, wall)), ((0, wide - wall), (long, wide - wall)))
+        dashed(s, *edges_of(wide / 2, window / 2, long, x, d / 2))
         s.across((0, 0), (long, 0), -60, said(long, unit), long)
         s.across((0, 0), (0, wide), 40, said(wide, unit), wide)
         s.across((0, wide), (x, wide), 34, said(x, unit), x)
@@ -162,9 +184,10 @@ def square(unit, comes, about, shown, asks):
         s.across((wide - wall, 0), (wide, 0), -34, said(wall, unit), wall)
         s.across((wide, 0), (wide, wall), -34, said(wall, unit), wall)
         s.across((wide, wide - wall), (wide, wide), -34, said(wall, unit), wall)
-        for p in (0, wide - wall) if shown else ():
-            dashed(s, *(((p, wide / 2 + off), (p + wall, wide / 2 + off)) for off in (-d / 2, d / 2)))
-        volume = (wide**2 - (wide - 2 * wall)**2) * long - 2 * wall * math.pi * d * d / 4
+        # The walls of a hole that is wider than the window lie beside it, in the material from side to side.
+        for p, q in () if not shown else ((0, wide),) if d > window + 1e-9 else ((0, wall), (wide - wall, wide)):
+            dashed(s, *(((p, wide / 2 + off), (q, wide / 2 + off)) for off in (-d / 2, d / 2)))
+        volume = (wide**2 - window**2) * long - 2 * wall * math.pi * d * d / 4 - window * beside(d / 2, window / 2)
         out = truth(about, volume, (long, wide, wide), k=1 if unit == "mm" else INCH, needs_a_mark=asks > 0)
         return s, {**out, "comes": comes, "asks": asks}
     return draw
@@ -249,6 +272,18 @@ def cases():
         add("tube-two-above", MARKED, "the same, and the view from above shows which one goes through one wall", bore=True, walls=1, two=True, above="curve", needs_a_mark=True, asks=1)
         out[f"across-square-{unit}"] = square(unit, RIGHT, "a hole through both walls of a square tube, and the view of the end shows both", True, 0)
         out[f"across-square-unseen-{unit}"] = square(unit, MARKED, "a hole across a square tube that says THRU, and no view shows whether it is one wall or both", False, 1)
+        # A hole as wide as the hollow is no other one: its far wall is asked about in the same way. What is a question here is one for
+        # another reason: two sizes at one round, or an edge of the hollow that the hole divides.
+        for how, (in_round, in_square) in AS_WIDE[unit].items():
+            about = f"a hole THRU {SAID[how]} the hollow that it crosses, and "
+            shown, unseen = about + "the view of the end shows both walls", about + "no view shows whether it is one wall or both"
+            tube, over = {"bore": True, "wide": in_round}, how == "over"
+            add(f"tube-{how}", RIGHT + ASKED, shown, asks=0, **tube)
+            add(f"tube-{how}-unseen", ASKED if over else MARKED, unseen, shown=False, needs_a_mark=True, asks=1, **tube)
+            # Without hidden lines nothing shows how far the bore goes either, and the hole lies across it.
+            add(f"tube-{how}-bare", MARKED, unseen + ", nor how far the bore goes", shown=False, hidden=False, needs_a_mark=True, asks=2, **tube)
+            out[f"across-square-{how}-{unit}"] = square(unit, ASKED if over else ("right",), shown, True, 0, hole=in_square)
+            out[f"across-square-{how}-unseen-{unit}"] = square(unit, ASKED if over else MARKED, unseen, False, 1, hole=in_square)
         add("bar", ASKED, "no sign says that it is round: it can be a flat bar", sign=False, end=False)
         add("wrong", ASKED, "the place of the hole is not where it is drawn", place=PIN[unit][3] * 0.75)
         out[f"across-collar-{unit}"] = collar(unit)

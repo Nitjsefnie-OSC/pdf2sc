@@ -5,7 +5,7 @@
 mod common;
 
 use common::sheet::{Drawing, across, box_of, round};
-use common::tube::{ALL, Body, END, LEFT, M, THRU, TOP, hollow};
+use common::tube::{ALL, Body, END, LEFT, M, THRU, TOP, hollow, hollow_with};
 use common::{depth, told};
 use pdf2sc_plugin::build::far_wall::{ONE_OR_BOTH, ONE_WALL};
 use pdf2sc_plugin::build::plan::plan;
@@ -27,6 +27,25 @@ fn a_far_wall_that_no_view_shows_is_asked_about_on_each_way() {
         assert_eq!(asked(&hollow(body, &hole, false, false)), 1);
         assert_eq!(asked(&hollow(body, &hole, true, false)), 0);
         assert_eq!(asked(&hollow(body, &hole, true, true)), 0);
+    }
+}
+
+#[test]
+fn a_hole_as_wide_as_the_hollow_is_asked_about_too() {
+    // The hollow is 24 mm wide.
+    for wide in [23.7, 23.9, 24.0, 24.1, 26.0] {
+        let hole = [(50.0, 2, THRU)];
+        for body in [Body::Tube, Body::Square] {
+            let of = |end, above| asked(&hollow_with(wide, body, &hole, end, above));
+            assert_eq!(of(false, false), 1, "{wide}");
+            assert_eq!(of(false, true), 0, "{wide}, shown from above");
+        }
+        // The edge of the window is at the height of the wall, and draws nothing in the far wall.
+        let square = |holes: &[_]| asked(&hollow_with(wide, Body::Square, holes, true, false));
+        assert_eq!(square(&hole), 0, "{wide}, shown from the end");
+        // An equal hole does.
+        let two = [(20.0, 2, THRU), (50.0, 1, THRU)];
+        assert_eq!(square(&two), 2, "{wide}, two holes");
     }
 }
 
@@ -65,6 +84,19 @@ fn levels_ask_about_the_far_wall_too() {
     }
 }
 
+#[test]
+fn levels_build_no_hole_as_wide_as_the_hollow_in_silence() {
+    for wide in [23.9, 24.0, 26.0] {
+        let sheet = hollow_with(wide, Body::Square, &[(50.0, 2, THRU)], false, false);
+        let mut file = read(sheet.file().to_string().as_bytes()).ok().unwrap();
+        file.levels = Some(0);
+        if let Ok(plan) = plan(&file) {
+            let asks = plan.assumed.iter().filter(|t| t.ends_with(ONE_OR_BOTH));
+            assert_eq!(asks.count(), 1, "{wide}: {:?}", plan.assumed);
+        }
+    }
+}
+
 /// A block of 80 x 40 x 40 mm with a round hole in the view of its right end, so many mm deep or through, and across it one of 6 mm
 /// THRU, 50 mm from the left end. No view shows how far that one goes.
 fn block(bore: f64, deep: Option<f64>) -> Value {
@@ -97,13 +129,15 @@ fn block(bore: f64, deep: Option<f64>) -> Value {
 }
 
 #[test]
-fn only_what_is_wider_than_the_hole_and_reaches_it_makes_the_part_hollow() {
+fn only_what_reaches_the_hole_makes_the_part_hollow_however_wide_it_is() {
     // The hole of 6 mm lies 30 mm from the right end.
     for (bore, deep, many) in [
         (24.0, None, 1),
         (24.0, Some(40.0), 1),
         (24.0, Some(20.0), 0),
         (5.0, Some(20.0), 0),
+        (5.0, None, 1),
+        (6.0, None, 1),
     ] {
         let text = told(&block(bore, deep));
         assert!(

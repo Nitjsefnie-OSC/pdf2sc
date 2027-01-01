@@ -1,10 +1,11 @@
-//! The hollows of a plate or a block that a hole crosses: another hole, or a window such as the inside of a square tube, that is wider
-//! than it and runs across it. Then THRU can mean one wall or both, and far_wall.rs says which, or that nobody knows it (#378).
+//! The hollows of a plate or a block that a hole crosses: another hole, or a window such as the inside of a square tube, that
+//! lies across the middle of it, be it wider or narrower. Then THRU can mean one wall or both, and far_wall.rs says which, or that
+//! nobody knows it (#378).
 //! Provenance: original code; plane geometry. The rule is docs/decisions/378-cross-holes.md.
 
 use super::Draft;
 use super::far_wall::{Across, in_doubt, without};
-use super::outer::Loop;
+use super::outer::{Corner, Loop};
 use super::page::{TOUCH, View};
 use super::places::Round;
 use super::prism::Prism;
@@ -12,9 +13,6 @@ use super::side_holes::SideHole;
 use super::sides::{page_at, runs, toward};
 use super::steps::Cut;
 use super::windows::crossings;
-
-/// A hole that is as wide as the hollow, or nearly, has no wall on its other side.
-const WIDER: f64 = 0.99;
 
 /// A hole that was cut: the view that shows its circle, and how far it goes.
 pub struct Bored {
@@ -70,7 +68,29 @@ impl Hollow<'_> {
         };
         (high - low > TOUCH).then_some([low, high])
     }
+
+    /// Where its sides are on an axis across it.
+    fn sides(&self, part: &Prism, axis: usize) -> Vec<f64> {
+        match self {
+            Hollow::Round { middle, radius, .. } => {
+                vec![middle[axis] - radius, middle[axis] + radius]
+            }
+            Hollow::Window(view, outline) => {
+                let v = &part.solver.views[*view];
+                let k = (0..2).find(|k| runs(v.role)[*k].0 == axis);
+                let on = |k| move |c: &Corner| part.solver.on(*view, k, c.at[k]).1;
+                let all = k.map(|k| outline.corners().iter().map(on(k)).collect());
+                all.unwrap_or_default()
+            }
+        }
+    }
 }
+
+/// What far_wall.rs asks about a view: `pieces` and `sides` of `Across`.
+type Around<'a> = (
+    &'a dyn Fn(usize, f64) -> Vec<[f64; 2]>,
+    &'a dyn Fn(usize, usize) -> Vec<f64>,
+);
 
 impl Prism<'_> {
     /// The middle of a round of a view on each axis; 0 on the one along which the view looks.
@@ -105,7 +125,8 @@ impl Prism<'_> {
         })
     }
 
-    /// The hollows that are wider than this hole and lie across it.
+    /// The hollows that lie across the middle of this hole, however wide it is: one that is as wide as the hollow, or wider, has a far
+    /// wall too.
     fn hollows_across<'w>(
         &self,
         hole: &Bored,
@@ -134,18 +155,12 @@ impl Prism<'_> {
         });
         let windows = windows.iter().map(|(view, its)| Hollow::Window(*view, its));
         let middle = self.middle_of(hole.view, &hole.round);
-        let wider = |h: &Hollow| {
+        let across = |h: &Hollow| {
             let axis = h.axis(views);
-            axis != own && {
-                let half = hole.round.arc.radius / WIDER;
-                let at = middle[3 - axis - own];
-                [at - half, at + half]
-                    .iter()
-                    .all(|at| h.ends(self, own, *at).is_some())
-            }
+            axis != own && h.ends(self, own, middle[3 - axis - own]).is_some()
         };
         let all = bored.chain(from_side).chain(windows);
-        all.filter(wider).collect()
+        all.filter(across).collect()
     }
 
     /// Where there is material along the hole, as the outline of each view has it, without these hollows. `axis`, `at`: the place of a
@@ -153,7 +168,8 @@ impl Prism<'_> {
     fn pieces(&self, hole: &Bored, hollows: &[Hollow], axis: usize, at: f64) -> Vec<[f64; 2]> {
         let views = self.solver.views;
         let own = deep(&views[hole.view]);
-        let mut place = self.middle_of(hole.view, &hole.round);
+        let middle = self.middle_of(hole.view, &hole.round);
+        let mut place = middle;
         place[axis] = at;
         let mut out = vec![[f64::MIN, f64::MAX]];
         for (i, v) in views.iter().enumerate() {
@@ -176,7 +192,10 @@ impl Prism<'_> {
         }
         for h in hollows {
             let across = 3 - h.axis(views) - own;
-            if let Some(ends) = h.ends(self, own, place[across]) {
+            // The wall of a hole that is as wide as the hollow stands at its side: there it counts as just inside.
+            let inside = place[across] + TOUCH * (middle[across] - place[across]).signum();
+            let ends = h.ends(self, own, place[across]);
+            if let Some(ends) = ends.or_else(|| h.ends(self, own, inside)) {
                 out = without(out, ends);
             }
         }
@@ -207,17 +226,16 @@ impl Prism<'_> {
                 let axis = if a == deep(&views[hole.view]) { b } else { a };
                 self.pieces(hole, &hollows, axis, at)
             };
-            self.says(hole, &pieces, draft);
+            let sides = |i: usize, axis: usize| {
+                let along = hollows.iter().filter(|h| h.axis(views) == deep(&views[i]));
+                along.flat_map(|h| h.sides(self, axis)).collect()
+            };
+            self.says(hole, (&pieces, &sides), draft);
         }
     }
 
     /// The same when it is known where the material is along this hole (levels/).
-    pub fn says(
-        &self,
-        hole: &Bored,
-        pieces: &dyn Fn(usize, f64) -> Vec<[f64; 2]>,
-        draft: &mut Draft,
-    ) {
+    pub fn says(&self, hole: &Bored, (pieces, sides): Around, draft: &mut Draft) {
         let lines = |i: usize| {
             let v = &self.solver.views[i];
             let cut = v.lines.iter().filter(|_| self.hatched == Some(i));
@@ -229,6 +247,7 @@ impl Prism<'_> {
             round: &hole.round,
             lines: &lines,
             pieces,
+            sides,
         };
         let given = &self.solver.sizes[hole.round.given];
         if let Some(told) = in_doubt(given, across.shown()) {

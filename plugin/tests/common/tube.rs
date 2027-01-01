@@ -19,11 +19,17 @@ pub enum Body {
     Square,
 }
 
-/// A hole of 6 mm so far from the left end, how many walls it goes through, and the word at its own size.
+/// A hole so far from the left end, how many walls it goes through, and the word at its own size.
 pub type Hole = (f64, usize, Option<&'static str>);
 
 /// `end`, `above`: whether the view of the end and one from above show the walls of the holes; without `above` there is no such view.
 pub fn hollow(body: Body, holes: &[Hole], end: bool, above: bool) -> Drawing {
+    hollow_with(6.0, body, holes, end, above)
+}
+
+/// The same with holes that are so many mm wide.
+pub fn hollow_with(wide: f64, body: Body, holes: &[Hole], end: bool, above: bool) -> Drawing {
+    let radius = 1.5 * wide;
     let mut d = Drawing::new();
     d.solid
         .extend(box_of(LEFT, M - 60.0, LEFT + 240.0, M + 60.0));
@@ -58,19 +64,21 @@ pub fn hollow(body: Body, holes: &[Hole], end: bool, above: bool) -> Drawing {
     }
     // Where the walls of a hole begin and end, from the middle of the part. In the view of the end a round body is less deep there.
     let chord = |r: f64| match body {
-        Body::Tube => (r * r - 81.0_f64).sqrt(),
+        Body::Tube => (r * r - radius * radius).max(0.0).sqrt(),
+        // Beside the window there is material from side to side.
+        Body::Square if radius > 36.0 && r == 36.0 => 0.0,
         Body::Square => r,
     };
     for (at, walls, words) in holes {
         let x = LEFT + 3.0 * at;
-        d.arcs.push([x, M, 9.0, 0.0, TAU]);
+        d.arcs.push([x, M, radius, 0.0, TAU]);
         if let Some(words) = words {
             d.sizes
-                .push(round("diameter", 6.0, [x, M], 9.0, ALL).words(words));
+                .push(round("diameter", wide, [x, M], radius, ALL).words(words));
         }
         d.sizes.push(across(*at, LEFT, x, 320.0 + at));
         for side in [1.0, -1.0].into_iter().take(*walls) {
-            for off in [-9.0, 9.0] {
+            for off in [-radius, radius] {
                 if end {
                     // The eye of the view from the side is at the left of the view of the end.
                     let [a, b] = [36.0, 60.0].map(|r| END - side * chord(r));

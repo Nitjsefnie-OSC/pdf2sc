@@ -2,12 +2,12 @@
 
 [DraftForge](https://huggingface.co/datasets/dattasid/draftforge-cad-engineering-drawings) is a public set of about 25,000 made-up drawings of single parts. For each sheet it says what stands on it and where, and the volume and the box of the right part. So it can tell us what our own made-up sheets cannot: how we do on a style that we did not draw ([#115](https://github.com/mkinney/pdf2sc/issues/115)).
 
-**In short**, counted on 2026-12-31 with `main` at `acc3963b`:
+**In short**, counted on 2026-12-31 with `main` at `acc3963b`, and the sizes again on 2027-01-01 by a stricter rule:
 
-- **Sizes: good on PDFs.** 1967 of 2029 are right (97 %). On the clean pictures 1621 of 2029 are right (80 %), on the dirty ones 146 of 442 (33 %).
+- **Sizes: good on PDFs.** 1955 of 2029 are right (96 %). On the clean pictures 1561 of 2029 are right (77 %), on the dirty ones 135 of 442 (31 %).
 - **Parts: nearly none.** Of 200 clean sheets 11 become a part from the PDF and 1 from the picture. 9 of these 12 parts are right; 3 have the right shape and stand turned. Of 40 dirty pictures none becomes a part.
 - **No part is wrong without a mark.** All 12 have a mark, the right ones too.
-- **One number is wrong without a mark:** on a dirty picture `M12 x 1.75` is read as `M12 x1.7`, because the outline of the part runs through the 5 ([#530](https://github.com/mkinney/pdf2sc/issues/530)). It is the only one in the callouts of all 440 opened files, also when a wrong number beside a right one in the same callout is counted. No part was made of it.
+- **One number is wrong without a mark:** on a dirty picture `M12 x 1.75` is read as `M12 x1.7`, because the outline of the part runs through the 5 ([#530](https://github.com/mkinney/pdf2sc/issues/530)). It is the only one in the callouts of all 440 opened files in which something was read, with each number of a callout counted. No part was made of it.
 - **It is our fault, not that of the sheets.** I looked at 10 of the sheets that give no part: all 10 are complete and right.
 
 So the letters are not what stops us on a clean PDF. It is joining a size to its line, and building.
@@ -38,25 +38,29 @@ These are easier PDFs than many real ones: all text is real text.
 
 ## Sizes
 
-What counts is in [judge.py](../tools/draftforge/judge.py), which shares no code with the reader. A size is **right** when its number, its kind (Ø, R, M, °, chamfer or length) and its count (4X) are. It is **marked** when the reader has a doubt about this one number, or says that it does not fit its line. That a whole sheet comes from a picture is no mark here.
+What counts is in [judge.py](../tools/draftforge/judge.py), which shares no code with the reader. What the sheet says in one callout and what was read there are two lists of (kind, number): the value, the count where one is written (4X), a depth, a pitch, each further size. Each thing stands there once as often as the callout has it. Equal ones are paired off one by one. What is left of the sheet is **lost**, what is left of the reading is **made up**, and a size is **right** only when nothing is left. So `M6` for `M6 x 1` is wrong.
+
+It is **marked** when the reader has a doubt about one of its numbers, or says that it does not fit its line. A wrong size is marked only when each number that is lost or made up has a mark: that of its own reading, and for a lost one that of the reading that should have it. That a whole sheet comes from a picture is no mark here.
 
 | Opened as | Sizes | right | right, marked | wrong, marked | wrong | not found | invented, marked | invented |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| PDF | 2029 | 1423 | 544 | 7 | 0 | 55 | 24 | 0 |
-| PDF, first angle | 956 | 689 | 242 | 2 | 0 | 23 | 9 | 0 |
-| PDF, third angle | 1073 | 734 | 302 | 5 | 0 | 32 | 15 | 0 |
-| picture | 2029 | 712 | 909 | 214 | 0 | 194 | 74 | 0 |
-| picture, first angle | 956 | 380 | 411 | 92 | 0 | 73 | 37 | 0 |
-| picture, third angle | 1073 | 332 | 498 | 122 | 0 | 121 | 37 | 0 |
-| dirty picture | 442 | 54 | 92 | 24 | 0 | 272 | 12 | 0 |
-| dirty picture, first angle | 303 | 37 | 70 | 10 | 0 | 186 | 4 | 0 |
-| dirty picture, third angle | 139 | 17 | 22 | 14 | 0 | 86 | 8 | 0 |
+| PDF | 2029 | 1423 | 532 | 19 | 0 | 55 | 24 | 0 |
+| PDF, first angle | 956 | 689 | 236 | 8 | 0 | 23 | 9 | 0 |
+| PDF, third angle | 1073 | 734 | 296 | 11 | 0 | 32 | 15 | 0 |
+| picture | 2029 | 712 | 849 | 274 | 0 | 194 | 74 | 0 |
+| picture, first angle | 956 | 380 | 381 | 122 | 0 | 73 | 37 | 0 |
+| picture, third angle | 1073 | 332 | 468 | 152 | 0 | 121 | 37 | 0 |
+| dirty picture | 442 | 53 | 82 | 34 | 1 | 272 | 12 | 0 |
+| dirty picture, first angle | 303 | 37 | 60 | 20 | 0 | 186 | 4 | 0 |
+| dirty picture, third angle | 139 | 16 | 22 | 14 | 1 | 86 | 8 | 0 |
 
-- Of the 55 that were not found on PDFs, 52 are named in the report as text that was not used.
+- Of the 55 that were not found on PDFs, 52 are named in the report as text that was not used. Of the 194 on clean pictures 94 are; nothing names the other 100.
 - "Invented" is a number that is no size of the part. 14 of the 24 on PDFs are the sheet number `1/1` ([#506](https://github.com/mkinney/pdf2sc/issues/506)); the others are revisions and the like, such as `01`.
 - 224 of the 272 that were not found on dirty pictures stand on the 19 sheets that were refused as a whole.
-- **More numbers in one callout,** such as a depth or a pitch: where the first number is right and another one is lost or wrong, the size counts as right above. That happened 5 times on PDFs and 11 times on clean pictures, each time with a mark at the reading that should have the number, and once on a dirty picture **without a mark**: the `M12 x1.7` of wingnut-1100016-d0-x.
-- **A number too many beside a right one,** in the same callout: 10 readings on PDFs, 50 on clean pictures and 10 on dirty ones. Each has its own mark but one, the same `M12 x1.7`. On the PDFs all 10 are words that stand nearby, such as `C1.5` at `Ø70`; on the pictures most are the `. 0` of a number that fell in two. The size still counts as right in the table.
+- **Lost and made up,** number by number, where something was read: 15 and 26 on PDFs, 259 and 343 on clean pictures, 27 and 38 on dirty ones. All have a mark but one of each on a dirty picture: the 1.75 that is lost and the 1.7 that is made up in the `M12 x1.7` of wingnut-1100016-d0-x.
+- **The 19 wrong ones on PDFs:** 5 lost the second line of a thread callout (the tap drill and its depth), 10 have words that stand nearby, such as `C1.5` at `Ø70`, and in 4 the kind is wrong, such as a slot `10.0 WIDE` read as `Ø10.0`.
+- **Of the 274 wrong ones on clean pictures,** 38 have the right size and beside it only a 0: the `. 0` of a number that fell in two, and once `THR0` for `THRU`. So have 7 of the 34 marked ones on dirty pictures.
+- **The kind is not told** by every sheet: in `Ø22.4 X 1.1` the text does not say what the 1.1 is. Such a number is compared without its kind. The table has 30 such callouts among the 2029, and 5 of the 442 on dirty pictures. They are right 13 times on PDFs, 6 times on clean pictures and once on a dirty one, so for these 20 only the number is proved.
 - **Tables of holes** are not counted above. On PDFs all 138 numbers in them are kept as text; on pictures 122 are, and 16 are lost.
 
 ## Parts
@@ -89,26 +93,26 @@ Ten sheets each. "Other part" is a part that is not right; all of them are marke
 
 | Family | PDF: sizes right | PDF: right part | PDF: other part | PDF: sketch | PDF: refused | picture: sizes right | picture: right part | picture: other part | picture: sketch | picture: refused |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| clevis | 105 of 111 | 0 | 0 | 10 | 0 | 94 of 111 | 0 | 0 | 10 | 0 |
+| clevis | 103 of 111 | 0 | 0 | 10 | 0 | 92 of 111 | 0 | 0 | 10 | 0 |
 | conrod | 145 of 147 | 0 | 0 | 10 | 0 | 101 of 147 | 0 | 0 | 10 | 0 |
 | disc | 87 of 87 | 0 | 0 | 10 | 0 | 84 of 87 | 0 | 0 | 10 | 0 |
-| eyebolt | 69 of 70 | 0 | 0 | 10 | 0 | 61 of 70 | 0 | 0 | 10 | 0 |
-| flangehousing | 121 of 125 | 0 | 0 | 10 | 0 | 98 of 125 | 0 | 0 | 10 | 0 |
-| graphlink | 148 of 150 | 0 | 0 | 10 | 0 | 115 of 150 | 0 | 0 | 10 | 0 |
-| hexnut | 63 of 64 | 0 | 0 | 10 | 0 | 54 of 64 | 0 | 0 | 10 | 0 |
+| eyebolt | 69 of 70 | 0 | 0 | 10 | 0 | 60 of 70 | 0 | 0 | 10 | 0 |
+| flangehousing | 120 of 125 | 0 | 0 | 10 | 0 | 97 of 125 | 0 | 0 | 10 | 0 |
+| graphlink | 148 of 150 | 0 | 0 | 10 | 0 | 114 of 150 | 0 | 0 | 10 | 0 |
+| hexnut | 62 of 64 | 0 | 0 | 10 | 0 | 49 of 64 | 0 | 0 | 10 | 0 |
 | key | 50 of 53 | 3 | 3 | 4 | 0 | 36 of 53 | 1 | 0 | 9 | 0 |
-| knob | 78 of 84 | 0 | 0 | 10 | 0 | 66 of 84 | 0 | 0 | 10 | 0 |
-| lever | 81 of 83 | 0 | 0 | 10 | 0 | 75 of 83 | 0 | 0 | 10 | 0 |
-| linearblock | 125 of 132 | 0 | 0 | 10 | 0 | 114 of 132 | 0 | 0 | 10 | 0 |
+| knob | 74 of 84 | 0 | 0 | 10 | 0 | 63 of 84 | 0 | 0 | 10 | 0 |
+| lever | 81 of 83 | 0 | 0 | 10 | 0 | 68 of 83 | 0 | 0 | 10 | 0 |
+| linearblock | 125 of 132 | 0 | 0 | 10 | 0 | 111 of 132 | 0 | 0 | 10 | 0 |
 | link | 76 of 76 | 1 | 0 | 9 | 0 | 75 of 76 | 0 | 0 | 10 | 0 |
-| locknut | 62 of 65 | 0 | 0 | 10 | 0 | 42 of 65 | 0 | 0 | 10 | 0 |
-| masterrod | 166 of 177 | 0 | 0 | 10 | 0 | 138 of 177 | 0 | 0 | 10 | 0 |
+| locknut | 62 of 65 | 0 | 0 | 10 | 0 | 43 of 65 | 0 | 0 | 10 | 0 |
+| masterrod | 163 of 177 | 0 | 0 | 10 | 0 | 126 of 177 | 0 | 0 | 10 | 0 |
 | pillowblock | 145 of 147 | 0 | 0 | 10 | 0 | 127 of 147 | 0 | 0 | 10 | 0 |
-| pin | 56 of 58 | 1 | 0 | 9 | 0 | 53 of 58 | 0 | 0 | 10 | 0 |
-| plate | 169 of 172 | 3 | 0 | 7 | 0 | 108 of 172 | 0 | 0 | 10 | 0 |
-| shaft | 46 of 48 | 0 | 0 | 10 | 0 | 40 of 48 | 0 | 0 | 10 | 0 |
-| square_nut | 77 of 79 | 0 | 0 | 10 | 0 | 65 of 79 | 0 | 0 | 10 | 0 |
-| wingnut | 98 of 101 | 0 | 0 | 10 | 0 | 75 of 101 | 0 | 0 | 10 | 0 |
+| pin | 55 of 58 | 1 | 0 | 9 | 0 | 52 of 58 | 0 | 0 | 10 | 0 |
+| plate | 169 of 172 | 3 | 0 | 7 | 0 | 98 of 172 | 0 | 0 | 10 | 0 |
+| shaft | 46 of 48 | 0 | 0 | 10 | 0 | 39 of 48 | 0 | 0 | 10 | 0 |
+| square_nut | 77 of 79 | 0 | 0 | 10 | 0 | 52 of 79 | 0 | 0 | 10 | 0 |
+| wingnut | 98 of 101 | 0 | 0 | 10 | 0 | 74 of 101 | 0 | 0 | 10 | 0 |
 
 ## Why there is no part
 

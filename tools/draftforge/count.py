@@ -1,6 +1,6 @@
 """Counts what run.py wrote down against what DraftForge says of each sheet (#115), and prints the tables of docs/draftforge.md.
 Usage: python3 -I tools/draftforge/count.py <folder of sample.py> [--list]
---list names each sheet that became a part, and each number that is wrong, lost or invented without a mark. Original code, no packages."""
+--list names each sheet that became a part, and each number that is lost, made up or invented without a mark. Original code, no packages."""
 
 import collections
 import json
@@ -74,14 +74,14 @@ def main(folder, *options):
         if state in ("sketch", "refused"):
             reasons[way][why] += 1
         for v in verdicts:
-            if v["lost"]:
-                more[way]["lost one, marked" if all(marked for _, marked in v["lost"]) else "lost one, without a mark"] += 1
-            for _, _, marked in v["more"]:
-                place = "beside a right one" if v["now"].startswith("right") else "where none is right"
-                more[way][f"reading with a number too many {place}, {'marked' if marked else 'without a mark'}"] += 1
+            for what in ("lost", "made up"):
+                for *_, marked in v[what]:
+                    more[way][f"number {what}, {'marked' if marked else 'without a mark'}"] += 1
+            if v["not told"]:
+                more[way][f"callout with a number whose kind the sheet does not tell, {v['now'].split(',')[0]}"] += 1
             if v["now"] == "not found":
-                more[way]["named as text that is not used" if v["said"] else "not named at all"] += 1
-            if v["now"] == "wrong" or not all(found[-1] for found in v["lost"] + v["more"]):
+                more[way]["not found, named as text that is not used" if v["named"] else "not found, not named at all"] += 1
+            if v["now"] == "wrong" or not all(found[-1] for found in v["lost"] + v["made up"]):
                 listed.append(f"{name}, {way}: {v}")
         listed += [f"{name}, {way}: invented {i['text']}" for i in invented if not i["marked"]]
         if state not in ("sketch", "refused"):
@@ -107,7 +107,7 @@ def main(folder, *options):
     print("\n## Families\n\n" + table(["Family", *(f"{way}: {c}" for way in ("PDF", "picture") for c in ("sizes right", "right part", "other part", "sketch", "refused"))], rows))
     words = sorted({w for c in reasons.values() for w in c}, key=lambda w: -sum(c[w] for c in reasons.values()))
     print("\n## Why there is no part\n\n" + table(["First reason", *WAYS.values()], [[w, *(reasons[way][w] for way in WAYS)] for w in words]))
-    for title, count in (("More numbers in one callout, and sizes that were not found", more), ("Numbers in tables of holes", cells)):
+    for title, count in (("Numbers that are lost or made up, and sizes that were not found", more), ("Numbers in tables of holes", cells)):
         print(f"\n## {title}\n\n" + "\n".join(f"- {WAYS[way]}: {dict(c)}" for way, c in count.items()))
     if "--list" in options:
         print("\n## List\n\n" + "\n".join(listed))

@@ -2,7 +2,10 @@
 test_judge.py has its tests. Original code, no packages.
 
 READING. An annotation with a value is a size; labels, heads and the cells of a table are none. What was read belongs to the
-annotation in whose box its middle lies. The size is right when its value, its kind (Ø, R, °, M, chamfer or length) and its count are.
+annotation in whose box its middle lies. What the sheet says and what was read are two lists of (kind, number), each thing once as often
+as it stands there: the value, a count where one is written, a depth, a pitch, each further size. Equal ones are paired off one by one.
+What is left of the sheet is lost, what is left of the reading is made up, and the size is right only when nothing is left.
+A number whose kind the sheet does not tell (the 1.1 of Ø22.4 X 1.1) has the kind None: it is compared by its number, and counted apart.
 "Marked" is what says something about this one number: a doubt, or that it does not fit its line. That all numbers of a picture
 come from a picture is told once for the sheet, and is no mark here.
 
@@ -17,7 +20,9 @@ BUILT = ("right", "right, marked", "wrong, marked", "wrong", "sketch", "refused"
 MARK = "?? check this: "  # plugin/importer/ci/units.py
 NO_SIZE = {"table_cell", "table_head", "table", "both_ends", "symmetry_note"}
 NUMBER = r"\d+(?:\.\d+)?|\.\d+"
-COUNTS = (r"^(\d+)\s?[xX×](?=\s|[A-ZØ])", r"\b(\d+) (?:HOLES|SLOTS|PLACES|PLCS|OFF)\b", r"[\s,](\d+)[xX×]$", r"\S \((\d+)\)")
+SIZES = ("length", "diameter", "radius", "angle")  # what the reader calls a size
+BY = "[xX×]"
+SIGNS = ((r"Ø|[PB]CD", "diameter"), (r"(?<![A-Z])M", "thread"), (r"(?<![A-Z])C", "chamfer"), (r"(?<![A-Z])S?R", "radius"), (r"DEPTH|↧", "depth"))
 
 
 def is_size(a):
@@ -28,32 +33,98 @@ def numbers(text):
     return [float(n) for n in re.findall(NUMBER, text)]
 
 
-def same(a, b):
-    return a is not None and math.isclose(a, b, abs_tol=1e-6)
+def is_count(before, number, after):
+    """4X Ø5, 4 X Ø5, 4X 13, 4 HOLES Ø5, Ø5 (4), 1.3 WIDE, 2X. In 2 x 45° the 2 is a size, in 2X 45° it is a count."""
+    if not number.isdigit():
+        return False
+    if re.match(r" ?(?:HOLES|SLOTS|PLACES|PLCS|SIDES|OFF)\b", after) or before.endswith(" (") and after.startswith(")"):
+        return True
+    if re.search(r"(?:^|\n)\s*$", before):
+        return bool(re.match(rf" ?{BY}(?=\s*[A-WYZØ?]|$)|{BY}(?=\s|[\d.]+\s?°)", after))
+    return bool(re.search(r"[\s,]$", before) and re.fullmatch(f"{BY}[?]?", after))
 
 
-def kind_of(text, value):
-    """What the sign at the number says it is. The first 8 of 8X Ø8 has none, so the next one is looked at too."""
-    kinds = []
+def items(text, alone=None):
+    """[(kind, number)] of a text, in its order. `alone` is the kind of a number without a sign that has only a count beside it."""
+    out, end = [], 0
     for found in re.finditer(NUMBER, text):
-        if not same(float(found[0]), value):
-            continue
-        before, after = text[:found.start()].rstrip().upper(), text[found.end():].lstrip()
-        if before.endswith("Ø") or re.search(r"\b[PB]CD$", before):
-            return "diameter"
-        for sign, kind in (("M", "thread"), ("C", "chamfer"), ("S?R", "radius")):
-            if re.search(rf"(?:^|[^A-Z]){sign}$", before):
-                return kind
-        beveled = re.match(r"[xX×]\s*\d+(?:\.\d+)?\s*°", after)
-        kinds.append("chamfer" if beveled else "angle" if after.startswith("°") else "length")
-    return kinds[-1] if kinds else None
+        before, after = text[:found.start()], text[found.end():]
+        sign = next((kind for s, kind in SIGNS if re.search(rf"(?:{s})\s*$", before.upper())), None)
+        letters = re.search(r"([A-Z]+)$", re.sub(f"{BY}$", "", before)) or re.match(r"([A-WYZ])(?![A-Za-z])", after)
+        if sign:
+            kind = sign
+        elif is_count(before, found[0], after):
+            kind = "count"
+        elif re.match(r"\s*(?:DEEP|DP|DEPTH)\b", after):
+            kind = "depth"
+        elif re.match(r"\s*°", after):
+            kind = "angle"
+        elif re.match(rf"\s*{BY}\s*(?:{NUMBER})\s*°", after):
+            kind = "chamfer"
+        elif out and out[-1][0] == "thread" and re.fullmatch(rf"\s*{BY}\s*", text[end:found.start()]):
+            kind = "pitch"
+        elif re.match(r"\s*WIDE\b", after):
+            kind = "length"
+        else:
+            kind = f"letter {letters[1]}" if letters else None  # the fit of Ø10 H7 and of M8 - 6H
+        out.append((kind, float(found[0])))
+        end = found.end()
+    sizes = [i for i, (kind, _) in enumerate(out) if kind != "count"]
+    if len(sizes) == 1 and out[sizes[0]][0] is None:
+        out[sizes[0]] = (alone, out[sizes[0]][1])
+    return out
 
 
-def count_of(text, value):
-    """How often the size is there, as the callout says it: 4X Ø5, Ø5 (4), 4 HOLES Ø5, 1.3 WIDE, 2X. In 2 x 45° the 2 is the size."""
-    if kind_of(text, value) == "chamfer" and re.match(r"[\d.]+\s*[xX×]\s*[\d.]+\s*°", text):
-        return 1
-    return next((int(found[1]) for rule in COUNTS if (found := re.search(rule, text))), 1)
+def written(a):
+    """What the sheet says in one callout. FULL R has a value only in the set, and nobody can read it: it is never right."""
+    return items(a["text"], "length" if a["kind"] in ("linear", "aligned") else None) or [(None, a["value"])]
+
+
+def said(r):
+    """What one reading says: its text, its value, its count and its words. A value or a count that its text or words have too is there
+    once, and so is a word that only repeats the text. A size without a value (?122) has read no number but those of its words."""
+    value, text = r.get("value"), "" if r.get("value", 0) is None else r["text"]
+    alone = r["kind"] if r["kind"] in (*SIZES, "depth") else None
+    out = items(text, alone)
+    words = [w for w in r.get("words", ()) if w != text]
+    if value is not None:
+        kind, at = r["kind"], next((i for i, (_, n) in enumerate(out) if n == value), None)
+        # The reader has no word for a thread or a chamfer at a line: M8 is a diameter to it, and 2 with x 45° beside it a length.
+        if at is not None and (out[at][0], kind) in (("thread", "diameter"), ("chamfer", "length")):
+            kind = out[at][0]
+        elif kind == "length" and any(re.match(rf"{BY}\s*(?:{NUMBER})\s*°", w) for w in words):
+            kind = "chamfer"
+        out[slice(0, 0) if at is None else slice(at, at + 1)] = [(kind, value)]
+    for w in words:
+        out += [("count", float(w[1:-1]))] if re.fullmatch(r"\(\d+\)", w) else items(w, alone if w == r["text"] else None)
+    if r["count"] != 1 and ("count", r["count"]) not in out:
+        out.append(("count", float(r["count"])))
+    return out
+
+
+def compared(a, its):
+    """([[kind, number, is it marked]] that is lost, [[text, kind, number, is it marked]] that is made up). What is made up has the mark of
+    its reading. What is lost has the mark of the reading that should have it: the one with the number before it in the callout, else
+    with the one after it. A mark at the Ø says nothing of the depth beside it."""
+    sheet, owner = written(a), {}
+    untold = {n for kind, n in sheet if kind is None}
+    # The reading with the fewest strange numbers takes its own first; of two alike the marked one, so that one without a mark is seen.
+    order = sorted(its, key=lambda r: (sum(i not in sheet and i[1] not in untold for i in said(r)), not is_marked(r)))
+    left = [(r, *item) for r in order for item in said(r)]
+    for told in (True, False):  # first those of the same kind, then those whose kind the sheet does not tell
+        for at, (kind, number) in enumerate(sheet):
+            if at in owner or not told and kind is not None:
+                continue
+            pair = next((i for i, (_, k, n) in enumerate(left) if n == number and (k == kind or not told)), None)
+            if pair is not None:
+                owner[at] = left.pop(pair)[0]
+
+    def marked(at):
+        near = next((i for i in (*range(at - 1, -1, -1), *range(at + 1, len(sheet))) if i in owner), None)
+        return all(map(is_marked, its)) if near is None else is_marked(owner[near])
+
+    lost = [[*item, marked(at)] for at, item in enumerate(sheet) if at not in owner]
+    return lost, [[r["text"], kind, number, is_marked(r)] for r, kind, number in left]
 
 
 def owners(annotations, readings, wide, high):
@@ -80,68 +151,6 @@ def is_marked(r):
     return bool(r["doubts"]) or r.get("fits") is False
 
 
-def is_right(a, r):
-    """One reading against one annotation."""
-    text, value = a["text"], a["value"]
-    kind, count = kind_of(text, value), count_of(text, value)
-    if "value" not in r:  # a note: a thread, a depth, a chamfer, and 6X 40°, whose count stays in its text
-        return kind_of(r["text"], value) == kind and count in (r["count"], count_of(r["text"], value))
-    if r["count"] != count and not any(count_of("x " + w, value) == count for w in r["words"]):
-        return False
-    if same(r["value"], value):
-        # M8 on a dimension of a thread is its diameter, and a chamfer is a length with an angle beside it.
-        return kind in (None, r["kind"]) or (kind, r["kind"]) in (("thread", "diameter"), ("chamfer", "length"))
-    return any(value in numbers(w) for w in r["words"])
-
-
-def more_of(a, its):
-    """The other numbers of a callout (a depth, a counterbore, a pitch) that no reading at its place has."""
-    left = [n for n in numbers(a["text"]) if not same(n, a["value"])]
-    for r in its:
-        for n in [r.get("value"), float(r["count"]), *(m for w in (r["text"], *r.get("words", ())) for m in numbers(w))]:
-            if n in left:
-                left.remove(n)
-    return [n for n in left if n != count_of(a["text"], a["value"])]
-
-
-def numbers_of(r):
-    """The numbers that one reading says. A word that only repeats its text is not counted twice."""
-    said = [n for w in (r["text"], *(w for w in r.get("words", ()) if w != r["text"])) for n in numbers(w)]
-    value = r.get("value")
-    return said if value is None or any(same(n, value) for n in said) else [value, *said]
-
-
-def lost_of(a, its):
-    """[[a number that no reading has, is that marked]]. The mark is that of the reading that should have it: the one with the number
-    before it in the callout, else with the one after it. A mark at the Ø says nothing of the depth beside it."""
-    written = numbers(a["text"])
-
-    def marked(at):
-        for n in written[:at][::-1] + written[at + 1:]:
-            if having := [r for r in its if n in numbers_of(r)]:
-                return all(map(is_marked, having))
-        return all(map(is_marked, its))
-
-    return [[n, all(marked(at) for at, m in enumerate(written) if m == n)] for n in more_of(a, its)]
-
-
-def too_many(a, its):
-    """[[text, its numbers that the callout does not have or has less often, is this reading marked]], also beside a right reading."""
-    left, count, out = numbers(a["text"]), count_of(a["text"], a["value"]), []
-    for r in sorted(its, key=lambda r: not is_right(a, r)):  # the right one takes its numbers first
-        more = []
-        for n in numbers_of(r):
-            if n in left:
-                left.remove(n)
-            else:
-                more.append(n)
-        if r["count"] not in (1, count):
-            more.append(float(r["count"]))
-        if more:
-            out.append([r["text"], more, is_marked(r)])
-    return out
-
-
 def reading(meta, read):
     """(the verdict for each size of the sheet, with what was read there; what was read where the sheet has no size)"""
     wide, high, annotations = meta["drawing"]["image"]["width"], meta["drawing"]["image"]["height"], meta["annotations"]
@@ -153,14 +162,14 @@ def reading(meta, read):
         if not is_size(a):
             continue
         its = [r for i, r in enumerate(readings) if owner.get(i) == j]
-        right = [r for r in its if is_right(a, r)]
-        now = "not found"
+        lost, made_up = compared(a, its) if its else ([], [])
+        now = "not found"  # all of it is lost
         if its:
-            now = ("right" if right else "wrong") + (", marked" if all(map(is_marked, right or its)) else "")
+            wrong = lost + made_up
+            now = ("wrong" if wrong else "right") + (", marked" if (all(w[-1] for w in wrong) if wrong else any(map(is_marked, its))) else "")
         verdicts.append({
-            "kind": kind_of(a["text"], a["value"]) or a["kind"], "text": a["text"], "now": now,
-            "said": any(re.sub(r"\s", "", line) in unused for line in a["text"].split("\n")),
-            "lost": lost_of(a, its) if right else [], "more": too_many(a, its),
+            "text": a["text"], "now": now, "lost": lost, "made up": made_up, "not told": [n for kind, n in written(a) if kind is None],
+            "named": any(re.sub(r"\s", "", line) in unused for line in a["text"].split("\n")),
             "read": [[r["text"], r.get("value"), r["count"], r.get("words", []), r["doubts"]] for r in its],
         })
     invented = [{"text": r["text"], "marked": is_marked(r), "other": i in owner} for i, r in enumerate(readings)

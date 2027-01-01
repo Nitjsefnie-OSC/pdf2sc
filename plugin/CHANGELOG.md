@@ -1,6 +1,6 @@
 # Changes of the SolidCraft plugin
 
-The part of a version is also the text of its release. Before a version is tagged, its date takes the place of "not released".
+The part of a version is also the text of its release. Add no row here: each new change is a file in `plugin/changes/`, and the release gathers them ([how](../docs/decisions/7-release.md)).
 
 ## The next version - not released
 
@@ -29,7 +29,6 @@ The part of a version is also the text of its release. Before a version is tagge
 - Takes two arcs of one circle, such as both ends of a flange, for one round when only one of them has a size. When the file rounds its places so that their radii or middles differ, the size is marked "check this:". Only for arcs in full lines ([#188](https://github.com/mkinney/pdf2sc/issues/188)).
 - When the steps of a chain differ from their total as after rounding, the step that takes up the difference is marked "check this:" too, and its comment says how long it is on the sheet and on the part ([#431](https://github.com/mkinney/pdf2sc/issues/431)). Before, only the total was marked. For a PDF that is opened in SolidCraft, and a design that the web page saves.
 - Takes the size at one of several equal rounds for all of them, with its mark, also when a number that found no use stands somewhere else on the sheet ([#537](https://github.com/mkinney/pdf2sc/issues/537)). Before, one such number was enough for no part. It is still a question when the number can be the size of one of these rounds: it has the sign of a round, stands at one of them, or is about as large as they are drawn.
-- Joins a Ø or R to its round also when its arrow comes from the side and does not point at the middle ([#501](https://github.com/mkinney/pdf2sc/issues/501)). The tip says which round is meant. When it touches two rounds, or a round and a straight edge, the number decides by the scale of the sheet; when that does not tell, it is a question as before.
 - Takes a length that is printed rounded, such as 12.7 to a corner at 12.679 on a round, and marks it. Takes one view that is drawn without its hidden lines, when another view shows each of those edges, and names it ([#188](https://github.com/mkinney/pdf2sc/issues/188)).
 - Takes a view without hidden lines also when another view shows the same place in dashed lines, or when the note at the hole says how deep it is ([#374](https://github.com/mkinney/pdf2sc/issues/374)). The dashed circle of a thread no longer counts as a hidden line. A view that shows some of its hidden lines still has to show them all.
 - Works out the outer round of a bent wall from the wall and the inner radius, when both rounds have one middle ([#108](https://github.com/mkinney/pdf2sc/issues/108)).

@@ -71,7 +71,7 @@ The list has all sizes that the part needs from the lines, also those that would
 
 **What still stops the part.** A round chain line through no holes. A line along the middle of a bar that is as high as it is deep, when the line ends inside of the view and no view shows the end of the bar: it could be round. When the line goes on beyond the view, nothing is said, as before. And with "Stop and tell me" each place that would get the mark, whichever way built the part.
 
-**What a person sees.** A part instead of a question, and where a hole can be missing "check this" at the sizes that lead there, or no part with "Stop and tell me".
+**What a person sees.** A part instead of a question, and where a hole can be missing "check this" at the sizes that lead there, or no part with "Stop and tell me". The importer and the web page show this mark at the sizes. The panel in SolidCraft compares the part when it is built, so there the message after that names them: `Check`, the sizes and "Is a hole missing?".
 
 **What can go wrong.** A hole that is missing on the drawing in the middle of an even pattern, or in a row whose line goes on far beyond the view, is missing in the part too, and nothing is said, because nothing tells the sheet from one of a part without that hole.
 

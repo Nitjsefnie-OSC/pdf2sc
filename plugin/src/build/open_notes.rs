@@ -10,8 +10,10 @@ use crate::file::{File, Kind};
 use crate::short;
 use std::collections::BTreeSet;
 
-/// What a size has by which such a place goes.
-pub const BY_THE_LINE: &str = "Only a middle line gives a place that goes by this size, and a note with a number can say something else";
+/// What a size has by which such a place goes. Behind it stands why that is a guess.
+pub const BY_THE_LINE: &str = "Only a middle line gives a place that goes by this size";
+/// How the same begins for the whole part, before the names of these sizes: the panel has no other place for a mark (`told` of the plan).
+pub const CHECK_THESE: &str = "check this: ";
 /// So many notes are named with their own words, and so many letters of each.
 const NAMED: usize = 6;
 const LETTERS: usize = 70;
@@ -47,23 +49,38 @@ pub fn open_notes(file: &File) -> Vec<String> {
     all.into_iter().filter(own).collect()
 }
 
-/// Marks the sizes by which the places of a middle line go, when there is such a note. `alone`: the plan by the numbers alone, as if the
-/// sheet had no such line. When that is the same part, the line has given nothing.
-pub fn marked(file: &File, mut plan: Plan, alone: impl FnOnce() -> Option<Plan>) -> Plan {
-    if plan.even.is_empty() {
-        return plan;
-    }
+/// Why a place that only a middle line gives is a guess on this sheet. None: no note can say something else.
+fn why(file: &File) -> Option<String> {
     let notes = open_notes(file);
-    if notes.is_empty() || alone().is_some_and(|other| other.steps == plan.steps) {
-        return plan;
-    }
     let named = notes.iter().take(NAMED);
     let named = named.map(|t| format!("\"{}\"", plain(&short(t, LETTERS))));
     let mut named = named.collect::<Vec<_>>().join(", ");
     if notes.len() > NAMED {
         named += &format!(" and {} more", notes.len() - NAMED);
     }
-    let text = format!("{BY_THE_LINE}: {named}");
+    let said = (!notes.is_empty())
+        .then(|| format!("a note with a number can say something else: {named}"));
+    // A saved file does not have what the page left out of it.
+    let unsaid = file.unread.is_none().then(|| {
+        "the file does not say what else stands on the sheet, such as a note with another place"
+            .into()
+    });
+    let all: Vec<String> = said.into_iter().chain(unsaid).collect();
+    (!all.is_empty()).then(|| all.join(", and "))
+}
+
+/// Marks the sizes by which the places of a middle line go, when a note can say something else. `alone`: the plan by the numbers alone,
+/// as if the sheet had no such line. When that is the same part, the line has given nothing.
+pub fn marked(file: &File, mut plan: Plan, alone: impl FnOnce() -> Option<Plan>) -> Plan {
+    if plan.even.is_empty() {
+        return plan;
+    }
+    let Some(why) = why(file) else {
+        return plan;
+    };
+    if alone().is_some_and(|other| other.steps == plan.steps) {
+        return plan;
+    }
     let steps = plan.steps.iter().map(|s| s.1.to_string());
     let used: BTreeSet<usize> = steps
         .flat_map(|s| sizes_in(&s).collect::<Vec<_>>())
@@ -73,6 +90,12 @@ pub fn marked(file: &File, mut plan: Plan, alone: impl FnOnce() -> Option<Plan>)
         // The formulas of the part have lost them on the way, and a guess is never without a mark.
         its = used;
     }
+    let names: Vec<String> = its.iter().map(|i| format!("{{{i}}}")).collect();
+    plan.assumed.push(format!(
+        "{CHECK_THESE}{}, because only a middle line gives a place there, and {why}",
+        names.join(", ")
+    ));
+    let text = format!("{BY_THE_LINE}, and {why}");
     plan.rounded
         .extend(its.into_iter().map(|i| (i, text.clone())));
     plan

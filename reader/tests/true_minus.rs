@@ -5,7 +5,7 @@ mod common;
 
 use common::drawn::{arm, length, one, others_are_sure, round, sizes_of, two};
 use common::{Sheet, with};
-use pdf2sc_reader::sizes::{Kind, Size, Sizes};
+use pdf2sc_reader::sizes::{Doubt, Kind, Size, Sizes};
 
 /// A font whose \001 is the minus sign of mathematics, \002 the short dash and \003 the hyphen that does not break.
 const SIGNS: &str = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding \
@@ -14,7 +14,12 @@ const SIGNS: &str = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encodi
 const MINUS: [&str; 4] = ["\\001", "\\002", "\\003", "-"];
 
 fn sheet(more: &str) -> Sizes {
-    let mut page: Sheet = with(&(two() + more));
+    bare(&(two() + more))
+}
+
+/// A sheet on which no line says a scale.
+fn bare(content: &str) -> Sizes {
+    let mut page: Sheet = with(content);
     page.fonts = "/F2 7 0 R";
     page.more.push(SIGNS.into());
     sizes_of(&page)
@@ -98,9 +103,9 @@ fn slanted([x, y]: [f64; 2], r: f64, [u1, v1]: [f64; 2]) -> String {
         )
 }
 
-/// On the page that is read, y goes down from 400. Three rounds whose notes stand one below the other, each at the end of its own leader. Without their limits they are far enough
-/// apart to be no callout, and the limits do not make them one. The first leader ends over the middle of its text, as SolidCraft draws
-/// it, and not at an end of the row.
+/// On the page that is read, y goes down from 400. Three rounds whose notes stand one below the other, each at the end of its own
+/// leader. Without their limits they are far enough apart to be no callout, and the limits do not make them one. The first leader
+/// ends over the middle of its text, as SolidCraft draws it, and not at an end of the row.
 #[test]
 fn rows_with_limits_keep_their_own_leaders() {
     let rows = [
@@ -145,6 +150,81 @@ fn a_callout_of_two_rows_with_limits_stays_one() {
     assert_eq!(one(&all, "Ø12").fits, Some(true), "{all:#?}");
     // No line is there for the second one: nobody makes up that it fits.
     assert!(!one(&all, "Ø20").sure(), "{all:#?}");
+}
+
+/// Whether all points of this size are on the round of radius `r` around (200, `y`).
+fn is_on(size: &Size, y: f64, r: f64) -> bool {
+    let on = |p: &[f64; 2]| ((p[0] - 200.0).hypot(400.0 - p[1] - y) - r).abs() < 0.5;
+    !size.points.is_empty() && size.points.iter().all(on)
+}
+
+/// One callout of rows with limits, 18 apart, for rings around (200, 200). Its only leader ends at the row `at`. Each row: what stands
+/// before its diameter, and the radius of its ring in points, which is its diameter in mm.
+fn callout(rows: &[(&str, f64)], at: usize, minus: &str) -> String {
+    let widest = rows.iter().map(|r| r.1).fold(0.0, f64::max);
+    let end = format!("{} 200 l", widest + 240.0);
+    let mut out = arm(200.0, 200.0, widest).replace(&end, "296 200 l");
+    for (i, (before, r)) in rows.iter().enumerate() {
+        let y = 196.5 + 18.0 * (at as f64 - i as f64);
+        let behind = 320.4 + 6.0 * before.len() as f64;
+        out += &put(&format!("{before}\\330{r}"), 10.0, 300.0, y);
+        out += &limits("+0.2", &format!("{minus}0.1"), behind, y);
+        if *r < widest {
+            out += &round(200.0, 200.0, *r);
+        }
+    }
+    out
+}
+
+/// The one leader of a callout can end at each of its rows, and each size has its ring.
+#[test]
+fn a_callout_stays_one_at_whichever_row_its_leader_ends() {
+    let rows = [("", 12.0), ("", 20.0), ("", 28.0)];
+    for minus in MINUS {
+        for many in [2, 3] {
+            for at in 0..many {
+                let all = sheet(&callout(&rows[..many], at, minus));
+                for (_, r) in &rows[..many] {
+                    let size = one(&all, &format!("Ø{r}"));
+                    let what = format!("{many} rows, {minus}, leader at {at}: {size:#?}");
+                    assert!(size.fits == Some(true) && is_on(size, 200.0, *r), "{what}");
+                    assert!(has(size, 0.2, -0.1), "{what}");
+                }
+            }
+        }
+    }
+}
+
+/// Two holes with their counterbores on a sheet without a scale: the count in the first row is that of both rings (rings.rs), so no
+/// size asks why there are two.
+#[test]
+fn the_count_of_a_callout_reaches_both_rows() {
+    let twin = round(100.0, 200.0, 12.0) + &round(100.0, 200.0, 20.0);
+    for minus in MINUS {
+        for at in 0..2 {
+            let all = bare(&(callout(&[("2X ", 12.0), ("", 20.0)], at, minus) + &twin));
+            for wide in [12.0, 20.0] {
+                let size = all.sizes.iter().find(|s| s.value == Some(wide)).unwrap();
+                let what = format!("{minus}, leader at {at}: {size:#?}");
+                assert!(is_on(size, 200.0, wide) && size.alike.len() == 1, "{what}");
+                let asks = |d: &Doubt| matches!(d, Doubt::Circles { .. } | Doubt::NotJoined);
+                assert!(!size.doubts.iter().any(asks), "{what}");
+            }
+        }
+    }
+}
+
+/// A hole with its counterbore at one leader, and below them another hole at its own: only the last row is parted.
+#[test]
+fn a_hole_below_a_callout_keeps_its_own_leader() {
+    let other = slanted([200.0, 110.0], 16.0, [296.0, 164.0])
+        + &put("\\33016", 10.0, 300.0, 160.5)
+        + &limits("+0.2", "\\0010.1", 320.4, 160.5);
+    let all = sheet(&(callout(&[("", 12.0), ("", 20.0)], 0, "\\001") + &other));
+    for (y, r) in [(200.0, 12.0), (200.0, 20.0), (110.0, 16.0)] {
+        let size = one(&all, &format!("Ø{r}"));
+        assert!(size.fits == Some(true) && is_on(size, y, r), "{size:#?}");
+    }
 }
 
 /// The size on the line of its lower limit, in letters as large (#61).

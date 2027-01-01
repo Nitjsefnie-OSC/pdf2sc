@@ -6,11 +6,12 @@ use crate::answers_tests::common::sheet::{
     Drawing, across, angle, box_of, clamp, down, plate_among_views, round_corner, step_in_lines,
 };
 use crate::answers_tests::said;
+use crate::circles::NO_ROUND;
 use crate::part::{ODD, Why};
 use crate::report::Report;
 use crate::sizes::Read;
 use crate::tests::StandIn;
-use crate::tried::{AT_FIRST, Answers, Doubt, NO_ROUND, STOP, Tried, one_text, tried, two};
+use crate::tried::{AT_FIRST, Answers, Doubt, STOP, Tried, one_text, tried, two};
 use serde_json::{Value, json};
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 

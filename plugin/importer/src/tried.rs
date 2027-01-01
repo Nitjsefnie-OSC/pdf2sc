@@ -7,7 +7,7 @@
 use crate::again_marks::{differs, unproved};
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
 use crate::as_drawn::or_a_gap;
-use crate::circles::asked;
+use crate::circles::{has_all_circles, with_all_holes};
 use crate::compare::are_alike;
 use crate::either_way::either_way;
 use crate::guesses::{Guesses, misfit};
@@ -91,7 +91,6 @@ pub enum Way {
 /// The reasons of the importer itself (reasons.txt). The first one is a question: a yes builds the part all the same.
 pub const DIFFERS: &str = "a place where the part and the drawing differ";
 pub const TWO: &str = "two different parts that fit equally well";
-pub const NO_ROUND: &str = "a middle line where no round is";
 pub const NO_THICKNESS: &str = "views that make no part, and a flat plate without a thickness";
 
 /// A part that looks like its drawing, before SolidCraft has built it.
@@ -305,19 +304,6 @@ fn small_side(its: &str) -> Why {
     }
 }
 
-/// The part, or why there is none when a hole can be missing in it and nothing may be guessed. For each way that builds one.
-fn with_all_holes(made: Tried) -> Result<Tried, Why> {
-    let Some(its) = made.built.missing.first() else {
-        return Ok(made);
-    };
-    Err(Why {
-        about: format!(
-            "On the drawing {its}. With \"{BUILD}\" you get the part, and the sizes near it are marked."
-        ),
-        ..Why::new(NO_ROUND)
-    })
-}
-
 /// With "Stop and tell me" a place where the part and the drawing differ is a question, and there is no part.
 pub fn agrees(made: Tried) -> Result<Tried, Why> {
     match made.guesses.differs.as_slice() {
@@ -330,14 +316,6 @@ pub fn agrees(made: Tried) -> Result<Tried, Why> {
                 .join(" "),
             ..Why::new(DIFFERS)
         }),
-    }
-}
-
-/// The same for circles in its views that were left out: each can be a hole.
-fn has_all_circles(made: Tried) -> Result<Tried, Why> {
-    match &made.guesses.circles {
-        Some(circles) => Err(asked(circles)),
-        None => Ok(made),
     }
 }
 

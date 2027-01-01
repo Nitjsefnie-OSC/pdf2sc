@@ -5,6 +5,7 @@
 
 use crate::ask::Question;
 use pdf2sc_plugin::build::look_chain::strays;
+use pdf2sc_plugin::build::off_line::OFF_ITS_LINE;
 use pdf2sc_plugin::build::open_notes::BY_THE_LINE;
 use pdf2sc_plugin::build::reference::OFF_THE_LINE;
 use pdf2sc_plugin::build::rounded::{on_the_part, rounded};
@@ -18,6 +19,9 @@ pub fn in_short(whole: &str) -> &'static str {
         "it does not fit the middle line of its view. Is it right?"
     } else if whole.starts_with(BY_THE_LINE) {
         "does a note say another place?"
+    } else if whole.contains(OFF_ITS_LINE) {
+        // In the words of the second check, so that the size does not ask it twice.
+        "it does not fit the length of its line"
     } else {
         "its chain adds up only nearly. Is it right?"
     }

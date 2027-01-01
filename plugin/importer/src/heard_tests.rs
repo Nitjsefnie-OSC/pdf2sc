@@ -8,6 +8,7 @@ use crate::answers_tests::common::sheet::{Drawing, Said};
 use crate::part::{Built, Why};
 use crate::sizes::Read;
 use crate::tried::{Answers, Doubt, tried};
+use pdf2sc_check::verdict::{Finding, Weight};
 use pdf2sc_plugin::build::open_notes::BY_THE_LINE;
 use serde_json::json;
 
@@ -240,20 +241,62 @@ fn a_note_of_any_words_has_its_mark() {
     }
 }
 
-/// The size from the line to the right hole, by its number in the file of `pair`.
+/// The size from the line to the first hole, by its number in the file of `pair` and `from_line`.
 const FROM_LINE: usize = 4;
 
-/// The part has nothing at the line. The second check (#319) has no word for a size from there, and says nothing against it.
+/// One hole with a size from the line, two with one each, and two with one size for both. The last: how many sizes run from the line.
+fn from_line(paper: &Paper, more: f64) -> [(Drawing, usize); 3] {
+    let by = paper.half();
+    let mut pair = paper.pair(0.0);
+    pair.sizes[FROM_LINE].value += more;
+    [
+        (paper.beside_line(&[by], more), 1),
+        (paper.beside_line(&[by, -0.8 * by], more), 2),
+        (pair, 1),
+    ]
+}
+
+/// The part has nothing at the line. The second check (#319) says nothing against it, and holds each number against its line all the same.
 #[test]
 fn a_size_from_the_line_is_no_difference_for_the_second_check() {
     for paper in &PAPERS {
-        for doubt in [Doubt::Build, Doubt::Stop] {
-            let built = part(paper, &paper.pair(0.0), &[], doubt).map_err(|w| w.rule);
-            let built = built.expect("a part");
-            assert!(built.again.is_some(), "{paper:?}: no second check");
-            assert!(built.params.names[FROM_LINE].is_some());
-            let asked = built.params.asked.get(&FROM_LINE);
-            assert!(asked.is_none(), "{paper:?} {doubt:?}: {asked:?}");
+        // A fifth of a point on the paper, in hundredths of a mm or thousandths of an inch: the look of the builder lets it pass.
+        let slip = paper.little(false);
+        for more in [0.0, slip, -slip] {
+            for (n, (d, sizes)) in from_line(paper, more).into_iter().enumerate() {
+                for doubt in [Doubt::Build, Doubt::Stop] {
+                    let what = format!("{paper:?} {n} {more} {doubt:?}");
+                    let built = part(paper, &d, &[], doubt);
+                    let built = built.unwrap_or_else(|w| panic!("{what}: {} {}", w.rule, w.about));
+                    let again = built.again.as_ref().expect("a second check");
+                    let all: Vec<_> = again.verdict.findings.iter().collect();
+                    let is_against = |f: &&&Finding| f.weight() > Weight::Note;
+                    let against: Vec<_> = all.iter().filter(is_against).collect();
+                    let is_off = |f: &&&&Finding| matches!(f, Finding::Off { .. });
+                    let off = against.iter().filter(is_off).count();
+                    assert_eq!(off, if more == 0.0 { 0 } else { sizes }, "{what}: {all:?}");
+                    // That a last digit is too fine for the lines is no question, and no line shows the typed thickness.
+                    let known = |f: &&&Finding| {
+                        matches!(f, Finding::Coarse { .. } | Finding::Unproved { .. })
+                    };
+                    let rest = against.iter().filter(|f| !known(f)).count() - off;
+                    assert_eq!(rest, 0, "{what}: {all:?}");
+                    for i in 0..d.sizes.len() {
+                        let none = Vec::new();
+                        let asked = built.params.asked.get(&i).unwrap_or(&none);
+                        // Once, though the builder says it too.
+                        let says = |w: &&String| w.contains("does not fit its line");
+                        let many = asked.iter().filter(says).count();
+                        let is_its = (FROM_LINE..FROM_LINE + sizes).contains(&i);
+                        assert_eq!(
+                            many,
+                            usize::from(is_its && more != 0.0),
+                            "{what}, {i}: {asked:?}"
+                        );
+                        assert!(!is_its || asked.len() == many, "{what}, {i}: {asked:?}");
+                    }
+                }
+            }
         }
     }
 }

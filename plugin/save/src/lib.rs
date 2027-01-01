@@ -364,7 +364,7 @@ impl Ready {
     pub fn save(&self, picture: Option<&[u8]>) -> Result<Vec<u8>, String> {
         let picture = picture.map(png::Picture::new).transpose()?;
         let design = design::design(&self.built, &self.unit, &self.sheet, picture.as_ref());
-        packed(&design, picture)
+        zip::packed(&design, picture)
     }
 }
 
@@ -381,22 +381,6 @@ impl Without {
             &self.sheet,
             picture.as_ref(),
         );
-        packed(&design, picture)
+        zip::packed(&design, picture)
     }
-}
-
-fn packed(design: &Value, picture: Option<png::Picture>) -> Result<Vec<u8>, String> {
-    let container = json!({
-        "format": "solidcraft-container/1",
-        "generator": {"name": "pdf2sc", "version": env!("CARGO_PKG_VERSION")},
-    });
-    let mut files = vec![
-        (
-            "container.json".to_string(),
-            container.to_string().into_bytes(),
-        ),
-        ("document.json".to_string(), design.to_string().into_bytes()),
-    ];
-    files.extend(picture.map(|p| (p.name, p.png.to_vec())));
-    zip::zip(&files)
 }

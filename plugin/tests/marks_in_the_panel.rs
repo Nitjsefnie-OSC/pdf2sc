@@ -60,6 +60,23 @@ fn a_file_that_does_not_say_what_else_is_there_gives_the_mark() {
     is_marked(&pair(None), "does not say what else stands on the sheet");
 }
 
+/// Two holes with a size from the line each, and numbers that are 0.3 mm more than their lines.
+fn off_their_lines() -> Value {
+    thick(PAPER.beside_line(&[25.0, -20.0], OFF))
+}
+
+#[test]
+fn a_number_that_does_not_fit_its_line_says_so() {
+    let text = assumed(&off_their_lines());
+    for (size, line) in [("25.3 mm", "25 mm"), ("20.3 mm", "20 mm")] {
+        let mark = format!("({size}), because it does not fit its line, which is {line} long");
+        assert!(text.contains(&mark), "{text}");
+    }
+    assert_eq!(text.matches("does not fit its line").count(), 2, "{text}");
+    let right = assumed(&thick(PAPER.beside_line(&[25.0, -20.0], 0.0)));
+    assert!(!right.contains("does not fit"), "{right}");
+}
+
 /// One file for each rule that marks sizes, by the name of its source.
 fn each_rule() -> Vec<(&'static str, Value)> {
     let mut off_the_line = PAPER.pair(OFF);
@@ -72,6 +89,7 @@ fn each_rule() -> Vec<(&'static str, Value)> {
     vec![
         ("open_notes.rs", pair(Some("HOLE PITCH 50.3"))),
         ("open_notes.rs", pair(None)),
+        ("off_line.rs", off_their_lines()),
         ("reference.rs", thick(off_the_line)),
         ("rounding.rs", rounded("mm", false)),
         ("rounding.rs", shared),

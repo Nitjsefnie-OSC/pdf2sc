@@ -110,6 +110,21 @@ impl Paper {
         d
     }
 
+    /// Holes with a size from the line each. They are drawn so far from it, to the left where that is less than 0, and the number is
+    /// larger by `more`. Their sizes are the last ones of the file.
+    pub fn beside_line(&self, holes: &[f64], more: f64) -> Drawing {
+        let middle = self.wide() / 2.0;
+        let places: Vec<f64> = holes.iter().map(|far| tidy(middle + far)).collect();
+        let mut d = self.plate(&places);
+        for (n, at) in places.iter().enumerate() {
+            let [a, b] = [at.min(middle), at.max(middle)];
+            let y = FROM - 30.0 - 12.0 * n as f64;
+            d.sizes
+                .push(across(tidy(b - a + more), self.x(a), self.x(b), y));
+        }
+        d
+    }
+
     /// A length for reference about that left hole, with a number that is larger than it is drawn by `more`.
     pub fn reference(&self, way: Way, off: f64, more: f64) -> Said {
         let (middle, by) = (self.wide() / 2.0, self.half());

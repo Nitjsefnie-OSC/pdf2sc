@@ -5,6 +5,7 @@
 mod common;
 
 use common::key::key;
+use common::middle::PAPERS;
 use common::sheet::{Drawing, across, box_of, clamp, down, round, tapped_plate};
 use pdf2sc_page::make::{look, save};
 use pdf2sc_plugin::build::bites::AS_THE_EDGE;
@@ -239,5 +240,34 @@ fn a_size_for_two_radii_is_marked_in_the_design() {
         let saved = save(json!({"file": file}).to_string().as_bytes(), &[]);
         let saved = String::from_utf8_lossy(&saved);
         assert_eq!(saved.matches("?? check this: ").count(), marks);
+    }
+}
+
+/// Two holes with a size from the middle line each (#383): a number that is not as long as its line has its mark at that size, on the page
+/// and in the saved design, and a right one has none.
+#[test]
+fn a_number_off_its_line_is_marked_at_its_size() {
+    for (more, marks) in [(0.0, vec![]), (0.3, vec![4, 5]), (-0.3, vec![4, 5])] {
+        let mut d = PAPERS[0].beside_line(&[25.0, -20.0], more);
+        // From the right: 8 mm thick.
+        d.solid.extend(box_of(200.0, 100.0, 204.8, 136.0));
+        for y in [106.0, 112.0] {
+            d.dashed.push([200.0, y, 204.8, y]);
+        }
+        d.sizes.push(across(8.0, 200.0, 204.8, 176.0));
+        let file = d.file();
+        let can = said(&file, json!({}));
+        assert_eq!(can["state"], "can", "{can}");
+        let words = "does not fit its line, which is ";
+        let check = can["check"].as_array().unwrap().iter();
+        let check = check.filter(|c| c["why"].as_str().unwrap().contains(words));
+        let sizes: Vec<_> = check.map(|c| c["size"].as_u64().unwrap()).collect();
+        assert_eq!(sizes, marks, "{more}: {can}");
+        let asked = json!({"file": file, "unread": [], "texts": []});
+        let saved = save(asked.to_string().as_bytes(), &[]);
+        let saved = String::from_utf8_lossy(&saved);
+        let marked = saved.split("?? check this: ").skip(1);
+        let its = marked.filter(|t| t.split('"').next().unwrap().contains(words));
+        assert_eq!(its.count(), marks.len(), "{more}");
     }
 }

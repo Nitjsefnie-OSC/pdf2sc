@@ -26,6 +26,7 @@ use super::lost::no_shared_width;
 use super::mouths::restored;
 use super::not_to_scale::by_sizes_alone;
 use super::noted_turns::strange;
+use super::off_line::held_to_its_line;
 use super::open_notes::marked;
 use super::over::{hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
@@ -118,7 +119,8 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         no_middle: true,
         ..all
     };
-    Ok(marked(file, plan, || tried(alone).ok()))
+    let plan = marked(file, plan, || tried(alone).ok());
+    Ok(held_to_its_line(file, plan))
 }
 
 fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {

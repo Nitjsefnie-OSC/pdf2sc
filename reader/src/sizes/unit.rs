@@ -2,7 +2,7 @@
 //! Provenance: port of `web/page/read-unit.js`, of this repository. What does not agree is no answer.
 
 use super::Unit;
-use super::amounts::{is_bought, is_of_amount, is_of_sheet};
+use super::amounts::{is_bought, is_cut_at_a_thing, is_of_amount, is_of_sheet};
 use super::join::Item;
 use super::kinds::is_torn;
 use super::letters::{tidy, upper};
@@ -157,10 +157,8 @@ fn is_weak(texts: &[String], unit: Unit) -> bool {
     let is_alone = |t: &String| words.contains(&t.trim_matches(['(', ')']));
     let is_named = |t: &str, at| is_of_sheet(t, at, false);
     let is_long = |t: &str, at| is_of_sheet(t, at, true);
-    !(is_said
-        || texts.iter().any(is_alone)
-        || has(texts, words, is_named)
-        || has(texts, long_words(unit), is_long))
+    let is_bare = || texts.iter().any(is_alone) || has(texts, long_words(unit), is_long);
+    !(is_said || has(texts, words, is_named) || (is_bare() && !is_cut_at_a_thing(texts)))
 }
 
 /// UNITS: IN, and not PIPE SIZES: IN.

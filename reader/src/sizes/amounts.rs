@@ -12,16 +12,21 @@ patterns! {
     MEASURE = new(r"\b(?:MICRO|POUNDS?|LBF?S?|OUNCES?|OZF?|NEWTONS?|KGF|SQUARE|SQ|CUBIC|CU)\.?[ -]{{0,3}}$");
 }
 
+fn is_number(word: &str) -> bool {
+    word.contains(|c: char| c.is_ascii_digit())
+        && word
+            .chars()
+            .all(|c| c.is_ascii_digit() || "±+-.,/⁄(".contains(c))
+}
+
+fn last_word(text: &str) -> Option<&str> {
+    text.split(' ').rfind(|w| !w.is_empty())
+}
+
 /// Is the unit in `text[from..to]` the one of an amount or of a thing that is bought: 0.005 MILLIMETERS, POUND-INCHES, INCHES PIPE?
 pub fn is_of_amount(text: &str, (from, to): (usize, usize)) -> bool {
     let before = &text[..from];
-    let number = before.split(' ').rfind(|w| !w.is_empty());
-    let is_number = number.is_some_and(|w| {
-        w.contains(|c: char| c.is_ascii_digit())
-            && w.chars()
-                .all(|c| c.is_ascii_digit() || "±+-.,/⁄(".contains(c))
-    });
-    let is_amount = is_number && !NO_AMOUNT.is(before);
+    let is_amount = last_word(before).is_some_and(is_number) && !NO_AMOUNT.is(before);
     let behind = text[to..].strip_prefix(' ').unwrap_or_default();
     is_amount || MEASURE.is(before) || behind.split(' ').next().is_some_and(is_bought)
 }
@@ -107,6 +112,20 @@ pub fn is_of_sheet(text: &str, (from, to): (usize, usize), is_long: bool) -> boo
     (is_named || !needs_name) && bare(right).is_empty() && ends
 }
 
+/// Does a line that ends in IN speak of one thing, SCREW SIZES ARE IN, and none of the sheet, DIMENSIONS ARE IN? Then a unit
+/// without a name in its own text can be the next line of that note. Ø2.5 IN and 25 LB IN end in a unit.
+pub fn is_cut_at_a_thing(texts: &[String]) -> bool {
+    let lines = texts.iter().filter_map(|text| {
+        let line = text.trim_end_matches([' ', ':', '：', '=']);
+        let before = line.strip_suffix(" IN")?;
+        let size = last_word(before)?.trim_start_matches(['Ø', 'R']);
+        let is_unit = is_number(size) || MEASURE.is(before);
+        (!is_unit).then(|| is_of_sheet(line, (line.len(), line.len()), false))
+    });
+    let of_sheet: Vec<bool> = lines.collect();
+    !of_sheet.is_empty() && !of_sheet.contains(&true)
+}
+
 /// A thread or a pipe has inches on a drawing in millimeters too.
 pub fn is_bought(text: &str) -> bool {
     const WHOLE: [&str; 17] = [
@@ -132,7 +151,7 @@ pub fn is_bought(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_bought, is_of_sheet};
+    use super::{is_bought, is_cut_at_a_thing, is_of_sheet};
     use crate::sizes::Unit;
     use crate::sizes::letters::upper;
     use crate::sizes::unit::units_of;
@@ -234,6 +253,33 @@ mod tests {
             "MM DRILL",
         ] {
             assert!(!is(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_line_that_ends_in_in_can_speak_of_one_thing() {
+        let is = |lines: &[&str]| {
+            let texts: Vec<String> = lines.iter().map(|t| upper(t)).collect();
+            is_cut_at_a_thing(&texts)
+        };
+        for text in [
+            "3. SCREW SIZES ARE IN",
+            "FILM THICKNESS IN:",
+            "SIZES ARE IN",
+            "THREADS M5 IN",
+        ] {
+            assert!(is(&["INCHES", text]), "{text}");
+            assert!(!is(&["ALL DIMENSIONS ARE IN", text]), "{text}");
+        }
+        for text in [
+            "3. DIMENSIONS ARE IN",
+            "IN",
+            "CUT TO 2.5 IN",
+            "Ø2.5 IN",
+            "TIGHTEN TO 25 LB IN",
+            "SCREW SIZES IN MM",
+        ] {
+            assert!(!is(&[text]), "{text}");
         }
     }
 

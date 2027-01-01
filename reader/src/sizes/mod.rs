@@ -125,6 +125,7 @@ mod sums;
 mod swapped;
 mod symbol;
 mod symbol_alone;
+mod symbol_pic;
 mod synonyms;
 mod threads;
 mod times;

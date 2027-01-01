@@ -115,6 +115,34 @@ fn two_different_plates_of_one_width_are_two_parts() {
     );
 }
 
+/// The height of the second plate stands between the two, nearer to the first, and their holes are equally high by chance.
+#[test]
+fn a_height_between_two_plates_is_not_a_second_one_of_the_first() {
+    let sheet = Drawing {
+        solid: [
+            box_of(100.0, 100.0, 380.0, 260.0),
+            box_of(520.0, 100.0, 700.0, 260.0),
+        ]
+        .concat(),
+        arcs: vec![hole(180.0, 204.0), hole(640.0, 204.0)],
+        sizes: vec![
+            across(70.0, 100.0, 380.0, 300.0),
+            across(45.0, 520.0, 700.0, 300.0),
+            down(40.0, 100.0, 260.0, 60.0),
+            down(40.0, 100.0, 260.0, 440.0),
+        ],
+        ..Drawing::new()
+    };
+    let all = seen(&sheet);
+    assert_eq!(all.answer, Answer::NotSure, "{}", all.told());
+    assert!(
+        all.told().contains("each have the length"),
+        "{}",
+        all.told()
+    );
+    assert!(all.against().is_some(), "a part from them is marked");
+}
+
 #[test]
 fn when_as_much_speaks_for_one_part_as_against_it_nobody_is_sure() {
     let all = seen(&two_plates(false));

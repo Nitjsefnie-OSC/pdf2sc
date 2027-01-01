@@ -23,7 +23,7 @@ No sign alone says it: two plates can be equally wide and stand in line. So each
 | One goes on | +1 |
 | None goes on, though both have some | -3 |
 | The side that they have in common has its length at one of them | +1 |
-| It has its length at both | -3 |
+| It has its length at both, or twice at the two, wherever between them | -3 |
 | The view above or below is as deep as the one beside | +2 |
 | It is not | -1 |
 | One shaded or slanted picture is on the sheet | +1 |

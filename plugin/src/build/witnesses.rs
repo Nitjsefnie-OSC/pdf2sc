@@ -190,6 +190,18 @@ fn in_line(a: &Seen<'_>, b: &Seen<'_>) -> Option<(usize, i32)> {
         .map(|k| (k, ON_THE_MIDDLE))
 }
 
+/// Whether a size is the length of this box along x or y.
+fn is_whole(s: &Given, k: usize, whole: &Bounds) -> bool {
+    let &[p, q] = s.points.as_slice() else {
+        return false;
+    };
+    let (low, high) = (p[k].min(q[k]), p[k].max(q[k]));
+    s.kind == Kind::Length
+        && way_of(p, q) == k
+        && near(low, whole[k], SAME)
+        && near(high, whole[k + 2], SAME)
+}
+
 /// Whether the length of a whole side stands at this view: along x or y.
 pub(super) fn has_length(
     view: usize,
@@ -199,17 +211,9 @@ pub(super) fn has_length(
     sizes: &[Given],
 ) -> bool {
     let whole = seen[view].whole;
-    sizes.iter().any(|s| {
-        let &[p, q] = s.points.as_slice() else {
-            return false;
-        };
-        let (low, high) = (p[k].min(q[k]), p[k].max(q[k]));
-        s.kind == Kind::Length
-            && way_of(p, q) == k
-            && near(low, whole[k], SAME)
-            && near(high, whole[k + 2], SAME)
-            && owners(s, shapes) == [view]
-    })
+    sizes
+        .iter()
+        .any(|s| is_whole(s, k, &whole) && owners(s, shapes) == [view])
 }
 
 pub(super) fn say(text: String, weight: i32) -> Witness {
@@ -263,8 +267,14 @@ impl Pair {
                 GO_ON,
             )),
         }
+        // Between two plates the length of the one can stand nearer to the other: what counts is that it is there twice.
+        let at_these = |s: &&Given| {
+            let its = owners(s, shapes);
+            is_whole(s, k, &a.whole) && !its.is_empty() && its.iter().all(|i| of.contains(i))
+        };
+        let is_twice = weight == IN_LINE && sizes.iter().filter(at_these).count() > 1;
         match of.map(|i| has_length(i, k, seen, shapes, sizes)) {
-            [true, true] => {
+            [one, other] if is_twice || one && other => {
                 out.size_twice = true;
                 let text = format!("{these} each have the length of the side that they share");
                 out.witnesses.push(say(text, SIZE_TWICE));

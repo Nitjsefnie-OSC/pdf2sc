@@ -179,6 +179,11 @@ impl Given {
             "diameter"
         }
     }
+
+    /// There a word that says that it stands in the middle places nothing: it is one of the other words.
+    pub(super) fn on_a_turned_part(&mut self) {
+        self.other = self.other.take().or(self.centered.take());
+    }
 }
 
 #[derive(Clone, Default)]

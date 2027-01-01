@@ -112,9 +112,10 @@ fn a_round_end_close_to_its_number_is_no_sign() {
     }
 }
 
-/// The edge that a leader ends at can be a round one.
+/// The edge that a leader ends at can be a round one. With an open circle nobody knows: it can be a small hole on that round (#596), so
+/// the size stays without a line, and says so.
 #[test]
-fn a_leader_with_a_round_end_points_at_its_hole() {
+fn a_leader_with_a_dot_points_at_its_hole() {
     for (what, end, stop) in ENDS {
         let leader = format!("{} 200 m 370 200 l S\n", 330.0 + stop) + &end(330.0, 200.0);
         let note = text("\\33030", 373.0, 196.5);
@@ -122,6 +123,10 @@ fn a_leader_with_a_round_end_points_at_its_hole() {
         others_are_sure(&all);
         let size = all.sizes.iter().find(|s| s.value == Some(30.0));
         let size = size.unwrap_or_else(|| panic!("{what}: {all:#?}"));
+        if what.starts_with("an open circle") {
+            assert!(size.points.is_empty() && !size.sure(), "{what}: {size:?}");
+            continue;
+        }
         let found = (size.kind, size.fits);
         assert_eq!(found, (Kind::Diameter, Some(true)), "{what}");
         // The middle line of that hole goes over its edge, and so through the round.
@@ -145,7 +150,7 @@ fn a_small_hole_in_a_round_row_is_no_end() {
     assert!(size.is_none_or(|s| s.points.is_empty()), "{all:#?}");
 }
 
-/// A circle at the end of a line stays on the page: the size of a small hole there still finds it.
+/// An arrow points at the circle at the end of a line, so it is a small hole and no end, and its size finds it.
 #[test]
 fn a_small_hole_at_the_end_of_a_line_keeps_its_hole() {
     let line = "60 200 m 198 200 l S\n".to_owned() + &cuts(60.0, 200.0, 140.0, 30.0);
@@ -154,7 +159,7 @@ fn a_small_hole_at_the_end_of_a_line_keeps_its_hole() {
     let all = read(&(line + &hole));
     others_are_sure(&all);
     let is_end = |[tip, _]: &[[f64; 2]; 2]| (tip[0] - 200.0).hypot(tip[1] - 200.0) < 0.1;
-    assert!(all.arrows.iter().any(is_end), "{:?}", all.arrows);
+    assert!(!all.arrows.iter().any(is_end), "{:?}", all.arrows);
     // The sheet has half a mm for each point.
     let size = all.sizes.iter().find(|s| s.value == Some(2.0));
     let size = size.unwrap_or_else(|| panic!("{all:#?}"));
@@ -209,15 +214,17 @@ fn a_balloon_is_no_end() {
     assert!(!is_at_a_line(&read(&sheet), "70"));
 }
 
-/// A line that touches the round and runs beside its middle is not its line.
+/// A line that ends in the round and runs beside its middle is not its line.
 #[test]
 fn a_line_that_misses_the_middle_has_no_round_end() {
     for (what, end, _) in ENDS {
-        let v = 200.0 + 0.9 * R;
+        let v = 200.6;
         let beside = format!("60 {v} m 200 {v} l S\n");
         let ends = end(60.0, 200.0) + &end(200.0, 200.0) + &text("70", 125.0, 205.0);
         let all = read(&(beside + &ends + &cuts(60.0, 200.0, 140.0, 30.0)));
         assert!(!is_at_a_line(&all, "70"), "{what}: {all:#?}");
+        let is_there = |[tip, _]: &[[f64; 2]; 2]| (tip[1] - 200.0).abs() < 1.0;
+        assert!(!all.arrows.iter().any(is_there), "{what}: {:?}", all.arrows);
     }
 }
 
@@ -285,14 +292,17 @@ fn plate((_, end, stop): End) -> Sheet {
     }
 }
 
+/// With open circles the leader of the hole has no end that is known (see above): the `Ø12` has a mark, and the lengths are read.
 #[test]
-fn a_plate_with_round_ends_has_its_six_sizes() {
+fn a_plate_with_round_ends_has_its_sizes() {
     for end in ENDS {
+        let is_open = end.0.starts_with("an open circle");
         let all = common::drawn::sizes_of(&plate(end));
         let mut found: Vec<(Kind, Option<f64>)> = Vec::new();
         for size in &all.sizes {
-            assert!(size.sure(), "{}: {size:?}", end.0);
-            assert_eq!(size.fits, Some(true), "{}: {size:?}", end.0);
+            let is_known = !(is_open && size.kind == Kind::Diameter);
+            assert_eq!(size.sure(), is_known, "{}: {size:?}", end.0);
+            assert_eq!(size.fits, is_known.then_some(true), "{}: {size:?}", end.0);
             found.push((size.kind, size.value));
         }
         found.sort_by(|a, b| a.1.partial_cmp(&b.1).expect("numbers"));

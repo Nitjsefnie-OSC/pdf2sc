@@ -311,27 +311,46 @@ pub fn ends_of(ground: &Ground) -> Near<usize> {
     ends
 }
 
-pub fn arrows_of(ground: &Ground) -> Arrows {
-    let ends = ends_of(ground);
-    let mut all: Vec<Arrow> = Vec::new();
-    let mut tips = Near::new(&ground.work);
-    let mut keep = |list: Vec<Arrow>, tips: &mut Near<usize>| {
+/// Arrows, each once, and where their tips are.
+pub struct Kept {
+    all: Vec<Arrow>,
+    pub tips: Near<usize>,
+}
+
+impl Kept {
+    fn keep(&mut self, list: Vec<Arrow>) {
         for a in list {
-            let twin = |b: &usize| dot(a.way, all[*b].way) > 0.98;
-            if all.len() < MOST_ARROWS && !tips.within(around(a.tip, 0.4)).iter().any(twin) {
-                tips.at(all.len(), a.tip);
-                all.push(a);
+            let twin = |b: &usize| dot(a.way, self.all[*b].way) > 0.98;
+            let here = self.tips.within(around(a.tip, 0.4));
+            if self.all.len() < MOST_ARROWS && !here.iter().any(twin) {
+                self.tips.at(self.all.len(), a.tip);
+                self.all.push(a);
             }
         }
+    }
+}
+
+/// All arrows but the round ends and the lines without any.
+pub fn heads_of(ground: &Ground, ends: &Near<usize>) -> Kept {
+    let mut kept = Kept {
+        all: Vec::new(),
+        tips: Near::new(&ground.work),
     };
     // First: a square half looks like a whole head that lies a little askew.
-    keep(halves(ground), &mut tips);
-    keep(filled(ground), &mut tips);
-    keep(outlined(ground, &ends), &mut tips);
-    keep(open(ground, &ends, &tips), &mut tips);
-    keep(beyond(ground, &ends, &tips), &mut tips);
-    keep(slashes(ground, &ends), &mut tips);
-    keep(small_rounds(ground, &ends), &mut tips);
-    keep(without(ground), &mut tips);
+    kept.keep(halves(ground));
+    kept.keep(filled(ground));
+    kept.keep(outlined(ground, ends));
+    kept.keep(open(ground, ends, &kept.tips));
+    kept.keep(beyond(ground, ends, &kept.tips));
+    kept.keep(slashes(ground, ends));
+    kept
+}
+
+pub fn arrows_of(ground: &Ground) -> Arrows {
+    let ends = ends_of(ground);
+    let mut kept = heads_of(ground, &ends);
+    kept.keep(small_rounds(ground, &ends, &kept.tips));
+    kept.keep(without(ground));
+    let Kept { all, tips } = kept;
     Arrows { all, tips, ends }
 }

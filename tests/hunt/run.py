@@ -7,7 +7,8 @@ python3 -I tests/hunt/run.py <package folder> <empty folder> [solidcraft-cli] --
 python3 -I tests/hunt/run.py <package folder> <empty folder> [solidcraft-cli] --write             writes known.json new; a new row needs its reason by hand
 
 A sheet is right, marked, a question (no part, and the reason), "wrong, marked" or wrong. A mark is "check this" at a size, or `CHECK: ` before the
-name of the part. A wrong part without a mark is red, unless known.json has it with its reason; one that does better is red too. The sheets
+name of the part. A wrong part without a mark is red, unless known.json has it with its reason; one that does better is red too. A truth can
+name the states that are right for its sheet (`comes`): any other one is red. The sheets
 stay in the empty folder, each with its truth. Original code; draws with tests/drawings/pen.py.
 """
 
@@ -31,8 +32,8 @@ from told import told  # noqa: E402
 KNOWN = HERE / "known.json"
 AGAIN = "python3 -I tests/hunt/run.py target/pdf2sc-open <empty folder>"
 WORKERS = int(os.environ.get("WORKERS", "4"))
-# The first hunt (first.md) has 1 to 5, the second one (second.md) has a to c.
-FILES = {"@1": "cases1", "@2": "cases2", "@3": "cases3", "@4": "cases4", "@5": "cases5", "@a": "cases_a", "@b": "cases_b", "@c": "cases_c"}
+# The first hunt (first.md) has 1 to 5, the second one (second.md) has a to c. Batch d is for holes across a turned part (#378).
+FILES = {"@1": "cases1", "@2": "cases2", "@3": "cases3", "@4": "cases4", "@5": "cases5", "@a": "cases_a", "@b": "cases_b", "@c": "cases_c", "@d": "cases_d"}
 BATCHES = {batch: importlib.import_module(name).CASES for batch, name in FILES.items()}
 CASES = {name: draw for batch in BATCHES.values() for name, draw in batch.items()}
 # Each of them was a wrong part without a mark when it was found, and what stands beside it and has to stay as it is.
@@ -98,7 +99,7 @@ def one(host, path, truth, **options):
 
 
 def run(package, scratch, cli, names):
-    """{name: (its state, what came out, what it is about)}"""
+    """{name: (its state, what came out, what it is about, the states that are right for it when its truth says so)}"""
     hosts = queue.SimpleQueue()
     for i in range(WORKERS):
         hosts.put(Importer(cli, package, scratch / f"host-{i}"))
@@ -107,7 +108,7 @@ def run(package, scratch, cli, names):
         path, truth = written(scratch / "sheets", name)
         host = hosts.get()
         try:
-            return *one(host, path, truth), truth["about"]
+            return *one(host, path, truth), truth["about"], truth.get("comes")
         finally:
             hosts.put(host)
 
@@ -119,10 +120,12 @@ def against(known, found):
     """What is not as the list says, a line for each."""
     out = [f"{name}: the list gives no reason" for name, row in known.items() if not row["why"]]
     out += [f"{name}: in known.json, and there is no such sheet" for name in known if name not in CASES]
-    for name, (now, *_) in found.items():
+    for name, (now, _, _, comes) in found.items():
         listed = known.get(name, {}).get("is")
         if now != listed and (listed or now in ("wrong", "error")):
             out.append(f"{name}: {now}, and known.json " + (f"says {listed}" if listed else "does not have it"))
+        elif comes and now not in comes:
+            out.append(f"{name}: {now}, and it has to be {' or '.join(comes)}")
     return out
 
 
@@ -149,7 +152,7 @@ def main():
     if len(CASES) != sum(map(len, BATCHES.values())) or not set(names) <= set(CASES):
         ask.error("a name stands twice in the batches, or there is no such case")
     found = run(said.package.resolve(), said.scratch.resolve(), said.cli, names)
-    for name, (now, lines, about) in found.items():
+    for name, (now, lines, about, _) in found.items():
         print(f"{name}: {now}. {about}")
         if said.only or now.startswith(("wrong", "error")):
             print("\n".join(f"    {line}" for line in lines))

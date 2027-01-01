@@ -1,0 +1,206 @@
+"""Made-up sheets for the hunt (#301), batch d: a turned part with a round hole across its axis (#378), each in mm and in inches. Plain,
+tapped and with a depth; through a pin, a stepped shaft, and one wall or both walls of a tube; from the side alone, with the view of
+the end, and with a view from above, where the mouth of the hole is a curve, a straight line or a gap. Each gives (the sheet, the
+truth); `comes` in a truth is what has to come out. All parts are made up; none is a real part. The two tap drills are those of
+plugin/src/build/thread_table.rs. Original code; draws with tests/drawings/pen.py.
+"""
+
+import math
+
+from cases1 import INCH, THIRD, middle, truth
+from sheets import DEEP, DIA, box, dashed, pen, rod
+
+ROWS = {"mm": THIRD, "inch": [("DIMENSIONS IN", "INCHES"), *THIRD[1:]]}
+# Diameter, length, hole, its place from the left end, how deep a blind one is, and the thread with its drill and its outside.
+PIN = {"mm": (24, 60, 8, 38, 10, ("M6X1", 5, 6)), "inch": (1, 2.5, 0.25, 1.5, 0.4, ("1/4-20 UNC", 0.201, 0.25))}
+BORE = {"mm": 14, "inch": 0.6}
+STEP = {"mm": (34, 20), "inch": (1.4, 0.8)}  # the head at the left end of a stepped shaft: diameter and length
+COLLAR = {"mm": (36, 16), "inch": (1.5, 0.7)}  # the thick middle of a pin that is thinner at both ends: diameter and length
+AT, END, ABOVE = (150, 200), (560, 200), (150, 400)
+
+
+def half(r, off):
+    """Half of how long a line is in a round of this radius, so far off its middle."""
+    return math.sqrt(max(r * r - off * off, 0))
+
+
+def hole_in(r, a, b=0, walls=2, n=2000):
+    """What a hole of the radius `a` takes out of a round body of the radius `r` with a bore of the radius `b`, straight across its axis.
+    By strips along the hole: with z = a sin t the sum has no corner at its ends."""
+    total = 0.0
+    for i in range(n):
+        t = -math.pi / 2 + (i + 0.5) * math.pi / n
+        z = a * math.sin(t)
+        total += walls * (half(r, z) - half(b, z)) * 2 * half(a, z) * a * math.cos(t) * math.pi / n
+    return total
+
+
+def blind_in(r, a, deep, n=2000):
+    """The same for one that ends with a flat floor so deep under the outside, before or behind the axis."""
+    total = 0.0
+    for i in range(n):
+        t = -math.pi / 2 + (i + 0.5) * math.pi / n
+        z = a * math.sin(t)
+        total += (half(r, z) - (r - deep)) * 2 * half(a, z) * a * math.cos(t) * math.pi / n
+    return total
+
+
+def said(value, unit):
+    return f"{value:g}" if unit == "mm" else f"{value:.3f}".lstrip("0")
+
+
+def mouth(s, x, r, a, how):
+    """The outline of a view from above beside the hole, and on both sides its mouth: a curve, a straight line or a gap."""
+    if how == "gap":
+        return
+    for way in (1, -1):
+        turns = [math.pi * i / 24 for i in range(25)] if how == "curve" else [0, math.pi]
+        s.edge([(x - a * math.cos(t), r + way * half(r, a * math.sin(t))) if how == "curve" else (x - a * math.cos(t), r + way * r) for t in turns])
+
+
+def across(unit, comes, about, words=" THRU", end=True, above=None, tapped=False, deep=False, bore=False, walls=2, step=False,
+           sign=True, shown=True, off=0.0, place=None, needs_a_mark=False):
+    """`end`: with the view of the end, `above`: how the view from above has the mouth. `walls`: through how many it goes. `shown`: the
+    other views have the walls of the hole. `off`: how far beside the axis it is. `place`: what the sheet says in place of where it is."""
+    def draw():
+        d, long, wide, x, depth, (thread, drill, outside) = PIN[unit]
+        b = BORE[unit] if bore else 0
+        wide = drill if tapped else wide
+        r, a = d / 2, wide / 2
+        s = pen.Sheet(size=11, unit=pen.MM if unit == "mm" else pen.INCH)
+        s.frame([("TITLE", "CROSS HOLE"), *ROWS[unit]], notes=("MADE UP. NO REAL PART.",))
+        u = lambda points: points / s.unit  # points of the paper in the part's own units
+        s.view(*AT)
+        volume, big = rod(d, long) - rod(b, long), d
+        if step:
+            big, first = STEP[unit]
+            low = (big - d) / 2
+            s.edge([(0, 0), (first, 0), (first, low), (long, low), (long, low + d), (first, low + d), (first, big), (0, big)], close=True)
+            s.edge([(first, low), (first, low + d)])
+            s.across((0, 0), (first, 0), -34, said(first, unit), first)
+            s.across((long, low), (long, low + d), -34, f"{DIA}{said(d, unit)}", d, kind="diameter")
+            volume += rod(big, first) - rod(d, first)
+        else:
+            box(s, long, d)
+        axis = big / 2
+        if b:
+            dashed(s, ((0, axis - b / 2), (long, axis - b / 2)), ((0, axis + b / 2), (long, axis + b / 2)))
+            s.across((long, axis - b / 2), (long, axis + b / 2), -34, f"{DIA}{said(b, unit)}", b, kind="diameter")
+        middle(s, (-u(8), axis), (long + u(8), axis))
+        s.across((0, 0), (long, 0), -60, said(long, unit), long)
+        s.across((0, 0), (0, big), 40, f"{DIA if sign else ''}{said(big, unit)}", big, kind="diameter" if sign else "length")
+        s.across((0, big), (x, big), 34, said(place or x, unit), x)
+        s.hole(x, axis + off, wide)
+        if tapped:
+            s.arc(*s.at(x, axis + off), outside / 2 * s.unit, width=0.35, dash="4 2")
+        text = f"{thread if tapped else DIA + said(wide, unit)}{words}" + (f" {DEEP}{said(depth, unit)}" if deep else "")
+        s.leader(x, axis + off, a, -50, 30, text, wide, drop=big * s.unit * 0.75)
+        # From where to where along the hole there is material at its walls, from the side of the eye of the front view.
+        def spans(far, near):
+            return [(-far, -near), (near, far)][:walls] if b else [(-far, depth - r)] if deep else [(-far, far)]
+        if end:
+            s.view(*END)
+            s.hole(axis, axis, big)
+            if step:
+                s.hole(axis, axis, d, centre=False)
+            if b:
+                s.hole(axis, axis, b, centre=False)
+            for p, q in spans(half(r, a), half(b / 2, a)) if shown else ():
+                dashed(s, ((axis + p, axis - a), (axis + q, axis - a)), ((axis + p, axis + a), (axis + q, axis + a)))
+            if deep and shown:
+                dashed(s, ((axis + depth - r, axis - a), (axis + depth - r, axis + a)))
+        if above:
+            s.view(*ABOVE)
+            s.edge([(x - a, 0), (0, 0), (0, d), (x - a, d)])
+            s.edge([(x + a, 0), (long, 0), (long, d), (x + a, d)])
+            mouth(s, x, r, a, above)
+            middle(s, (-u(8), r), (long + u(8), r))
+            for p, q in spans(r, b / 2):
+                dashed(s, ((x - a, r + p), (x - a, r + q)), ((x + a, r + p), (x + a, r + q)))
+        cut = blind_in(r, a, depth) if deep else hole_in(r, a, b / 2, walls)
+        out = truth(about, volume - cut, (long, big, big), k=1 if unit == "mm" else INCH, needs_a_mark=needs_a_mark)
+        return s, {**out, "comes": comes}
+    return draw
+
+
+def collar(unit):
+    """A pin with a thick middle, a tapped hole through that, and beside it a picture of the part, seen aslant. No size says where the
+    thick middle is, or the hole: both are drawn in the middle."""
+    def draw():
+        d, long, *_, (thread, drill, outside) = PIN[unit]
+        (big, wide), a = COLLAR[unit], drill / 2
+        s = pen.Sheet(size=11, unit=pen.MM if unit == "mm" else pen.INCH)
+        s.frame([("TITLE", "COLLAR PIN"), *ROWS[unit]], notes=("MADE UP. NO REAL PART.",))
+        u = lambda points: points / s.unit
+        s.view(*AT)
+        (x, y), (p, q) = ((long - wide) / 2, (big - d) / 2), ((long + wide) / 2, (big + d) / 2)
+        s.edge([(x, 0), (p, 0), (p, big), (x, big)], close=True)
+        s.edge([(x, y), (0, y), (0, q), (x, q)])
+        s.edge([(p, y), (long, y), (long, q), (p, q)])
+        middle(s, (-u(8), big / 2), (long + u(8), big / 2))
+        s.across((0, q), (long, q), 70, said(long, unit), long)
+        s.across((x, big), (p, big), 20, said(wide, unit), wide)
+        s.across((0, y), (0, q), 30, f"{DIA}{said(d, unit)}", d, kind="diameter")
+        s.across((x, 0), (x, big), 90, f"{DIA}{said(big, unit)}", big, kind="diameter")
+        s.hole(long / 2, big / 2, drill)
+        s.arc(*s.at(long / 2, big / 2), outside / 2 * s.unit, width=0.35, dash="4 2")
+        s.leader(long / 2, big / 2, a, -50, 30, f"{thread} THRU", drill, drop=big * s.unit * 0.75)
+        picture(s, d, big, long, wide)
+        volume = rod(big, wide) + rod(d, long - wide) - hole_in(big / 2, a)
+        about = "a tapped hole through the thick middle of a pin, and a picture of the part beside it; no size says where either is"
+        out = truth(about, volume, (long, big, big), k=1 if unit == "mm" else INCH, needs_a_mark=True)
+        return s, {**out, "comes": MARKED}
+    return draw
+
+
+def picture(s, d, big, long, wide):
+    """The part seen aslant, without a size: each end of a step is an ellipse, and two slanted lines go from one to the next."""
+    s.view(600, 380)
+    lean, along = math.radians(60), (math.cos(math.radians(-30)) * 0.8, math.sin(math.radians(-30)) * 0.8)
+    def rim(at, r, whole=True):
+        out = []
+        for i in range(49 if whole else 25):
+            t = math.tau * i / 48
+            x, y = 0.58 * r * math.sin(t), r * math.cos(t)
+            out.append((at * along[0] + x * math.sin(lean) + y * math.cos(lean), at * along[1] - x * math.cos(lean) + y * math.sin(lean)))
+        return out
+    for r, low, high in ((d / 2, 0, (long - wide) / 2), (big / 2, (long - wide) / 2, (long + wide) / 2), (d / 2, (long + wide) / 2, long)):
+        s.edge(rim(high, r))
+        near, far = rim(low, r), rim(high, r)
+        s.edge([near[0], far[0]])
+        s.edge([near[24], far[24]])
+        s.edge([rim(low, r)[i % 48] for i in range(24, 49)])
+
+
+# "marked" is fine for a plain one too: the check of slice 11 puts a mark on each part with a hole across it, until a shape says how far it goes.
+RIGHT, MARKED, ASKED = ("right", "marked"), ("marked",), ("question",)
+
+
+def cases():
+    out = {}
+    for unit in PIN:
+        def add(name, *said, unit=unit, **more):
+            out[f"across-{name}-{unit}"] = across(unit, *said, **more)
+        add("pin", RIGHT, "a hole through a pin, with the view of its end")
+        add("pin-alone", RIGHT, "a hole through a pin, from the side alone", end=False)
+        add("tap", MARKED, "a tapped hole through a pin: the hole is its drill", tapped=True)
+        add("tap-alone", MARKED, "a tapped hole through a pin, from the side alone: the hole is its drill", tapped=True, end=False)
+        add("deep", RIGHT, "a blind hole across a pin: its depth begins at the outside of the round body", words="", deep=True)
+        add("step", RIGHT, "a hole through the thinner end of a stepped shaft", step=True)
+        for how in ("curve", "line", "gap"):
+            add(f"above-{how}", RIGHT, f"a hole through a pin, and the view from above has a {how} at its mouth", end=False, above=how)
+        add("silent", MARKED, "a hole through a pin: only the walls in the view of the end say how far it goes", words="", needs_a_mark=True)
+        add("bare", MARKED, "a hole across a pin: no word and no view says how far it goes", words="", end=False, needs_a_mark=True)
+        # THRU across a tube says one wall or both (#378): a view has to show it, else it is marked.
+        add("tube", RIGHT, "a hole through both walls of a tube, and the view of the end shows both", bore=True)
+        add("tube-one", MARKED, "a hole through one wall of a tube: it says THRU, and the view of the end shows one wall", bore=True, walls=1, needs_a_mark=True)
+        add("tube-unsaid", MARKED, "a hole through one wall of a tube: no word, and the view of the end shows one wall", words="", bore=True, walls=1, needs_a_mark=True)
+        add("tube-unseen", MARKED, "a hole across a tube that says THRU, and no view shows whether it is one wall or both", bore=True, shown=False, needs_a_mark=True)
+        add("bar", ASKED, "no sign says that it is round: it can be a flat bar", sign=False, end=False)
+        add("wrong", ASKED, "the place of the hole is not where it is drawn", place=PIN[unit][3] * 0.75)
+        out[f"across-collar-{unit}"] = collar(unit)
+        add("beside", ASKED, "a hole beside the axis of a pin", off=PIN[unit][0] / 8)
+    return out
+
+
+CASES = cases()

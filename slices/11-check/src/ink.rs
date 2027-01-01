@@ -35,7 +35,7 @@ fn inside(look: &Look, p: P2, grow: f64) -> bool {
         && p[1] <= a.bottom + grow
 }
 
-fn in_view(look: &Look, path: &Path, grow: f64) -> bool {
+pub fn in_view(look: &Look, path: &Path, grow: f64) -> bool {
     inside(look, path.at(0.5), grow)
         && (path.is_round()
             || (inside(look, path.at(0.0), grow) && inside(look, path.at(1.0), grow)))
@@ -66,29 +66,65 @@ pub fn thick_width(strokes: &[Stroke], views: &[Look]) -> (f64, bool) {
 }
 
 /// Are the lines of the sizes drawn with the pen of the edges? The full strokes that lie on the dimension lines say it: then a
-/// line in a view can be one of a size, whatever is thinner elsewhere on the sheet, such as its frame.
+/// line in a view can be one of a size, whatever is thinner elsewhere on the sheet, such as its frame. Where no size has a dimension line
+/// that is drawn, as at a washer whose sizes are diameters, these say it: a dimension line that lies outside of its ends, as between
+/// arrows that point inwards, and the leaders, which end on a round and come from its side.
 pub fn one_pen(strokes: &[Stroke], sizes: &[Size], thick: f64, near: f64) -> bool {
-    let (mut wide, mut all) = (0.0, 0.0);
+    let mut its: Vec<&Stroke> = Vec::new();
+    let straight = || {
+        let full = strokes.iter().filter(|s| s.dash.is_empty());
+        full.filter_map(|s| match s.path {
+            Path::Line { a, b } => Some((s, a, b)),
+            Path::Arc { .. } => None,
+        })
+    };
     for size in sizes {
         let Place::Between { line: [a, b], .. } = size.place else {
             continue;
         };
         let line = Path::Line { a, b };
-        let on_it = strokes.iter().filter(|s| {
-            s.dash.is_empty()
-                && !s.path.is_round()
-                && [0.0, 0.5, 1.0]
-                    .iter()
-                    .all(|&t| line.off(s.path.at(t)) <= near)
-        });
-        for s in on_it {
-            all += s.path.long();
-            if s.width >= 0.8 * thick {
-                wide += s.path.long();
-            }
-        }
+        let on_it = |s: &Stroke| {
+            [0.0, 0.5, 1.0]
+                .iter()
+                .all(|&t| line.off(s.path.at(t)) <= near)
+        };
+        its.extend(straight().map(|s| s.0).filter(|s| on_it(s)));
     }
-    wide > 0.5 * all
+    if its.is_empty() {
+        let along = |a: P2, b: P2, c: P2, d: P2| {
+            let (u, v) = (way(a, b), way(c, d));
+            (u[0] * v[0] + u[1] * v[1]).abs()
+        };
+        // A diameter can be given by two ends across a round that is drawn there.
+        let drawn = |c: P2, r: f64| {
+            strokes.iter().any(|s| match s.path {
+                Path::Arc { c: its, r: own, .. } => far(its, c) <= near && (own - r).abs() <= near,
+                Path::Line { .. } => false,
+            })
+        };
+        let leads = |size: &Size, a: P2, b: P2| {
+            let on_round = |middle: P2, radius: f64| {
+                [a, b].iter().any(|p| {
+                    (far(*p, middle) - radius).abs() <= near && along(middle, *p, a, b) > 0.5
+                })
+            };
+            match size.place {
+                Place::Round { middle, radius } => on_round(middle, radius),
+                Place::Between { line: [c, d], .. } => {
+                    let (middle, radius) = (Path::Line { a: c, b: d }.at(0.5), far(c, d) / 2.0);
+                    let at_end = [(c, a), (c, b), (d, a), (d, b)];
+                    at_end.iter().any(|(e, p)| far(*e, *p) <= near) && along(c, d, a, b) > 0.9999
+                        || drawn(middle, radius) && on_round(middle, radius)
+                }
+                Place::Thick | Place::NoWord => false,
+            }
+        };
+        let led = straight().filter(|(_, a, b)| sizes.iter().any(|size| leads(size, *a, *b)));
+        its.extend(led.map(|s| s.0));
+    }
+    let long = |s: &&Stroke| s.path.long();
+    let wide = its.iter().filter(|s| s.width >= 0.8 * thick);
+    wide.map(long).sum::<f64>() > 0.5 * its.iter().map(long).sum::<f64>()
 }
 
 /// A dash: one stroke, or the strokes that follow each other without a gap (a dash on a round is drawn as short lines).

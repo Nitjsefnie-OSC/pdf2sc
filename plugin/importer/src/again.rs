@@ -92,7 +92,13 @@ pub fn again(
         .chain(plan.sheet.threads.iter().map(|t| &t.size));
     let threads: BTreeSet<usize> = threads.copied().collect();
     let mut without = BTreeSet::new();
-    let strokes = strokes(file, plan);
+    let sides = |v: &Look| (v.area.right - v.area.left).max(v.area.bottom - v.area.top);
+    let wide = views.iter().map(sides).fold(0.0, f64::max);
+    let fine = Fine {
+        round: BULGE,
+        near: slip(file.drawing.larger, wide),
+    };
+    let (strokes, gaps) = strokes(file, plan, &views, fine.near);
     // From lengths and angles alone the builder draws a view of its own, which is not on the page: that is no witness.
     if !views.iter().all(|v| strokes.iter().any(|s| look_has(v, s))) {
         return Err(Unchecked::NoInput);
@@ -114,12 +120,7 @@ pub fn again(
         part,
         views,
         strokes,
-    };
-    let sides = |v: &Look| (v.area.right - v.area.left).max(v.area.bottom - v.area.top);
-    let wide = given.views.iter().map(sides).fold(0.0, f64::max);
-    let fine = Fine {
-        round: BULGE,
-        near: slip(file.drawing.larger, wide),
+        gaps,
     };
     let mut given = given;
     for (size, i) in given.sizes.iter_mut().zip(&taken) {

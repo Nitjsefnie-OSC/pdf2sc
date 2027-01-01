@@ -193,6 +193,9 @@ pub struct Given {
     pub sizes: Vec<Size>,
     pub views: Vec<Look>,
     pub strokes: Vec<Stroke>,
+    /// For each view the longest gap between dashes that whoever made this has put together from strokes as wide as the edges
+    /// (dashes.rs), and 0, or nothing, where there are none.
+    pub gaps: Vec<f64>,
 }
 
 impl Given {

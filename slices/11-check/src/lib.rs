@@ -8,6 +8,8 @@ pub mod compare;
 pub mod count;
 pub mod curves;
 pub mod damage;
+pub mod dash;
+pub mod dashes;
 pub mod draw;
 pub mod exact;
 pub mod few;

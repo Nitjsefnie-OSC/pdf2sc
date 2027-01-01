@@ -18,6 +18,7 @@ A third, small one: **has each number a second witness?** The sheet says how exa
 - **The scale comes from slice 8 and never from the part.** Today the look takes it from the part itself, so a part that is wrong all over can pass.
 - **A view is laid where most of its lines fit,** not middle on middle: one wrong length then leaves the other lines in place, and the words name what is wrong and not everything.
 - **Few rules, each general.** No rule knows a kind of part. What is no outline (lines of sizes, hatching, centre lines) is told by the pen: thin, or dashes that are not all alike. Where the lines of the sizes have the pen of the edges, a line that the part lacks can be one of theirs: that is a mark, and no question.
+- **A dash ends at nothing, and an edge ends at a line.** Simple programs draw each dash as a line of its own, and some with the pen of the edges. So before a view is laid, strokes as wide as the edges that lie in one run, are alike, have gaps that are alike and have free ends between them are put together to the dashed line that they stand for (`dashes.rs`). The tops of equal ribs, teeth or slots lie in such a run too, but each ends at a corner: they stay edges. Two strokes alone are such a line only when their gap is on the sheet three times or more. The pen does not say for sure what these are, so in such a view a hidden line that differs is a mark and no question; an edge that is not drawn stays a question.
 - **It says how fine it sees.** A size is proved by its line only as far as the sheet is exact. Where the last digit of a number is finer than that, or the next number would fit the line as well, the check marks the size and does not close its doubt.
 
 ## The verdict
@@ -62,6 +63,7 @@ There is no part in both when no solid can be made, or when nothing says which o
 - Views from the six sides only; no view from aslant. A section is compared by what is seen behind the cut and at it. A detail is laid, so that its sizes find their places, and not compared.
 - Two bodies that meet in a curve that is no line and no circle (a hole across a round bar): "this part has a shape that the check cannot draw", a mark.
 - Where a sheet has one width of line, a thin line cannot be told from an edge: then only "each edge of the part is drawn" is asked, and that is said.
+- Where dashes are strokes of their own as wide as the edges, a real edge that is drawn broken into equal pieces with equal gaps counts as hidden. Two single dashes whose gap is nowhere else on the sheet stay edges.
 - A feature that is nowhere seen, hidden or sized is not found. A depth that only hidden lines show is not checked on a sheet that draws none; then it is marked unless a size fixes it.
 - What is equal along an axis counts as meant to be equal (one middle line, a hole through a plate). A wrong part that is equal there by chance, and fits every line, passes.
 - Tolerances, threads, chamfers that are not drawn, texts: no part of it.

@@ -1,8 +1,9 @@
 //! The strokes of the page as the check takes them (slices/11-check): each by its pen, and those that the builder takes for edges.
 //! Provenance: original code.
 
+use pdf2sc_check::dashes::{CHAIN, DASHES, put_together};
 use pdf2sc_check::flat::Path;
-use pdf2sc_check::given::Stroke;
+use pdf2sc_check::given::{Look, Stroke};
 use pdf2sc_plugin::build::by_kind::groups;
 use pdf2sc_plugin::build::given::Turn;
 use pdf2sc_plugin::build::page::{MARK_OFF, View, near};
@@ -10,9 +11,6 @@ use pdf2sc_plugin::build::plan::Plan;
 use pdf2sc_plugin::build::sheet::{Sheet, Shown};
 use pdf2sc_plugin::file::{Dash, File};
 
-/// Dashes as the check knows a hidden line and a middle line by: the file says only which of them it is.
-const DASHES: [f64; 2] = [4.0, 2.0];
-const CHAIN: [f64; 4] = [10.0, 2.0, 2.0, 2.0];
 /// A line narrower than this share of the edges is none for the check (ink.rs there).
 const THIN: f64 = 0.8;
 
@@ -68,11 +66,13 @@ fn as_drilled(strokes: &mut Vec<Stroke>, sheet: &Sheet, full: &[f64], edges: f64
     strokes.extend(sorted(sheet).into_iter().filter(|s| s.dash == DASHES));
 }
 
-/// The strokes of the page by their pen. What the builder has read on a turned page is taken as it has sorted it.
-pub fn strokes(file: &File, plan: &Plan) -> Vec<Stroke> {
+/// The strokes of the page by their pen, and for each view the longest gap between dashes that are strokes as wide as the edges
+/// (`put_together` of the check). What the builder has read on a turned page is taken as it has sorted it. `near`: how far from its
+/// place a line may lie.
+pub fn strokes(file: &File, plan: &Plan, looks: &[Look], near: f64) -> (Vec<Stroke>, Vec<f64>) {
     let sheet = &plan.sheet;
     if plan.stands {
-        return sorted(sheet);
+        return (sorted(sheet), Vec::new());
     }
     let mut out = Vec::new();
     for kind in file.drawing.lines.as_deref().unwrap_or_default() {
@@ -97,13 +97,30 @@ pub fn strokes(file: &File, plan: &Plan) -> Vec<Stroke> {
             dash: dash.to_vec(),
         }));
     }
-    let edges = as_wide_as_edges(&mut out, sheet);
-    if let (false, Ok(turn)) = (plan.taps.is_empty(), Turn::new(file.drawing.turn)) {
+    let full = Turn::new(file.drawing.turn).ok().map(|turn| {
         let full = groups(&file.drawing, &turn).into_iter();
-        let full: Vec<f64> = full.filter(|g| !g.dash).map(|g| g.width).collect();
+        full.filter(|g| !g.dash).map(|g| g.width).collect()
+    });
+    let full: Option<Vec<f64>> = full;
+    let edges = as_wide_as_edges(&mut out, sheet);
+    if let Some(full) = &full {
+        as_thin(&mut out, full, edges);
+    }
+    // Before anything asks what is hidden: a dash as wide as an edge is a piece of a hidden line too.
+    let (mut out, gaps) = put_together(out, looks, edges, near);
+    if let (false, Some(full)) = (plan.taps.is_empty(), full) {
         as_drilled(&mut out, sheet, &full, edges);
     }
-    out
+    (out, gaps)
+}
+
+/// A pen that draws nothing but dashes, each as a line of its own, is that of the hidden lines for the builder (dashes.rs), however wide
+/// it is. The check goes by the pen, and has it as a thin one. `full`: the pens that draw full lines.
+fn as_thin(strokes: &mut [Stroke], full: &[f64], edges: f64) {
+    let is_full = |s: &Stroke| full.iter().any(|w| near(*w, s.width, 1e-6));
+    let own = |s: &&mut Stroke| s.dash.is_empty() && s.width < edges && !is_full(s);
+    let its = strokes.iter_mut().filter(own);
+    its.for_each(|s| s.width = s.width.min(0.5 * edges));
 }
 
 /// Some sheets draw their holes thinner than the outline. What the builder takes for an edge is one here too, as wide as the widest;

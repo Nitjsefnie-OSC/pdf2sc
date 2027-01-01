@@ -64,6 +64,7 @@ fn sheet(bodies: Vec<Body>, views: &[(Look, P2)], sizes: Vec<Size>) -> Given {
             width: 0.35,
             dash: Vec::new(),
         }],
+        gaps: Vec::new(),
     };
     let solid = given.part.made(&given.values());
     for (look, at) in views {

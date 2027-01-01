@@ -11,6 +11,9 @@ use crate::part::plain;
 pub enum Finding {
     /// A line that the view of the sheet has and the part has not, or the other way round.
     Line { view: usize, odd: Odd },
+    /// The same for a hidden line, in a view whose dashes are strokes as wide as its edges: the pen does not say for sure that they
+    /// are dashes, so it is no question.
+    Unsure { view: usize, odd: Odd },
     /// The view and the part, drawn again, have no line in common.
     Nowhere { view: usize },
     /// The size stands where the part has nothing.
@@ -140,6 +143,10 @@ impl Finding {
         let view = |i: usize| given.views.get(i).map_or("a", |v| v.frame.name());
         let list = |some: &[usize]| some.iter().map(|&i| size(i)).collect::<Vec<_>>().join(", ");
         match self {
+            Finding::Unsure { view, odd } => {
+                let line = Finding::Line { view: *view, odd: *odd };
+                format!("{} Its dashes are as wide as its edges, so the check is not sure: compare them.", line.words(given, model))
+            }
             Finding::Line { view: v, odd } => {
                 let what = if odd.round { "a circle or an arc" } else { "a line" };
                 let whose = odd.of.map_or_else(String::new, |b| format!(" (of {})", given.part.named(b, &values)));

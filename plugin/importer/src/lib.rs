@@ -3,6 +3,8 @@
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
 mod again;
+#[cfg(test)]
+mod again_dashes_tests;
 mod again_drawn;
 mod again_loops;
 mod again_marks;

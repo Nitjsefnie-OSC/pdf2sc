@@ -2,8 +2,9 @@
 //! number is held against its line. All that differs or could not be asked is a finding of the verdict. Nothing is repaired.
 //! Provenance: original code. Decision: docs/decisions/319-check-slice.md.
 
-use crate::compare::{Fine, Which, compare, lay};
+use crate::compare::{Fine, Odd, Which, compare, lay};
 use crate::count::{Moved, count, moves};
+use crate::dashes::put_together;
 use crate::draw::{cut_open, draw};
 use crate::exact::exact;
 use crate::flat::Piece;
@@ -24,8 +25,14 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
     let x = model.values(&sizes);
     let mut findings = Vec::new();
     let (thick, thinner) = thick_width(&given.strokes, &given.views);
+    // Before anything is laid: a dash that is taken for an edge would move its view away from its place.
+    let (strokes, gaps) = put_together(given.strokes.clone(), &given.views, thick, fine.near);
+    let gap = |v: usize| {
+        let both = [gaps.get(v), given.gaps.get(v)].into_iter().flatten();
+        both.copied().fold(0.0, f64::max)
+    };
     // Where the sizes have the pen of the edges, a line that the part lacks may be one of theirs: a mark, and no question.
-    let one_pen = one_pen(&given.strokes, &given.sizes, thick, fine.near);
+    let one_pen = one_pen(&strokes, &given.sizes, thick, fine.near);
     let mut one_width = !thinner;
     // 1. Each view: drawn again, laid on its ink, compared.
     let mut cannot = false;
@@ -33,7 +40,8 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
     let mut shown = vec![false; given.part.bodies.len()];
     let mut dark = vec![false; given.part.bodies.len()];
     for (v, look) in given.views.iter().enumerate() {
-        let ink = ink(&given.strokes, &given.sizes, look, thick);
+        let mut ink = ink(&strokes, &given.sizes, look, thick);
+        ink.gap = ink.gap.max(gap(v));
         if look.cut == Cut::Detail {
             // A detail shows a piece of another view again, larger. It is laid, so that its sizes find their places, and
             // not compared: its lines end where its circle does, and it adds no shape.
@@ -70,11 +78,12 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             one_width = true;
         }
         odd.sort_by(|a, b| b.long.total_cmp(&a.long));
-        findings.extend(
-            odd.into_iter()
-                .take(MOST_LINES)
-                .map(|odd| Finding::Line { view: v, odd }),
-        );
+        let hidden = |o: &Odd| matches!(o.which, Which::SheetHidden | Which::PartHidden);
+        let line = |odd: Odd| match gap(v) > 0.0 && hidden(&odd) {
+            true => Finding::Unsure { view: v, odd },
+            false => Finding::Line { view: v, odd },
+        };
+        findings.extend(odd.into_iter().take(MOST_LINES).map(line));
         if unasked.hidden {
             findings.push(Finding::HiddenNotCompared { view: v });
         }

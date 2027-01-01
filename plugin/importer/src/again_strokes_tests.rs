@@ -10,7 +10,7 @@ use std::f64::consts::TAU;
 
 /// The file with each dash as a line of its own, in the thin pen of the dashes: 4 points long, with gaps of about 2. The check looks at no
 /// place within 1.2 points of an end, so shorter dashes would show it nothing, and no test here would hold what it is for.
-fn single(mut file: Value) -> Value {
+pub(crate) fn single(mut file: Value) -> Value {
     let kinds = file["drawing"]["lines"].as_array_mut().expect("lines");
     for kind in kinds.iter_mut().filter(|k| k["dash"] == "dash") {
         let all = kind["lines"].as_array().expect("lines").iter();
@@ -64,7 +64,7 @@ fn the_end_of_a_thread_from_the_side_is_no_difference() {
 
 /// A block of 80 x 40 x 30 mm, 3 points for a mm, with M12 through it: its drill of 10.3, and its thread, which ends after 20 mm
 /// with a line across.
-fn block_with_m12() -> Drawing {
+pub(crate) fn block_with_m12() -> Drawing {
     let (drill, thread, c) = (15.45, 18.0, [190.0, 210.0]);
     let mut d = Drawing::new();
     d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));

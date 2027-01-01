@@ -31,7 +31,7 @@
    "merge": {"run": "python3 plugin/importer/ci/test_levels.py \"$PACKAGE\" \"$SCRATCH\" --small", "sheets": 89, "minutes": 1.0, "most": 2},
    "daily": {"run": "python3 plugin/importer/ci/test_levels.py \"$PACKAGE\" \"$SCRATCH\"", "sheets": 389, "minutes": 2.9}},
   {"name": "edges", "about": "Sizes to the edge of a hole or to its middle, where no size may be left unused (#572)", "needs": ["open"], "job": "open-2",
-   "merge": {"run": "python3 plugin/importer/ci/test_edges.py \"$PACKAGE\" \"$SCRATCH\"", "sheets": 77, "minutes": 0.5, "most": 2}},
+   "merge": {"run": "python3 plugin/importer/ci/test_edges.py \"$PACKAGE\" \"$SCRATCH\"", "sheets": 79, "minutes": 0.5, "most": 2}},
   {"name": "bars", "about": "Thin bars with small slanted sides (#78)", "needs": ["open"], "job": "open-2",
    "paths": ["tests/bars/**"],
    "merge": {"run": "python3 -I tests/bars/run.py \"$PACKAGE\" \"$SCRATCH\" --small", "sheets": 163, "minutes": 0.6, "most": 2},

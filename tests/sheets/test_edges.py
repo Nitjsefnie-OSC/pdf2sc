@@ -14,7 +14,7 @@ INCH = 25.4
 BODY = 80 * 50 * 12  # mm
 # By hand: the diameters of the holes of a form that has others than 20 and 10.
 HOLES = {"in-line": (20, 8), "in-line-middle": (20, 8), "same-edge": (20, 8), "edge-at-middle": (20, 8), "edge-near-middle": (20, 8), "edge-only-at-middle": (20, 8),
-         "same-size": (12, 12), "small-edge": (1.5,), "small-middle": (1.5,), "tiny-edge": (0.3,), "tiny-middle": (0.3,)}
+         "same-size": (12, 12), "small-edge": (1.5,), "small-middle": (1.5,), "tiny-edge": (0.3,), "tiny-edge-cut": (0.3,), "tiny-middle": (0.3,)}
 # The four ways to give the same plate: the numbers from left to right, by hand.
 WAYS = {"baseline": [18, 50], "chain": [18, 32], "tangent": [13, 40], "mixed": [13, 32], "edge-to-edge": [18, 17], "near-to-far": [18, 47], "middle-to-edge": [18, 22],
         "from-edge": [13, 17], "far-edge": [20, 57], "slot-end": [13, 34, 36], "slot-far": [10, 18, 36]}
@@ -25,7 +25,8 @@ def by_hand(name):
         return BODY - math.pi / 4 * (30**2 * 4 + 14**2 * 8)
     if name.startswith("slot"):
         return BODY - 12 * (22 * 14 + math.pi / 4 * (14**2 + 10**2))
-    return BODY - math.pi / 4 * 12 * sum(d * d for d in HOLES.get(name, (20, 10)))
+    corner = 0.1 * 0.1 / 2 * 12 if name == "tiny-edge-cut" else 0
+    return BODY - corner - math.pi / 4 * 12 * sum(d * d for d in HOLES.get(name, (20, 10)))
 
 
 def plain(name):
@@ -42,7 +43,7 @@ class Edges(unittest.TestCase):
     def test_the_volume_is_the_one_by_hand(self):
         for name in FORMS:
             of_it, by = plain(name)
-            self.assertAlmostEqual(sheet(name)[1]["volume_mm3"] / (by_hand(of_it) * by**3), 1, 6, name)
+            self.assertAlmostEqual(sheet(name)[1]["volume_mm3"] / (by_hand(of_it) * by**3), 1, 9, name)
 
     def test_each_way_has_its_own_numbers(self):
         for name, numbers in WAYS.items():

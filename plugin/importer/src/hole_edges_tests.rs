@@ -8,11 +8,23 @@ use crate::tried::Doubt;
 use serde_json::Value;
 use std::f64::consts::TAU;
 
-/// A plate of 80 x 40 x 10 mm, three points for a mm, with a hole of 0.2 mm, 30 mm from the left: 29.9 mm to its edge.
-fn plate() -> Value {
+/// A plate of 80 x 40 x 10 mm, three points for a mm, with a hole of 0.2 mm, 30 mm from the left: 29.9 mm to its edge. `cut`: so many
+/// points of its upper right corner are cut off.
+fn plate(cut: f64) -> Value {
     let (c, r) = ([190.0, 210.0], 0.3);
     let mut d = Drawing::new();
-    d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
+    if cut > 0.0 {
+        d.solid.extend([
+            [100.0, 150.0, 340.0 - cut, 150.0],
+            [340.0 - cut, 150.0, 340.0, 150.0 + cut],
+            [340.0, 150.0 + cut, 340.0, 270.0],
+            [340.0, 270.0, 100.0, 270.0],
+            [100.0, 270.0, 100.0, 150.0],
+            [440.0, 150.0 + cut, 470.0, 150.0 + cut],
+        ]);
+    } else {
+        d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
+    }
     d.solid.extend(box_of(440.0, 150.0, 470.0, 270.0));
     d.arcs.push([c[0], c[1], r, 0.0, TAU]);
     for off in [-r, r] {
@@ -26,12 +38,29 @@ fn plate() -> Value {
         across(29.9, 100.0, c[0] - r, 130.0),
         down(20.0, c[1], 270.0, 80.0),
     ]);
+    if cut > 0.0 {
+        d.sizes.extend([
+            across(80.0 - cut / 3.0, 100.0, 340.0 - cut, 120.0),
+            down(40.0 - cut / 3.0, 150.0 + cut, 270.0, 360.0),
+        ]);
+    }
     d.file()
 }
 
 #[test]
 fn the_size_asks_for_the_edge_or_the_middle_with_both_values() {
-    let built = with(plate(), Doubt::Build).expect("a part");
+    asks_for_both(0.0);
+}
+
+/// For a corner that is cut off by 0.1 mm the sheet is looked at larger, and the hole is as small on paper as before.
+#[test]
+fn beside_a_very_small_side_it_asks_too() {
+    asks_for_both(0.3);
+    assert!(with(plate(0.3), Doubt::Stop).is_err());
+}
+
+fn asks_for_both(cut: f64) {
+    let built = with(plate(cut), Doubt::Build).expect("a part");
     let all = built.params.all.iter();
     let marks = all.filter_map(|p| p["comment"].as_str());
     let marks: Vec<&str> = marks.filter(|c| c.contains("taken to the edge")).collect();
@@ -45,7 +74,7 @@ fn the_size_asks_for_the_edge_or_the_middle_with_both_values() {
 
 #[test]
 fn with_stop_there_is_no_part() {
-    let why = with(plate(), Doubt::Stop).err().expect("a question");
+    let why = with(plate(0.0), Doubt::Stop).err().expect("a question");
     assert!(why.about.contains("29.9"), "{}", why.about);
     assert!(
         why.about.contains("at its edge, or at its middle?"),

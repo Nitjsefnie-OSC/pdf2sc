@@ -13,7 +13,7 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 pub const OVER_ROUND: &str =
     ": it ends at the outermost points of the round, which has no size of its own";
 /// Points: so near to an end of the length something else can be what the length is about.
-const BESIDE: f64 = 0.8;
+pub const BESIDE: f64 = 0.8;
 
 /// The places along x (k = 0) or y (k = 1) of the paper where a round goes farthest to a side.
 pub fn outermost(c: &Arc, k: usize) -> impl Iterator<Item = f64> + use<> {
@@ -42,11 +42,19 @@ fn along(s: &Given) -> Option<(usize, P)> {
 
 /// Whether something else than the round stands where the length ends: a straight side, a middle line, a hidden line, the end of a
 /// slanted one, or the middle or the outermost point of another round. Then the length can be about that. `but`: what stands just at this
-/// place is its own (hole_edges.rs).
-pub fn other_there(v: &View, k: usize, value: f64, its: &[&Arc], but: Option<f64>) -> bool {
-    let there = |at: f64| near(at, value, BESIDE) && !but.is_some_and(|own| near(at, own, 0.05));
+/// place is its own (hole_edges.rs). `larger`: how many times as large as the sheet the page is.
+pub fn other_there(
+    v: &View,
+    (k, value): (usize, f64),
+    its: &[&Arc],
+    but: Option<f64>,
+    larger: f64,
+) -> bool {
+    let same = 0.05 * larger;
+    let there =
+        |at: f64| near(at, value, BESIDE * larger) && !but.is_some_and(|own| near(at, own, same));
     let here = |(a, b): &(P, P)| {
-        let along = near(a[1 - k], b[1 - k], 0.05);
+        let along = near(a[1 - k], b[1 - k], same);
         !along && [a, b].iter().any(|p| there(p[k]))
     };
     let lines = v.lines.iter().chain(&v.dashed).chain(&v.middles);
@@ -76,7 +84,7 @@ impl Solver<'_> {
             let (k, [low, high]) = along(s)?;
             let ends: Vec<f64> = its.iter().flat_map(|c| outermost(c, k)).collect();
             let is_end = |at: f64| {
-                ends.iter().any(|e| near(*e, at, 0.4)) && !other_there(v, k, at, &its, None)
+                ends.iter().any(|e| near(*e, at, 0.4)) && !other_there(v, (k, at), &its, None, 1.0)
             };
             let alone = |at: f64| !others.iter().any(|c| near(c.centre[k], at, BESIDE));
             let is_middle = |at: f64| near(arc.centre[k], at, 0.4) && alone(at);

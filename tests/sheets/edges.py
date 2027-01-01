@@ -39,6 +39,7 @@ class Form:
     wide: float = 0  # the first hole has a counterbore
     slot: bool = False  # in place of the second hole
     picture: bool = False
+    cut: float = 0  # so much of the upper right corner is cut off; K is where the cut begins
 
 
 def holes(**some):
@@ -77,6 +78,7 @@ def forms():
         "small-edge": Form("to the edge of a small hole", "0>A-", "0>A-", one(1.5)),
         "small-middle": Form("to the middle of a small hole", "0>A", "0>A", one(1.5)),
         "tiny-edge": Form("to the edge of a hole so small that edge and middle are one place on paper", "0>A-", "0>A-", one(0.3), comes="mark"),
+        "tiny-edge-cut": Form("the same beside a corner that is cut off by 0.1 mm: the sheet is looked at larger", "0>A- 0>K", "0>A- 0>K", one(0.3), comes="mark", cut=0.1),
         "tiny-middle": Form("to the middle of such a hole", "0>A", "0>A", one(0.3)),
     }
     out |= {f"inch-{n}": Form(**{**vars(out[n]), "unit": "inch"}) for n in ("baseline", "chain", "tangent", "mixed", "edge-to-edge")}
@@ -139,8 +141,12 @@ def part_of(form):
     slots = [Slot((num(52), num(28)), num(36), num(14), thick)] if form.slot else []
     places |= {"S": (num(52), num(28), num(18))} if slots else {}
 
+    cut = num(form.cut)
+
     def point(word, k):
         """(how far along, the point in the part)"""
+        if word == "K":
+            return (wide - cut, (wide - cut, 0, high)) if k == 0 else (high - cut, (wide, 0, high - cut))
         if word in ("0", "W", "H"):
             at = {"0": 0, "W": wide, "H": high}[word]
             return at, ((at, 0, 0) if k == 0 else (0, 0, at))
@@ -163,7 +169,8 @@ def part_of(form):
         same = len({r.d for r in rods}) < len(rods)
         for rod, way in zip(rods[:1] if same else rods, ("right", "left")):
             sizes.append(Round("front", rod, way, through=True, count=len(rods) if same else 1))
-    return Part("PLATE", form.unit, "STEEL", ("front", "side"), (Bar(((0, 0), (wide, 0), (wide, high), (0, high)), thick),), (*slots, *rods), tuple(sizes), form.about)
+    corner = ((wide, high - cut), (wide - cut, high)) if cut else ((wide, high),)
+    return Part("PLATE", form.unit, "STEEL", ("front", "side"), (Bar(((0, 0), (wide, 0), *corner, (0, high)), thick),), (*slots, *rods), tuple(sizes), form.about)
 
 
 def sheet(name, seed=0):

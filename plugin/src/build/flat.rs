@@ -6,7 +6,7 @@ use super::flat_holes::{Bore, bores, have_room, is_round};
 use super::flat_plan::in_the_middle;
 use super::floors::taken_through;
 use super::given::Sizes;
-use super::hole_edges::on_a_plate;
+use super::hole_edges::{Paper, on_a_plate};
 use super::lengths::name_flat;
 use super::net::{Known, Net, ONE, Tie};
 use super::num::Num;
@@ -149,7 +149,9 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
     let mut ties: Vec<(Tie, Known)> = Vec::new();
     let mut named: Vec<usize> = Vec::new();
     let mut thick = None;
-    let (view, mut at_edges) = (View::new(Vec::new(), arcs), Vec::new());
+    // With its edges: what stands at one of them can be about it, and not about a hole.
+    let view = View::new(groups[0].lines.clone(), arcs);
+    let (paper, mut at_edges) = (Paper::of(&file.drawing), Vec::new());
     let mut radii = vec![None; arcs.len()];
     for b in &bores {
         b.circles.iter().for_each(|c| radii[*c] = Some(b.num()));
@@ -171,7 +173,7 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
             thick = Some(s);
             continue;
         }
-        let (points, num, said) = on_a_plate(&view, &radii, s);
+        let (points, num, said) = on_a_plate(&view, &radii, s, paper);
         at_edges.extend(said);
         let tie = net.tie(&points);
         let mut tie = tie.ok_or_else(|| stop("a size that ends at no edge", &s.name()))?;

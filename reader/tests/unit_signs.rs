@@ -102,6 +102,36 @@ fn what_speaks_for_the_other_unit_takes_the_word_its_certainty() {
         // A drill with inches of its own leaves it a question.
         assert_ne!(fits, Some(Unit::Inch), "{notes:?}");
     }
+    // A note that is broken into two lines: the unit stands alone in its text.
+    for notes in [
+        [TORQUE, "3. SCREW SIZES ARE IN", "MILLIMETERS."],
+        [TORQUE, "SCREW SIZES ARE IN:", "MILLIMETERS"],
+        [TORQUE, "FILM THICKNESS IN", "MM"],
+    ] {
+        let both = vec![Unit::Mm, Unit::Inch];
+        let wanted = (both, Sure::Asked, Some(Unit::Inch));
+        assert_eq!(unit(INCHES, &notes), wanted, "{notes:?}");
+    }
+    for notes in [
+        ["PIPE SIZES ARE IN", "INCHES", PLATING],
+        ["PIPE SIZES ARE IN", "INCHES UNLESS NOTED", PLATING],
+    ] {
+        let (units, sure, fits) = unit(MM, &notes);
+        let both = vec![Unit::Mm, Unit::Inch];
+        assert_eq!((units, sure), (both, Sure::Asked), "{notes:?}");
+        assert_ne!(fits, Some(Unit::Inch), "{notes:?}");
+    }
+    for notes in [
+        [
+            "DIMENSIONS ARE IN",
+            "INCHES UNLESS OTHERWISE SPECIFIED",
+            PLATING,
+        ],
+        ["CUT TO 2.5 IN", "INCHES UNLESS NOTED", PLATING],
+    ] {
+        let (units, sure, _) = unit(INCHES, &notes);
+        assert_eq!((units, sure), (vec![Unit::Inch], Sure::Sure), "{notes:?}");
+    }
     // What is said for the whole sheet is not in doubt by an amount.
     for notes in [
         ["ALL DIMENSIONS IN INCHES", PLATING],

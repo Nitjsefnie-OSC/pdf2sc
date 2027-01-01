@@ -50,6 +50,24 @@ def line_between(p):
     return two, (along(0, two[0].at[0], two[1].at[0]), to_hole((0, 0), two[0], "left"), named(two[1], count=2))
 
 
+def line_half(p):
+    """One hole with a size from the line, and one from the line to the right end in place of the whole length: the hole is off."""
+    one = p.hole(p.x - p.a, p.c)
+    return (one,), (along(0, one.at[0], p.x), along(0, p.x, p.long, row=1), to_hole((0, 0), one, "left"), named(one))
+
+
+def line_half_end(p):
+    """The same sizes: the one from the line to the end is off."""
+    holes, (hole, half, *more) = line_half(p)
+    return holes, (half, hole, *more)
+
+
+def line_whole(p):
+    """One hole with a size from the line: the whole length is off."""
+    holes, sizes = line_one(p)
+    return holes, (p.whole()[0], *sizes)
+
+
 def end_one(p):
     """One hole with a size from the left end."""
     one = p.hole(p.x + p.b, p.c)
@@ -63,7 +81,10 @@ def end_two(p):
                         to_hole((p.long, 0), two, "right"), named(one, "left"), named(two))
 
 
-OFF = {"line-one": line_one, "line-two": line_two, "line-pair": line_pair, "line-between": line_between, "end-one": end_one, "end-two": end_two}
+OFF = {"line-one": line_one, "line-two": line_two, "line-pair": line_pair, "line-between": line_between,
+       "line-half": line_half, "line-half-end": line_half_end, "line-whole": line_whole, "end-one": end_one, "end-two": end_two}
+# No size there is the whole length beside the first one.
+OWN_LENGTH = ("line-half", "line-half-end", "line-whole")
 # For each form: what it is, the holes and the sizes, and why it must ask. The first size is the one that is off.
 FORMS = {name: (make.__doc__.split(":")[0].rstrip("."), make, "one number is not as long as its line") for name, make in OFF.items()}
 FORMS |= {f"right-{name}": (about, make, None) for name, (about, make, _) in FORMS.items()}
@@ -84,7 +105,8 @@ def sheet(form, seed=0):
     if must_ask:
         one = dataclasses.replace(one, said=wrong)
     chains = (p.upright(),) if "line" in form else ()
-    part = dataclasses.replace(p.part("PLATE", holes, (*p.whole(), one, *sizes), chains), views=("front", "above"))
+    whole = p.whole()[1:] if form.removeprefix("right-") in OWN_LENGTH else p.whole()
+    part = dataclasses.replace(p.part("PLATE", holes, (*whole, one, *sizes), chains), views=("front", "above"))
     truth = {**part.truth(), **({"must_ask": must_ask, "off": wrong} if must_ask else {})}
     for paper in PAPERS["mm"]:
         if (s := attempt(part, look, words, paper, scale, {"form": form, "seed": seed})) and clear(s.labels):

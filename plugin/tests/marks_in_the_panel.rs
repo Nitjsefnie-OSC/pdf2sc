@@ -77,6 +77,31 @@ fn a_number_that_does_not_fit_its_line_says_so() {
     assert!(!right.contains("does not fit"), "{right}");
 }
 
+/// The scale that judges a length is that of the others (#621): a wrong whole length has its mark too, and no right number has one.
+#[test]
+fn a_whole_length_that_does_not_fit_its_line_says_so() {
+    let mut d = PAPER.beside_line(&[25.0], 0.0);
+    d.sizes[0].value += OFF;
+    let text = assumed(&thick(d));
+    let mark = "(100.3 mm), because it does not fit its line, which is 100 mm long";
+    assert!(text.contains(mark), "{text}");
+    assert_eq!(text.matches("does not fit its line").count(), 1, "{text}");
+}
+
+/// Where no other length is left that says the scale, that is a mark and no silence.
+#[test]
+fn a_length_that_no_other_one_judges_says_so() {
+    let mut file = thick(PAPER.beside_line(&[25.0], 0.0));
+    for size in file["dimensions"].as_array_mut().expect("sizes") {
+        if size["kind"] == "length" && size["value"] != 100.0 {
+            size["words"] = json!("NTS");
+        }
+    }
+    let text = assumed(&file);
+    let mark = "(100 mm), because it has no other length beside it that says the scale";
+    assert!(text.contains(mark), "{text}");
+}
+
 /// One file for each rule that marks sizes, by the name of its source.
 fn each_rule() -> Vec<(&'static str, Value)> {
     let mut off_the_line = PAPER.pair(OFF);

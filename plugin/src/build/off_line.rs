@@ -1,22 +1,24 @@
-//! A size that a middle line gives a place with (#383), and whose number is not as long as its line: it says "check this". The second
-//! check of the importer (slices/11-check/src/exact.rs) names such a number on every sheet. The web page and the panel do not run it, and
-//! the slack of `sane.rs` is wider, so for these places the builder itself says it, as strictly as that check. The part is not changed.
-//! Provenance: original code; plane geometry. The margins are those of `exact.rs`, and go when the page runs the check.
+//! On a sheet where a place goes by a middle line (#383), a length whose number is not as long as its line says "check this". The
+//! second check of the importer (slices/11-check/src/exact.rs) names such a number on every sheet. The web page and the panel do not
+//! run it, and the slack of `sane.rs` is wider, so for these sheets the builder itself says it. The scale that judges a length is
+//! worked out without that length (#443, #621): else a wrong number, most of all the longest, pulls the scale to itself. The part is
+//! not changed.
+//! Provenance: original code; plane geometry and least squares. The margins are those of `exact.rs`.
 
 use super::not_to_scale::{no_witness, sizes};
 use super::open_notes::CHECK_THESE;
 use super::page::{MARK_OFF, near};
 use super::plan::Plan;
 use super::sane::rounded;
-use super::scale::scale;
-use super::sheet::{Length, Marked, Sheet};
+use super::sheet::{Length, Sheet};
 use crate::assume::is_measured;
 use crate::file::{File, Unit};
 use crate::measure::tidy;
 
 /// Behind the name of the size.
 pub const OFF_ITS_LINE: &str = "does not fit its line, which is";
-/// Points: what the places of a file are off by as they are written, and the slack where fewer than three lengths say how exact it is.
+pub const NO_OTHER: &str = "has no other length beside it that says the scale";
+/// Points: what the places of a file are off by as they are written, and the slack where only one other length says the scale.
 const GRAIN: f64 = 0.012;
 const UNKNOWN: f64 = 0.2;
 /// Share by which sizes that agree on a scale may differ in it, as after rounding.
@@ -24,33 +26,53 @@ const AS_ROUNDED: f64 = 0.02;
 /// Share by which the scale of the file may differ from theirs.
 const THE_SAME: f64 = 0.002;
 
-/// How many mm of the part a point of the page is. The file has it from one size, and that one can have been corrected since: where
-/// most lengths agree on another one, that one counts. None of it comes from the part.
-pub fn agreed(sheet: &Sheet, by: f64) -> f64 {
-    let long = sheet.sizes.iter().filter_map(|m| match m {
-        Marked::Length(_, mm, _, [a, b]) if (a - b).abs() > 1.0 => Some(((a - b).abs(), *mm)),
-        _ => None,
-    });
-    let mut long: Vec<(f64, f64)> = long.map(|(points, mm)| (mm / points, points)).collect();
+/// What the most of some lengths say, each with its mm for a point and how many points long it is.
+struct Most {
+    /// The middle one, a long one counting for more: rounding shows least there, and one wrong size does not move it.
+    middle: f64,
+    /// All that agree with it say it more exactly than one that is rounded.
+    mean: f64,
+    /// How many of them agree.
+    agree: usize,
+}
+
+fn most(mut long: Vec<(f64, f64)>) -> Option<Most> {
     long.sort_by(|a, b| a.0.total_cmp(&b.0));
-    // The middle one, a long one counting for more: rounding shows least there, and one wrong size does not move it.
     let half = long.iter().map(|l| l.1).sum::<f64>() / 2.0;
     let mut sum = 0.0;
     let middle = long.iter().find(|l| {
         sum += l.1;
         sum >= half
     });
-    let Some((middle, _)) = middle.copied() else {
-        return by;
-    };
-    let fits = |k: f64, share: f64| (k / middle - 1.0).abs() < share;
-    let most: Vec<_> = long.iter().filter(|l| fits(l.0, AS_ROUNDED)).collect();
-    if fits(by, THE_SAME) || most.len() < 2 || 2 * most.len() <= long.len() {
-        return by;
+    let middle = middle?.0;
+    let agree = long.iter().filter(|l| fits(l.0, middle, AS_ROUNDED));
+    let agree: Vec<_> = agree.collect();
+    let squares = |of: fn(f64) -> f64| agree.iter().map(|(k, p)| of(*k) * p * p).sum::<f64>();
+    Some(Most {
+        middle,
+        mean: squares(|k| k) / squares(|_| 1.0),
+        agree: agree.len(),
+    })
+}
+
+fn fits(k: f64, middle: f64, share: f64) -> bool {
+    (k / middle - 1.0).abs() < share
+}
+
+/// How many mm of the part a point of the page is. The file has it from one size, and that one can have been corrected since: where
+/// most lengths agree on another one, that one counts. None of it comes from the part. The lengths are those of the drawing: two from
+/// one middle line are compared as one, and a wrong number would count twice there.
+pub fn agreed(sheet: &Sheet, by: f64) -> f64 {
+    let long = sheet
+        .lengths()
+        .map(|(_, mm, _, [a, b])| ((a - b).abs(), mm));
+    let long = long.filter(|(points, _)| *points > 1.0);
+    let long: Vec<(f64, f64)> = long.map(|(points, mm)| (mm / points, points)).collect();
+    let all = long.len();
+    match most(long) {
+        Some(m) if !fits(by, m.middle, THE_SAME) && m.agree > 1 && 2 * m.agree > all => m.mean,
+        _ => by,
     }
-    // All that agree say it more exactly than one that is rounded.
-    let squares = |of: fn(f64) -> f64| most.iter().map(|(k, p)| of(*k) * p * p).sum::<f64>();
-    squares(|k| k) / squares(|_| 1.0)
 }
 
 /// Where the lines of this view end and its rounds have their middles, along the paper's k.
@@ -98,15 +120,42 @@ fn half(file: &File, i: usize) -> f64 {
     0.5 * file.drawing.unit.map_or(1.0, Unit::factor) / under.unwrap_or(1.0)
 }
 
-/// The sizes by which such a place goes and whose number their line does not say, each with how long the line is in mm.
-fn off(file: &File, plan: &Plan) -> Vec<(usize, f64)> {
+/// A length with how long its line is, in points.
+type Held = (Length, f64);
+
+/// How far a length is from its line by the scale of the others alone, as a share of what it may be off, and how long its line is then
+/// in mm. None: there is no other.
+fn judged(file: &File, all: &[Held], (one, long): &Held) -> Option<(f64, f64)> {
+    let others: Vec<&Held> = all.iter().filter(|o| o.0.0 != one.0 && o.1 > 1.0).collect();
+    let by = most(others.iter().map(|(l, p)| (l.1 / p, *p)).collect())?.mean;
+    let far = |l: &Length, long: f64| (long - l.1 / by).abs();
+    let mut off: Vec<f64> = others.iter().map(|(l, p)| far(l, *p)).collect();
+    off.sort_by(f64::total_cmp);
+    let larger = file.drawing.larger.unwrap_or(1.0);
+    let exact = match off.len() {
+        0..2 => UNKNOWN * larger,
+        n => (GRAIN * larger).max(4.0 * off[n / 2]),
+    };
+    // The others are as little exact themselves, and a length that is longer than all of them has more of that.
+    let reach = others.iter().map(|o| o.1 * o.1).sum::<f64>().sqrt();
+    let digit = half(file, one.0) / by + GRAIN * larger;
+    let may = (exact * (1.0 + long / reach)).max(digit);
+    Some((far(one, *long) / may, long * by))
+}
+
+/// The lengths whose number their line does not say, each with how long the line is in mm; None: nothing else on the sheet says it.
+fn off(file: &File, plan: &Plan) -> Vec<(usize, Option<f64>)> {
     let sheet = &plan.sheet;
     if sheet.evens.is_empty() || no_witness(file).is_some() {
         return Vec::new();
     }
-    let Some(by) = scale(&file.drawing).map(|by| agreed(sheet, by)) else {
-        return Vec::new();
+    let by_the_line = |(size, _, k, ends): Length| {
+        let at_line = |v: usize| from_the_middle(sheet, v, k, ends);
+        plan.even.contains(&size) || (0..sheet.views.len()).any(at_line)
     };
+    if !sheet.lengths().any(by_the_line) {
+        return Vec::new();
+    }
     let factor = file.drawing.unit.map_or(1.0, Unit::factor);
     let not_to_scale = sizes(file);
     // Only the number that stands there: one that shares what its chain lacks is another one.
@@ -116,34 +165,30 @@ fn off(file: &File, plan: &Plan) -> Vec<(usize, f64)> {
         value.is_some_and(|v| near(v * factor, l.1, 1e-6)) && !not_to_scale.contains(&l.0)
     };
     let all = sheet.lengths().filter(is_written);
-    let all: Vec<(Length, f64)> = all.map(|l| (l, line_of(sheet, &l))).collect();
-    let far = |(l, long): &(Length, f64)| (long - l.1 / by).abs();
-    let mut sorted: Vec<f64> = all.iter().map(far).collect();
-    sorted.sort_by(f64::total_cmp);
-    let larger = file.drawing.larger.unwrap_or(1.0);
-    let exact = match sorted.len() {
-        0..3 => UNKNOWN * larger,
-        n => (GRAIN * larger).max(4.0 * sorted[n / 2]),
-    };
-    let is_its = |(size, _, k, ends): &Length| {
-        let at_line = |v: usize| from_the_middle(sheet, v, *k, *ends);
-        plan.even.contains(size) || (0..sheet.views.len()).any(at_line)
-    };
-    let is_off = |one: &&(Length, f64)| {
-        let digit = half(file, one.0.0) / by + GRAIN * larger;
-        is_its(&one.0) && far(one) > exact.max(digit)
-    };
-    let off = all.iter().filter(is_off);
-    off.map(|(l, long)| (l.0, long * by)).collect()
+    let mut all: Vec<Held> = all.map(|l| (l, line_of(sheet, &l))).collect();
+    let mut out = Vec::new();
+    // The worst one first. It says nothing about the others any more, so that no right number is blamed for it.
+    loop {
+        let each = all.iter().map(|one| (one.0.0, judged(file, &all, one)));
+        let share = |j: &Option<(f64, f64)>| j.map_or(f64::INFINITY, |j| j.0);
+        let worst = each.max_by(|a, b| share(&a.1).total_cmp(&share(&b.1)));
+        let Some((size, its)) = worst.filter(|w| share(&w.1) > 1.0) else {
+            return out;
+        };
+        out.push((size, its.map(|j| j.1)));
+        all.retain(|one| one.0.0 != size);
+    }
 }
 
 /// The plan, and "check this" at each of these sizes: in the importer and on the page by `rounded`, in the panel by `assumed`.
 pub fn held_to_its_line(file: &File, mut plan: Plan) -> Plan {
     let unit = file.drawing.unit.unwrap_or(Unit::Mm);
     for (i, mm) in off(file, &plan) {
-        let digit = 2.0 * half(file, i);
-        let long = tidy((mm / digit).round() * digit / unit.factor(), 4);
-        let why = format!("{OFF_ITS_LINE} {long} {} long", unit.sign());
+        let why = mm.map_or(NO_OTHER.to_string(), |mm| {
+            let digit = 2.0 * half(file, i);
+            let long = tidy((mm / digit).round() * digit / unit.factor(), 4);
+            format!("{OFF_ITS_LINE} {long} {} long", unit.sign())
+        });
         plan.assumed
             .push(format!("{CHECK_THESE}{{{i}}}, because it {why}"));
         plan.rounded

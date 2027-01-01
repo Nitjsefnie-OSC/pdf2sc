@@ -15,7 +15,7 @@ An even seed is in mm, an odd one in inch, and two of four seeds have a view fro
 
 ## Numbers that are a little off
 
-[slips.py](slips.py) makes plates with one number that is 0.2 to 1 mm off its line, in the scales 1:1, 1:2 and 1:5: at most 0.2 mm on the paper, so little that the built part can still look like the sheet. In 32 sheets it runs from a middle line or lies evenly about it, in 16 from the left end. The forms that begin with `right-` are the same without the slip.
+[slips.py](slips.py) makes plates with one number that is 0.2 to 1 mm off its line, in the scales 1:1, 1:2 and 1:5: at most 0.2 mm on the paper, so little that the built part can still look like the sheet. In 32 sheets it runs from a middle line or lies evenly about it, beside a right whole length. In 16 the sheet has the size from the line to the right end in place of the whole length, and that one or the one to the hole is off. In 8 the whole length itself is off, with a hole that has its size from the line. In 16 the number runs from the left end. The forms that begin with `right-` are the same without the slip.
 
 ```sh
 python3 -I tests/sheets/slips.py --list                    # the forms, and what has to come out

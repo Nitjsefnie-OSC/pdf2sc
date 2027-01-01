@@ -253,12 +253,7 @@ python3 -I tests/sheets/leftout.py plate-mm-none           # leftout-plate-mm-no
 
 ## Sheets with round bites at the rim
 
-[rims.py](rims.py) makes sheets of a turned part with a hub (`knob`) and of a round plate (`disc`) with 3, 4, 6 or 8 equal round bites around the rim, in mm and in inch ([#475](https://github.com/mkinney/pdf2sc/issues/475)). The note stands at one bite and says how many there are. The bites are arcs and no whole circles:
-
-```sh
-python3 -I tests/sheets/rims.py --list                     # the sheets, and what has to come out
-python3 -I tests/sheets/rims.py knob-mm-8                  # rims-knob-mm-8-0.pdf and its two files, in target/sheets
-```
+[rims.py](rims.py) makes sheets of a turned part with a hub (`knob`) and of a round plate (`disc`) with 3, 4, 6 or 8 equal round bites around the rim, in mm and in inch ([#475](https://github.com/mkinney/pdf2sc/issues/475)). The note stands at one bite and says how many there are. The bites are arcs and no whole circles. `python3 -I tests/sheets/rims.py --list` names the sheets, and `rims.py knob-mm-8` makes one:
 
 | How | The sheet | What has to come out |
 |---|---|---|
@@ -271,7 +266,7 @@ python3 -I tests/sheets/rims.py knob-mm-8                  # rims-knob-mm-8-0.pd
 | `more` | the note says one more than there are | a question |
 | `ring` | as many holes as wide stand on a second circle | a question |
 
-[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft. Of the 64 that have to become a part, 4 are still a question: the number of a short length is not tied to its line.
+[test_laid.py](../../plugin/importer/ci/test_laid.py) opens two of each with SolidCraft. Of the 64 that have to become a part, 4 are still a question: a short length between slashes, with its number in the line, is not read as one.
 
 ## Sheets that do not name their projection
 

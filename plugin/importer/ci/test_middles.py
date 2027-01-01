@@ -19,6 +19,7 @@ sys.path[:0] = [str(HERE), str(HERE.parents[2] / "tests/sheets")]
 import chains  # noqa: E402
 import middles  # noqa: E402
 from test_styles import WORKERS, one, ready  # noqa: E402
+from told import told  # noqa: E402
 
 MAKERS = {"middles": middles, "chains": chains}
 
@@ -48,18 +49,20 @@ def main():
 
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         results = dict(zip(jobs, pool.map(tried, jobs)))
-    wrong, count = [], collections.defaultdict(collections.Counter)
+    wrong, red, count = [], [], collections.defaultdict(collections.Counter)
     for (form, seed), (now, why) in results.items():
         count[form][now] += 1
         print(f"{form} {seed}: {now}. {why}")
         if now == "wrong" or now == "wrong, marked" and not maker.FORMS[form][2]:
             wrong.append(f"{form} {seed}: {now}. {why}")
+            red.append((f"{form} {seed}", f"python3 -I tests/sheets/{said.of}.py {form} --seed {seed}", now == "wrong"))
     print()
     for form, states in count.items():
         print(f"{form:14} " + ", ".join(f"{n} {now}" for now, n in states.items()))
     free = [form for form in maker.FORMS if not maker.FORMS[form][2]]
     right = sum(count[form]["right"] for form in free)
     print(f"\n{right} of {len(free) * said.seeds} right without a mark, {len(jobs)} sheets in {time.monotonic() - start:.0f} s", flush=True)
+    told(len(jobs), red)
     if right < said.least:
         wrong.append(f"only {right} sheets are right without a mark, and {said.least} have to be")
     sys.exit("\n".join(["", *wrong, "", f"To make a sheet again: python3 -I tests/sheets/{said.of}.py <form> --seed <seed>"]) if wrong else 0)

@@ -12,7 +12,7 @@ use super::read_texts::take;
 use super::run::Run;
 use super::second::second_units;
 use super::unclear::is_of_second;
-use super::unit_word::{UnitWord, alone};
+use super::unit_word::{UnitWord, alone, stated};
 use super::{Both, Unit, unit};
 use std::collections::HashSet;
 
@@ -50,7 +50,7 @@ pub fn named(
     // unit is known, because a size of the other one has no value.
     let mut in_words = unit::units_of(&sayings);
     let word = match in_words[..] {
-        [one] => alone(runs, &texts, one),
+        [one] => alone(runs, &texts, one).or_else(|| stated(runs, &texts, one)),
         _ => None,
     };
     let is_deaf = is_deaf && word.is_some();
@@ -106,7 +106,8 @@ pub fn named(
         units,
         marks,
         foreign,
-        word: word.filter(|_| is_deaf || unit.is_some_and(|u| u.1 == unit::By::Words)),
+        word: word
+            .filter(|w| is_deaf || (!w.is_stated && unit.is_some_and(|u| u.1 == unit::By::Words))),
         dual,
     }
 }

@@ -59,6 +59,12 @@ pub fn read_page(
             ..without
         };
     }
+    let stated = match chosen {
+        None => super::stated::without_stated(page, &first, known)?,
+        Some(_) => None,
+    };
+    let is_deaf = is_deaf || stated.is_some();
+    let first = stated.unwrap_or(first);
     let tried = |unit: Unit| {
         let unit = Some(unit);
         read_as(page, None, Try { unit, is_deaf }, known)

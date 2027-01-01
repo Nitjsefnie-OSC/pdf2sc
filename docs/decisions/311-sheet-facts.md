@@ -20,7 +20,7 @@ A fact is **sure** only when words of the sheet say it and nothing on the sheet 
 
 | Fact | Sure | Marked | A question |
 |---|---|---|---|
-| Unit | a note or the title block names it; one word alone, such as METRIC or MM, and nothing speaks for the other unit; each size names its unit; each size stands in both units, 25.4 apart | signs or the look of the numbers say it; two numbers of one size are not 25.4 apart; some lines fit only in the other unit; one word alone against the rest of the sheet; stated for the sheet, and the numbers plainly look like the other unit; nothing says it: mm | two units named and no word says which is first; signs for both; a unit that is neither |
+| Unit | a note or the title block names it; one word alone, such as METRIC or MM, and nothing speaks for the other unit; each size names its unit; each size stands in both units, 25.4 apart | signs or the look of the numbers say it; two numbers of one size are not 25.4 apart; some lines fit only in the other unit; one word alone against the rest of the sheet; stated for the sheet, and the numbers plainly look like the other unit, or its scale fits the lines only in the other unit; nothing says it: mm | two units named and no word says which is first; signs for both; a unit that is neither |
 | Scale | one scale; NOT TO SCALE, NTS, SCALE: NONE alone | a ratio without the word SCALE | scales that differ; a ratio beside NOT TO SCALE; only views have one |
 | Projection | a word names it | only the drawn symbol | both are named |
 | General tolerance | read, and no question | one for angles that stands alone | a question about a part of it |
@@ -56,6 +56,18 @@ They were open when this file was proposed, and are [decided](https://github.com
 - **What is stated for the whole sheet wins:** a sentence, or the cell of the title block with its label, such as `DIMENSIONS IN` beside `MILLIMETERS`, or `UNITS: MM`. A word without a label counts as a single word, also in the title block. When the numbers plainly look like the other unit (two or more such as `.250`, or three or more whole numbers, as in [decision 187](187-unit-from-the-sheet.md)), and no line and no tolerance says the stated one, the part has `CHECK:` and one row. **The price:** a large part in inches with whole numbers only gets this row, when its lines have no usual scale.
 
 The rule stands in `reader/src/sizes/unit_word.rs`.
+
+## Words that the scale of the sheet does not fit
+
+Asked for in [#421](https://github.com/mkinney/pdf2sc/issues/421). A title block can keep the words of its template: `DIMENSIONS ARE IN INCHES` and `SCALE 1:1` over a line that is 90 mm long and has the number 90. That part came out 25.4 times too large. So what is stated for the whole sheet does not win when all of this is so:
+
+- **The stated scale is that of the lines in the other unit, and not in the stated one,** to half a percent. 25 is not 25.4: a sheet in inches that is drawn at 1:25 and says 1:1 keeps its unit.
+- **Two lengths or more** have that scale, and more than half of those with a line.
+- **No size is written as only the stated unit has it:** `2"`, or two such as `.250` and `3/8`; `12 mm` or `12,5`. Only a size counts whose line has the scale of the others: `1/4"` for a bought pin on a sheet in mm is the unit of that size alone. Whole numbers stand on both kinds of sheets, and a general tolerance such as `.XXX ±.005` belongs to the template, as the words do.
+
+Then the unit is a question, and the one that fits comes first. With "Build it, and mark each guess" that one is built: `CHECK:` in the name, a doubt at each size, and the first line says "the sheet says inches, and its scale fits only mm: it is taken as mm". "Stop and tell me" gives no part. The page asks for the unit. Everything else stays as it was. **The price:** a sheet in inches with numbers such as `3.50`, whose program put one inch of the part on one mm of paper and still says 1:1, is taken in mm, marked.
+
+The rule stands in `reader/src/sizes/stated.rs` and `unit_scale.rs`.
 
 "Not to scale" is recorded ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222)), and so is that finish, material and hardness only have to do no harm ([comment](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8201259932)).
 

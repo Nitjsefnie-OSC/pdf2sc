@@ -222,7 +222,7 @@ fn letters_in_strokes_are_not_called_a_hidden_line() {
     for (row, letter) in (0..5).flat_map(|row| (0..12).map(move |n| (row, n))) {
         let corner = [5.0 + 6.0 * f64::from(letter), 9.0 + 6.4 * f64::from(row)];
         let at = |i: u32| {
-            let up = if i % 2 == 0 { 4.4 } else { 0.0 };
+            let up = if i.is_multiple_of(2) { 4.4 } else { 0.0 };
             let x = area.right - 90.0 + corner[0] + 0.2 * f64::from(i);
             [x, area.top + corner[1] + up]
         };

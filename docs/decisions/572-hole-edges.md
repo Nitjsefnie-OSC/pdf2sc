@@ -22,6 +22,8 @@ The own rounds of a small hole (chamfer, countersink, ring of a thread) are neve
 
 Two equal holes in line have their edges together, and the size is for both. Each end of a length goes by this table alone, so a size may go from edge to edge, from the near edge to the far one, or from a middle to an edge. An outermost point of a slot was a place before already ([301-slots.md](301-slots.md)).
 
+A length shorter than the radius can run from the edge into the hole, and then the middle lies beyond its other end. So the radius is counted with the direction of the length, never by which of the two places is farther. On a flat plate in one view it is a question, and nothing is built, where that direction is not clear: the two ends stand nearer than 0.25 points to each other, or the number and the order of the two middles on the drawing do not agree.
+
 The two values of a mark are in the unit of the sheet. With "Stop and tell me" a mark of this table is a question and no part.
 
 **Why no mark when it is clear.** The line and the number are two witnesses. A number that is meant for the middle and stands at the edge makes another shape than the drawing shows, by half a diameter, and the check of the finished part against the lines refuses it: the sheets `says-middle` and `says-edge` try that. On a small hole this check cannot see the difference, so the mark always stands, also where the line is just at the middle.

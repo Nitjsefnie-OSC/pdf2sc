@@ -173,7 +173,7 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
             thick = Some(s);
             continue;
         }
-        let (points, num, said) = on_a_plate(&view, &radii, s, paper);
+        let (points, num, said) = on_a_plate(&view, &radii, s, paper)?;
         at_edges.extend(said);
         let tie = net.tie(&points);
         let mut tie = tie.ok_or_else(|| stop("a size that ends at no edge", &s.name()))?;

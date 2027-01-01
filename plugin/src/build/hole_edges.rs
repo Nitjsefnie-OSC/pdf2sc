@@ -4,12 +4,12 @@
 //! comes first: a length there always has a mark with both values, whatever else stands there.
 //! Provenance: original code; plane geometry.
 
-use super::Given;
 use super::num::Num;
 use super::over_round::{BESIDE, other_there, outermost};
 use super::page::{Arc, MARK_OFF, P, View, dist, near};
 use super::places::{ONE_PLACE, Round, Solver};
 use super::sides::page_at;
+use super::{Given, Res, stop};
 use crate::file::{Drawing, Kind, Unit};
 use crate::measure::tidy;
 
@@ -196,9 +196,10 @@ fn doubt(
     meant.both.then(|| told(s, place, radius, sign, paper))
 }
 
-/// Whether the middle of this round lies farther from the other end than its edge there.
+/// 1 when the middle of this round lies on from its edge in the direction of the length, which comes from the other end; else -1. So it
+/// is also where the middle lies on the other side of that end.
 fn beyond(middle: f64, here: f64, other_end: f64) -> f64 {
-    if (middle - other_end).abs() >= (here - other_end).abs() {
+    if (middle - here) * (here - other_end) >= 0.0 {
         1.0
     } else {
         -1.0
@@ -304,35 +305,63 @@ impl Solver<'_> {
 }
 
 /// The same on a flat plate, whose sizes end at corners and middles only: the places that the length is between, how long it is from one
-/// to the other, and what to say about it. `radii`: of the holes, in the order of the arcs of the view.
+/// to the other, and what to say about it. `radii`: of the holes, in the order of the arcs of the view. It counts with the direction of
+/// the length, for a middle can lie beyond the other end; where that is not clear, it is a question.
 pub fn on_a_plate(
     v: &View,
     radii: &[Option<Num>],
     s: &Given,
     paper: Paper,
-) -> (Vec<P>, Num, Vec<String>) {
-    let (mut points, mut num, mut said) = (s.points.clone(), s.num(), Vec::new());
+) -> Res<(Vec<P>, Num, Vec<String>)> {
+    let (mut points, mut said) = (s.points.clone(), Vec::new());
     let Some((k, both)) = along(s, paper.larger) else {
-        return (points, num, said);
+        return Ok((points, s.num(), said));
     };
     let plain = |arc| Hole { arc, plain: true };
     let holes: Vec<Hole> = v.arcs.iter().map(plain).collect();
     let found = ends(v, &holes, k, both, paper);
+    // How far each end goes on to its middle, along the paper.
+    let mut on = [Num::zero(), Num::zero()];
+    let mut edges = both.map(|e| e[k]);
+    let mut led = false;
     for (i, meant) in found.into_iter().enumerate() {
         let Some(meant) = meant else { continue };
         let Some(radius) = &radii[meant.hole] else {
             continue;
         };
-        let middle = holes[meant.hole].arc.centre[k];
+        let arc = holes[meant.hole].arc;
+        let middle = arc.centre[k];
         let [here, far] = [both[i][k], both[1 - i][k]];
         said.extend(doubt(s, &meant, radius.value, [middle, here, far], paper));
         if meant.stays {
             continue;
         }
         points[i][k] = middle;
+        edges[i] = middle - meant.way * arc.radius;
         if meant.way != 0.0 {
-            num = num.add(&radius.times(beyond(middle, here, far)));
+            on[i] = radius.times(meant.way);
+            led = true;
         }
     }
-    (points, num, said)
+    if !led {
+        return Ok((points, s.num(), said));
+    }
+    let unclear = || stop("a size that ends at no edge", &s.name());
+    // Which way it runs: the lines of the size and the edges that they stand at have to say the same.
+    let way = |[from, to]: [f64; 2]| {
+        let clear = (to - from).abs() >= SURE * paper.larger;
+        clear.then(|| (to - from).signum())
+    };
+    let drawn = way(both.map(|e| e[k])).ok_or_else(unclear)?;
+    if way(edges) != Some(drawn) {
+        return Err(unclear());
+    }
+    // From the one middle to the other, which can be the other way round. The number has to agree with that.
+    let back = (points[1][k] - points[0][k]).signum();
+    let num = s.num().times(drawn * back);
+    let num = num.add(&on[1].times(back)).sub(&on[0].times(back));
+    if num.value <= 0.0 {
+        return Err(unclear());
+    }
+    Ok((points, num, said))
 }

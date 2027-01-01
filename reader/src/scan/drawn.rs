@@ -22,7 +22,7 @@ use crate::shape::{Shape, area_of};
 use crate::shapes::{Point, distance};
 use crate::sign_shape::painted_sign;
 use hayro_interpret::kurbo::BezPath;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
@@ -222,6 +222,8 @@ struct Sheets<'a> {
     reader: Reader,
     /// How much was looked at for the signs of holes (sign_shape.rs).
     work: Cell<usize>,
+    /// The sign of each outline that was looked at, in a level row or in one that goes up: letters that are drawn alike are looked at once.
+    signs: RefCell<HashMap<(usize, bool), Option<char>>>,
 }
 
 /// The number of a piece is the place of its shape in the list, and 1 more.
@@ -238,9 +240,11 @@ impl Sheets<'_> {
             .flat_map(|w| w.items.iter().map(move |p| (w, p)))
         {
             let rings = &self.own[place(p.id)].rings;
-            if let Some(sign) = sign_of(rings, word.up, &self.work) {
-                out.signs.insert(p.id, sign);
-            }
+            let outline = (self.outline[place(p.id)], word.up);
+            let mut signs = self.signs.borrow_mut();
+            let sign = signs.entry(outline);
+            let sign = *sign.or_insert_with(|| sign_of(rings, word.up, &self.work));
+            out.signs.extend(sign.map(|sign| (p.id, sign)));
             if rings.len() > 1 || rings.iter().any(|r| corners(r).len() > 4) {
                 out.letters.insert(p.id);
             }
@@ -346,6 +350,7 @@ pub(crate) fn read(shapes: &[Shape]) -> Option<Read> {
         outline: outlines(shapes),
         reader: Reader::new()?,
         work: Cell::new(0),
+        signs: RefCell::default(),
     };
     let mut out = Read::default();
     let areas: Vec<[f64; 4]> = sheets.own.iter().map(|o| o.area).collect();

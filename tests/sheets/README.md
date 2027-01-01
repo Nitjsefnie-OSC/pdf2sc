@@ -50,7 +50,7 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | `broken` | a piece of a long view is left out, so some sizes are longer than their lines |
 | `filled` | the faces of the views have a light colour |
 | `count` | "4 PLCS", "4 PLACES" or "TYP" behind a size and not "4X" before it |
-| `missing` | one size is not on the sheet. **No part may come from this style and the next three without a question** |
+| `missing` | one size is not on the sheet. **No part may come from this style and the next three without a question.** One exception: a length of `clamp` that its middle lines give ([#383](https://github.com/mkinney/pdf2sc/issues/383)). There the right part may come, and a wrong one is a fault as everywhere |
 | `contradicting` | two sizes do not agree: a row does not add up to the whole, or one length has two numbers |
 | `table` | two sizes are the letters A and B, and a table has their numbers for three parts |
 | `assembly` | several parts put together, with numbers in circles and a list. It has three sheets of its own: `collars`, `pins`, `capped` |

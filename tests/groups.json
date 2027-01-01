@@ -108,7 +108,7 @@
   {"name": "true-causes", "about": "Are the made-up sheets what they say: test_causes.py", "needs": [], "job": "rules", "beside": true,
    "merge": {"run": "python3 tests/sheets/test_causes.py", "sheets": 5, "minutes": 0.03, "most": 2, "count": "^Ran (\\d+) test"}},
   {"name": "true-middles", "about": "Are the made-up sheets what they say: test_middles.py", "needs": [], "job": "rules", "beside": true,
-   "merge": {"run": "python3 tests/sheets/test_middles.py", "sheets": 4, "minutes": 0.2, "most": 2, "count": "^Ran (\\d+) test"}},
+   "merge": {"run": "python3 tests/sheets/test_middles.py", "sheets": 5, "minutes": 0.2, "most": 2, "count": "^Ran (\\d+) test"}},
   {"name": "true-chains", "about": "Are the made-up sheets what they say: test_chains.py", "needs": [], "job": "rules", "beside": true,
    "merge": {"run": "python3 tests/sheets/test_chains.py", "sheets": 4, "minutes": 0.05, "most": 2, "count": "^Ran (\\d+) test"}},
   {"name": "true-leftout", "about": "Are the made-up sheets what they say: test_leftout.py", "needs": [], "job": "rules", "beside": true,

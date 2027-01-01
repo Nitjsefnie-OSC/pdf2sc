@@ -5,12 +5,15 @@ import math
 import pathlib
 import sys
 import unittest
+from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from make import clear  # noqa: E402
 from middles import FORMS, LITTLE, Plate, sheet  # noqa: E402
+from more_parts import PARTS  # noqa: E402
 from styles import Luck, looks  # noqa: E402
+from unfit import length, missing  # noqa: E402
 
 SEEDS = range(4)
 STEPPED = "half-sizes", "between-steps"
@@ -74,6 +77,18 @@ class Middles(unittest.TestCase):
     def test_a_counterexample_must_ask_and_only_that(self):
         for form, _, _, truth in self.each():
             self.assertEqual("must_ask" in truth, form.startswith(("off-", "note-")))
+
+    def test_a_missing_length_that_a_middle_line_gives(self):
+        """Of the clamp one of the lengths from left to right or from front to back, and nothing else of any part (unfit.py)."""
+        for name, make in PARTS.items():
+            part, free = make(), set()
+            for i in range(len(part.sizes)):
+                luck = SimpleNamespace(chance=SimpleNamespace(random=lambda i=i: (i + 0.5) / len(part.sizes)))
+                left, must_ask = missing(part, luck)
+                self.assertEqual(left.sizes, part.sizes[:i] + part.sizes[i + 1:])
+                if must_ask is None:
+                    free.add(length(part.sizes[i]))
+            self.assertEqual(free, {10, 15, 30, 36, 52, 72} if name == "clamp" else set(), name)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 //! Slice 5: the second way through a sheet whose edges and size lines have one pen, when the first way gives no part.
 //! Source: own rule (#312); the lines are told apart in `reader/src/one_pen.rs`.
 
+use crate::sheet::About;
 use crate::sizes::Read;
 use crate::{Doubt, Then, Want};
 
@@ -16,7 +17,8 @@ pub const NO_COLORS: &str = "Assumed: the colors of the picture do not say what 
 /// The same for a picture whose colors gave no part, and that was looked at once more without them.
 pub fn mark_without_colors(read: &mut Read) {
     let more = "With the lines in the color of the sizes left out there is no part, so all lines were taken by their form and width alone. Compare each small shape of the views with the part: one in another pen or color can be missing.";
-    read.about.insert(0, [NO_COLORS.into(), more.into()]);
+    read.about
+        .insert(0, About::assumed([NO_COLORS.into(), more.into()]));
     read.guesses.of_the_sheet = true;
 }
 
@@ -25,7 +27,7 @@ pub fn mark(read: &mut Read, taken: usize) {
     let more = format!(
         "All lines of this drawing are of one thickness, so {taken} of them were taken as lines of sizes, round ones too: by an arrow, a text at their end, their color, or because they hang on such a line. If one of them is an edge or a hole, the part is wrong."
     );
-    read.about.insert(0, [ROW.into(), more]);
+    read.about.insert(0, About::assumed([ROW.into(), more]));
     read.guesses.of_the_sheet = true;
     read.guesses.steps += 1;
 }

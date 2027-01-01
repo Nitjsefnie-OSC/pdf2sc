@@ -14,6 +14,10 @@ mod as_drawn;
 mod as_drawn_tests;
 mod ask;
 #[cfg(test)]
+mod basic_same_tests;
+#[cfg(test)]
+mod basic_tests;
+#[cfg(test)]
 mod bite_tests;
 #[cfg(test)]
 mod boss_tests;
@@ -44,6 +48,8 @@ mod doubts;
 mod drawn_tests;
 mod edges;
 mod either_way;
+#[cfg(test)]
+mod facts_tests;
 mod features;
 #[cfg(test)]
 mod form_tests;
@@ -249,13 +255,10 @@ pub fn open(
     {
         return Ok(second);
     }
-    let is_part = end == End::Part;
     // No part from a PDF: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part
     // is marked. When the second look fails, the report of the first one stands.
-    let Some(drawing) = drawing.filter(|_| !is_part && one_pen::may(&want)) else {
-        return Ok(first);
-    };
-    let Ok(Some((again, taken))) = by_one_pen(&drawing) else {
+    let drawing = drawing.filter(|_| end != End::Part && one_pen::may(&want));
+    let Some(Ok(Some((again, taken)))) = drawing.map(|d| by_one_pen(&d)) else {
         return Ok(first);
     };
     match one_way(again, &sha256, taken, name, want, host) {

@@ -115,6 +115,7 @@ fn without_lines(file: &File) -> File {
             unit_from: d.unit_from,
             general_tolerance: d.general_tolerance.clone(),
             general_open: d.general_open.clone(),
+            all_basic: d.all_basic,
             scale: d.scale.clone(),
             projection: d.projection.clone(),
             lines: nothing(),

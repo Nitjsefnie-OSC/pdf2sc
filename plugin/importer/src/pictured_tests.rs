@@ -105,7 +105,7 @@ fn a_scale_on_a_picture_proves_nothing() {
         assert!(!matches!(signs.says(), Says::Likely(_)), "{name}");
     }
     let about = as_read(&page("unit/mm-by-title"), Unit::Inch).about;
-    let is_scale = |row: &[String; 2]| row[0].contains("does not fit the lines");
+    let is_scale = |a: &crate::sheet::About| a.row[0].contains("does not fit the lines");
     assert!(!about.iter().any(is_scale), "{about:?}");
 }
 

@@ -45,6 +45,7 @@ fn why_open(why: Open) -> &'static str {
 
 pub fn general(g: &General) -> Value {
     let state = match g.questions.is_empty() {
+        true if g.basic.is_some() => "basic",
         true if g.sure() => "read",
         true => "none",
         false => "doubt",
@@ -64,7 +65,7 @@ pub fn general(g: &General) -> Value {
     json!({
         "state": state, "text": g.text, "rules": own["rules"], "standard": g.standard, "unit": g.unit.map(|u| u.to_string()),
         "place": (!g.text.is_empty()).then_some(place), "left": g.in_part.then_some(&g.text),
-        "angles": g.angles, "doubts": doubts.collect::<Vec<_>>(),
+        "angles": g.angles, "doubts": doubts.collect::<Vec<_>>(), "basic": g.basic,
     })
 }
 
@@ -256,6 +257,11 @@ pub fn tell(page: &Page, sizes: &Sizes, lost: &[String]) -> Vec<String> {
         out.push(format!(
             "The general tolerance of the drawing is read: {}. It holds for the sizes that have none of their own: step 2 says it at each.",
             sizes.general.text
+        ));
+    }
+    if let Some(note) = &sizes.general.basic {
+        out.push(format!(
+            "The drawing calls each size without a tolerance basic, so none gets a general one: {note}"
         ));
     }
     let asides = page.asides(sizes);

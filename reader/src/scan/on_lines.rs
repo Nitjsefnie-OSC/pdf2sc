@@ -127,22 +127,24 @@ impl Painted<'_> {
     }
 
     /// The boxes of what is darker than its lines. `is_free`: is this pixel of nothing else that was found?
-    fn marks(&self, is_free: impl Fn(usize) -> bool, k: f64) -> Vec<[f64; 4]> {
+    /// What is left is written over what the lines explain: a second list of a large picture has no room in the memory of a plugin.
+    fn marks(mut self, is_free: impl Fn(usize) -> bool, k: f64) -> Vec<[f64; 4]> {
         let (w, h) = (self.pic.w, self.pic.h);
         let least = f64::from(self.pic.least(self.paper as u8)) / self.paper;
-        let more = |i: usize| {
-            let own = f64::from(self.b[i].max(0.0));
-            let is = self.dark(f64::from(self.pic.g[i])) - UNEVEN * own;
-            if is > least && is_free(i) {
-                is as f32
-            } else {
-                0.0
-            }
-        };
-        let mut rest: Vec<f32> = (0..self.b.len()).map(more).collect();
+        // Below zero now: no line is near, so no mark begins there.
+        for i in 0..self.b.len() {
+            let own = self.b[i];
+            let is = self.dark(f64::from(self.pic.g[i])) - UNEVEN * f64::from(own.max(0.0));
+            self.b[i] = match is > least && is_free(i) {
+                true if own < 0.0 => -is as f32,
+                true => is as f32,
+                false => 0.0,
+            };
+        }
+        let mut rest = self.b;
         let (mut out, mut todo) = (Vec::new(), Vec::new());
         for start in 0..rest.len() {
-            if rest[start] == 0.0 || self.b[start] < 0.0 {
+            if rest[start] <= 0.0 {
                 continue;
             }
             let mut sum = f64::from(std::mem::take(&mut rest[start]));
@@ -155,8 +157,8 @@ impl Painted<'_> {
                 for v in y.saturating_sub(1)..(y + 2).min(h) {
                     for u in x.saturating_sub(1)..(x + 2).min(w) {
                         let next = v * w + u;
-                        if rest[next] > 0.0 {
-                            let is = f64::from(std::mem::take(&mut rest[next]));
+                        if rest[next] != 0.0 {
+                            let is = f64::from(std::mem::take(&mut rest[next]).abs());
                             (sum, darkest) = (sum + is, darkest.max(is));
                             todo.push(next);
                         }

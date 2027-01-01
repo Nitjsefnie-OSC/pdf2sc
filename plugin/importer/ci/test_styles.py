@@ -55,19 +55,21 @@ def small(known):
     return pairs + [(part, "angle") for part, (way, _) in ANGLES.items() if way == "first" and (part, "angle") not in pairs]
 
 
-def one(host, path, names_unit):
-    """(its state, what the report says first)"""
+def one(host, path, names_unit, more=(), look=None):
+    """(its state, what the report says first). `look` gets the whole reply of this opening, in which the steps `more` ran too."""
     if path.suffix not in host.opens:
         return "question", f"SolidCraft opens no {path.suffix} with the importer"
     truth = json.loads(path.with_suffix(".truth.json").read_text(encoding="utf-8"))
     try:
-        reply, (measured, holes, listed) = host.open(path, MEASURE, HOLES, LIST)
+        reply, (measured, holes, listed, *_) = host.open(path, MEASURE, HOLES, LIST, *more)
     except AssertionError as why:
         # A file that is not opened at all has its reason in one sentence. Everything else that goes wrong is a fault.
         refused = re.search(r"pdf2sc does not support [^:]*: ([^\\\"]+)", str(why))
         if not refused:
             raise
         return "asked" if "must_ask" in truth else "question", f"Not opened: {refused[1]}"
+    if look:
+        look(reply, measured)
     report = reply["loss_report"]
     marks = [p["name"] for p in listed["parameters"] if p["comment"].startswith(MARK)]
     now = state(measured, holes, truth, marks, reply.get("errors"), names_unit)
@@ -101,7 +103,7 @@ def run(package, scratch, cli, jobs):
         part, style, seed = job
         path, host = painters.submit(write, scratch / "sheets", part, style, seed).result(), hosts.get()
         try:
-            return one(host, path, looks(style, Luck(sheet_name(part, style, seed)))["names_unit"])
+            return one(host, path, looks(style, Luck(sheet_name(part, style, seed)))["names_unit"] is True)
         finally:
             hosts.put(host)
             path.unlink()  # 4 MB for a picture; the same command makes it again

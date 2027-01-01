@@ -11,6 +11,7 @@ plugin/importer/src/all_outputs.rs	road
 plugin/importer/src/answers.rs	10b
 plugin/importer/src/as_drawn.rs	5
 plugin/importer/src/ask.rs	12
+plugin/importer/src/built.rs	road
 plugin/importer/src/choice.rs	8
 plugin/importer/src/circles.rs	12
 plugin/importer/src/compare.rs	11
@@ -38,6 +39,7 @@ plugin/importer/src/no_sign.rs	10b
 plugin/importer/src/not_built.rs	12
 plugin/importer/src/not_to_scale.rs	8
 plugin/importer/src/nothing.rs	12
+plugin/importer/src/one_or_several.rs	5
 plugin/importer/src/one_pen.rs	5
 plugin/importer/src/one_plate.rs	12
 plugin/importer/src/one_size.rs	road
@@ -51,6 +53,7 @@ plugin/importer/src/reasons.txt	12
 plugin/importer/src/report.rs	12
 plugin/importer/src/rows.rs	12
 plugin/importer/src/saved.rs	road
+plugin/importer/src/second.rs	road
 plugin/importer/src/several.rs	5
 plugin/importer/src/sha256.rs	12
 plugin/importer/src/sheet.rs	road
@@ -121,6 +124,7 @@ plugin/src/build/floors.rs	10b
 plugin/src/build/follows.rs	10
 plugin/src/build/frame.rs	5
 plugin/src/build/from_lines.rs	9
+plugin/src/build/gaps.rs	5
 plugin/src/build/given.rs	road
 plugin/src/build/harmless.rs	10
 plugin/src/build/hatched.rs	5
@@ -220,6 +224,7 @@ plugin/src/build/thread_table.rs	10
 plugin/src/build/thread_words.rs	10
 plugin/src/build/threads.rs	10
 plugin/src/build/title_block.rs	5
+plugin/src/build/together.rs	5
 plugin/src/build/tolerances.rs	10
 plugin/src/build/too_full.rs	5
 plugin/src/build/true_scale.rs	8
@@ -234,6 +239,7 @@ plugin/src/build/walls.rs	10b
 plugin/src/build/which_end.rs	8
 plugin/src/build/which_side.rs	8
 plugin/src/build/windows.rs	10
+plugin/src/build/witnesses.rs	5
 plugin/src/build/work.rs	road
 plugin/src/build/zigzag.rs	5
 plugin/src/build/zigzag_index.rs	5
@@ -241,11 +247,13 @@ plugin/src/sketches.rs	12
 reader/src/blots.rs	1
 reader/src/by_color.rs	5
 reader/src/clip.rs	1
+reader/src/closed_views.rs	5
 reader/src/comments.rs	1
 reader/src/enlarge.rs	1
 reader/src/lib.rs	1
 reader/src/linework.rs	5
 reader/src/loose.rs	1
+reader/src/net_of_lines.rs	5
 reader/src/numbered.rs	2
 reader/src/on_picture.rs	5
 reader/src/one_pen.rs	5
@@ -417,6 +425,7 @@ reader/src/sizes/other_words.rs	4
 reader/src/sizes/own.rs	3
 reader/src/sizes/own_line.rs	2
 reader/src/sizes/pairs.rs	6
+reader/src/sizes/parted.rs	7
 reader/src/sizes/parts.rs	3
 reader/src/sizes/pattern.rs	road
 reader/src/sizes/phrases.rs	3
@@ -450,6 +459,7 @@ reader/src/sizes/sound.rs	4
 reader/src/sizes/speaks.rs	4
 reader/src/sizes/square.rs	2
 reader/src/sizes/stack.rs	3
+reader/src/sizes/stated.rs	8
 reader/src/sizes/statement.rs	4
 reader/src/sizes/stepped.rs	6
 reader/src/sizes/steps.rs	4
@@ -497,6 +507,7 @@ reader/src/sizes/zones.rs	3
 reader/src/stairs.rs	1
 reader/src/unpack.rs	1
 reader/src/upright.rs	1
+reader/src/views_alone.rs	5
 reader/src/work.rs	1
 reader/tests/asides.rs	4
 reader/tests/balloons.rs	3
@@ -542,9 +553,11 @@ reader/tests/symbol_pictures.rs	5
 reader/tests/texts.rs	3
 reader/tests/through.rs	4
 reader/tests/ties.rs	7
+reader/tests/true_minus.rs	4
 reader/tests/two_named.rs	4
 reader/tests/two_units.rs	4
 reader/tests/unclear_signs.rs	3
+reader/tests/unit_by_scale.rs	8
 reader/tests/unit_signs.rs	4
 reader/tests/upright.rs	1
 reader/tests/zero_edge.rs	7

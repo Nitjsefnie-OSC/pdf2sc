@@ -65,6 +65,7 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | `one-pen` | the lines of the sizes are drawn with the pen of the edges: no width tells them apart |
 | `large-arrows` | arrows as long as those of a large sheet that was printed small |
 | `zero-edge` | each length is counted from one zero edge: a row of numbers along a side of a view, each at the end of a thin line without arrows, and one of them is `0`. Where two places are close, a line steps aside. The 0 is at the low or at the high end of the row. The part is the same as in `tidy` |
+| `wrong-unit` | the title block names the other unit, with a general tolerance as that one has it: both are left over from a template. The scale beside them fits the lines only in the right unit ([#421](https://github.com/mkinney/pdf2sc/issues/421)). The unit may not be taken in silence |
 | `one-pen-strokes` | `one-pen` and `strokes` at once, as simple CAD programs draw: each dash of a hidden line or a centre line is a line of its own, and its pen, which draws the sizes too, is 0.82 of the edges, 0.9 of them, or just as wide |
 
 ## Troubles of pictures
@@ -88,26 +89,7 @@ Widths of lines, arrows, letters, gaps and the title block differ from seed to s
 
 ## Sheets on which not each shape is a view
 
-[causes.py](causes.py) makes sheets with one trouble each ([#301](https://github.com/mkinney/pdf2sc/issues/301)), with the same three files:
-
-```sh
-python3 -I tests/sheets/causes.py --list                   # the causes, and what has to come out
-python3 -I tests/sheets/causes.py detail --seed 3          # detail-3.pdf and its two files, in target/sheets
-```
-
-| Cause | Its trouble | What has to come out |
-|---|---|---|
-| `detail` | a slot whose sizes stand only at an enlarged view of it | the part |
-| `other-scale` | a view that stands there once more, twice as large | the part |
-| `table` | a ruled table beside the views | the part |
-| `one-width` | all lines have one width, and the arrow heads are drawn as lines | the part |
-| `broken` | a turned part that is drawn broken | the part |
-| `moved` | a view a few mm out of line | the part |
-| `far-off` | a view far out of line | a question |
-| `a-view-more` | one view of another part | a question |
-| `two-parts` | two whole parts, in one scale or in two | a question |
-
-[test_causes.py](../../plugin/importer/ci/test_causes.py) opens four of each with SolidCraft.
+[causes.py](causes.py) makes sheets with one trouble each, such as a detail, a table, a gap in the edges or two parts: [the causes, and what has to come out](causes.md).
 
 ## Parts whose places have different heights
 
@@ -319,7 +301,7 @@ python3 -I tests/sheets/score_dual.py target/release/examples/sizes --seeds 3 --
 
 | When | What |
 |---|---|
-| in each pull request that changes more than text | a small set: each part once, each style once, and each part in first angle, 39 sheets |
+| in each pull request that changes more than text | a small set: each part once, each style once, and each part in first angle, 41 sheets |
 | once a day on `main`, and by hand, [made-up-sheets.yml](../../.github/workflows/made-up-sheets.yml) | each part in each style, with a table of part by style; and the same in five looks that no day had before, where only a wrong part without a mark fails. Of the kinds that fail most on real sheets there are more looks: 20 with one pen for all lines, and 10 of each kind of scan |
 | in a pull request that changes the sheets or the test | all pairs too |
 
@@ -383,7 +365,7 @@ A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or
 | [asides.py](asides.py) | what is no view: logos, stamps, symbols, pictures, aslant notes |
 | [test_old.py](test_old.py) | checks the sheets by hand and the old scans: no two signs alike, all words in their boxes, each size still to be read, the lost one gone |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
-| [causes.py](causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
+| [causes.py](causes.py), [more_causes.py](more_causes.py), [test_causes.py](test_causes.py) | the sheets with one trouble each, and their test |
 | [eitherway.py](eitherway.py), [test_eitherway.py](test_eitherway.py) | the sheets that do not name their projection, and their test |
 | [leftout.py](leftout.py), [test_leftout.py](test_leftout.py) | the sheets that leave hidden lines out, and their test |
 | [rims.py](rims.py), [test_rims.py](test_rims.py) | the sheets with round bites at the rim, and their test |

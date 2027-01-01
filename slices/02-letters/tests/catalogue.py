@@ -27,8 +27,9 @@ NAMES = {
     "cylindricity": "⌭", "profile": "⌓", "box": "□", "triangle": "△"}
 MADE = ("right", "marked", "none", "wrong", "LOST", "WRONG")
 SMALL = set(".,-:;'\"°*~")
-GAPS = ("_", "~")  # between two shapes of a row: a blank, and a gap beside a narrow sign of which the tool cannot tell
+GAPS = ("_", "~")  # between two shapes of a row: a blank, and a gap beside a narrow digit of which the tool cannot tell
 INSIDE = re.compile(r"\d\d|\d[.,]\d|[.,]\d")  # two signs that follow each other inside of a number
+DOUBT = ("unclear", "either")  # made up or not: nobody can tell, so it makes no row wrong
 NO_LABEL = ("unsure", "other")
 # Two ways to write one sign, and large and small letters that are one shape: the reader may say either.
 SAME = str.maketrans({"φ": "Ø", "Φ": "Ø", "×": "x", "X": "x", "⊥": "⟂", "—": "-", "–": "-", "‚": ","})
@@ -95,6 +96,15 @@ def text_of(signs):
     return "".join(sign[2] for sign in signs)
 
 
+def split_at(signs, n):
+    """A blank is read before the n-th sign of a number, at its point, and the sheet has a gap there: what is that? `0. 5` is one number,
+    as none ends with a point, so the blank made two of it: `split`. So did it where the point has a gap on both sides, as in a font that
+    gives each sign the same place. `4 .5`, with a gap before the point only, can be 4 and .5, and `4, 5` with a comma two numbers of a
+    list: `either`."""
+    mark = n - 1 if signs[n][2].isdigit() else n
+    return "split" if signs[mark][2] == "." and signs[mark + 1][3] else "either"
+
+
 def judged(signs, read, sure):
     """(what the reader made of each sign, what it made up).
 
@@ -102,11 +112,12 @@ def judged(signs, read, sure):
     without a mark: `WRONG`, or `LOST` when the sign is missing in a row that is handed on as sure.
 
     Made up: `added` for each sign that is read and does not stand there (`8` as `18`, `08` as `0.8`), `joined` for each gap that is gone
-    between two numbers (`4   0` as `40`), and `split` for each blank that is read inside of a number and does not stand there (`40` as
-    `4 0`, `0.8` as `0. 8`); in capitals without a mark. The line for a gap: it is a blank of the tool (wider than 0.42 of a capital, a
-    narrow 1 taken as wide as the other digits) with a digit right before and right behind it. Where only the room of that 1 makes it no
-    blank, it can be one number or two: `unclear`, however it is read, and never joined or split. At a point a gap of the sheet says
-    nothing, as some fonts leave much room there (`0. 5` as `0.5` is right), and a + or - keeps two numbers apart by itself. An added
+    between two numbers (`4   0` as `40`), and `split` for each number with a blank read inside of it (`40` as `4 0`, `0.8` as `0. 8`);
+    in capitals without a mark. The line for a gap: it is a blank of the tool (wider than 0.42 of a capital, a narrow digit taken as wide
+    as the others) with a digit right before and right behind it. Where only the room of that digit makes it no blank, it can be one
+    number or two: `unclear`, however it is read, and never joined or split. At a point a gap of the sheet says nothing, as some fonts
+    leave much room there: `0. 5` as `0.5` is right, and as `0. 5` it is split. Where such a blank can be right, it is `either`
+    (`split_at`). A + or - keeps two numbers apart by itself. An added
     U+FFFD names no sign: with a mark it does not count. A mark that was moved (`0.8` as `0 8 .`) is a lost one and no added one."""
     bad = ("LOST", "WRONG") if sure else ("none", "wrong")
     good = "right" if sure else "marked"
@@ -157,18 +168,23 @@ def judged(signs, read, sure):
         if out[n] == bad[0]:
             left = left.replace(letter, "", 1)
     made_up = ["ADDED" if sure else "added" for c in extra + left if sure or c != "\ufffd"]
-    text = text_of(signs)
+    text, counted = text_of(signs), None  # where in `made_up` the number stands that we are in: each is counted once (`0 . 8`)
     for n in range(1, len(signs)):
         gap, digits, what = signs[n][3], text[n - 1:n + 1].isdigit(), None
+        inside = INSIDE.match(text, n - 1) and not (digits and gap)
+        counted = counted if inside else None
         between = read[spot[n - 1] + 1:spot[n]] if n - 1 in spot and n in spot else None
         if digits and gap == "~":
             what = "unclear"
         elif digits and gap == "_" and between == "":
             what = "joined"
-        elif not gap and between and between.isspace() and INSIDE.match(text, n - 1):
-            what = "split"
-        if what:
+        elif inside and between and between.isspace():
+            what = split_at(signs, n) if gap else "split"
+        if what and counted is None:
             made_up.append(what.upper() if sure else what)
+            counted = len(made_up) - 1 if inside else None
+        elif what == "split":
+            made_up[counted] = what.upper() if sure else what
     return out, made_up
 
 
@@ -237,7 +253,7 @@ def count(out, labels):
                 words[means].add(sheet, worst(made[at.start():at.end()]))
             left = left.replace(word, " " * len(word))
         if "?" not in text:
-            whole = worst(made + ["WRONG" if what.isupper() else "wrong" for what in made_up if known and what.lower() != "unclear"])
+            whole = worst(made + ["WRONG" if what.isupper() else "wrong" for what in made_up if known and what.lower() not in DOUBT])
             rows[text].add(sheet, whole)
             for form, pattern in FORMS:
                 if re.fullmatch(pattern, text):
@@ -251,13 +267,14 @@ def made_up_lines(more, gaps):
     yield "| made up | each shape of the row is a sign with a label | places, marked | sheets | places WITHOUT A MARK | sheets |"
     yield "|---|---|---|---|---|---|"
     for what, name in (("added", "a sign that does not stand there"), ("joined", "two numbers made one over a gap"),
-                       ("split", "one number made two"), ("unclear", "a gap beside a narrow 1: cannot tell")):
+                       ("split", "one number made two"), ("unclear", "a gap beside a narrow digit: cannot tell"),
+                       ("either", "a blank read at a gap before a point or at a comma: cannot tell")):
         for known in (True, False):
             own = [more.get((w, known), []) for w in (what, what.upper())]
             yield f"| {name} | {'yes' if known else 'no'} | " + " | ".join(f"{len(on):,} | {len(set(on))}" for on in own) + " |"
     unclear = [sheet for (what, _), on in more.items() if what.lower() == "unclear" for sheet in on]
-    yield (f"\nGaps between two digits that can be lost: {len(gaps):,}, on {len(set(gaps))} sheets. Not among them, as beside a narrow 1 the tool "
-           f"cannot tell one number from two: {len(unclear):,}, on {len(set(unclear))} sheets.")
+    yield (f"\nGaps between two digits that can be lost: {len(gaps):,}, on {len(set(gaps))} sheets. Not among them, as beside a narrow digit the "
+           f"tool cannot tell one number from two: {len(unclear):,}, on {len(set(unclear))} sheets.")
 
 
 def lines(counts, sheets, first, most=None):

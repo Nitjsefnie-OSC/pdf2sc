@@ -89,24 +89,13 @@ struct Edges {
 impl Page {
     /// The same page once more, for a second way through it. None when it is a page of a PDF, which can be read again.
     pub fn copy_of_picture(&self) -> Option<Page> {
-        self.scanned.as_ref()?;
-        let mut page = Page::new(self.width, self.height, false);
-        page.texts.clone_from(&self.texts);
-        page.lines.clone_from(&self.lines);
-        page.arcs.clone_from(&self.arcs);
-        page.fills.clone_from(&self.fills);
-        page.opaque.clone_from(&self.opaque);
-        page.scanned.clone_from(&self.scanned);
-        page.outside.clone_from(&self.outside);
-        page.faint_heads.clone_from(&self.faint_heads);
-        (page.images, page.lines_left) = (self.images, self.lines_left);
-        Some(page)
+        self.scanned.then(|| self.clone())
     }
 
     /// Gives all but the views the pen of the sizes, on a page that was a picture. How many lines and arcs that were: none when the
     /// picture shows nothing of that kind.
     pub fn views_alone(&mut self) -> usize {
-        if self.scanned.is_none() || self.lines.len() + self.arcs.len() > 4 * MOST {
+        if !self.scanned || self.lines.len() + self.arcs.len() > 4 * MOST {
             return 0;
         }
         let whole = |p: &&Pen| p.dash == "none";

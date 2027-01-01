@@ -15,7 +15,7 @@ use super::side_walls::{
     side_pointed,
 };
 use super::sides::{roles, runs, toward};
-use super::thread_depth::UNCLEAR;
+use super::thread_note::UNCLEAR;
 use super::threads::{Thread, drill_told};
 use super::unplaced::{OFF, WHICH_ROUND, Wanted, fitting, open_rounds, own, tapped};
 use super::{Given, Res, stop};
@@ -278,7 +278,7 @@ fn find(views: &[View], groups: &[Group], sizes: &Sizes, scale: Option<f64>) -> 
         let [unseen, shown] = points_to_dashed(&ctx, &note.points);
         let side_only = unseen && !shown && !on_circle;
         let tap = match &note.thread {
-            Thread::Outside => continue,
+            Thread::Outside(_) => continue,
             Thread::Open(rule, word) if side_only => {
                 return Err(stop(rule, &format!("{word}, {name}")));
             }

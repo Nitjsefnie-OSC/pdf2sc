@@ -34,7 +34,7 @@ Two views are of one part when they are in line and the sum is 3 or more ([toget
 - **Several parts:** the signs of [293](293-several-parts.md) say it, or no view is joined to another part, nothing speaks for that, and each has a full set of sizes.
 - **Not sure:** everything else, with the reason.
 
-The weights are chosen: a view in line is enough when nothing speaks against it, and one strong sign against it is enough for a doubt. Then they were counted on 56 made-up sheets whose truth was written by somebody else (42 PDFs, 14 of them as PNG too): the answer is the right one on 39, and "not sure" on 14 more. Never is one part called several, and never are several called one. Three sheets on which a person is not sure get an answer: two plain rectangles that both have the common height count as two parts, and a plate beside a plain square as one.
+The weights are chosen: a view in line is enough when nothing speaks against it, and one strong sign against it is enough for a doubt. They change no part, only its mark and the sketches. So the count on the [56 sheets for this question](../../tests/one-or-several/README.md) is the same with and without them: 39 right, 17 wrong, none of them without a mark. Among the 17 are two plates of one width beside each other, which are still built as one part and marked.
 
 ## What the person sees
 
@@ -42,10 +42,12 @@ The weights are chosen: a view in line is enough when nothing speaks against it,
 - **No part:** a row says that the views were taken as those of one part, that the sheet seems to show several, or that it is not sure.
 - **Each view is one sketch on its own plane:** from the front on XZ, from above on XY, from the side on YZ, folded round one corner. With several parts, the name of a sketch begins with its part, and the parts stand side by side. The design format has no folder for sketches.
 - **When it is not sure,** views that are not joined stay beside each other, as on the sheet.
-- **A sheet that does not say its projection:** of three views or more, the one above or below the front is taken as seen from above, not from below. Else it is third angle for inches and first for mm. A row says so. This is only for the sketches. No part is built from it.
+- **A sheet that does not say its projection:** of three views or more, the one above or below the front is taken as seen from above, not from below. Else it is third angle for inches and first for mm. A row says so. This is only for the sketches. No part is built from it. The rules: [folded.rs](../../plugin/src/sketches/folded.rs) and [views_told.rs](../../plugin/src/sketches/views_told.rs).
+- **The sketches have their sizes as before** ([201](201-always-a-file.md#the-sizes-in-the-sketches)). Whose a size is, is decided on the sheet; then each view is worked out on its own plane. The place nearest to the common corner stays where it is, so a changed size does not pull the views apart there.
 - **The shaded picture gets no sketch.**
+- **A file from the web page** is weighed by its lines and sizes alone, for it has no signs of the sheet. A closed gap and views that may be of two parts are marked there too. The page itself says how the views were taken before it saves them without a part; at a part it does not weigh them yet.
 
-**Sketches that contradict themselves.** An end of an arc was moved to the nearest corner and was then no longer on its circle. Now the middle of the arc moves along, by 0.2 points at most, or the arc keeps its own ends ([sketch_pen.rs](../../plugin/src/sketch_pen.rs)). What is still not sound is not drawn.
+**Sketches that contradict themselves.** An end of an arc was moved to the nearest corner and was then no longer on its circle. Now the middle of the arc moves along, by 0.2 points at most, or the arc keeps its own ends ([written.rs](../../plugin/src/sketches/written.rs)). An arc round the middle of another curve gets a middle of its own ([rounded.rs](../../plugin/src/sketches/rounded.rs)). What is still not sound is not drawn.
 
 ## Beside the older decisions
 
@@ -58,7 +60,7 @@ The weights are chosen: a view in line is enough when nothing speaks against it,
 
 Two plates of one width with nothing inside, each size given once, are taken for one part. An edge that was read as the line of a size is missing in the sketch. At 100 dots for an inch many views still come out wrong.
 
-**Open.** The symbol of the projection is not found on a picture, and there it can come out as a view.
+**Open.** Two parts in line are still built as one, with a mark, where their lines and sizes fit one part. To refuse them, or to build each, is not decided.
 
 **Dropped.** One sign as proof, such as the common width. Refusing each part that is not sure: most sheets with little on them would give nothing.
 

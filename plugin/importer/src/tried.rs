@@ -5,9 +5,12 @@
 //! Decision: docs/decisions/188-asked-in-solidcraft.md. Provenance: original code; what can be taken, only `plugin/src` says.
 
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
+use crate::circles::asked;
 use crate::compare::are_alike;
+use crate::either_way::either_way;
 use crate::guesses::{Guesses, misfit};
 use crate::hollow::lacks_its_bore;
+use crate::levels::levels;
 use crate::model::Extent;
 use crate::not_to_scale::part;
 use crate::one_plate::nor_a_plate;
@@ -176,11 +179,25 @@ pub fn tried(
     asides: &[Aside],
 ) -> (Vec<[String; 2]>, Result<Tried, Why>) {
     let (rows, first, views) = by_all_shapes(read.clone(), typed, asides);
-    let some = || {
-        some_views(&read, &|read| {
-            let (rows, read) = answered(read, typed.thickness, Way::Views, asides);
+    let some = || some_views(&read, &|read| by_one_way(read, typed, Way::Views, asides));
+    let heights = |why: &Why| {
+        let way = match typed.doubt {
+            Doubt::Build => Way::Views,
+            Doubt::Stop => Way::Ask,
+        };
+        levels(&read, why, typed.doubt, &|read| {
+            let (rows, read) = answered(read, typed.thickness, way, asides);
             (rows, read.and_then(|read| made(read, asides)))
         })
+    };
+    // Places of different height, when nothing else explains the lines of all views. They are not made in both projections: more than
+    // one part is tried, so that one of them fits in one projection says nothing against the other.
+    let found = first.as_ref().err();
+    let found = found.and_then(|why| heights(views.as_ref().unwrap_or(why)));
+    let first = match found {
+        Some(Ok((rows, made))) => return (rows, Ok(made)),
+        Some(Err(why)) => Err(why),
+        None => first,
     };
     match (first, views) {
         (Ok(plate), Some(why)) if why.rule == NO_LINE_UP => {
@@ -199,7 +216,7 @@ pub fn tried(
     }
 }
 
-type Went = (Vec<[String; 2]>, Result<Tried, Why>);
+pub type Went = (Vec<[String; 2]>, Result<Tried, Why>);
 
 /// A sheet with sides that are drawn smaller than what the builder takes as one place (#78). Looked at larger, they are in the part;
 /// when that gives none, they are built straight, and the part says so. None when there are no such sides.
@@ -247,21 +264,30 @@ fn small_side(its: &str) -> Why {
     }
 }
 
+/// From the sizes to a part, in the projection of the sheet or in the one that fits.
+fn by_one_way(read: Read, typed: Answers, way: Way, asides: &[Aside]) -> Went {
+    either_way(read, way, &|read| {
+        let (rows, read) = answered(read, typed.thickness, way, asides);
+        (rows, read.and_then(|read| made(read, asides)))
+    })
+}
+
 /// The same from all shapes on the sheet. Last: why the views alone make no part, when it is a plate all the same.
 fn by_all_shapes(
     read: Read,
     typed: Answers,
     asides: &[Aside],
 ) -> (Vec<[String; 2]>, Result<Tried, Why>, Option<Why>) {
-    let go = |read: Read, way: Way| {
-        let (rows, read) = answered(read, typed.thickness, way, asides);
-        (rows, read.and_then(|read| made(read, asides)))
-    };
+    let go = |read: Read, way: Way| by_one_way(read, typed, way, asides);
     if typed.doubt == Doubt::Stop {
         // A side that would be lost is a question here, and no guess.
         let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
         let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
+        let made = made.and_then(|made| match &made.guesses.circles {
+            Some(circles) => Err(asked(circles)),
+            None => Ok(made),
+        });
         return (rows, made, None);
     }
     let views = |read| go(read, Way::Views);
@@ -294,12 +320,13 @@ fn by_all_shapes(
         // Only the thickness is missing in the plate: that is what the person can say.
         (Err(views), Err(plate)) if lacks_thickness(&plate) => {
             let is_one_view = lacks_thickness(&views);
+            let views_why = views.clone();
             let why = if is_one_view {
                 plate
             } else {
                 or_a_plate(&views, plate)
             };
-            (other_rows, Err(why), None)
+            (other_rows, Err(why), Some(views_why))
         }
         (Err(why), Err(plate)) => (rows, Err(nor_a_plate(why, &plate)), None),
     }

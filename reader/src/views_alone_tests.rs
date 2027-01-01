@@ -20,7 +20,7 @@ fn pen(width: f64) -> Pen {
 /// A picture with these edges, one thin line far from them, and arrow heads with their tips and the middles of their bases.
 fn picture(edges: &[[Point; 2]], heads: &[[Point; 2]]) -> Page {
     let mut page = Page::new(800.0, 600.0, false);
-    page.scanned = Some(Vec::new());
+    page.scanned = true;
     let edges = edges.iter().map(|l| (*l, Some(pen(EDGE))));
     page.lines = edges.collect();
     page.lines
@@ -119,6 +119,7 @@ fn the_shoulder_under_a_text_goes() {
         width: 30.0,
         height: 9.0,
         unsure: false,
+        unclear: Vec::new(),
         parts: Vec::new(),
         by_shape: Vec::new(),
     });
@@ -181,7 +182,7 @@ fn a_round_as_small_as_a_letter_goes_when_it_is_no_hole() {
 #[test]
 fn a_page_of_a_pdf_is_left_as_it_is() {
     let mut page = picture(&with(&[[[400.0, 300.0], [400.0, 306.0]]]), &[]);
-    page.scanned = None;
+    page.scanned = false;
     assert_eq!(page.views_alone(), 0);
     assert!(page.copy_of_picture().is_none());
 }

@@ -2,12 +2,13 @@
 //! design, or without a part the sizes alone. There is no sheet: the file has only its lines.
 //! Provenance: original code; the rules are those of the plugin that worked in the open design (plugin/src).
 
-use crate::as_drawn::{as_drawn, out_of_line};
+use crate::as_drawn::{GAP, as_drawn, out_of_line};
 use crate::ask::Question;
 use crate::compare::Host;
 use crate::design::{More, design};
 use crate::guesses::Guesses;
 use crate::kept::Kept;
+use crate::one_or_several;
 use crate::report::{Report, Said};
 use crate::sizes::Read;
 use crate::tried::{Answers, tried};
@@ -33,7 +34,9 @@ pub fn read(bytes: &[u8], options: &Value) -> Result<(Read, Option<String>), Str
     let drawn = numbered(&file);
     let rows = as_drawn(&mut file);
     let moved = set_in_line(&mut file);
-    let drawn = drawn.filter(|_| !moved.is_empty() || !rows.is_empty());
+    let several = one_or_several::weighed(&file);
+    let is_guess = !moved.is_empty() || several.is_some() || rows.iter().any(|r| r[0] == GAP);
+    let drawn = drawn.filter(|_| is_guess || !rows.is_empty());
     let doubtful = file
         .dimensions
         .iter()
@@ -52,9 +55,10 @@ pub fn read(bytes: &[u8], options: &Value) -> Result<(Read, Option<String>), Str
         about: rows
             .into_iter()
             .chain((!moved.is_empty()).then(|| out_of_line(&moved)))
+            .chain(several)
             .collect(),
         guesses: Guesses {
-            of_the_sheet: !moved.is_empty(),
+            of_the_sheet: is_guess,
             ..Guesses::default()
         },
     };

@@ -59,6 +59,7 @@ fn size(main: Reading, r: &Run) -> Size {
         fits: None,
         reference: main.reference,
         basic: false,
+        from_zero: false,
         doubts: main.doubts,
         told: main.told,
         alike: Vec::new(),

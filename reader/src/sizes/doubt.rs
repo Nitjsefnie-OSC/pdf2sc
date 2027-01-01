@@ -32,7 +32,8 @@ pub enum Doubt {
     WhichUnit,
     /// It is written as numbers in this unit are, and no line says that it is in the one of the sheet.
     LooksLike(Unit),
-    /// A depth that names no unit, behind a hole whose own unit is not sure.
+    /// A size of a note that names no unit, and the others of the note do not say it for sure: a depth behind a hole whose own unit is
+    /// not sure, or the one number of a note that has all others in mm and in inches.
     DepthUnit,
     /// A letter of it cannot be read.
     Strange,
@@ -41,6 +42,8 @@ pub enum Doubt {
     DrawnText,
     /// Something is drawn before or behind it, in the place of a sign, that no rule knows (guard.rs).
     Beside,
+    /// A sign in a circle that nobody has read stands beside it, and was taken as a number of an inspection (inspected.rs).
+    UnreadSign,
     CrossedBar,
     /// The signs of a diameter and of a radius.
     TwoSigns,
@@ -95,6 +98,14 @@ pub enum Doubt {
     MaybeCount(String),
     NotJoined,
     DoesNotFit,
+    /// No line stands at the 0 of its row: the other numbers of the row say where it is.
+    ZeroPlaced,
+    /// It fits a zero, and another one is likelier its own: that of its row, or one nearer in it.
+    OtherZero,
+    /// It fits two zeros at different places, or at two pieces of its line.
+    TwoZeros,
+    /// Nothing says the scale, so nothing confirms from which zero it is measured.
+    ZeroUnproved,
     /// It does not either, and a line under it says why.
     Underlined,
     /// Some lines of the page may be hidden, and nobody knows which.

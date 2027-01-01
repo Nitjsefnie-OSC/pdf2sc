@@ -5,8 +5,9 @@ mod common;
 
 use common::sheet::{Drawing, across, box_of, down};
 use pdf2sc_plugin::file::read;
-use pdf2sc_plugin::sketches::Sketches;
+use pdf2sc_plugin::sketches::{Called, Sketches};
 use serde_json::{Value, json};
+use std::f64::consts::{FRAC_PI_2, TAU};
 
 /// A block of 100 x 60 x 20 with a step in its corner: the front view, what stands above or below it, and what stands at its right.
 /// In the front view the step is at the upper left.
@@ -67,7 +68,7 @@ fn placed(all: &Sketches) -> Vec<(String, String, [f64; 4])> {
         let name = f["name"].as_str().unwrap().to_string();
         (name, plane, [low(0), low(1), high(0), high(1)])
     };
-    all.features(3).iter().map(one).collect()
+    all.features(3).0.iter().map(one).collect()
 }
 
 fn is(one: &(String, String, [f64; 4]), name: &str, plane: &str, at: [f64; 4]) {
@@ -82,7 +83,7 @@ fn is(one: &(String, String, [f64; 4]), name: &str, plane: &str, at: [f64; 4]) {
 
 /// Whether a sketch has a point here.
 fn has(all: &Sketches, n: usize, at: [f64; 2]) -> bool {
-    let sketch = &all.features(3)[n]["sketch"];
+    let sketch = &all.features(3).0[n]["sketch"];
     let points = sketch["points"].as_array().unwrap();
     points[1..]
         .iter()
@@ -149,7 +150,10 @@ fn in_first_angle_projection_they_are_seen_from_the_other_side() {
 fn a_projection_that_the_sheet_does_not_say_is_told() {
     let said = |projection| {
         let all = sketches(&block(false), projection);
-        all.told().iter().map(|r| r[0].clone()).collect::<Vec<_>>()
+        all.of_views()
+            .iter()
+            .map(|r| r[0].clone())
+            .collect::<Vec<_>>()
     };
     let one = "The 3 views were taken as those of one part";
     assert_eq!(said(Some("first")), [one]);
@@ -213,7 +217,7 @@ fn a_second_part_stands_beside_the_first_with_its_own_name() {
         views[2].0.contains("part 1, view 3") || views[2].0.contains("Part 1, view 3"),
         "{views:?}"
     );
-    let row = &all.told()[0];
+    let row = &all.of_views()[0];
     assert_eq!(
         row[0],
         "The sheet seems to show 2 parts, each with its own sketches"
@@ -232,7 +236,7 @@ fn one_view_is_not_folded() {
     let all = sketches(&sheet, None);
     assert_eq!(placed(&all)[0].1, "XY");
     assert_eq!(all.begins(), None);
-    assert!(all.told().is_empty());
+    assert!(all.of_views().is_empty());
 }
 
 /// Hardly anybody draws a view from below.
@@ -243,6 +247,96 @@ fn a_sheet_that_does_not_say_its_projection_shows_the_part_from_above() {
         let plan = usize::from(!above);
         assert!(placed(&all)[plan].0.contains("from above"));
         let name = if above { "third" } else { "first" };
-        assert!(all.told()[1][0].starts_with(&format!("Assumed: {name}-angle")));
+        assert!(all.of_views()[1][0].starts_with(&format!("Assumed: {name}-angle")));
+    }
+}
+
+/// The dimensions of the drawing (#359) on the planes of the views: a size runs the right way on a view that is drawn turned round, what it
+/// measures is as long as it says, and what stays is the corner that the views have in common.
+#[test]
+fn a_folded_view_has_its_sizes_and_keeps_the_common_corner() {
+    for above in [true, false] {
+        let mut sheet = block(above).file();
+        sheet["drawing"]["projection"] = json!(if above { "third" } else { "first" });
+        let file = read(sheet.to_string().as_bytes()).ok().unwrap();
+        let names = (0..file.dimensions.len()).map(|i| Some(format!("size_{i}")));
+        let called = Called {
+            names: names.collect(),
+            ..Called::default()
+        };
+        let all = Sketches::new(&file, false)
+            .unwrap()
+            .with_sizes(&file, called);
+        assert_eq!(all.told().drives, 3, "all sizes drive");
+        let mut long = Vec::new();
+        for f in all.features(3).0 {
+            let points = f["sketch"]["points"].as_array().unwrap();
+            let at = |i: &Value, k: usize| {
+                points[i.as_u64().unwrap() as usize]["pos"][k]
+                    .as_f64()
+                    .unwrap()
+            };
+            let corner = points[1..].iter().find(|p| {
+                let is = |k: usize| p["pos"][k].as_f64().unwrap().abs() < 1e-6;
+                is(0) && is(1)
+            });
+            assert_eq!(corner.expect("the common corner")["fixed"], true, "{f}");
+            for c in f["sketch"]["constraints"].as_array().unwrap() {
+                let k = match c["type"].as_str().unwrap() {
+                    "distance_x" => 0,
+                    "distance_y" => 1,
+                    _ => continue,
+                };
+                let value = c["value"].as_f64().unwrap();
+                assert!(
+                    (at(&c["q"], k) - at(&c["p"], k) - value).abs() < 1e-6,
+                    "{c}"
+                );
+                long.push(value);
+            }
+        }
+        long.sort_by(f64::total_cmp);
+        assert_eq!(long, [20.0, 60.0, 100.0]);
+    }
+}
+
+/// A rounded corner whose lines end a little beside its arc, as each line of a picture does, with a hole on the same middle: SolidCraft marked
+/// such a sketch as broken, because the ends of the arc were not as far from its middle.
+#[test]
+fn an_arc_round_a_hole_is_sound_on_each_plane() {
+    for projection in ["third", "first"] {
+        let mut sheet = block(true);
+        // The upper right corner of the view from the side, which first-angle projection shows from the other side.
+        sheet.solid.retain(|l| *l != [560.0, 100.0, 640.0, 100.0]);
+        sheet.solid.retain(|l| *l != [640.0, 100.0, 640.0, 340.0]);
+        sheet.solid.push([560.0, 100.0, 620.05, 100.04]);
+        sheet.solid.push([640.0, 120.06, 640.0, 340.0]);
+        let mut file = sheet.file();
+        file["drawing"]["projection"] = json!(projection);
+        let arcs = json!([
+            [620.0, 120.0, 20.0, -FRAC_PI_2, FRAC_PI_2],
+            [620.0, 120.0, 8.0, 0.0, TAU]
+        ]);
+        file["drawing"]["lines"][0]["arcs"] = arcs;
+        let all = Sketches::new(&read(file.to_string().as_bytes()).ok().unwrap(), false).unwrap();
+        let mut seen = 0;
+        for f in all.features(3).0 {
+            let points = f["sketch"]["points"].as_array().unwrap();
+            let at = |i: &Value| {
+                let pos = &points[i.as_u64().unwrap() as usize]["pos"];
+                [0, 1].map(|k| pos[k].as_f64().unwrap())
+            };
+            let arcs = f["sketch"]["curves"].as_array().unwrap().iter();
+            for c in arcs.filter(|c| c["type"] == "arc") {
+                let [m, a, b] = ["c", "a", "b"].map(|e| at(&c[e]));
+                let far = |p: [f64; 2]| (p[0] - m[0]).hypot(p[1] - m[1]);
+                assert!((far(a) - far(b)).abs() < 1e-9, "{c}");
+                // Counter-clockwise from its first end it is a quarter, and not the other three.
+                let cross = (a[0] - m[0]) * (b[1] - m[1]) - (a[1] - m[1]) * (b[0] - m[0]);
+                assert!(cross > 0.0, "{projection}: {c}");
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, 1);
     }
 }

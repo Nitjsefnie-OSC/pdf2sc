@@ -10,6 +10,7 @@ mod closed_views;
 mod comments;
 mod enlarge;
 mod linework;
+mod loose;
 mod net_of_lines;
 mod numbered;
 mod on_picture;

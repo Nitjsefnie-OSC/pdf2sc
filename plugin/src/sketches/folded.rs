@@ -28,8 +28,8 @@ pub struct Place {
     /// mm from the plane of the design.
     pub offset: f64,
     pub seen: Seen,
-    /// Of which part it is, by its number from 0.
-    pub part: usize,
+    /// Where the corner of the part lies in the sketch.
+    pub corner: P,
     /// The two ways of the sketch: how much of the paper's x and y, and what is added.
     ways: [[f64; 3]; 2],
 }
@@ -55,9 +55,25 @@ impl Seen {
 }
 
 impl Place {
+    /// As it stands on the sheet. `page`: its left, upper, right and lower end.
+    pub fn flat(page: Bounds, by: f64) -> Self {
+        Place {
+            plane: "XY",
+            offset: 0.0,
+            seen: Seen::Beside,
+            corner: [0.0, 0.0],
+            ways: [[by, 0.0, -page[0] * by], [0.0, -by, page[3] * by]],
+        }
+    }
+
+    /// mm for one unit of the page.
+    pub fn by(&self) -> f64 {
+        self.ways[0][0].abs()
+    }
+
     /// `own`: the box of the view; `front`: that of the front view, whose lower left corner is the corner of the part. `size`: how wide and
     /// high the front view is, when the opposite side is drawn too: then this one stands on the far side.
-    fn new(seen: Seen, part: usize, [own, front]: [&Bounds; 2], by: f64, far: bool) -> Self {
+    fn new(seen: Seen, [own, front]: [&Bounds; 2], by: f64, far: bool) -> Self {
         let across = [by, 0.0, -front[0] * by];
         let up = [0.0, -by, front[3] * by];
         let [wide, high] = [0, 1].map(|k| (front[k + 2] - front[k]) * by);
@@ -73,7 +89,7 @@ impl Place {
             plane,
             offset: if far { far_off } else { 0.0 },
             seen,
-            part,
+            corner: [0.0, 0.0],
             ways,
         }
     }
@@ -81,6 +97,12 @@ impl Place {
     /// A place of the page in the sketch.
     pub fn at(&self, p: P) -> P {
         self.ways.map(|[x, y, more]| x * p[0] + y * p[1] + more)
+    }
+
+    /// The place of the page that lies here in the sketch.
+    pub fn back(&self, p: P) -> P {
+        let [[x, _, left], [_, y, up]] = self.ways;
+        [(p[0] - left) / x, (p[1] - up) / y]
     }
 
     /// Whether what runs clockwise on the paper runs so in the sketch too.
@@ -103,6 +125,7 @@ impl Place {
             self.offset += x;
         } else {
             self.ways[0][2] += x;
+            self.corner[0] += x;
         }
     }
 }
@@ -163,7 +186,6 @@ pub fn guess(together: &Together, boxes: &[Bounds], usual: Projection) -> Projec
 
 /// How the views of one part stand, each with its number.
 fn of_a_part(
-    n: usize,
     part: &[usize],
     together: &Together,
     boxes: &[Bounds],
@@ -190,12 +212,12 @@ fn of_a_part(
         let own = [&boxes[*i], its];
         let on = sides.iter().position(|s| s.is_some_and(|(_, v)| v == *i));
         let place = match on {
-            _ if *i == front => Place::new(Seen::Front, n, own, by, false),
+            _ if *i == front => Place::new(Seen::Front, own, by, false),
             Some(on) => {
                 let far = sides[on ^ 1].is_some();
-                Place::new(Seen::of(on, projection), n, own, by, far)
+                Place::new(Seen::of(on, projection), own, by, far)
             }
-            None => Place::new(Seen::Beside, n, own, by, false),
+            None => Place::new(Seen::Beside, own, by, false),
         };
         (*i, place)
     };
@@ -215,8 +237,8 @@ pub fn folded(
     }
     let mut out: Vec<(usize, Place)> = Vec::new();
     let mut end: Option<f64> = None;
-    for (n, part) in together.parts.iter().enumerate() {
-        let mut its = of_a_part(n, part, together, boxes, projection, by);
+    for part in &together.parts {
+        let mut its = of_a_part(part, together, boxes, projection, by);
         let ends = its.iter().map(|(i, p)| p.along(&boxes[*i]));
         let [low, high] = ends.fold([f64::INFINITY, f64::NEG_INFINITY], |[a, b], [c, d]| {
             [a.min(c), b.max(d)]

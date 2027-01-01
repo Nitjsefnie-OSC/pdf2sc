@@ -6,6 +6,7 @@
 use crate::as_drawn::{as_drawn, out_of_line};
 use crate::ask::Question;
 use crate::choice::Choice;
+use crate::circles;
 use crate::guesses::Guesses;
 use crate::holes;
 use crate::nothing;
@@ -271,6 +272,7 @@ pub fn read_in(
     let mut about = holes::about(sizes)?;
     let scale = &sizes.scale;
     about.extend(assumed(page, sizes, choice));
+    about.extend(circles::unread(sizes));
     let mut guesses = Guesses {
         // A picture of which pieces were left out can lack a size, whatever its sizes say.
         of_the_sheet: !about.is_empty()
@@ -368,6 +370,7 @@ pub fn read_in(
     }
     (file.unusable, file.counted) = (list.unusable, list.counted);
     file.not_to_scale = list.not_to_scale;
+    guesses.circles = circles::in_views(&file, &sizes.numbered);
     // Putting a detail back or a broken view together is read from the lines, and still counts as a guess: the name says CHECK (#312).
     let drawn = as_drawn(&mut file);
     guesses.of_the_sheet |= !drawn.is_empty();

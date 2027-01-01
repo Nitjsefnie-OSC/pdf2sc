@@ -2,10 +2,10 @@
 //! is not sure is said, never taken in silence.
 //! Provenance: original code.
 
+use super::folded::guess;
 use crate::build::page::Bounds;
 use crate::build::together::{Answer, Together};
 use crate::file::{Drawing, Projection, Unit};
-use crate::folded::guess;
 
 /// The projection of the sheet, and whether the sheet says it. Where its views do not say it either: most sheets in inches are in
 /// third-angle projection, and most others in first.

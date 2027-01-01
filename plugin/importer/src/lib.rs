@@ -26,6 +26,9 @@ mod check_tests;
 mod choice;
 #[cfg(test)]
 mod choice_tests;
+mod circles;
+#[cfg(test)]
+mod circles_tests;
 #[cfg(test)]
 mod color_tests;
 pub mod compare;
@@ -33,12 +36,14 @@ pub mod compare;
 mod component;
 #[cfg(test)]
 mod count_tests;
+mod curves;
 mod cutters;
 mod design;
 mod doubts;
 #[cfg(test)]
 mod drawn_tests;
 mod edges;
+mod either_way;
 mod features;
 #[cfg(test)]
 mod form_tests;
@@ -52,9 +57,12 @@ mod holes_tests;
 mod hollow;
 #[cfg(test)]
 mod in_line_tests;
+#[cfg(test)]
+mod inspected_tests;
 mod kept;
 #[cfg(test)]
 mod let_pass_tests;
+mod levels;
 mod mark;
 mod measured;
 #[cfg(test)]
@@ -96,6 +104,8 @@ mod path;
 #[cfg(test)]
 mod pictured_tests;
 #[cfg(test)]
+mod pitches_tests;
+#[cfg(test)]
 mod plain_report_tests;
 #[cfg(test)]
 mod plain_tests;
@@ -109,6 +119,8 @@ mod same_part_tests;
 #[cfg(test)]
 mod sane;
 pub mod saved;
+#[cfg(test)]
+mod saved_circles_tests;
 #[cfg(test)]
 mod saved_tests;
 mod several;
@@ -132,6 +144,8 @@ mod stands;
 #[cfg(test)]
 mod stands_tests;
 mod surfaces;
+#[cfg(test)]
+mod tapped_tests;
 #[cfg(test)]
 mod tests;
 mod texts;
@@ -270,6 +284,7 @@ fn one_way(
         .sizes_in(want.unit)
         .map_err(|why| Why::new(why.to_string()));
     if let Ok(sizes) = &sizes {
+        page.without_numbers(&sizes.numbered);
         page.thin_by_color(sizes);
         page.without_pictures(sizes);
     }

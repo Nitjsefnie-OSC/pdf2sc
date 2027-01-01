@@ -221,7 +221,7 @@ impl Ground {
             arcs,
             fills,
             opaque: page.opaque.0.clone(),
-            pictured: page.scanned.is_some(),
+            pictured: page.scanned,
             texts,
             on_page,
             near: Near::new(&work),
@@ -237,6 +237,23 @@ impl Ground {
         };
         ground.index();
         ground
+    }
+
+    /// The same without these texts, lines and arcs.
+    pub fn leave_out(&mut self, texts: &HashSet<usize>, shapes: &HashSet<Shape>) {
+        fn keep<T>(all: &mut Vec<T>, is_out: impl Fn(usize) -> bool) {
+            let mut i = 0;
+            all.retain(|_| {
+                i += 1;
+                !is_out(i - 1)
+            });
+        }
+        keep(&mut self.texts, |i| texts.contains(&i));
+        keep(&mut self.on_page, |i| texts.contains(&i));
+        keep(&mut self.lines, |i| shapes.contains(&Shape::Line(i)));
+        keep(&mut self.arcs, |i| shapes.contains(&Shape::Arc(i)));
+        self.near = Near::new(&self.work);
+        self.index_lines();
     }
 
     /// The box of a small filled shape.
@@ -268,6 +285,10 @@ impl Ground {
                 }
             }
         }
+        self.index_lines();
+    }
+
+    fn index_lines(&mut self) {
         for (i, l) in self.lines.iter().enumerate() {
             self.near.add(Shape::Line(i), box_of(&l.ends));
         }
@@ -322,6 +343,7 @@ fn once(texts: Vec<(usize, &Text)>, work: &Work) -> (Vec<Text>, Vec<Vec<usize>>)
             .find(|i: &usize| out[*i].text == t.text && distance(out[*i].at, t.at) < 0.9);
         if let Some(i) = twin {
             out[i].unsure |= t.unsure;
+            out[i].unclear.extend(t.unclear.iter().cloned());
             numbers[i].push(number);
         } else {
             places.at(out.len(), t.at);

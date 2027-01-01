@@ -16,6 +16,9 @@ pub fn out_of_line(moved: &[String]) -> [String; 2] {
     [OUT_OF_LINE.into(), format!("{}. {more}", moved.join(". "))]
 }
 
+/// The row about a view whose edges had a gap. That is a guess: they could be two views.
+pub const GAP: &str = "Assumed: a view with a gap in its edges is one view";
+
 /// Puts enlarged details back to their place, and the pieces that are not drawn into broken views, and closes the gaps
 /// in the edges of a view. The rows about it.
 pub fn as_drawn(file: &mut File) -> Vec<[String; 2]> {
@@ -33,7 +36,7 @@ pub fn as_drawn(file: &mut File) -> Vec<[String; 2]> {
         "The length of the part is from the sizes that run across the break.",
     );
     let gaps = row(
-        "Assumed: a view with a gap in its edges is one view",
+        GAP,
         close_gaps(file),
         "Compare it with the drawing: if they are two views, the part is wrong.",
     );

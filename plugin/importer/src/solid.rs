@@ -79,8 +79,7 @@ pub enum Shape {
     },
     /// Around the axis X: the sides are given along it and away from it.
     Around(Vec<Side>),
-    /// The chamfer around the mouth of a hole: at a place p along `axis` its radius is `start` + `grow` * p, and `grow` is 1
-    /// or -1.
+    /// The chamfer around the mouth of a hole, or the point of a drill: at a place p along `axis` its radius is `start` + `grow` * p.
     Mouth {
         axis: usize,
         centre: [f64; 2],
@@ -269,28 +268,41 @@ pub fn ends(sides: &[Side]) -> [[f64; 2]; 2] {
     out
 }
 
+/// The least and the greatest place of a shape that adds to the part.
+fn box_of(shape: &Shape) -> Option<[P3; 2]> {
+    match shape {
+        Shape::Long { axis, sides, reach } => {
+            let ([low, high], [a, b]) = (ends(sides), others(*axis));
+            let mut out = [[0.0; 3]; 2];
+            for (i, side) in [low, high].into_iter().enumerate() {
+                out[i][*axis] = reach[i];
+                (out[i][a], out[i][b]) = (side[0], side[1]);
+            }
+            Some(out)
+        }
+        Shape::Around(sides) => {
+            let [low, high] = ends(sides);
+            let r = high[1];
+            Some([[low[0], -r, -r], [high[0], r, r]])
+        }
+        Shape::Mouth { .. } | Shape::Half { .. } => None,
+    }
+}
+
 impl Solid {
     /// None when a feature is not one that this module knows.
     pub fn new(features: &[Feature]) -> Option<Self> {
         let shapes: Option<Vec<_>> = features.iter().map(shapes).collect();
         let shapes = shapes?.concat();
-        let box_ = match &shapes.first()?.0 {
-            Shape::Long { axis, sides, reach } => {
-                let ([low, high], [a, b]) = (ends(sides), others(*axis));
-                let mut out = [[0.0; 3]; 2];
-                for (i, side) in [low, high].into_iter().enumerate() {
-                    out[i][*axis] = reach[i];
-                    (out[i][a], out[i][b]) = (side[0], side[1]);
-                }
-                out
+        let mut box_ = box_of(&shapes.first()?.0)?;
+        // What is raised from the body can be higher than that (#362).
+        for (shape, _) in shapes.iter().filter(|s| s.1 == How::Join) {
+            let more = box_of(shape)?;
+            for k in 0..3 {
+                box_[0][k] = box_[0][k].min(more[0][k]);
+                box_[1][k] = box_[1][k].max(more[1][k]);
             }
-            Shape::Around(sides) => {
-                let [low, high] = ends(sides);
-                let r = high[1];
-                [[low[0], -r, -r], [high[0], r, r]]
-            }
-            Shape::Mouth { .. } | Shape::Half { .. } => return None,
-        };
+        }
         Some(Solid { shapes, ends: box_ })
     }
 

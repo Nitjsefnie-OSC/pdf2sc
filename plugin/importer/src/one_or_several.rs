@@ -15,7 +15,7 @@ const PICTURE: [f64; 2] = [0.01, 0.5];
 
 /// How many shaded pictures of a part are on the page.
 fn pictures(page: &Page) -> usize {
-    if page.scanned.is_some() {
+    if page.scanned {
         return page.images;
     }
     let all = page.width * page.height;
@@ -40,6 +40,11 @@ pub fn look(file: &mut File, page: &Page, sizes: &Sizes) -> Option<[String; 2]> 
         several,
         one_sign,
     };
+    weighed(file)
+}
+
+/// The same for a file from the web page, which has only its lines and sizes to go by.
+pub fn weighed(file: &File) -> Option<[String; 2]> {
     let together = Together::of(file)?;
     let why = together.against()?;
     let more = format!(

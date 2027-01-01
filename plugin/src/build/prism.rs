@@ -8,20 +8,21 @@ use super::chamfers::Chamfers;
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
 use super::divided::undivided;
+use super::drill_points::drill_points;
 use super::ends::no_open_side;
 use super::explain::{Floor, explained, hidden_too, on_floor, shown};
 use super::floors::{depth_of, fits, taken_through};
-use super::follows::follow;
 use super::look_thread::threaded;
 use super::lost::no_shared_middle;
 use super::num::Num;
-use super::outer::{Loop, outer_loops};
+use super::outer::Loop;
 use super::page::{Group, P, View};
 use super::places::{Round, Solver};
+use super::ready::{Ready, ready};
 use super::sheet::Section;
 use super::side_holes::SideHole;
 use super::sides::{READ, roles, runs, toward};
-use super::steps::{Cut, How, Script};
+use super::steps::{Cut, How, Script, from_anywhere};
 use super::unseen::{has_step, not_cut};
 use super::walls::through;
 use super::windows::{stands_up, windows_of};
@@ -60,28 +61,13 @@ pub fn prism<'a>(
     if views.len() < 2 && (thick.is_none() || hatched.is_some()) {
         return Err(stop("only one view", ""));
     }
-    let mut solver = Solver::new(views, sizes)?;
-    let edges = chamfers.edges.iter();
-    edges.for_each(|c| c.step(&mut solver, &[0, 1]));
-    let (mut rounds, mut open) = (Vec::new(), Vec::new());
-    for v in 0..views.len() {
-        let (sized, others) = solver.round_sizes(v)?;
-        rounds.push(sized);
-        open.extend(others.into_iter().map(|arc| (v, arc)));
-    }
-    solver.hidden_rounds()?;
-    super::side_drill::mark_used(&mut solver, side);
-    solver.all_used()?;
-    for (v, all) in rounds.iter().enumerate() {
-        for round in all.iter().filter(|r| !r.arc.whole()) {
-            solver.touch(v, round);
-        }
-        solver.slot_tips(v);
-    }
-    solver.solve()?;
-    let bent = solver.bent(open, &mut rounds)?;
-    let loops = outer_loops(views)?;
-    let follows = follow(&mut solver, &loops)?;
+    let Ready {
+        solver,
+        rounds,
+        loops,
+        follows,
+        bent,
+    } = ready(views, sizes, side, chamfers)?;
     no_shared_middle(&solver, side)?;
     // Two posts seen from two sides look like four: only a view of the third direction says which places
     // belong together.
@@ -309,6 +295,7 @@ impl Prism<'_> {
             what += ", the wide end of a counterbore";
         }
         script.extrude(role, &hole.circles, &hole.cut, How::Cut, &name);
+        drill_points(role, given, &hole, &name, (script, draft));
         let deep = match &hole.cut {
             Cut::Blind { depth, .. } => Some(depth),
             _ => None,
@@ -370,10 +357,11 @@ impl Prism<'_> {
             return Err(stop("a hole that is THRU and has a depth", &given.name()));
         }
         let [low, high] = self.reach(view)?;
-        let [top, end] = self.face(view, round)?;
+        let face = self.face(view, round);
         let Some(depth) = depth else {
-            return Ok(Cut::Through([low, high]));
+            return from_anywhere(face, [low, high]);
         };
+        let [top, end] = face?;
         let sign = toward(self.solver.views[view].role).1;
         let far = if sign > 0.0 { &low } else { &high };
         let room = top.sub(far).times(sign);
@@ -386,6 +374,7 @@ impl Prism<'_> {
             view,
             share: (floor.value - low.value) / (high.value - low.value),
         });
+        draft.noted(self.solver.views, given, floors);
         Ok(Cut::Blind {
             top,
             depth,

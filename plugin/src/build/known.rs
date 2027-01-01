@@ -134,6 +134,7 @@ fn without_lines(file: &File) -> File {
         unusable: file.unusable.clone(),
         by_color: file.by_color,
         signs: file.signs.clone(),
+        levels: file.levels,
     }
 }
 

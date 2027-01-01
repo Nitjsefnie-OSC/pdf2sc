@@ -240,6 +240,24 @@ fn a_note_of_any_words_has_its_mark() {
     }
 }
 
+/// The size from the line to the right hole, by its number in the file of `pair`.
+const FROM_LINE: usize = 4;
+
+/// The part has nothing at the line. The second check (#319) has no word for a size from there, and says nothing against it.
+#[test]
+fn a_size_from_the_line_is_no_difference_for_the_second_check() {
+    for paper in &PAPERS {
+        for doubt in [Doubt::Build, Doubt::Stop] {
+            let built = part(paper, &paper.pair(0.0), &[], doubt).map_err(|w| w.rule);
+            let built = built.expect("a part");
+            assert!(built.again.is_some(), "{paper:?}: no second check");
+            assert!(built.params.names[FROM_LINE].is_some());
+            let asked = built.params.asked.get(&FROM_LINE);
+            assert!(asked.is_none(), "{paper:?} {doubt:?}: {asked:?}");
+        }
+    }
+}
+
 /// A note without a number says no distance, and what the sizes give alone is no guess whatever a note says.
 #[test]
 fn without_a_guess_there_is_no_mark() {

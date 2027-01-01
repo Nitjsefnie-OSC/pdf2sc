@@ -189,8 +189,8 @@ def judged(parts, sure, texts):
     for part in parts:
         want = SAID.get(part.says, part.says.replace(LIMITS, " "))
         own = [t for t in left if middle_in(t[0], part.box)]
-        # A blank may stand in a number whose digits stand wide; two texts for one number may not.
-        each = [plain(t[1]).replace(" ", "") if part.loose else t[1] for t in own]
+        # A blank may stand at the point of a number whose digits stand wide; two texts for one number may not.
+        each = [re.sub(r"(?<=\.) +| +(?=\.)", "", plain(t[1])) if part.loose else t[1] for t in own]
         if plain(" ".join(each)) != plain(want):
             good = False
         # Each sure text is taken for a value of its own: a loose 5 of `Ø5` for a length. Only a limit may be one.

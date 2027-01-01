@@ -1,4 +1,5 @@
-//! What is on a page and in no case: it is counted and named, so that no number about the values is silent about it.
+//! What is on a page and in no case: it is counted and named. The counts are lower bounds: a filled arrow whose hollow back has two
+//! straight sides and a bare upright stroke are taken out before (`is_line` in `examples/catalogue/rows.rs`) and are not counted.
 //! Provenance: original code. That an arrow has two equal sides which meet in a sharp tip is ISO 129-1.
 
 use crate::group::{Part, Placed, Says};

@@ -14,8 +14,8 @@
 //! With `--labels LIST` behind OUT, shapes that are no writing (`none`) are left out, and two numbers below each other stay two
 //! sizes. LIST: `key<TAB>label`, as `tests/values.py agreed` writes it.
 //!
-//! What is left out is never silent: `left.tsv` has each row whose digits lie over each other, and each arrow tip and other shape at a
-//! value that is no writing (`left.rs`), and the counts are printed.
+//! What is left out is printed as counts and listed in `left.tsv`: rows whose digits lie over each other, and arrow tips and other
+//! shapes at a value that are no writing. The counts are lower bounds: `left.rs` says which two kinds are not in them.
 //!
 //! `ask` takes any table with the columns `cap`, `wide`, `high` and `ink`, so made-up cases go the same way.
 //!

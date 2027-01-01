@@ -74,7 +74,7 @@ class Seen:
 
     def add(self, name, way, want, here):
         parts = [values.Part(p) for p in here[0][0]["parts"].split("|")] if len(here) == 1 else []
-        shape = [(p.kind.replace("small", "main"), p.around, sum(k.strip("_") != "" for k in p.keys)) for p in parts]
+        shape = [(p.kind.replace("small", "main"), p.around, sum(k not in values.GAPS for k in p.keys)) for p in parts]
         # A sign of strokes that stand apart (∥, ◎) can be two shapes; what it says is known here all the same.
         right = [(k.replace("small", "main"), a, 1 if k == "sign" else len(t.replace(" ", ""))) for k, a, t in want]
         if [s[:2] for s in shape] != [r[:2] for r in right] or sum(s[2] for s in shape) < sum(r[2] for r in right):
@@ -124,6 +124,16 @@ def part(text, box=(0, 0, 800, 800), kind="main", around=""):
     return out
 
 
+class Whole(unittest.TestCase):
+    def test_a_cut_that_lacks_a_sign_is_broken_also_when_it_has_a_gap(self):
+        for gap in values.GAPS:
+            for keys, broken in ((f"1 {gap} 5 . 5", 0), (f"1 {gap} 5 .", 1)):
+                seen = Seen.__new__(Seen)  # without the cutter and the reader
+                seen.rows, seen.broken = [], []
+                seen.add("15.5", "with a point", [("main", "", "15.5")], [({"parts": f"main 0,0,800,800 {keys}"}, "sure\t0,0,800,800 15.5")])
+                self.assertEqual((len(seen.broken), len(seen.rows)), (broken, 1 - broken), keys)
+
+
 class Judge(unittest.TestCase):
     """What the judge calls right, on answers that are written here."""
 
@@ -152,6 +162,12 @@ class Judge(unittest.TestCase):
         wide.loose = True
         self.assertEqual(values.judge([wide], True, [([0, 0, 800, 800], "2 .5")]), "right")
         self.assertEqual(values.judge([wide], True, [([0, 0, 400, 800], "2."), ([500, 0, 800, 800], "5")]), "WRONG")
+
+    def test_a_limit_behind_a_number_with_a_loose_point_keeps_its_blank(self):
+        row = self.cut("2 . _ 5 __ 0", "2 5 0 .")
+        self.assertEqual((row.says, row.loose), ("2.5 ¦ 0", True))
+        for read, verdict in (("2.5 0", "right"), ("2. 5 0", "right"), ("2.50", "WRONG")):
+            self.assertEqual(values.judge([row], True, [([0, 0, 800, 800], read)]), verdict, read)
 
     def test_several_sure_texts_for_one_piece_of_writing_are_wrong_wherever_it_is_cut(self):
         for first, second in (("Ø", "5"), ("R", "5"), ("-", "0.2"), ("60", "°"), ("M8", "-6H"), ("1.", "6")):

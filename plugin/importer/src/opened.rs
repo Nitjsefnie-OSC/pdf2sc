@@ -4,25 +4,14 @@
 use pdf2sc_reader::picture::Painted;
 use pdf2sc_reader::scan::{Format, Shot, format_of};
 use pdf2sc_reader::{Drawing, Page, Refusal, Turn};
+use std::rc::Rc;
 
 pub struct Seen {
     pub page: Page,
-    pub painted: Option<Painted>,
+    pub painted: Option<Rc<Painted>>,
     pub pages: usize,
     /// As docs/format.md names it.
     pub kind: &'static str,
-}
-
-impl Seen {
-    /// A picture once more, with its page as it was read, but without the colors (by_color.rs in the reader). Its file is not kept for
-    /// that: it can be large, and the reader needs the room.
-    pub fn without_colors(&self) -> Option<Self> {
-        Some(Self {
-            page: self.page.colorless()?,
-            painted: self.painted.clone(),
-            ..*self
-        })
-    }
 }
 
 /// Which drawing it is.
@@ -59,7 +48,7 @@ pub fn seen(bytes: Vec<u8>, name: &str) -> Result<(Seen, Option<Drawing>), Refus
         drop(bytes);
         let page = shot.read()?;
         let seen = Seen {
-            painted: shot.paint(),
+            painted: shot.paint().map(Rc::new),
             page,
             pages: 1,
             kind: kind_of(format),
@@ -76,20 +65,39 @@ pub fn seen(bytes: Vec<u8>, name: &str) -> Result<(Seen, Option<Drawing>), Refus
 
 fn of_pdf(drawing: &Drawing, (page, turn): (Page, Option<Turn>)) -> Result<Seen, Refusal> {
     Ok(Seen {
-        painted: drawing.paint_turned(0, turn)?,
+        painted: drawing.paint_turned(0, turn)?.map(Rc::new),
         page,
         pages: drawing.pages(),
         kind: "pdf",
     })
 }
 
-/// What came of one way.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum End {
-    Part,
-    NoPart,
-    /// No part, and the colors said which lines are edges.
-    NotByColor,
+/// A picture once more, as it was read. Its file is not kept for that: it can be large, and the reader needs the room.
+pub struct Again(Seen);
+
+impl Again {
+    pub fn of(seen: &Seen) -> Option<Self> {
+        Some(Again(Seen {
+            page: seen.page.copy_of_picture()?,
+            painted: seen.painted.clone(),
+            ..*seen
+        }))
+    }
+
+    /// Without the colors (by_color.rs in the reader). None when it has none.
+    pub fn without_colors(&self) -> Option<Seen> {
+        Some(Seen {
+            page: self.0.page.colorless()?,
+            painted: self.0.painted.clone(),
+            ..self.0
+        })
+    }
+
+    /// With all but its views in the pen of the sizes, and how many lines that were (reader/src/views_alone.rs). None when there are none.
+    pub fn alone(mut self) -> Option<(Seen, usize)> {
+        let taken = self.0.page.views_alone();
+        (taken > 0).then_some((self.0, taken))
+    }
 }
 
 /// The same page once more, with the lines of its sizes told from the edges by their arrows, and how many they are (one_pen.rs).

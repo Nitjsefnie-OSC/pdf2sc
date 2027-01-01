@@ -78,7 +78,7 @@ const SIGNS: usize = 3;
 /// What stands on a picture and says nothing: the ink that is in nothing that was read, and texts of a few signs that are in no size.
 fn unexplained(page: &Page, sizes: &Sizes) -> Vec<[f64; 4]> {
     // Nobody builds from the colors of a picture without them, and a sheet in one color says it of each line (one_width.rs).
-    if !(page.by_color || page.without_colors) {
+    if !(page.by_color || page.without_colors || page.alone_in_color) {
         return Vec::new();
     }
     let mut out = page.unexplained.clone();

@@ -34,6 +34,8 @@ pub struct Page {
     pub by_color: bool,
     /// They were left out, because no part came of what they say (by_color.rs).
     pub without_colors: bool,
+    /// A picture in color on which only the views kept the pen of the edges (views_alone.rs).
+    pub alone_in_color: bool,
     /// How many lines of the sizes were told from the edges by their arrows, because one pen draws both (one_pen.rs).
     pub one_pen: usize,
     pub fills: Vec<Vec<Point>>,

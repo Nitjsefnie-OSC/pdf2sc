@@ -7,6 +7,8 @@ use crate::features::written;
 use crate::part::Why;
 use crate::tried::Tried;
 
+pub const ANOTHER: &str = "SolidCraft makes something else from its sizes";
+
 /// The design of this part, once SolidCraft has built it as its sizes say. `whole`: the design with it, for that look. `name`: that
 /// of the drawing.
 pub fn built(
@@ -30,7 +32,7 @@ pub fn built(
     };
     compare(host, &whole(&more), &body, (&built.solid, built.stood)).map_err(|why| Why {
         more: format!("What it made was not kept: {why}."),
-        ..Why::new("SolidCraft makes something else from its sizes")
+        ..Why::new(ANOTHER)
     })?;
     Ok(more)
 }

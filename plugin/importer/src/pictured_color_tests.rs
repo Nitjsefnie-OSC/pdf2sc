@@ -7,8 +7,9 @@ use crate::color_tests::{
     FRAME, Leads, ONE_LINE, STEP_VOLUME, built, bytes, head, size, thickness, with_a_step,
 };
 use crate::opened::Seen;
+use crate::second::{End, Look, Way};
 use crate::tests::{MODEL, StandIn};
-use crate::{End, Opened, one_way};
+use crate::{Opened, one_way};
 use pdf2sc_reader::{Drawing, Page};
 use serde_json::Value;
 
@@ -61,8 +62,16 @@ fn opened(page: Page) -> (bool, Vec<String>, String) {
         pages: 1,
         kind: "png",
     };
-    let made = one_way(seen, &"a".repeat(64), 0, "x.png", MODEL, &mut host);
-    let (Opened { design, report }, end) = made.expect("opened");
+    let made = one_way(
+        seen,
+        &"a".repeat(64),
+        Look::default(),
+        "x.png",
+        MODEL,
+        &mut host,
+    );
+    let Way { opened, end, .. } = made.expect("opened");
+    let Opened { design, report } = opened;
     let items = report["items"].as_array().expect("rows").iter();
     let titles = items.filter_map(|i| i["title"].as_str());
     let rows = titles.filter(|t| t.contains("color") || t.starts_with("No part"));

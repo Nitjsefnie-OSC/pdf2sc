@@ -139,6 +139,7 @@ fn without_lines(file: &File) -> File {
         by_color: file.by_color,
         unexplained: file.unexplained.clone(),
         size_lines: file.size_lines.clone(),
+        how_many: file.how_many.clone(),
         levels: file.levels,
     }
 }

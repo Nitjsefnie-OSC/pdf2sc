@@ -7,6 +7,7 @@ use crate::color_tests::{
 };
 use crate::opened::Seen;
 use crate::pictured_color_tests::from_edge_to_edge;
+use crate::second::Look;
 use crate::solid::Solid;
 use crate::tests::{MODEL, StandIn};
 use crate::{Opened, one_way, open};
@@ -167,7 +168,15 @@ pub fn said(bytes: Vec<u8>, how: Way, solid: &Solid) -> Said {
                 pages: 1,
                 kind: "png",
             };
-            one_way(seen, &"a".repeat(64), 0, "x.png", MODEL, &mut host).map(|made| made.0)
+            one_way(
+                seen,
+                &"a".repeat(64),
+                Look::default(),
+                "x.png",
+                MODEL,
+                &mut host,
+            )
+            .map(|made| made.opened)
         }
         Way::Painted(dots) => {
             let drawing = Drawing::open(bytes).expect("a PDF");

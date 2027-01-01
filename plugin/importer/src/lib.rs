@@ -86,6 +86,7 @@ mod kept;
 #[cfg(test)]
 mod let_pass_tests;
 mod levels;
+mod looks;
 mod mark;
 mod measured;
 #[cfg(test)]
@@ -109,6 +110,7 @@ mod not_to_scale_tests;
 mod nothing;
 #[cfg(test)]
 mod odd_tests;
+mod one_or_several;
 mod one_pen;
 #[cfg(test)]
 mod one_pen_tests;
@@ -151,6 +153,7 @@ pub mod saved;
 mod saved_circles_tests;
 #[cfg(test)]
 mod saved_tests;
+mod second;
 mod several;
 #[cfg(test)]
 mod several_tests;
@@ -204,15 +207,16 @@ mod words;
 #[cfg(test)]
 mod work_tests;
 
-use built::built;
+use built::{ANOTHER, built};
 use choice::{Choice, in_each_unit};
 use compare::Host;
 use design::{More, design};
-use opened::{End, Seen, by_one_pen, seen};
+pub use looks::open;
+use opened::Seen;
 use part::Why;
-use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::Refusal;
 use report::Report;
+use second::{End, Look, OTHER_VIEWS, Way};
 use serde_json::Value;
 use sizes::{Source, read};
 use tried::{Doubt, tried};
@@ -225,45 +229,15 @@ pub struct Opened {
     pub report: Value,
 }
 
-/// `name`: that of the file.
-pub fn open(
-    bytes: Vec<u8>,
-    name: &str,
-    want: Want,
-    host: &mut dyn Host,
-) -> Result<Opened, Refusal> {
-    let _known = Open::new();
-    let sha256 = sha256::sha256(&bytes);
-    let (seen, drawing) = seen(bytes, name)?;
-    let again = seen.without_colors();
-    let (first, end) = one_way(seen, &sha256, 0, name, want, host)?;
-    // The colors of a picture gave no part: it is looked at once more without them, and a part from that is marked.
-    if let (Some(again), End::NotByColor, true) = (again, end, one_pen::may(&want))
-        && let Ok((second, End::Part)) = one_way(again, &sha256, 0, name, want, host)
-    {
-        return Ok(second);
-    }
-    // No part from a PDF: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part
-    // is marked. When the second look fails, the report of the first one stands.
-    let drawing = drawing.filter(|_| end != End::Part && one_pen::may(&want));
-    let Some(Ok(Some((again, taken)))) = drawing.map(|d| by_one_pen(&d)) else {
-        return Ok(first);
-    };
-    match one_way(again, &sha256, taken, name, want, host) {
-        Ok((second, End::Part)) => Ok(second),
-        _ => Ok(first),
-    }
-}
-
-/// One way through the page. `taken`: how many lines of one pen were told apart before, on the second way.
+/// One way through the page.
 fn one_way(
     seen: Seen,
     sha256: &str,
-    taken: usize,
+    look: Look<'_>,
     name: &str,
     want: Want,
     host: &mut dyn Host,
-) -> Result<(Opened, End), Refusal> {
+) -> Result<Way, Refusal> {
     let Seen {
         mut page,
         painted,
@@ -298,9 +272,15 @@ fn one_way(
         (Ok(sizes), Ok(choice)) => read(&page, sizes, &source, choice.as_ref(), want.answers.doubt),
         (Err(why), _) | (_, Err(why)) => Err(why.clone()),
     };
+    let without = || match (&sizes, &choice) {
+        (Ok(sizes), Ok(choice)) => {
+            without::without(&page, sizes, &source, choice.as_ref(), want.answers.doubt)
+        }
+        _ => Without::default(),
+    };
     let read = read.map(|mut read| {
-        if taken > 0 {
-            one_pen::mark(&mut read, taken);
+        if look.taken > 0 {
+            one_pen::mark(&mut read, look.taken, look.before.is_some());
         }
         if page.without_colors {
             one_pen::mark_without_colors(&mut read);
@@ -315,12 +295,6 @@ fn one_way(
         Some(why) => Err(why),
         None => read,
     };
-    let without = || match (&sizes, &choice) {
-        (Ok(sizes), Ok(choice)) => {
-            without::without(&page, sizes, &source, choice.as_ref(), want.answers.doubt)
-        }
-        _ => Without::default(),
-    };
     let look_at_unit = |report: &mut Report, why: &Why| {
         if let (Some(against), Ok(Some(choice))) = (&mut report.against, &choice) {
             let same = in_each_unit(why, choice, &page, &source, want, &report.asides);
@@ -328,6 +302,7 @@ fn one_way(
         }
     };
     let mut more = More::default();
+    let mut end = End::NoPart;
     let whole = |more: &More, picture| design(Some(&page), picture, more).to_string();
     match (read, want.then) {
         (Err(why), _) => {
@@ -353,15 +328,22 @@ fn one_way(
             let (typed, made) = tried(read, want.answers, &report.asides);
             report.typed = typed;
             let made = made.and_then(|tried| {
+                let now = look.before.and_then(|_| without().sketches);
+                if !look.counts(now.as_ref(), &tried.picked) {
+                    return Err(Why::new(OTHER_VIEWS));
+                }
                 let with = built(&tried, Some(name), &|more| whole(more, None), host)?;
                 Ok((tried, with))
             });
             match made {
                 Ok((tried, with)) => {
                     report.part(&tried);
-                    more = with;
+                    (more, end) = (with, End::Part);
                 }
                 Err(why) => {
+                    if why.rule == ANOTHER {
+                        end = End::Another;
+                    }
                     look_at_unit(&mut report, &why);
                     let why = match &sizes {
                         Ok(sizes) => nothing::in_pictures(why, &page, sizes),
@@ -378,10 +360,10 @@ fn one_way(
         design: whole(&more, picture.as_ref()),
         report: report.json(),
     };
-    let end = match more.body {
-        Some(_) => End::Part,
-        None if page.by_color => End::NotByColor,
-        None => End::NoPart,
-    };
-    Ok((opened, end))
+    Ok(Way {
+        opened,
+        end,
+        by_color: page.by_color,
+        sketches: more.sketches,
+    })
 }

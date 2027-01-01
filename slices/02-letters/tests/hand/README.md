@@ -58,14 +58,14 @@ After the rule for one stroke (#487), the height of a letter alone (#486) and th
 
 | open books | right | right, marked | wrong, marked | WRONG without a mark | nothing | all |
 |---|---|---|---|---|---|---|
-| sign (1,092) | 366 | 1,076 | 248 | 9 | 295 | 1,994 |
+| sign (1,093) | 366 | 1,076 | 248 | 9 | 295 | 1,994 |
 | touch (0) | 0 | 0 | 11 | 0 | 42 | 53 |
 | near (145) | 36 | 142 | 193 | 1 | 32 | 404 |
 | fraction (3) | 0 | 7 | 113 | 0 | 9 | 129 |
 | word (38) | 7 | 38 | 120 | 0 | 6 | 171 |
 | row (2) | 0 | 2 | 24 | 0 | 1 | 27 |
-| number (30) | 4 | 28 | 54 | 0 | 3 | 89 |
-| size (14) | 5 | 27 | 206 | 0 | 8 | 246 |
+| number (40) | 4 | 38 | 44 | 0 | 3 | 89 |
+| size (19) | 5 | 33 | 200 | 0 | 8 | 246 |
 
 | books for the test only | right | right, marked | wrong, marked | WRONG without a mark | nothing | all |
 |---|---|---|---|---|---|---|
@@ -73,13 +73,13 @@ After the rule for one stroke (#487), the height of a letter alone (#486) and th
 | touch (0) | 0 | 0 | 4 | 1 | 4 | 9 |
 | near (104) | 36 | 72 | 100 | 1 | 4 | 213 |
 | fraction (0) | 0 | 0 | 15 | 0 | 1 | 16 |
-| word (22) | 3 | 20 | 48 | 0 | 1 | 72 |
+| word (23) | 3 | 21 | 47 | 0 | 1 | 72 |
 | row (0) | 0 | 0 | 11 | 0 | 0 | 11 |
-| number (0) | 0 | 0 | 5 | 0 | 0 | 5 |
+| number (1) | 0 | 1 | 4 | 0 | 0 | 5 |
 | size (3) | 0 | 3 | 36 | 0 | 0 | 39 |
 
-- **Words, letter by letter:** 543 of 888 letters are right in the open books, 267 of 379 in the others. **The right word:** with the 195 words of the sheets (large and small letters told apart) as the list, the nearest word is the right one for 81 of 171 and 42 of 72, and another one for 1 and 0; for the rest no word is near enough. A list that has only words that occur is kinder than a real one. The reader has no such list; the test never offers a word for a number.
-- **Whole sizes, open books:** 75 have no fraction, and 27 of them are right; the 48 others are the most that better letters alone could repair. 171 have a fraction. The letters of 5 are right and 2 come out as one text; the other 169 stay wrong however well the letters are read, until the fraction is put together. That is a job of slice 3 ([decision](../../../../docs/decisions/309-letters-slice.md)).
+- **Words, letter by letter:** 546 of 888 letters are right in the open books, 274 of 379 in the others. **The right word:** with the 195 words of the sheets (large and small letters told apart) as the list, the nearest word is the right one for 82 of 171 and 43 of 72, and another one for 1 and 0; for the rest no word is near enough. A list that has only words that occur is kinder than a real one. The reader has no such list; the test never offers a word for a number.
+- **Whole sizes, open books:** 75 have no fraction, and 33 of them are right; the 42 others are the most that better letters alone could repair. 171 have a fraction. The letters of 5 are right and 2 come out as one text; the other 169 stay wrong however well the letters are read, until the fraction is put together. That is a job of slice 3 ([decision](../../../../docs/decisions/309-letters-slice.md)).
 
 ## How the judge counts
 

@@ -20,7 +20,11 @@ impl Page {
         self.sizes_read(Some(unit), true)
     }
 
-    fn sizes_read(&self, unit: Option<sizes::Unit>, guessed: bool) -> Result<sizes::Sizes, Refusal> {
+    fn sizes_read(
+        &self,
+        unit: Option<sizes::Unit>,
+        guessed: bool,
+    ) -> Result<sizes::Sizes, Refusal> {
         let mut all = sizes::read(self, unit, guessed)?;
         // Last, so that the sizes of a table of holes are among them.
         sizes::call_basic(&mut all);

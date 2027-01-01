@@ -228,12 +228,31 @@ impl Groups {
     }
 }
 
+/// Do digits lie over each other? Then two texts are printed on one place, and nobody knows which digit is of which.
+fn is_mixed(part: &Part, says: &[Says]) -> bool {
+    let digit = |s: &&Placed| says[s.shape] == Says::Digit;
+    let areas: Vec<Rect> = part
+        .signs
+        .iter()
+        .filter(digit)
+        .map(|s| s.sign.area)
+        .collect();
+    areas.iter().enumerate().any(|(i, a)| {
+        areas[..i].iter().any(|b| {
+            let wide = a.x1.min(b.x1) - a.x0.max(b.x0);
+            let high = a.y1.min(b.y1) - a.y0.max(b.y0);
+            wide > 0.3 * a.width().min(b.width()) && high > 0.3 * a.height().min(b.height())
+        })
+    })
+}
+
 /// The values of a page, from its rows with the shapes of their signs. `says`: for each shape.
 pub fn values(rows: Vec<(Row, Vec<usize>)>, lines: &Lines, says: &[Says]) -> Vec<Value> {
     let mut all: Vec<Part> = Vec::new();
     for (row, shapes) in rows {
         all.extend(parts(row, &shapes, lines, says));
     }
+    all.retain(|p| !is_mixed(p, says));
     for part in all.iter_mut().filter(|p| !p.alone) {
         part.around = lines.around(part.area, part.cap, part.turned);
     }

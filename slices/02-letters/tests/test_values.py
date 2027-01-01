@@ -146,6 +146,16 @@ class Judge(unittest.TestCase):
         self.assertEqual(values.judge(sign, True, [([0, 0, 600, 500], "3.2"), ([0, 500, 1400, 2000], "√")]), "right")
         self.assertEqual(values.judge([part("A", around="[]")], True, [([0, 0, 800, 800], "A")]), "WRONG")
 
+    def test_pieces_of_one_row_are_one_row_and_the_counterbore_stands_before_its_size(self):
+        note = [part("4 x", (0, 0, 300, 100)), part("Ø9 ↧ 20", (500, 0, 1500, 100)), part("Ø15 ↧ 9", (300, 160, 1400, 260)), part("⌴", (0, 165, 200, 260), "sign")]
+        self.assertEqual(values.whole(values.rows_of(note)), "4 x Ø9 ↧ 20 ⏎ ⌴ Ø15 ↧ 9")
+
+    def test_a_piece_is_no_value(self):
+        for text in ("4 x", "2-", "Ø", "↧ 14 ⏎ ↧ 10", "205.", "( 90.0", "M4 - ↧ 8", "- ..-", "2-R", "[0.02][A]", "surface finish, machined, M6"):
+            self.assertTrue(values.is_piece(text), text)
+        for text in ("4 x Ø9 ↧ 20", "0.5", "A", "(3)", "C", "M6-6H ↧ 12", "Ø10 ¦ +0.02 ¦ 0", "[⟂][0.02][A]", "surface finish, machined", "45°", "1."):
+            self.assertFalse(values.is_piece(text), text)
+
     def test_nothing_read_is_told_apart(self):
         self.assertEqual(values.judge([part("7")], False, [([0, 0, 800, 800], "\ufffd")]), "nothing")
         self.assertEqual(values.judge([part("7")], True, []), "nothing")

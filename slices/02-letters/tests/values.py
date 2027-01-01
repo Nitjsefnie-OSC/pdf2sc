@@ -34,6 +34,7 @@ SAID = {"finish": "√", "finish-raw": "∀", "finish-any": "✓"}
 LIMITS, ROW = " ¦ ", " ⏎ "
 GEOMETRIC = set("⌖⏥∥⟂◎⌯↗⏤⌭⌓")
 NARROW = "\u2009"  # a narrow gap, until it is known what stands on both sides of it
+WIDE = "\u2003"  # a wide one
 NUMBER = r"\d*\.?\d+"
 
 
@@ -45,13 +46,13 @@ class Part:
         self.kind = head.rstrip("[]()")
         self.around = head[len(self.kind):]
         self.box = [int(n) for n in sides.split(",")]
-        self.says, self.loose = None, False
+        self.says, self.loose, self.two = None, False, False
 
     def name(self, labels):
         """What it says, or None when a shape of it has no label. A shape that is no writing is left out."""
         out = ""
         for key in self.keys:
-            label = {"_": NARROW, "__": " "}.get(key) or labels.get(key)
+            label = {"_": NARROW, "__": WIDE}.get(key) or labels.get(key)
             if label is None:
                 return None
             if label != "none":
@@ -59,8 +60,47 @@ class Part:
         # Digits of one number can stand wide: a narrow gap between two of them is no blank, and the reader may say either.
         between = rf"(?<=[\d.]){NARROW}(?=[\d.])"
         self.loose = bool(re.search(between, out))
-        self.says = " ".join(re.sub(between, "", out).replace(NARROW, " ").split())
+        out = re.sub(between, "", out).replace(NARROW, " ")
+        # Two numbers far apart in one row are two values, but a 0 behind a size is its limit.
+        out = re.sub(rf"(?<=[\d°]){WIDE}(?=0(\.0+)?($|[^\d.]))", LIMITS, out)
+        self.two = bool(re.search(rf"[\d°.]{WIDE}[\d.]", out))
+        self.says = " ".join(out.replace(WIDE, " ").split())
         return self.says
+
+    def join(self, other):
+        """Another piece of the same row, to the right."""
+        a, b = self.box, other.box
+        self.box = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+        self.kind, self.says, self.loose, self.two = "main", f"{self.says} {other.says}", self.loose or other.loose, self.two or other.two
+
+
+def rows_of(parts):
+    """`4 x` and `M5 ↧ 10` that stand far apart in one row are one row, and so is the sign of a counterbore before its size."""
+    out = []
+    for part in sorted(parts, key=lambda p: p.box[0]):
+        free = part.says and not part.around and part.kind != "small" and part.says not in FINISH
+        high = part.box[3] - part.box[1]
+        for row in out if free else ():
+            least = min(high, row.box[3] - row.box[1])
+            if row.says and not row.around and row.kind != "small" and row.says not in FINISH and abs(part.box[3] - row.box[3]) < 0.25 * least:
+                row.join(part)
+                break
+        else:
+            out.append(part)
+    return [p for p in parts if p in out]
+
+
+def is_piece(text):
+    """Is this no whole value: a count or a sign without its number, a number that ends at its point, a bracket alone, a frame without
+    its first cell? Or is it a bare sign of a finish with the size that stands beside it?"""
+    head, _, rest = text.removeprefix("surface finish, ").partition(", ")
+    if text.startswith("surface finish") and rest and not re.search(r"[\u3400-\u9fff]", rest):
+        return not re.fullmatch(rf"(R[az] ?)?{NUMBER}", rest)
+    if re.match(rf"\[Ø? ?{NUMBER}\]\[[A-Z]", text):
+        return True
+    rows = [r.strip() for r in re.split(f"{LIMITS}|{ROW}", text)]
+    broken = r"\(?\d* ?[-xX*]|.*[Ø⌴⌵↧]|\d+ ?[-xX] ?[RMC]|.*\d\d\.|.*[A-Z]\d+\.|↧.*|.*- ?↧.*|[^\w√∀✓⟂∥◎⌯⌭⏥⌖↗]*|\d?H .*"
+    return any(re.fullmatch(broken, r) for r in rows) or text.count("(") != text.count(")")
 
 
 def plain(text):
@@ -77,9 +117,9 @@ def whole(parts):
     if framed:
         others = sorted(others, key=lambda p: p.box[0])
         text = "".join(p.around[0] + p.says + p.around[1] for p in others)
-    elif limited := len(others) == 2 and re.fullmatch(rf"[+-]{NUMBER}°?|0", others[0].says) and re.fullmatch(rf"(.*\d°?) ?([+-]{NUMBER}°?)", others[1].says):
+    elif limited := len(others) == 2 and re.fullmatch(rf"[+-]{NUMBER}°?|0", others[0].says) and re.fullmatch(rf"(.*?\d°?) ?([+-]{NUMBER}°?)( .*)?", others[1].says):
         # Limits as high as the size: the lower one stands in its row, and the upper one above it.
-        text = LIMITS.join((limited[1].strip(), others[0].says, limited[2]))
+        text = LIMITS.join((limited[1].strip(), others[0].says, limited[2])) + (limited[3] or "")
     else:
         text = ""
         for p in others:
@@ -109,7 +149,7 @@ def judge(parts, sure, texts):
         return "nothing"
     left, good = list(texts), True
     for part in parts:
-        want = SAID.get(part.says, part.says)
+        want = SAID.get(part.says, part.says.replace(LIMITS, " "))
         own = [t for t in left if middle_in(t[0], part.box)]
         # A blank may stand in a number whose digits stand wide; two texts for one number may not.
         each = [plain(t[1]).replace(" ", "") if part.loose else t[1] for t in own]
@@ -207,16 +247,17 @@ def is_in_pieces(text, read):
 
 
 def merged(cases, said, labels):
-    """(the different values with what was read, places without an answer, places without any writing)"""
-    found, unsure, empty = {}, 0, 0
+    """(the different values with what was read, places without an answer, places where the cut is no whole value)"""
+    found, unsure, broken = {}, 0, 0
     for n, (case, line) in enumerate(zip(cases, said, strict=True)):
         parts = [Part(p) for p in case["parts"].split("|")]
         if any(p.name(labels) is None for p in parts):
             unsure += 1
             continue
+        parts = rows_of(parts)
         text = whole(parts)
-        if not text:
-            empty += 1
+        if not text or any(p.two for p in parts) or is_piece(text):
+            broken += 1
             continue
         sure, texts = texts_of(line)
         verdict = judge(parts, sure, texts)
@@ -225,7 +266,7 @@ def merged(cases, said, labels):
                                                        "places": 0, "case": n, "sheets": set()})
         row["places"] += 1
         row["sheets"].add(case["sheet"])
-    return sorted(found.values(), key=lambda r: (KINDS.index(r["kind"]), -r["places"], r["says"])), unsure, empty
+    return sorted(found.values(), key=lambda r: (KINDS.index(r["kind"]), -r["places"], r["says"])), unsure, broken
 
 
 def main():
@@ -249,7 +290,7 @@ def main():
         print(f"{len(keys)} shapes at {sum(keys.values())} places; {len(none)} at {sum(none.values())} places have no label, "
               f"{sum(k not in a for k in none)} of them were never looked at")
         return
-    rows, unsure, empty = merged(cases, ask(given.cases), labels)
+    rows, unsure, broken = merged(cases, ask(given.cases), labels)
     with open(given.answers, "w", encoding="utf-8") as file:
         file.write("kind\tsays\tread\tverdict\tplaces\tsheets\tcase\n")
         for r in rows:
@@ -257,7 +298,7 @@ def main():
     print("\n".join(counts(rows)))
     pieces = sum(r["places"] for r in rows if r["verdict"] == "WRONG" and r["kind"] != "signs" and is_in_pieces(r["says"], r["read"]))
     print(f"\n{pieces:,} of the WRONG have each letter right, and are cut into texts at a wrong place.")
-    print(f"{unsure:,} places have a shape without a sure label and are no test; {empty:,} are no writing.")
+    print(f"{unsure:,} places have a shape without a sure label and are no test; {broken:,} are a piece or two values in one cut, and no test either.")
 
 
 if __name__ == "__main__":

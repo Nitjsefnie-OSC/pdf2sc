@@ -10,6 +10,7 @@ mod closed;
 mod continued;
 mod crowd;
 mod dots;
+pub(crate) mod drawn;
 mod fit;
 mod floors;
 mod grey;
@@ -22,6 +23,7 @@ mod light;
 mod lines;
 #[cfg(test)]
 mod looks;
+mod meant;
 mod meet;
 mod mirror;
 mod net;
@@ -198,6 +200,7 @@ fn traced(
         pic,
         id: &all.id,
         paper,
+        known: None,
     };
     let reader = text::Reader::new().ok_or(Refusal::BadPicture)?;
     let mut said = Vec::new();

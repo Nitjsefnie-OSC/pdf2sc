@@ -85,6 +85,17 @@ Not each part can have each style: a solid pin has no section, a washer is not l
 
 Widths of lines, arrows, letters, gaps and the title block differ from seed to seed in every style, also in `tidy`.
 
+## The same sheet with text and with drawn letters
+
+[pairs.py](pairs.py) makes each sheet twice or three times ([#492](https://github.com/mkinney/pdf2sc/issues/492)): with text, and with the same words as filled outlines or as single strokes. Nothing else differs, so both have to give the same sizes.
+
+```sh
+python3 -I tests/sheets/pairs.py --out target/pairs --count 48                                          # the pairs
+python3 -I tests/sheets/pairs.py --out target/pairs --judge target/release/examples/sizes --all         # how many sizes are the same, and which are not
+```
+
+`outlines` are those of eight typefaces of `tests/charts/fonts` ([outlines.py](outlines.py)), in their own width, at 0.8 and at 0.6 of it, since many CAD programs write narrow letters. `filled` and `lines` are the letters of `letters.py`. CI makes 48 and stops when fewer than 95 % of the sizes are the same, or when one differs without a mark of its own (`--strict`). One pair is kept in [../drawn-letters](../drawn-letters).
+
 ## Sheets on which not each shape is a view
 
 [causes.py](causes.py) makes sheets with one trouble each ([#301](https://github.com/mkinney/pdf2sc/issues/301)), with the same three files:

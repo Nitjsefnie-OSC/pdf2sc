@@ -89,6 +89,21 @@ impl Reader {
         cap: f64,
         load: &mut Load,
     ) -> Result<Vec<Option<Said>>, Refusal> {
+        let (rows, is_turned) = self.rows_any(sheet, words, cap, load)?;
+        if is_turned {
+            return Err(Refusal::Turned);
+        }
+        Ok(rows)
+    }
+
+    /// The same, also of a sheet that does not lie as it is read: whether it does is said beside the rows.
+    pub fn rows_any(
+        &self,
+        sheet: &Sheet,
+        words: &[Word],
+        cap: f64,
+        load: &mut Load,
+    ) -> Result<(Vec<Option<Said>>, bool), Refusal> {
         let read = |word: &Word| {
             // Of a few pieces the shape does not say which way they stand, as two digits that touch are wide.
             let few = word.items.len() <= FEW;
@@ -120,9 +135,8 @@ impl Reader {
             letters(rows.iter().flat_map(|r| &r.side)),
             letters(rows.iter().map(|r| &r.level[0])),
         ];
-        if (level[1] > level[0] && level[1] >= FEW) || (lying >= WORDS && lying > 2 * plain) {
-            return Err(Refusal::Turned);
-        }
+        let is_turned =
+            (level[1] > level[0] && level[1] >= FEW) || (lying >= WORDS && lying > 2 * plain);
         let one = |row: Row| {
             let [level, _] = row.level;
             match (level, on_side(row.side, side)) {
@@ -130,7 +144,7 @@ impl Reader {
                 (l, u) => l.or(u).map(|o| o.0),
             }
         };
-        Ok(rows.into_iter().map(one).collect())
+        Ok((rows.into_iter().map(one).collect(), is_turned))
     }
 }
 

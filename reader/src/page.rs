@@ -8,7 +8,8 @@ use crate::numbered::{Numbered, of_file};
 use crate::opaque::Opaque;
 use crate::own_letters::OwnLetters;
 use crate::pen::Pen;
-use crate::shapes::{self, Arc, Found, Point, Run, distance};
+use crate::shape::Shapes;
+use crate::shapes::{self, Arc, Found, Point, Run};
 use crate::sight::{Letter, Rows, Sight, Text, is_clear};
 use hayro_interpret::font::{Glyph, GlyphRun};
 use hayro_interpret::hayro_cmap::BfString;
@@ -91,7 +92,11 @@ pub struct Page {
     groups: Vec<Sight>,
     /// Of each marked content: does it stand on a layer whose rule hayro may not know?
     layers: Vec<bool>,
-    row: Option<(Run, Pen)>,
+    pub(crate) row: Option<(Run, Pen)>,
+    /// The small filled paths, each of which can be a letter that is drawn (shape.rs).
+    pub(crate) shapes: Shapes,
+    /// So many texts were read from such letters (drawn_sheet.rs).
+    pub drawn_letters: Option<usize>,
     /// Where the first letter of the last text that was filled stands, and how it is seen: its outline follows as a second text.
     filled: Option<(Affine, usize, Sight)>,
 }
@@ -117,50 +122,12 @@ impl Page {
         self.unseen += unseen;
     }
 
-    fn stroked(&mut self, run: &Run, pen: &Pen) {
-        let mut found = Found::default();
-        shapes::split(run, self.fine, &mut found);
-        self.lines
-            .extend(found.lines.into_iter().map(|l| (l, Some(pen.clone()))));
-        self.arcs
-            .extend(found.arcs.into_iter().map(|a| (a, pen.clone())));
-    }
-
-    fn flush(&mut self) {
-        if let Some((run, pen)) = self.row.take() {
-            self.stroked(&run, &pen);
-        }
-    }
-
-    /// Single straight strokes that go on end to end are one run: a round can be written like that (#89).
-    fn stroke(&mut self, run: Run, pen: Pen) {
-        let one = run.points.len() == 2 && !run.bent[0];
-        if one
-            && let Some((row, with)) = &mut self.row
-            && *with == pen
-            && row
-                .points
-                .last()
-                .is_some_and(|p| distance(*p, run.points[0]) < 0.01)
-        {
-            row.points.push(run.points[1]);
-            row.bent.push(false);
-            return;
-        }
-        self.flush();
-        if one {
-            self.row = Some((run, pen));
-        } else {
-            self.stroked(&run, &pen);
-        }
-    }
-
-    fn clip(&self) -> Rect {
+    pub(crate) fn clip(&self) -> Rect {
         self.clips.last().copied().unwrap_or(Rect::ZERO)
     }
 
     /// Can a person see what is painted like this, wherever it is? What a soft mask leaves of it is not worked out.
-    fn sight(&self, props: &DrawProps<'_>) -> Sight {
+    pub(crate) fn sight(&self, props: &DrawProps<'_>) -> Sight {
         if is_clear(&props.paint) || self.groups.contains(&Sight::Hidden) {
             Sight::Hidden
         } else if props.soft_mask.is_some()
@@ -250,7 +217,9 @@ impl<'a> Device<'a> for Page {
             return;
         }
         let sight = self.sight(&props);
-        for run in shapes::runs(path, props.transform) {
+        let runs = shapes::runs(path, props.transform);
+        let shape = fill.then(|| self.shape_of(&runs, &props, mode)).flatten();
+        for run in runs {
             self.draw(
                 run,
                 fill,
@@ -258,6 +227,7 @@ impl<'a> Device<'a> for Page {
                 sight,
             );
         }
+        self.keep(shape);
         self.too_much = self.is_too_much();
     }
 

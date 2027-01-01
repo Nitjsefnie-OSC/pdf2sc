@@ -7,6 +7,7 @@ mod blots;
 mod by_color;
 mod clip;
 mod comments;
+mod drawn_sheet;
 mod enlarge;
 mod linework;
 mod loose;
@@ -23,11 +24,13 @@ mod pen;
 #[cfg(feature = "picture")]
 pub mod picture;
 pub mod scan;
+mod shape;
 pub mod shapes;
 mod sight;
 mod sign_shape;
 pub mod sizes;
 mod stairs;
+mod strokes;
 mod unpack;
 mod upright;
 mod work;
@@ -214,7 +217,7 @@ impl Drawing {
 
     /// All that a person sees on page `number` (from 0), or why it is no drawing that can be read.
     pub fn read(&self, number: usize) -> Result<Page, Refusal> {
-        let (out, found) = self.interpret(number, false)?;
+        let (mut out, found) = self.interpret(number, false)?;
         if out.lines.is_empty() && out.arcs.is_empty() {
             return Err(if out.images > 0 {
                 Refusal::Picture
@@ -226,6 +229,7 @@ impl Drawing {
         if found.large_picture {
             return Err(Refusal::PictureOnPage);
         }
+        out.read_drawn();
         Ok(out)
     }
 

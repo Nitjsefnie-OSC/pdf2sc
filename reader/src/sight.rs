@@ -41,6 +41,15 @@ pub struct Text {
 }
 
 impl Text {
+    /// The box around it, from a little below its foot to a little above its head: left, top, right, bottom.
+    pub(crate) fn area(&self) -> [f64; 4] {
+        let [a, b] = self.along;
+        let on = |u: f64, v: f64| [self.at[0] + a * u - b * v, self.at[1] + b * u + a * v];
+        let (low, high) = (0.3 * self.height, -0.9 * self.height);
+        let all = [low, high].map(|v| [on(0.0, v), on(self.width, v)]);
+        crate::shape::area_of(all.iter().flatten())
+    }
+
     /// Can it be two texts that only look like one? Letters of two sizes touch in it (4 with a small 5 can mean 4.5), or some are
     /// much smaller than others.
     pub fn is_mixed(&self) -> bool {

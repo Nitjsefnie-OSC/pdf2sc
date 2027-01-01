@@ -112,7 +112,7 @@
  "unit/inch-zeros-at-the-end.pdf": null,
  "unit/inch-weak-sign-at-its-scale.pdf": null,
  "unit/letters-as-lines.pdf": "the numbers in this PDF are lines, not text",
- "unit/letters-as-shapes.pdf": "the numbers in this PDF are lines, not text",
+ "unit/letters-as-shapes.pdf": "it is not clear if all equal rounds have one size",
  "unit/mm-by-lines.pdf": null,
  "unit/mm-by-title-alone.pdf": null,
  "unit/mm-by-title.pdf": null,

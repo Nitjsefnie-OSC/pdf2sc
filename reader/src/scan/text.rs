@@ -3,6 +3,10 @@
 //! Provenance: original code; how pieces above each other and gaps are taken follows `web/page/scan-letters.js`, of this repository.
 
 use super::is_text::{is_text, sure_for};
+use super::meant::{
+    are_letters, bars, diameters, hole_signs, inches, is_lower, is_point, is_point_of_number,
+    meant, trim,
+};
 use super::net::{NONE, Net, SIGNS};
 use super::sheet::Doubtful;
 use super::signs::{Frame, Sheet, Span, Way};
@@ -23,6 +27,11 @@ const TWINS: [&str; 15] = [
     "0Oo", "1|I", "cC", "sS", "vV", "wW", "xX", "zZ", "uU", "kK", "pP", "yY", "mM", ".,", "jJ",
 ];
 
+/// Are these the same sign, or two that look the same?
+pub fn is_twin(a: char, b: char) -> bool {
+    a == b || TWINS.iter().any(|t| t.contains(a) && t.contains(b))
+}
+
 /// Signs that can be wider than they are high.
 const WIDE: &str = "MWmwØ-=±+%&\u{fffd}";
 
@@ -33,13 +42,13 @@ pub struct Reader {
 
 /// One sign of a row.
 #[derive(Clone, Debug)]
-struct Sign {
-    c: char,
-    sure: f32,
+pub struct Sign {
+    pub c: char,
+    pub sure: f32,
     /// What else it can be.
-    other: Option<char>,
-    span: Span,
-    ids: Vec<u16>,
+    pub other: Option<char>,
+    pub span: Span,
+    pub ids: Vec<u16>,
 }
 
 /// What a row says, and where.
@@ -81,7 +90,7 @@ impl Said {
     }
 }
 
-fn is_mark(c: char) -> bool {
+pub fn is_mark(c: char) -> bool {
     ".,±Ø°+-/x×".contains(c)
 }
 
@@ -118,6 +127,26 @@ impl Reader {
 
     /// The best sign for the ink of these pieces in a box, with its twins counted in.
     fn sign(&self, row: &Row, span: Span, ids: &[u16]) -> Sign {
+        if let (Some(known), [id]) = (row.sheet.known, ids)
+            && let Some(c) = known.signs.get(id)
+        {
+            return Sign {
+                c: *c,
+                sure: 1.0,
+                other: None,
+                span,
+                ids: ids.to_vec(),
+            };
+        }
+        if row.sheet.known.is_some() && is_point(span, row.line) {
+            return Sign {
+                c: '.',
+                sure: 1.0,
+                other: None,
+                span,
+                ids: ids.to_vec(),
+            };
+        }
         let likely = self
             .net
             .likely(&row.sheet.input(row.frame, span, ids, row.line));
@@ -228,6 +257,12 @@ impl Reader {
                     continue;
                 }
             }
+            // A letter of a file is one shape, and no two that touch.
+            let is_one = |id: &u16| row.sheet.known.is_some_and(|k| k.letters.contains(id));
+            if !wide && ids.iter().any(is_one) {
+                out.push(whole);
+                continue;
+            }
             match self.apart(row, &whole) {
                 Some(signs) => out.extend(signs),
                 None => out.push(whole),
@@ -250,89 +285,30 @@ impl Reader {
             cap: foot - head,
         };
         let mut signs = self.signs_of(&row, word);
-        trim(&mut signs, row.cap);
+        trim(&mut signs, row.cap, sheet.known);
         inches(&mut signs, row.cap);
+        let known = sheet.known.filter(|k| are_letters(&signs, k));
         // Plain strokes alone are lines.
-        if signs.iter().all(|s| "|I-/\u{fffd}".contains(s.c)) {
+        if known.is_some() {
+            bars(&mut signs);
+            hole_signs(&mut signs);
+            diameters(&mut signs, row.cap);
+        } else if signs.iter().all(|s| "|I-/\u{fffd}".contains(s.c)) {
             return None;
         }
         meant(&mut signs);
         let worst = signs.iter().map(|s| s.sure).fold(1.0, f32::min);
-        Some((said(&signs, &row)?, worst))
+        Some((said(&signs, &row, known.is_some())?, worst))
     }
 }
 
-/// What no sign explains, at the ends of a row and apart from it, is no part of it: an arrow or the end of a line.
-fn trim(signs: &mut Vec<Sign>, cap: f64) {
-    let gap = |a: &Sign, b: &Sign| b.span.u0 as f64 - a.span.u1 as f64;
-    let is_none = |s: &Sign| s.c == NONE || s.sure < LEAST;
-    while let [a, b, ..] = signs.as_slice()
-        && is_none(a)
-        && gap(a, b) > 0.2 * cap
-    {
-        signs.remove(0);
-    }
-    while let [.., a, b] = signs.as_slice()
-        && is_none(b)
-        && gap(a, b) > 0.2 * cap
-    {
-        signs.pop();
-    }
-}
-
-/// Two strokes beside each other are one inch sign.
-fn inches(signs: &mut Vec<Sign>, cap: f64) {
-    let mut k = 0;
-    while k + 1 < signs.len() {
-        let near = (signs[k + 1].span.u0 as f64 - signs[k].span.u1 as f64) < 0.35 * cap;
-        if near && signs[k].c == '\'' && signs[k + 1].c == '\'' {
-            let second = signs.remove(k + 1);
-            let first = &mut signs[k];
-            first.c = '"';
-            first.sure = first.sure.min(second.sure);
-            first.span = first.span.and(&second.span);
-            first.ids.extend(second.ids);
-        }
-        k += 1;
-    }
-}
-
-/// An O beside digits is a 0, and a stroke beside them a 1; beside letters they are letters.
-fn meant(signs: &mut [Sign]) {
-    // Once from the left and once from the right: in 100 the last 0 stands beside a 0 that stands beside a 1.
-    for turn in 0..2 * signs.len() {
-        let k = if turn < signs.len() {
-            turn
-        } else {
-            2 * signs.len() - 1 - turn
-        };
-        let near = |n: Option<usize>| n.and_then(|n| signs.get(n)).map(|s| s.c);
-        let sides = [near(k.checked_sub(1)), near(Some(k + 1))];
-        let digit = |c: &char| c.is_ascii_digit() || is_mark(*c) && *c != 'x';
-        let letter = |c: &char| c.is_alphabetic() && !matches!(c, 'x' | 'X' | 'Ø' | 'R' | 'M');
-        let numbers = sides.iter().flatten().filter(|c| digit(c)).count();
-        let letters = sides.iter().flatten().filter(|c| letter(c)).count();
-        let c = signs[k].c;
-        signs[k].c = match c {
-            '0' | 'O' | 'o' if numbers > 0 && letters == 0 => '0',
-            '0' if letters > 0 && numbers == 0 => 'O',
-            '1' | '|' | 'I' if numbers > 0 && letters == 0 => {
-                // One plain stroke can be the end of a line as well.
-                if c != '1' {
-                    signs[k].sure = signs[k].sure.min(SURE - 0.01);
-                }
-                '1'
-            }
-            '|' if letters > 0 => 'I',
-            c => c,
-        };
-    }
-}
-
-fn said(signs: &[Sign], row: &Row) -> Option<Said> {
+/// `are_letters`: what it was read from cannot be lines.
+fn said(signs: &[Sign], row: &Row, are_letters: bool) -> Option<Said> {
     let all: Vec<(char, f32)> = signs.iter().map(|s| (s.c, s.sure)).collect();
     let sideways = row.frame.way[0] == 0;
-    if !is_text(&all, sideways) {
+    let is_sign = |s: &(char, f32)| s.0 != NONE && s.1 >= LEAST;
+    let is_read = are_letters && 2 * all.iter().filter(|s| is_sign(s)).count() > all.len();
+    if !is_read && !is_text(&all, sideways) {
         return None;
     }
     let sure = sure_for(signs.len(), sideways);
@@ -358,7 +334,10 @@ fn said(signs: &[Sign], row: &Row) -> Option<Said> {
             let digits = b.c.is_ascii_digit() && s.c.is_ascii_digit();
             let small = (s.span.high() as f64) < 0.8 * b.span.high() as f64;
             let fraction = digits && small && signs[k..].iter().any(|s| s.c == '/');
-            if fraction || s.span.u0 as f64 - b.span.u1 as f64 - 1.0 > least * row.cap {
+            let is_apart = s.span.u0 as f64 - b.span.u1 as f64 - 1.0 > least * row.cap;
+            let is_one = are_letters && is_point_of_number(signs, k, row.cap);
+            let is_small = are_letters && is_lower(signs, k);
+            if fraction || is_small || is_apart && !is_one {
                 text.push(' ');
                 ends.push((s.span.u0 - start) as f64);
             }

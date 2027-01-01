@@ -168,6 +168,8 @@ pub enum Doubt {
     Comment(String),
     /// The page is a picture: its letters and lines were recognized.
     Picture,
+    /// Its letters are drawn as shapes, and were recognized.
+    DrawnLetters,
     /// A sign of it that was not clear on the picture, and what else it can be.
     Sign(char, Option<char>),
     /// The file has comments that are not looked at.

@@ -103,6 +103,9 @@ impl Doubt {
             Self::Crowd => "So many texts stand around it that nobody can tell which belong to it.",
             Self::Frame => "A tolerance frame stands at it, and is not read.",
             Self::Picture => "Check this: it was read from a picture.",
+            Self::DrawnLetters => {
+                "Check this: it was read from drawn letters, which are no text in the PDF."
+            }
             Self::MoreComments => {
                 "The file has comments that are not read: they are too many, or their place is not clear. One of them can change this size."
             }

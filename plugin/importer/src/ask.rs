@@ -18,7 +18,7 @@ pub struct Question {
     pub mild: bool,
     /// It is about all sizes, as the unit is: the report asks it once, and not again at each of them.
     pub of_all: bool,
-    /// The size comes from a picture, as all of them do then: the report says that once too.
+    /// The size comes from a picture or from drawn letters, as all of them do then: the report says that once too.
     pub pictured: bool,
     /// It is about the unit.
     pub of_unit: bool,
@@ -61,7 +61,7 @@ impl From<&Doubt> for Question {
         };
         Question {
             mild: matches!(doubt, Doubt::Near(t) if name(t)),
-            pictured: *doubt == Doubt::Picture,
+            pictured: matches!(doubt, Doubt::Picture | Doubt::DrawnLetters),
             ..Question::new(ask(doubt), doubt.to_string())
         }
     }

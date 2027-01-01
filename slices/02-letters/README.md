@@ -234,6 +234,31 @@ About one text in four is sure in a PDF and one in eight in a picture; the rest 
 
 Tried with made-up sheets turned by one, two and three quarters and askew by 1.3, 2.5 and 4 degrees (`--try QUARTERS DEGREES` turns the picture first): each was set upright, and the places agree with those of the sheet that stands upright.
 
+## The catalogue: what real sheets use, each shape labelled once
+
+Where a PDF draws its letters as outlines, the same letter of the same font is drawn by the same lines each time. `examples/catalogue` ([#493](https://github.com/mkinney/pdf2sc/issues/493)) takes such PDFs and writes each different shape once: how often, on how many sheets, filled or by strokes, how high; each different row of shapes with what this slice reads there; and pictures of the shapes in a grid. First shapes with the same drawing commands are one (place, size and turn taken out), then those that differ by a small tolerance, each held against the first of its kind only. A person labels each shape from the grids, a second one does it without seeing the first list, and `tests/catalogue.py` makes the table of what the sheets use and what the reader makes of it. Where the two lists disagree there is no label.
+
+On 300 private sheets: 1,307 shapes, and 99.4 % of the 28,684 places of signs have a label ([the table](https://github.com/mkinney/pdf2sc/issues/493#issuecomment-8274588231), counts only). Without a mark 3 places are wrong. What is missing on most sheets, and the sheet of `tests/drawn.py` for it:
+
+| sign or word | missing on | made-up sheet | issue |
+|---|---|---|---|
+| Chinese characters | 70 % | `chinese` | [#495](https://github.com/mkinney/pdf2sc/issues/495) |
+| the finish sign | 40 % | `finish` | [#514](https://github.com/mkinney/pdf2sc/issues/514) |
+| the decimal point | 30 % | `point` | [#515](https://github.com/mkinney/pdf2sc/issues/515) |
+| the words "through all" | 28 % | `through-all` | #495 |
+| the counterbore sign | 26 % | `counterbore` | [#516](https://github.com/mkinney/pdf2sc/issues/516) |
+| the words "all other surfaces" | 26 % | `other-surfaces` | #495 |
+| 0 | 16 % | `zero` | [#517](https://github.com/mkinney/pdf2sc/issues/517) |
+| the word "through" | 14 % | `through` | #495 |
+| the dash | 12 % | `dash` | #515 |
+| the colon | 11 % | `colon` | [#518](https://github.com/mkinney/pdf2sc/issues/518) |
+
+The sheets are drawn with the open fonts of `tests/charts` and with strokes of our own for the signs and the eight Chinese characters that those fonts do not have. What is not read on them stands in [missing.txt](tests/missing.txt), and `tests/test_catalogue.py` is red when a row is new there or went.
+
+**The catalogue of private drawings is private:** the tool writes into the folder that it is given, and that folder lies outside of this repository. Only the counts of `catalogue.py table` are for others.
+
+What the tool cannot do: two rows that nearly touch are taken for one; a single upright stroke that is no outline of a font is taken for a line of the drawing; a sign that stands alone beside a text, as the finish sign does, is only taken when it is on three sheets or more.
+
 ## What it cannot do
 
 - A text whose ink hangs together with a line is marked, and often not read.
@@ -263,12 +288,16 @@ Tried with made-up sheets turned by one, two and three quarters and askew by 1.3
     python3 -I slices/02-letters/tests/compare.py [--sets clean,scan] [--sizes]         beside the picture reader, on the same pictures
     cargo run --release -p pdf2sc-letters --example read_file -- FILE [PAGE]            a real PDF, PNG or JPEG
     python3 -I slices/02-letters/tests/test_score.py                                    the judge judges itself
+    cargo run --release -p pdf2sc-letters --example catalogue -- OUT FILE.pdf ...       the shapes that PDFs draw, each once
+    python3 -I slices/02-letters/tests/catalogue.py table OUT                           what they use, from two lists of labels
+    python3 -I slices/02-letters/tests/drawn.py OUT                                     the sheets for what is missing most
+    python3 -I slices/02-letters/tests/test_catalogue.py                                the tool and its judge on those sheets
 
 `examples/read_file` reads a real file (above). `examples/ask` reads a pack and prints one line of JSON for each page; `examples/trace` shows the pieces and rows of a page. The judges are Python and share no code with the reader. `tests/pairs.rs` holds the pairs that are easily taken for each other (the point and the comma, 1 and 7, 6 and 8, 0 and O and Ø, ± and +) on `tests/pairs.pack`.
 
 The form of a pack: `case <name> [words]`, `size <w> <h>`, `cap <points>`, `s <pen> x,y ...` a stroke, `f x,y ... ; x,y ...` a filled shape with its outlines, `p <w> <h> <offset> a b c d e f` a picture whose pixels are in `<pack>.bin`, `n <left> <top> <right> <bottom> <text>` a named text, `end`.
 
-The tests of the crate run in `ci.yml` with those of the workspace. The workflow `letters-slice.yml` runs the judges of the doors, the words with signs that look alike, the sheets and the damaged sheets. It is red when a sign or a text is wrong without a mark that [known.txt](tests/known.txt) does not name, and when one of that list went.
+The tests of the crate run in `ci.yml` with those of the workspace. The workflow `letters-slice.yml` runs the judges of the doors, the words with signs that look alike, the sheets, the damaged sheets and the catalogue. It is red when a sign or a text is wrong without a mark that [known.txt](tests/known.txt) does not name, and when one of that list went.
 
 ## For the slice that follows, and what the first user left open
 

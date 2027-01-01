@@ -273,6 +273,42 @@ impl Guesses {
             && !built.assumed.iter().any(is_assumed)
     }
 
+    /// Why the name says CHECK when nothing was guessed and no size is doubtful, for the first line. None: it does not, or `line` says it.
+    /// `sheet`: the row about what was assumed for the whole sheet.
+    pub fn why(&self, built: &Built, sheet: Option<&str>) -> Option<String> {
+        let is_assumed = |t: &String| assumed(t, &built.params).is_some();
+        let all = [
+            (self.lacks, "a text asks for a shape that it does not have"),
+            (
+                self.tube.is_some(),
+                "it is solid, and the drawing says tube",
+            ),
+            (
+                built.can_be_edge,
+                "a line inside of a view can be an edge that it lacks",
+            ),
+            (!self.not_read.is_empty(), "not every page was read"),
+            (
+                self.of_the_sheet,
+                sheet.unwrap_or("something about the whole sheet was assumed"),
+            ),
+            (
+                built.assumed.iter().any(is_assumed),
+                "what the drawing does not say was assumed",
+            ),
+            (
+                !self.unproved.is_empty(),
+                "not all of it could be held against the drawing",
+            ),
+        ];
+        let mut all = all.iter().filter(|(is, _)| *is).map(|(_, why)| *why);
+        let first = all.next()?;
+        Some(match all.count() {
+            0 => first.into(),
+            _ => format!("{first}, and more below"),
+        })
+    }
+
     /// The name of the design: "CHECK: " and that of the drawing as soon as one thing of the part is not said by the drawing or not
     /// sure, or a text asks for a shape that the part lacks. Empty when all is sure: SolidCraft calls it after the file then.
     pub fn title(&self, built: &Built, name: Option<&str>) -> String {

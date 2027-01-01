@@ -28,7 +28,7 @@ pub struct Named {
     pub dual: Dual,
 }
 
-/// `views`, `tables`: see `Dual::of`. `tried`: what is taken when the sheet is read once more.
+/// `views`, `tables`: see `Dual::of`. `tried`: what is taken when the sheet is read once more. `is_picture`: its signs were recognized.
 pub fn named(
     runs: &[Run],
     others: &[Option<Why>],
@@ -36,6 +36,7 @@ pub fn named(
     tables: &HashSet<usize>,
     ground: &Ground,
     tried: Try,
+    is_picture: bool,
 ) -> Named {
     let second = (0..runs.len()).filter(|i| is_of_second(&runs[*i], ground));
     let second: HashSet<usize> = second.collect();
@@ -102,7 +103,7 @@ pub fn named(
         _ => (unit, units),
     };
     let foreign = if units.is_empty() && !is_deaf {
-        unit::foreign_of(&sayings, &asked)
+        unit::foreign_of(&sayings, &asked, is_picture)
     } else {
         None
     };

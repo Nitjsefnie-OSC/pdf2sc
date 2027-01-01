@@ -221,8 +221,9 @@ fn number_with(text: &str, ends: &[&str], more: &str) -> bool {
     })
 }
 
-/// A unit that this library does not have, in words or at a size.
-pub fn foreign_of(texts: &[String], items: &[Item]) -> Option<&'static str> {
+/// A unit that this library does not have, in words or at a size. On a picture a speck beside a number, or the end of a line, looks
+/// like the mark of a foot: there a third of the numbers have to have it.
+pub fn foreign_of(texts: &[String], items: &[Item], is_picture: bool) -> Option<&'static str> {
     let at: Vec<String> = items.iter().map(|i| upper(&tidy(&i.run.text))).collect();
     let cm = |t: &String| number_with(t.trim_start_matches(['Ø', 'R', ' ']), &["CM"], ".,");
     let feet = |t: &String| {
@@ -232,7 +233,8 @@ pub fn foreign_of(texts: &[String], items: &[Item]) -> Option<&'static str> {
     let in_feet = at.iter().filter(|t| feet(t)).count();
     let sizes = items.iter().zip(&at);
     let sizes = sizes.filter(|(i, t)| i.main.is_size() || feet(t)).count();
-    let are_feet = in_feet > 0 && 4 * in_feet >= sizes;
+    let least = if is_picture { 3 } else { 4 };
+    let are_feet = in_feet > 0 && least * in_feet >= sizes;
     if says(texts, &CM) || at.iter().any(cm) {
         Some("centimeters")
     } else if says(texts, &["METERS", "METRES"]) {

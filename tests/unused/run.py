@@ -16,11 +16,13 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tests/hunt"), str(ROOT / "plugin/importer/ci")]
 from run import Importer, one  # noqa: E402  the judge of the hunt
 from sheets import DIA, dashed, pen, rod  # noqa: E402
+from told import told  # noqa: E402
 
 FRONT, SIDE = (170, 230), (560, 230)
 WIDE, HIGH, THICK, HOLE = 96, 64, 13, 6
 PLACES = [(x, z) for x in (18, 72) for z in (16, 44)]
 INCH = 25.4
+AGAIN = "python3 -I tests/unused/run.py target/pdf2sc-open <empty folder>"
 
 
 def spare(words, x=230, y=453):
@@ -152,11 +154,12 @@ def main():
         named = number is None or any(f'"{number}"' in line for line in lines)
         print(f"{name}: {now}, and {right} is right. {about}")
         if now != right or not named:
-            red.append(name)
+            red.append((name, f"{AGAIN} --only {name}", now == "wrong"))
             print("\n".join(f"    {line}" for line in [*([] if named else [f"the report does not name {number}"]), *lines]))
     print(f"\n{len(said.only) - len(red)} of {len(said.only)} sheets give what is right")
+    told(len(said.only), red)
     if red:
-        sys.exit(f"not right: {', '.join(red)}")
+        sys.exit(f"not right: {', '.join(name for name, *_ in red)}")
 
 
 if __name__ == "__main__":

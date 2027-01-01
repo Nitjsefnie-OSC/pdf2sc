@@ -11,7 +11,7 @@ use crate::guesses::Guesses;
 use crate::holes;
 use crate::mixed;
 use crate::nothing;
-use crate::one_size::{is_doubtful, kind_of, words};
+use crate::one_size::{is_doubtful, unusable, words};
 pub use crate::opened::Source;
 use crate::pages::not_read;
 use crate::part::Why;
@@ -112,33 +112,14 @@ impl List {
     /// The part is built without a size that cannot be used, when no place of it needs one. It is always said.
     fn unusable(&mut self, size: &Size, why: &str) {
         self.unused.push([short(&size.text, 80), why.into()]);
-        let its = [&size.text].into_iter().chain(&size.words);
-        self.lost.extend(its.cloned());
+        self.lost.push(size.text.clone());
+        self.lost.extend(size.words.iter().cloned());
         self.against(size);
     }
 
     /// It can be the size that is missing somewhere, so nothing is measured in its place (docs/decisions/201-assumed.md).
     fn against(&mut self, size: &Size) {
-        // That it has no line, or stands at an odd place or by a word, says nothing against its number. Digits, a point or a unit
-        // beside it can.
-        let is_word = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() > 3;
-        let harmless = |d: &Doubt| match d {
-            Doubt::NotJoined | Doubt::Where(_) | Doubt::Picture => true,
-            Doubt::Near(t) => is_word(t) && !t.contains(|c: char| c.is_numeric()),
-            _ => false,
-        };
-        let sure = size.others.is_empty() && size.doubts.iter().all(harmless);
-        let unit = match self.unit {
-            "inch" => file::Unit::Inch,
-            _ => file::Unit::Mm,
-        };
-        self.unusable.push(Unusable {
-            value: size.value.filter(|_| sure).map(|v| v * unit.factor()),
-            kind: kind_of(size.kind),
-            text: size.text.clone(),
-            points: size.points.clone(),
-            corners: Some(size.corners),
-        });
+        self.unusable.push(unusable(size, self.unit));
     }
 
     fn size(&mut self, size: &Size, per_point: Option<f64>) {
@@ -363,6 +344,7 @@ pub fn read_in(
     let cells = cells.map(|l| l.middle());
     file.in_cells = Some(cells.chain(sizes.projections.iter().copied()).collect());
     file.by_color = page.by_color;
+    file.drawing.pixel = page.quality.map(|q| q.pixel);
     file.drawing.general_open = general_open(sizes);
     file.drawing.all_basic = sizes.general.basic.is_some();
     // The depth in the note of a thread is as sure as the note, and as the unit.

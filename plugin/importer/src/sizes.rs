@@ -9,16 +9,19 @@ use crate::choice::Choice;
 use crate::circles;
 use crate::guesses::Guesses;
 use crate::holes;
+use crate::mixed;
 use crate::nothing;
 use crate::one_size::{is_doubtful, kind_of, words};
 pub use crate::opened::Source;
 use crate::pages::not_read;
 use crate::part::Why;
 use crate::several;
-use crate::sheet::{About as Row, assumed, basic, far, general, general_open, known, lines, title};
+use crate::sheet::{
+    About as Row, about_one_size, assumed, basic, far, general, general_open, known, lines, title,
+};
 use crate::unit::{self, Taken};
 use pdf2sc_plugin::build::in_line::set_in_line;
-use pdf2sc_plugin::build::not_to_scale::{only_it, without_it};
+use pdf2sc_plugin::build::not_to_scale::only_it;
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
 use pdf2sc_plugin::file::{self, File, UnitFrom};
 use pdf2sc_plugin::unit_named::Named;
@@ -251,13 +254,10 @@ pub fn read(
     if let Some(why) = page.no_sizes(sizes) {
         return Err(nothing::why(&why));
     }
-    read_in(
-        page,
-        sizes,
-        source,
-        choice,
-        unit::taken(page, sizes, choice, on_doubt)?,
-    )
+    let mut taken = unit::taken(page, sizes, choice, on_doubt)?;
+    let again = mixed::again(page, sizes, choice, &mut taken);
+    let sizes = again.as_ref().unwrap_or(sizes);
+    read_in(page, sizes, source, choice, taken)
 }
 
 /// The same in this unit, also when there are no sizes.
@@ -340,12 +340,10 @@ pub fn read_in(
         Why::new(why)
     })?;
     // All that is in no size of the file, as the page hands it over too (web/page/make.js): a depth can stand in any of it.
-    // NTS near a size is about that size, and not about the whole sheet.
-    let mut near = sizes.sizes.iter().flat_map(|s| &s.doubts);
-    let is_near =
-        near.any(|d| matches!(d, Doubt::Near(t) | Doubt::NearBoth(t) if without_it(t).is_some()));
-    let left = sizes.left.iter();
-    let left: Vec<_> = left.filter(|l| !(is_near && only_it(&l.text))).collect();
+    let its = about_one_size(sizes);
+    let left = sizes.left.iter().enumerate();
+    let left = left.filter(|(i, _)| !its.contains(i)).map(|(_, l)| l);
+    let left: Vec<_> = left.collect();
     let own = |i: &usize| left[*i].is_of_the_sheet();
     file.of_the_sheet = (0..left.len()).filter(own).collect();
     let left = left.iter().map(|l| &l.text);

@@ -4,11 +4,13 @@
 //! `web/page/filled-in.js`, of this repository.
 
 use crate::choice::Choice;
+use pdf2sc_plugin::build::not_to_scale::{only_it, without_it};
 use pdf2sc_plugin::file::{self, New};
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::{For, Holes, Question, Rule, Sizes, State, Title};
+use pdf2sc_reader::sizes::{Doubt, For, Holes, Question, Rule, Size, Sizes, State, Title};
 use pdf2sc_reader::{LineKind, Page};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
 pub fn round(n: f64, digits: i32) -> f64 {
     let by = 10_f64.powi(digits);
@@ -22,6 +24,21 @@ fn place(n: f64) -> f64 {
 
 pub fn far([a, b]: [[f64; 2]; 2]) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
+}
+
+/// The texts that are in no size and say NTS near one. Such a text is about that size, and not about the whole sheet. Another one can
+/// still be.
+pub fn about_one_size(sizes: &Sizes) -> BTreeSet<usize> {
+    let is_its =
+        |d: &Doubt| matches!(d, Doubt::Near(t) | Doubt::NearBoth(t) if without_it(t).is_some());
+    let its = sizes.sizes.iter().filter(|s| s.doubts.iter().any(is_its));
+    let nearest = |s: &Size| {
+        let all = sizes.left.iter().enumerate();
+        let all = all.filter(|(_, l)| only_it(&l.text));
+        let apart = all.map(|(i, l)| (i, far([s.at, l.corners[0]]).min(far([s.at, l.corners[2]]))));
+        apart.min_by(|a, b| a.1.total_cmp(&b.1)).map(|a| a.0)
+    };
+    its.filter_map(nearest).collect()
 }
 
 fn written(all: &[LineKind]) -> Value {

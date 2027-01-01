@@ -182,7 +182,9 @@ fn with_misfits(mut doubts: Doubts, misfits: &[Misfit], plan: &Plan, rows: &[Row
         odd.sizes().for_each(|i| ask(i, odd.ask(), &odd.told()));
     }
     for (i, whole) in &plan.rounded {
-        ask(*i, in_short(whole).into(), whole);
+        // Also where the reader has seen that it is off its line: that does not say how long it is built.
+        let ask = Question::new(in_short(whole), format!("{}.", told(whole, rows)));
+        doubts.entry(*i).or_default().push(ask);
     }
     doubts
 }
@@ -321,7 +323,8 @@ pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
     let mut needed: BTreeSet<usize> = texts
         .flat_map(|t| sizes_in(&t).collect::<Vec<_>>())
         .collect();
-    needed.extend(&plan.sizes);
+    // No step goes by a size that follows from its chain, and it has a mark (#431).
+    needed.extend(plan.sizes.iter().chain(plan.rounded.iter().map(|r| &r.0)));
     let doubts = with_misfits(read.doubts, &misfits, plan, &rows);
     let params = params(&kept, &rows, &doubts, Some(&needed))?;
     let unknown = || {

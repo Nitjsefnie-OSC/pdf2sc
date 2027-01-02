@@ -1,0 +1,40 @@
+name: OSC open slot
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      red_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  slot:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the test, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: cargo test --locked -p pdf2sc-importer --lib
+        if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() }}
+        working-directory: plugin
+        run: cargo test --locked --lib --test slots --test measured --test measured_rounds --test round_ends --no-fail-fast
+      - if: ${{ !cancelled() }}
+        working-directory: plugin
+        run: cargo test --locked -p pdf2sc-page --test questions --test taken
+      - if: ${{ !cancelled() }}
+        working-directory: plugin
+        run: cargo clippy --locked --all-targets -- -D warnings

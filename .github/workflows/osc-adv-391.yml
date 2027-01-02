@@ -1,0 +1,33 @@
+name: OSC undo of counts
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      red_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  undo:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: the test, ref: "${{ inputs.target_ref }}"}
+          - {name: undo leaves the count, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - working-directory: plugin
+        run: cargo test --locked --test measured
+      - working-directory: plugin
+        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings

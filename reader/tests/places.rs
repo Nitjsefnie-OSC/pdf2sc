@@ -305,18 +305,29 @@ fn times_or_by_checks_exact_spacing_between_parallel_sides() {
 #[test]
 fn sheet_rev_cell_fraction_is_not_a_scale_unless_cell_says_scale() {
     let mut sheet_rev = scaled();
-    rect(&mut sheet_rev, 420.0, 320.0, 560.0, 370.0);
-    text(&mut sheet_rev, "SHEET REV", [430.0, 336.0], 8.0);
-    text(&mut sheet_rev, "1/2", [430.0, 356.0], 10.0);
+    rect(&mut sheet_rev, 320.0, 260.0, 580.0, 380.0);
+    line(&mut sheet_rev, [320.0, 330.0], [580.0, 330.0]);
+    line(&mut sheet_rev, [460.0, 330.0], [460.0, 380.0]);
+    text(&mut sheet_rev, "TITLE: BRACKET", [330.0, 285.0], 10.0);
+    text(&mut sheet_rev, "MATERIAL: STEEL", [330.0, 305.0], 10.0);
+    text(&mut sheet_rev, "DATE: 2026-01-01", [330.0, 355.0], 10.0);
+    text(&mut sheet_rev, "SHEET REV", [470.0, 350.0], 10.0);
+    text(&mut sheet_rev, "1/2", [470.0, 370.0], 10.0);
 
     let sizes = sheet_rev.sizes().unwrap();
     assert_eq!(sizes.scale.state, State::Lines, "{:?}", sizes.scale);
     assert_eq!(sizes.scale.said, None, "{:?}", sizes.scale);
 
     let mut with_scale = scaled();
-    rect(&mut with_scale, 420.0, 320.0, 560.0, 370.0);
-    text(&mut with_scale, "SCALE", [430.0, 336.0], 8.0);
-    text(&mut with_scale, "1/2", [430.0, 356.0], 10.0);
+    rect(&mut with_scale, 320.0, 260.0, 580.0, 380.0);
+    line(&mut with_scale, [320.0, 330.0], [580.0, 330.0]);
+    line(&mut with_scale, [460.0, 330.0], [460.0, 380.0]);
+    text(&mut with_scale, "TITLE: BRACKET", [330.0, 285.0], 10.0);
+    text(&mut with_scale, "MATERIAL: STEEL", [330.0, 305.0], 10.0);
+    text(&mut with_scale, "DATE: 2026-01-01", [330.0, 355.0], 10.0);
+    text(&mut with_scale, "SHEET REV", [470.0, 345.0], 10.0);
+    text(&mut with_scale, "SCALE", [470.0, 358.0], 10.0);
+    text(&mut with_scale, "1/2", [470.0, 371.0], 10.0);
 
     let sizes = with_scale.sizes().unwrap();
     assert_eq!(sizes.scale.ratio, Some([1.0, 2.0]), "{:?}", sizes.scale);

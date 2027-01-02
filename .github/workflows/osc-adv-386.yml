@@ -53,7 +53,7 @@ jobs:
         run: git checkout -q HEAD^
       - run: git rev-parse HEAD
       - run: sudo apt-get update -q && sudo apt-get install -qy fonts-dejavu-core fonts-droid-fallback
-      - run: python3 -m pip install --break-system-packages pyarrow
+      - run: sudo python3 -m pip install --break-system-packages pyarrow
       - name: the unit as the sheet says it, beside what the program prints
         run: |
           python3 - <<'P'

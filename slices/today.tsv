@@ -471,6 +471,7 @@ reader/src/sizes/read_steps.rs	road
 reader/src/sizes/read_texts.rs	road
 reader/src/sizes/reading.rs	4
 reader/src/sizes/rings.rs	7
+reader/src/sizes/round_ends.rs	6
 reader/src/sizes/round_or_flat/body.rs	7
 reader/src/sizes/round_or_flat/facts.rs	7
 reader/src/sizes/round_or_flat/lines.rs	7
@@ -575,6 +576,7 @@ reader/tests/one_pen.rs	5
 reader/tests/own_letters.rs	2
 reader/tests/places.rs	6
 reader/tests/refusals.rs	1
+reader/tests/round_ends.rs	6
 reader/tests/round_or_flat.rs	7
 reader/tests/rounds.rs	6
 reader/tests/rows_of_filters.rs	1

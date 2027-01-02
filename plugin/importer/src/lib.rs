@@ -216,6 +216,8 @@ mod unit_word_tests;
 mod unread;
 mod volume;
 mod want;
+#[cfg(test)]
+mod wide_view_tests;
 mod without;
 mod words;
 #[cfg(test)]

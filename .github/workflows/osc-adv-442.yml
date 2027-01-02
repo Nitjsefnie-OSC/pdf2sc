@@ -1,0 +1,160 @@
+name: OSC many holes
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref: {required: true, type: string}
+      red_ref: {required: true, type: string}
+      base_ref: {required: true, type: string}
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: tests, ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the test, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: "${{ matrix.ref }}", persist-credentials: false}
+      - run: git rev-parse HEAD
+      - working-directory: plugin
+        run: cargo test --locked --lib look_mouth
+      - if: ${{ !cancelled() && matrix.name == 'with the change' }}
+        working-directory: plugin
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - if: ${{ !cancelled() && matrix.name == 'with the change' }}
+        run: cargo test --locked -p pdf2sc-importer --lib -- work_tests again_tests
+  same:
+    name: the old answer and the new one
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: "${{ inputs.target_ref }}", persist-credentials: false, fetch-depth: 0}
+      - run: |
+          git show "${{ inputs.base_ref }}:plugin/src/build/look_mouth.rs" | sed '/^#\[cfg(test)\]/,$d' > plugin/src/build/look_mouth_old.rs
+          sed -i 's/^mod look_mouth;/mod look_mouth;\n#[cfg(test)]\nmod look_mouth_old;\n#[cfg(test)]\nmod look_mouth_same;/' plugin/src/build/mod.rs
+          cat > plugin/src/build/look_mouth_same.rs <<'R'
+          use super::look_mouth::through_the_mouth as new;
+          use super::look_mouth_old::through_the_mouth as old;
+          use super::sheet::Lines;
+          #[test]
+          fn they_are_the_same() {
+              let mut s: u64 = 0x9E37_79B9_7F4A_7C15;
+              let mut next = move |n: u64| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; (s >> 11) % n };
+              let bore = [[40.,12.,60.,12.],[45.,12.,55.,12.],[40.,0.,40.,12.],[60.,0.,60.,12.],[45.,12.,45.,30.],[55.,12.,55.,30.]];
+              let sink = [[40.,0.,45.,5.],[60.,0.,55.,5.],[45.,5.,55.,5.],[45.,5.,45.,30.],[55.,5.,55.,30.]];
+              let (mut some, mut all) = (0u32, 0u32);
+              for _ in 0..300_000 {
+                  let mut lines: Vec<([f64; 2], [f64; 2])> = Vec::new();
+                  for _ in 0..next(3) {
+                      let by = 5.0 * next(6) as f64;
+                      let turned = next(2) == 1;
+                      let one: &[[f64; 4]] = if next(2) == 0 { &bore } else { &sink };
+                      for l in one {
+                          if next(12) == 0 { continue; }
+                          let (a, b) = ([l[0] + by, l[1]], [l[2] + by, l[3]]);
+                          let (a, b) = if next(2) == 0 { (a, b) } else { (b, a) };
+                          lines.push(if turned { ([a[1], a[0]], [b[1], b[0]]) } else { (a, b) });
+                      }
+                  }
+                  for _ in 0..next(7) {
+                      let mut p = || [5.0 * next(13) as f64 + 0.4 * next(3) as f64, 5.0 * next(7) as f64];
+                      let (a, mut b) = (p(), p());
+                      match next(4) { 0 => b[0] = a[0], 1 => b[1] = a[1], _ => {} }
+                      lines.push((a, b));
+                  }
+                  let lines = Lines { lines, arcs: Vec::new() };
+                  let (a, b) = (old(&lines).lines, new(&lines).lines);
+                  assert_eq!(a, b, "{:?}", lines.lines);
+                  all += 1;
+                  some += u32::from(!a.is_empty());
+              }
+              println!("RESULT the same {all} times, {some} of them with a wall that goes on");
+          }
+          R
+      - working-directory: plugin
+        run: cargo test --locked --release --lib they_are_the_same -- --nocapture
+  times:
+    name: times, ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: main, ref: "${{ inputs.base_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: "${{ matrix.ref }}", persist-credentials: false}
+      - run: |
+          rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.99.1
+          sh plugin/ci/install-tools.sh "$RUNNER_TEMP/tools"
+          cat > plugin/tests/osc_times.rs <<'R'
+          mod common;
+          use common::sheet::{Drawing, across, box_of, down, round};
+          use std::f64::consts::TAU;
+          #[test]
+          fn times() {
+              for (columns, rows) in [(6u32, 5u32), (10, 7), (10, 9), (13, 10)] {
+                  let (x0, y0) = (100.0, 150.0);
+                  let (by_x, by_y) = ((90 / columns) as f64, (54 / rows) as f64);
+                  let mut d = Drawing::new();
+                  d.solid.extend(box_of(x0, y0, x0 + 400.0, y0 + 240.0));
+                  d.solid.extend(box_of(x0, 80.0, x0 + 400.0, 120.0));
+                  d.solid.extend(box_of(540.0, y0, 580.0, y0 + 240.0));
+                  d.sizes.extend([
+                      across(100.0, x0, x0 + 400.0, 560.0),
+                      down(60.0, y0, y0 + 240.0, 30.0),
+                      across(10.0, 540.0, 580.0, 420.0),
+                  ]);
+                  let x = |c: u32| x0 + 4.0 * (7.0 + by_x * c as f64);
+                  let y = |r: u32| y0 + 240.0 - 4.0 * (5.0 + by_y * r as f64);
+                  for c in 0..columns {
+                      for r in 0..rows { d.arcs.push([x(c), y(r), 6.0, 0.0, TAU]); }
+                      for s in [-6.0, 6.0] { d.dashed.push([x(c) + s, 80.0, x(c) + s, 120.0]); }
+                      d.sizes.push(across(7.0 + by_x * c as f64, x0, x(c), 400.0 + 11.0 * c as f64));
+                  }
+                  for r in 0..rows {
+                      for s in [-6.0, 6.0] { d.dashed.push([540.0, y(r) + s, 580.0, y(r) + s]); }
+                      d.sizes.push(down(5.0 + by_y * r as f64, y(r), y0 + 240.0, 90.0 - 5.0 * r as f64));
+                  }
+                  d.sizes.push(round("diameter", 3.0, [x(0), y(0)], 6.0, [0.3, 2.4, 4.5]).times(columns * rows).words("THRU"));
+                  let file = d.file();
+                  let n = columns * rows;
+                  std::fs::write(format!("{}/holes-{n}.pdf2sc.json", std::env::var("OUT").unwrap()), file.to_string()).unwrap();
+                  let begin = std::time::Instant::now();
+                  let text = common::told(&file);
+                  println!("RESULT native {n} holes {:.2} s: {}", begin.elapsed().as_secs_f64(), text.chars().take(160).collect::<String>());
+              }
+          }
+          R
+          mkdir -p "$RUNNER_TEMP/sheets"
+      - working-directory: plugin
+        env: {OUT: "${{ runner.temp }}/sheets"}
+        run: cargo test --locked --release --test osc_times -- --nocapture
+      - run: sh plugin/importer/package.sh target/pdf2sc-open
+      - run: python3 -I plugin/ci/precompile.py target/pdf2sc-open "$RUNNER_TEMP/compiled"
+      - run: |
+          cat > plugin/importer/ci/osc_times.py <<'P'
+          import json, pathlib, sys, time
+          sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+          from test_import import Importer, HOLES, MEASURE
+          package, scratch, sheets = map(lambda p: pathlib.Path(p).resolve(), sys.argv[1:])
+          host = Importer("solidcraft-cli", package, scratch)
+          for n in (30, 70, 90, 130):
+              times = []
+              for _ in range(2 if n > 90 else 3):
+                  begin = time.monotonic()
+                  reply, (measured, holes) = host.open(sheets / f"holes-{n}.pdf2sc.json", MEASURE, HOLES)
+                  times.append(time.monotonic() - begin)
+              print(f"RESULT import {n} holes {min(times):.2f} s, volume {json.dumps(measured)[:300]} holes {len(holes.get('holes', []))} report {reply['loss_report']['summary'][:150]} {len(reply['loss_report']['items'])}", flush=True)
+          P
+          python3 -I plugin/importer/ci/osc_times.py target/pdf2sc-open "$RUNNER_TEMP/host" "$RUNNER_TEMP/sheets"

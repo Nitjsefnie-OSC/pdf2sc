@@ -13,8 +13,8 @@ const ZEROS: usize = 2;
 patterns! {
     /// 0.7: a length below one with its zero is the mm way.
     ZERO = new(r"^0\.\d+$");
-    /// 4.00 and 2.50: a sheet in mm leaves such zeros off.
-    AT_THE_END = new(r"^\d*\.\d*0$");
+    /// 4.00 and 2.50: a sheet in mm leaves such zeros off. Not 41.0: many programs write mm with one decimal.
+    AT_THE_END = new(r"^\d*\.\d+0$");
 }
 
 /// The unit in which single numbers are written, when none is written the other way.

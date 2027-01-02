@@ -1,0 +1,91 @@
+name: OSC unit of a sheet without one
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      red_ref:
+        required: true
+        type: string
+      count:
+        required: false
+        default: 'true'
+        type: string
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: tests, ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the tests, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: cargo test --locked -p pdf2sc-reader --lib --test sheets --no-fail-fast -- --nocapture
+  count:
+    if: inputs.count == 'true'
+    name: count, ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: before, ref: "${{ inputs.target_ref }}^"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.target_ref }}
+          fetch-depth: 2
+          persist-credentials: false
+      - if: matrix.name == 'before'
+        run: git checkout -q HEAD^
+      - run: git rev-parse HEAD
+      - run: sudo apt-get update -q && sudo apt-get install -qy fonts-dejavu-core fonts-droid-fallback
+      - run: python3 -m pip install --break-system-packages pyarrow
+      - name: the unit as the sheet says it, beside what the program prints
+        run: |
+          python3 - <<'P'
+          p = "tools/draftforge/read/src/main.rs"
+          s = open(p).read()
+          a = '"page": paper,'
+          assert s.count(a) == 1
+          s = s.replace(a, '"said": format!("{:?}", pdf2sc_reader::sizes::sheet_facts(&page, &got).unit), ' + a)
+          open(p, "w").write(s)
+          P
+      - run: cargo build --release --manifest-path tools/draftforge/read/Cargo.toml
+      - run: python3 -I tools/draftforge/sample.py "$RUNNER_TEMP/df"
+      - run: python3 -I tools/draftforge/topdf.py "$RUNNER_TEMP/df"
+      - run: python3 tools/draftforge/run.py "$RUNNER_TEMP/df" read "$(find . -name draftforge-read -type f -path '*release*' | head -1)"
+      - name: count
+        run: |
+          python3 - "$RUNNER_TEMP/df/read.json" <<'P'
+          import collections, json, re, sys
+          d = json.load(open(sys.argv[1]))
+          n, names = collections.Counter(), collections.defaultdict(list)
+          for name, got in d.items():
+              way = name.split("/")[1] + (" dirty" if "dirty" in name else "")
+              said = got.get("said", "refused or broke")
+              m = re.search(r"unit: (\w+), kind", said)
+              unit, sure = (m[1] if m else said[:20]), re.search(r"sure: (\w+)", said)
+              key = (way, unit, sure[1] if sure else "")
+              n[key] += 1
+              names[key].append((name, got.get("unit"), [s["text"] for s in got.get("sizes", [])], re.findall(r'why: "([^"]*)"', said)))
+          for k, v in sorted(n.items()):
+              print(v, *k)
+          for k, v in names.items():
+              if k[1] == "Inch":
+                  for row in v:
+                      print("INCH", k, *row)
+          P

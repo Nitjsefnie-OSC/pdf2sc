@@ -28,7 +28,6 @@
 #   - browsers [WARNING: source workflow does not run on pull_request/push (on: workflow_call)]
 # Ungated (not emitted; needs edges dropped, if: gates on needs.<job>.outputs.* read true): changes
 # DELIBERATELY EXCLUDED (loud):
-#   - signs-new-seeds: not in the keep list
 #   - systems: not in the keep list
 #   - tested: not in the keep list
 
@@ -38,7 +37,7 @@ on:
   workflow_dispatch:
     inputs:
       target_ref:
-        description: 'Git branch, tag, or 40-character commit SHA to validate'
+        description: 'Git branch, tag, or full commit SHA to validate'
         required: true
         type: string
 
@@ -47,7 +46,7 @@ permissions:
 jobs:
   rules:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -59,9 +58,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -69,13 +70,19 @@ jobs:
     - run: python3 scripts/test_ahead.py
     - run: python3 scripts/test_download.py
     - run: python3 scripts/test_text_only.py
-    - name: The tests of the made-up sheets, four at a time, the longest first, and
-        the time of each
-      run: |
-        one() { start=$SECONDS; said=$(python3 "tests/sheets/test_$1.py" 2>&1); ended=$?; printf 'test_%s: ended with %s after %s s\n%s\n' "$1" "$ended" "$((SECONDS - start))" "$said"; return "$ended"; }
-        export -f one
-        printf '%s\n' make meeting plates dual old notes levels crowded eitherway settled tapped worded causes leftout judge |
-          xargs -P 4 -I{} bash -c 'one {}'
+    - run: python3 scripts/test_groups.py
+    - run: python3 scripts/test_daily.py
+    - run: python3 scripts/test_tell.py
+    - name: The tests of the made-up sheets, four at a time, and the time of each
+        (tests/groups.json)
+      run: python3 scripts/groups.py merge rules "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-rules
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
     - run: python3 tests/plain/test_make.py && python3 tests/bars/test_make.py &&
         python3 -I tests/one-or-several/test_check.py && python3 -I tests/one-or-several/check.py
     - run: python3 tests/charts/test_charts.py
@@ -85,7 +92,11 @@ jobs:
     - run: python3 scripts/check.py
     - name: No slice uses more of a later slice than slices/ahead.txt says (#328)
       run: python3 scripts/ahead.py HEAD^1
+    - name: A change has its own file in plugin/changes/, and no new row in CHANGELOG.md
+        (#600)
+      run: python3 -I plugin/ci/release.py rows HEAD^1
     - run: python3 tools/roundtrip/test_free_sheets.py && python3 tools/roundtrip/test_step_judge.py
+    - run: python3 -I tools/draftforge/test_judge.py
   send:
     if: 'true'
     runs-on: ubuntu-latest
@@ -100,9 +111,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -130,9 +143,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -164,9 +179,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -204,7 +221,7 @@ jobs:
     needs:
     - pack
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: plugin
@@ -218,9 +235,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -240,65 +259,26 @@ jobs:
     - name: Install, update and remove it
       run: python3 -I ci/install.py target/to-install "$RUNNER_TEMP/install"
     - run: solidcraft-cli plugin check target/pdf2sc
-    - name: One case or more for each entry
-      run: solidcraft-cli plugin test target/pdf2sc --require-cases
-    - name: What a person clicks, one after the other
-      run: python3 -I ci/clicks.py target/pdf2sc "$RUNNER_TEMP/clicks"
-    - name: No size is taken for another one
-      run: python3 -I ci/again.py target/pdf2sc "$RUNNER_TEMP/again"
-    - name: The button Build the part, on designs that are not empty
-      run: python3 -I ci/builds.py target/pdf2sc "$RUNNER_TEMP/builds"
-    - name: A flat part from its outline and its thickness, against a calculation
-        by hand
-      run: python3 -I ci/flat.py target/pdf2sc "$RUNNER_TEMP/flat"
     - name: The page, with the reader and the rules that `pack` has built
       run: PDF2SC_READER="$PWD/target/reader.bin" PDF2SC_RULES="$PWD/target/rules.bin"
         sh ../web/build.sh "$RUNNER_TEMP/page"
-    - name: The whole way of a part
-      run: |
-        PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_whole.py
-        PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_smooth.py
-        PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_same.py
-        PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_evidence.py
-        PAGE="$RUNNER_TEMP/page" python3 ../tools/roundtrip/test_small_views.py
-    - name: Each size as precise as on the drawing, and its tolerance
-      run: python3 ../tools/roundtrip/test_precision.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/precision"
-        target/pdf2sc
-    - name: The test drawings through the page and the plugin
-      run: |
-        mkdir "$RUNNER_TEMP/drawings"
-        python3 ../tools/roundtrip/test_drawings.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/drawings"
-    - name: A shop sheet from the page to the part, with its volume, box and holes
-      run: |
-        mkdir "$RUNNER_TEMP/sheet"
-        python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/sheet"
-    - name: Models of other people, from the STEP file to the plugin
-      run: |
-        mkdir "$RUNNER_TEMP/models"
-        python3 ../tools/roundtrip/test_models.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/models"
-    - name: What a sheet says without a number of its own
-      run: python3 ../tools/roundtrip/test_follows.py target/pdf2sc "$RUNNER_TEMP/follows"
-    - name: Made-up shop sheets of the usual kind, from the file of the page to the
-        part, with volume and box
-      run: python3 ../tools/roundtrip/test_parts.py target/pdf2sc "$RUNNER_TEMP/parts"
-    - name: The page's own example, from the page to the part
-      run: |
-        mkdir "$RUNNER_TEMP/example"
-        python3 ../tools/roundtrip/test_example.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/example"
-    - name: What the page says before the save is what the plugin says after it
-      run: |
-        mkdir "$RUNNER_TEMP/said"
-        python3 ../tools/roundtrip/test_said.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/said"
-    - name: The SolidCraft files that the page saves, opened, changed and saved again
-        (#189)
-      run: |
-        mkdir "$RUNNER_TEMP/saved"
-        python3 ../tools/roundtrip/test_saved.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/saved"
+    - name: What a person clicks, and the drawings through the page and the plugin
+      working-directory: .
+      env:
+        PAGE: ${{ runner.temp }}/page
+      run: python3 scripts/groups.py merge plugin "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-plugin
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
   roundtrip:
     needs:
     - pack
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: plugin
@@ -312,9 +292,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -331,23 +313,22 @@ jobs:
         python3 -I ci/cases.py ci/cases.json target/pdf2sc/tests
     - name: Compile it once for all starts of SolidCraft after this (#328)
       run: python3 -I ci/precompile.py target/pdf2sc "$RUNNER_TEMP/compiled"
-    - run: python3 ../tools/roundtrip/test_roundtrip.py
     - name: The page, with the reader and the rules that `pack` has built
       run: PDF2SC_READER="$PWD/target/reader.bin" PDF2SC_RULES="$PWD/target/rules.bin"
         sh ../web/build.sh "$RUNNER_TEMP/page"
-    - run: python3 ../tools/roundtrip/test_another.py
-    - name: 42 parts through the page and the plugin
-      run: |
-        python3 ../tools/roundtrip/own_parts.py "$RUNNER_TEMP/own"
-        python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --page "$RUNNER_TEMP/page" --workers 4
-        node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
-        python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 40
-    - name: Bars with a small end view, from 1 mm, through the page and the plugin
-      run: |
-        python3 ../tools/roundtrip/small_parts.py "$RUNNER_TEMP/bars"
-        python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/bars" --out "$RUNNER_TEMP/bars-run" --page "$RUNNER_TEMP/page" --workers 4
-        node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/bars-files" "$RUNNER_TEMP"/bars-run/*.pdf
-        python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/bars-run" "$RUNNER_TEMP/bars-files" --out "$RUNNER_TEMP/bars.jsonl" --least 40
+    - name: The round trip (#8), from the STEP file through the page and the plugin,
+        and compared by number
+      working-directory: .
+      env:
+        PAGE: ${{ runner.temp }}/page
+      run: python3 scripts/groups.py merge roundtrip "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-roundtrip
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
   reader:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -361,9 +342,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -401,9 +384,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -420,29 +405,21 @@ jobs:
     - name: Fetch the fonts that are missing, and check the sum of each. A download
         that fails is red here
       run: python3 tests/signs/fonts.py --fetch
-    - name: The checks of the test tools themselves, without a reader
-      run: |
-        python3 tests/signs/test_red.py
-        python3 tests/signs/test_finish.py
-        python3 tests/signs/test_every.py
-        python3 tests/signs/test_fuzz.py
-        python3 tests/signs/test_text.py
-    - name: Each sign, the small set, 1451 cases, held case by case
-      run: python3 tests/signs/run.py "$PAGE" "$SIZES"
-    - name: The surface sign, its text and its look-alikes, 327 tiny sheets
-      run: python3 tests/signs/finish.py "$PAGE" "$SIZES"
-    - name: All signs, one tiny sheet at a time, 7040 tests
-      run: python3 tests/signs/every_sign.py "$PAGE" "$SIZES" --all
-    - name: The page and the example program say the same, 459 sheets through both
-      run: python3 tests/signs/same.py "$PAGE" "$SIZES"
+    - name: The test tools themselves, each sign, and the page and the example program
+        say the same
+      run: python3 scripts/groups.py merge signs "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-signs
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
     needs:
     - reader
-    env:
-      PAGE: target/web-page
-      SIZES: target/release/examples/sizes
   signs-large:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -453,9 +430,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -470,15 +449,18 @@ jobs:
         path: target/sign-fonts
         key: sign-fonts-${{ hashFiles('tests/signs/fonts.py') }}
     - run: python3 tests/signs/fonts.py --fetch
-    - name: Each sign in each hand, font, size and trouble. On main all 78,753 cases,
-        else one of four, 19,554, always the same ones
-      run: python3 tests/signs/run.py "$PAGE" "$SIZES" ${{ false && '--large' || '--share'
-        }} --jobs 4
+    - name: Each sign in each hand, font, size and trouble, one of four of 78,753
+        cases, always the same ones
+      run: python3 scripts/groups.py merge large "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-large
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
     needs:
     - reader
-    env:
-      PAGE: target/web-page
-      SIZES: target/release/examples/sizes
   signs-damage:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -492,9 +474,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -509,16 +493,17 @@ jobs:
         path: target/sign-fonts
         key: sign-fonts-${{ hashFiles('tests/signs/fonts.py') }}
     - run: python3 tests/signs/fonts.py --fetch
-    - name: Scanner fuzz of signs and numbers, the fixed seeds, 600 and what main
-        found
-      run: python3 tests/signs/fuzz.py "$PAGE"
-    - name: Scanner fuzz of whole dimension texts, the fixed seeds, two of each kind
-      run: python3 tests/signs/text_fuzz.py "$PAGE"
+    - name: Scanner fuzz of signs, numbers and whole texts, the fixed seeds
+      run: python3 scripts/groups.py merge damage "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-damage
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
     needs:
     - reader
-    env:
-      PAGE: target/web-page
-      SIZES: target/release/examples/sizes
   signs-texts:
     strategy:
       fail-fast: false
@@ -541,9 +526,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -560,24 +547,27 @@ jobs:
     - run: python3 tests/signs/fonts.py --fetch
     - name: Each of 184 dimension texts in each of 21 fonts with scanner damage, 3864
         cases in four parts
-      run: python3 tests/signs/text_fuzz.py "$PAGE" --all --part ${{ matrix.part }}/4
-        --jobs 4
+      run: python3 scripts/groups.py merge texts-${{ matrix.part }} "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-texts-${{ matrix.part }}
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
     needs:
     - reader
-    env:
-      PAGE: target/web-page
-      SIZES: target/release/examples/sizes
   signs-charts:
     strategy:
       fail-fast: false
       matrix:
         include:
         - name: texts and strokes
-          only: A/text,A/no table,A/strokes,A/shapes,B
+          job: charts-texts
         - name: clean pictures
-          only: A/clean
+          job: charts-clean
         - name: rough scans
-          only: A/rough
+          job: charts-rough
     name: charts, ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -591,9 +581,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -604,8 +596,16 @@ jobs:
     - run: tar -xzf "$RUNNER_TEMP/reader.tar.gz"
     - name: Charts that try one skill of the reader each, all typefaces and all sheets,
         against the list of what is not right yet (#266)
-      run: python3 -I tests/charts/run.py --all --only "${{ matrix.only }}" --table
-        "$RUNNER_TEMP/charts.md"
+      env:
+        TABLE: ${{ runner.temp }}/charts.md
+      run: python3 scripts/groups.py merge ${{ matrix.job }} "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-${{ matrix.job }}
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
     - name: Keep the tables
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -616,12 +616,9 @@ jobs:
         retention-days: 14
     needs:
     - reader
-    env:
-      PAGE: target/web-page
-      SIZES: target/release/examples/sizes
   signs-ways:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -632,9 +629,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -643,23 +642,18 @@ jobs:
         name: reader
         path: ${{ runner.temp }}
     - run: tar -xzf "$RUNNER_TEMP/reader.tar.gz"
-    - name: Each box and each row of the charts as a test of its own (#301)
-      run: python3 -I tests/charts/run_cases.py
-    - name: Each way to write a tolerance, in all looks (#301)
-      run: python3 -I tests/charts/tolerances/run.py --all --probe target/charts-probe/release/tolerance-probe
-    - name: Inch or mm, when the sheet does not say it, all sheets (#301)
-      run: python3 tests/charts/units/run.py --probe target/unit-probe/debug/pdf2sc-unit-probe
-    - name: Of inch and mm at one size, which one counts
-      run: python3 tests/charts/units/both/score.py --probe target/unit-probe/debug/pdf2sc-unit-probe
-        --sizes "$SIZES"
-    - name: A note at a hole with mm and inches at each size is read as well as the
-        same note in one unit (#418)
-      run: python3 -I tests/sheets/score_dual.py "$SIZES" --seeds 3 --strict
+    - name: Each box of the charts, each way to write a tolerance, and inch or mm
+        (#301,
+      run: python3 scripts/groups.py merge ways "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-ways
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
     needs:
     - reader
-    env:
-      PAGE: target/web-page
-      SIZES: target/release/examples/sizes
   rust-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -673,9 +667,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -694,7 +690,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: '0'
   rust-importer:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -705,9 +701,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -715,13 +713,21 @@ jobs:
       run: |
         rustup toolchain install 1.99.1 --profile minimal
         rustup default 1.99.1
-    - run: cargo test --locked --package pdf2sc-importer --all-features
+    - name: The tests of the importer, its programs side by side
+      run: python3 scripts/groups.py merge rust-importer "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-rust-importer
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
     if: 'true'
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
   rust-others:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -732,9 +738,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -742,7 +750,15 @@ jobs:
       run: |
         rustup toolchain install 1.99.1 --profile minimal
         rustup default 1.99.1
-    - run: cargo test --locked --workspace --exclude pdf2sc-importer --all-features
+    - name: The tests of all other packages, their programs side by side
+      run: python3 scripts/groups.py merge rust-others "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-rust-others
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
     if: 'true'
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -750,7 +766,7 @@ jobs:
     needs:
     - reader
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -761,9 +777,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -772,28 +790,16 @@ jobs:
         name: reader
         path: ${{ runner.temp }}
     - run: tar -xzf "$RUNNER_TEMP/reader.tar.gz"
-    - name: The same texts, lines and sizes as the page's reader before
-      run: node web/tests/readers.mjs target/web-page target/release/examples/read
-        tests target/web-page/example.pdf
-    - name: The sizes that the Rust library finds, and what it doubts
-      run: |
-        node web/tests/sizes.mjs target/web-page target/release/examples/sizes --list reader/tests/differences.json tests target/web-page/example.pdf
-        mkdir -p "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
-        python3 -I tests/drawings/make.py "$RUNNER_TEMP/styles" --styles
-        python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubts"
-        python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubt-styles" --styles
-        node web/tests/sizes.mjs target/web-page target/release/examples/sizes "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
-    - name: The page gets the sizes that its reader before gave, on each page of all
-        these drawings (#303)
-      run: node web/tests/same.mjs target/web-page --list reader/tests/differences.json
-        tests target/web-page/example.pdf "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts"
-        "$RUNNER_TEMP/doubt-styles"
-    - name: No diameter without a sign is a length without a question (#301), and
-        no size fits a wrong place (#78), on made-up sheets
-      run: |
-        python3 -I tests/round-or-flat/score.py target/release/examples/sizes --strict --asked 10
-        python3 -I tests/round-or-flat/score.py target/release/examples/sizes --strict --asked 0 --sheets 1
-        python3 -I tests/sure/score.py target/release/examples/sizes --seeds 1500 --list --strict
+    - name: The Rust reader against the page's reader, and no size in doubt without
+        a question
+      run: python3 scripts/groups.py merge compare "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-compare
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
   open-pack:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -807,9 +813,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -845,10 +853,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON('["1", "2", "3"]') }}
+        part:
+        - 1
+        - 2
+        - 3
+        - 4
     name: part ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ 20 }}
+    timeout-minutes: 15
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -859,9 +871,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -874,8 +888,14 @@ jobs:
     - name: Compile it once for all starts of SolidCraft after this (#328)
       run: python3 -I plugin/ci/precompile.py target/pdf2sc-open "$RUNNER_TEMP/compiled"
     - name: The tests of this part, and the time of each
-      run: python3 plugin/importer/ci/ci_jobs.py ${{ matrix.part }} target/pdf2sc-open
-        "$RUNNER_TEMP/tests"
+      run: python3 scripts/groups.py merge open-${{ matrix.part }} "$RUNNER_TEMP/groups"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: times-open-${{ matrix.part }}
+        path: ${{ runner.temp }}/groups/times-*.json
+        if-no-files-found: ignore
+        retention-days: 30
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -889,9 +909,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -952,9 +974,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -995,9 +1019,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
@@ -1034,9 +1060,11 @@ jobs:
       run: |
         set -euo pipefail
         echo "tested_target_ref=${{ inputs.target_ref }}"
-        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
-        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+        safe_home="$(mktemp -d)"  # an old Git ignores -c safe.directory
+        printf '[safe]\n\tdirectory = *\n' > "$safe_home/.gitconfig"
+        checked_out_sha="$(HOME="$safe_home" git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a full commit SHA: $checked_out_sha"
           exit 1
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"

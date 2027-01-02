@@ -16,8 +16,8 @@
   "plain-open-90": {
    "number": -1,
    "is": "marked",
-   "issue": "#640",
-   "why": "open arrows of 90 degrees: its sizes are read, and the marks are those of plain-usual"
+   "issue": "#626",
+   "why": "open arrows of 90 degrees: its sizes are read, and the arrow close to the 10 is taken for a sign that cannot be read"
   },
   "plain-origin": {
    "number": -1,

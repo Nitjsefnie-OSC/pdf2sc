@@ -77,6 +77,7 @@ python3 -I tools/roundtrip/cadcraft_trip.py <package folder pdf2sc-open> target/
 | look | `cadcraft_look.py` | ten ends of the lines, four fonts, decimals, fractions, feet, tolerances, level texts, widths, place of the text, a scale or none, leaders, a second unit. `pairs` has each two choices together at least once; `singles` has each choice alone, which names the cause of a loss |
 | draw | `cadcraft_sheet.py` | the plan of `sheet.py` as a script of CADCraft's commands; PDF and DXF |
 | check | `cadcraft_dxf.py` | reads the sizes and their places out of the DXF, so that a sheet whose texts are wrong or lie on each other is left out and counted |
+| truth | `cadcraft_places.py` | writes the sizes of two kept sheets out of their DXF into `tests/cadcraft/sizes.json`, for the comparison of the two readers |
 | judge | `cadcraft_trip.py` | a row for each look, and one for each choice |
 | test | `test_cadcraft.py`, [tests/cadcraft](../../tests/cadcraft) | eight kept sheets against the list of what each gives today, `known.json` |
 

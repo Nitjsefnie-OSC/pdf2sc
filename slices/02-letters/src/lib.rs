@@ -37,6 +37,7 @@ pub mod sheet;
 pub mod short;
 pub mod short_ink;
 pub mod signs;
+pub mod stroke;
 pub mod stubs;
 pub mod through;
 pub mod turn;

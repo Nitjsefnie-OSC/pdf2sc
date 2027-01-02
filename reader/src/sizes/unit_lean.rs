@@ -47,6 +47,9 @@ mod tests {
         assert_eq!(lean(&["4.00", "2.50", "1.75"]), Some(Unit::Inch));
         assert_eq!(lean(&["4.00", "1.75"]), None, "one size alone");
         assert_eq!(lean(&["4.25", "1.75"]), None);
+        // Many programs write mm with one decimal: such a zero says nothing (#386).
+        assert_eq!(lean(&["41.0", "146.0", "17.0"]), None);
+        assert_eq!(lean(&["4.00", "120.0"]), None, "one size with two decimals");
         // What is written the way of mm speaks against them.
         for mm in ["40", "12,5", "0.50"] {
             assert_eq!(lean(&["4.00", "2.50", mm]), Some(Unit::Mm), "{mm}");

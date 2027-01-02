@@ -32,8 +32,14 @@ pub struct Page {
     pub arcs: Vec<(Arc, Pen)>,
     /// Only their color says which lines are thinner than the edges (by_color.rs).
     pub by_color: bool,
+    /// They were left out, because no part came of what they say (by_color.rs).
+    pub without_colors: bool,
+    /// A picture in color on which only the views kept the pen of the edges (views_alone.rs).
+    pub alone_in_color: bool,
     /// How many lines of the sizes were told from the edges by their arrows, because one pen draws both (one_pen.rs).
     pub one_pen: usize,
+    /// Each stroke of a dashed line stays a line of its own: put together they gave no part (strokes.rs).
+    pub strokes_apart: bool,
     pub fills: Vec<Vec<Point>>,
     /// The boxes of small filled shapes with too many corners to be kept: a letter that is drawn is one.
     pub blots: Vec<[f64; 4]>,
@@ -64,8 +70,8 @@ pub struct Page {
     pub scanned: bool,
     /// How sure the lines traced from a picture are. `None`: it is a page of a PDF.
     pub quality: Option<crate::scan::Quality>,
-    /// The grey of that picture.
-    pub light: Option<crate::scan::Light>,
+    /// The grey of that picture. The page is copied for a second look (by_color.rs), the picture is not.
+    pub light: Option<std::sync::Arc<crate::scan::Light>>,
     /// A picture with too many pieces of lines: so many short ones were left out.
     pub lines_left: usize,
     /// Such a picture had a watermark, or wide faces in one pale grey, which were taken out before it was read (scan/wash.rs).
@@ -74,6 +80,8 @@ pub struct Page {
     pub outside: Vec<Text>,
     /// The tips of arrow heads of a picture that only its grey shows: too slim, small or blurred for the ink alone.
     pub faint_heads: Vec<Point>,
+    /// The boxes of the ink of a picture in color that is no line, arrow or letter for the reader (scan/leftover.rs).
+    pub unexplained: Vec<[f64; 4]>,
     /// The boxes of what is as large as letters on a picture, and that nobody read.
     pub unread: Vec<[f64; 4]>,
     /// On a picture: the two ends of each dimension line that has a number and no arrows.
@@ -112,6 +120,7 @@ impl Page {
 
     pub(crate) fn finish(&mut self) {
         self.flush();
+        self.keep_ovals();
         let (texts, unseen) = std::mem::take(&mut self.rows).finish();
         self.texts = texts;
         std::mem::take(&mut self.numbered).finish(&mut self.texts);
@@ -121,6 +130,9 @@ impl Page {
     fn stroked(&mut self, run: &Run, pen: &Pen) {
         let mut found = Found::default();
         shapes::split(run, self.fine, &mut found);
+        // A flat ring can become its strokes again, so they count for the limit.
+        let rings = found.arcs.iter().filter_map(|a| a.flat.as_ref());
+        self.hidden += rings.map(|f| f.ring.len()).sum::<usize>();
         self.lines
             .extend(found.lines.into_iter().map(|l| (l, Some(pen.clone()))));
         self.arcs

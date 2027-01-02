@@ -49,7 +49,8 @@ BASE = {
     # `own_table`: does the font itself? `block_letters`: another kind in the title block.
     "letters": "helvetica", "hand": None, "pen": (0.07, 0.11), "named": True, "own_table": True, "block_letters": None,
     # What it does with its views (cuts.py): a section, with the way and the distance of its hatching, and whether its line runs through the
-    # other view; a detail, so many times larger; a view that is broken. `clear`: more room for that beside a view. `strokes`: each dash is a line.
+    # other view; a detail, so many times larger; a view that is broken. `clear`: more room for that beside a view. `strokes`: each dash is a line; "anywhere": and
+    # the pattern does not always begin with a whole dash.
     "section": False, "hatch": (5, 9), "hatch_turn": [45, 45, 135], "cut_across": [True, False], "detail": None, "broken": False,
     "break": ["wave", "zigzag"], "clear": 0, "strokes": False,
     # A sheet as people made them before there were computers. `by_hand`: its sizes are written by hand, in the words of that time (script.py, byhand.py,
@@ -77,6 +78,8 @@ BASE = {
     "zero_edge": None,
     # Are the edges drawn that something hides? Many sheets leave them out (plates.py).
     "hidden": True,
+    # A picture of the screen keeps its colours (raster.py); and a red stamp was pressed over the first view (asides.py).
+    "colours": False, "pressed": False,
 }
 
 # What a sheet needs that becomes a picture: raster.py paints lines and shapes, no text and no dashes of the PDF.
@@ -108,7 +111,7 @@ STYLES = {
                  "hand": [None, None, 0.5], "own_table": [True, False]},
     "lines": {"about": "letters as strokes or as filled shapes, plain or by hand, and no text; sometimes the title block is text",
               "letters": ["lines", "lines", "filled"], "hand": [None, None, 0.25, 0.75], "block_letters": [None, None, "helvetica"]},
-    "strokes": {"about": "each dash of a hidden line or a centre line is a line of its own", "strokes": True},
+    "strokes": {"about": "each dash of a hidden line or a centre line is a line of its own, and the pattern begins anywhere", "strokes": "anywhere"},
     "section": {"about": "one view is a section with hatching, and a line with two letters says where it is cut", "section": True, "clear": 24, "first": (48, 56),
                 "lift": (36, 46), "over": (3, 5)},
     "detail": {"about": "a small place stands beside the views again, larger, and only there with its size", "detail": [2, 2, 4]},
@@ -133,9 +136,13 @@ STYLES = {
     "one-pen": {"about": "the lines of the sizes are drawn with the pen of the edges: no width tells them apart", "thin_share": (1.0, 1.0)},
     "large-arrows": {"about": "arrows as long as those of a large sheet that was printed small", "arrow": (16.5, 19)},
     "zero-edge": {"about": "each length is counted from one zero edge: a row of numbers at thin lines without arrows, and one of them is 0", "zero_edge": ["low", "low", "high"]},
+    "wrong-unit": {"about": "the title block names the other unit, left over from its template, and the scale that it names fits the lines only in the right one", "names_unit": "other"},
     "one-pen-strokes": {"about": "one-pen and strokes at once: each dash is a line of its own, in a pen as wide as the edges or nearly so, which draws the sizes too",
-                        "strokes": True, "thin_share": [0.82, 0.9, 1.0, 1.0]},
+                        "strokes": "anywhere", "thin_share": [0.82, 0.9, 1.0, 1.0]},
 }
+
+COLOURED = {"picture": "screen", "dpi": [130, 150, 200], **PAINTED, "colours": True, "arrows": "fill", "thick": (0.5, 0.7), "thin_share": (1.0, 1.0)}
+NAMED = {"blue": (0, 0.2, 0.9)}  # a single colour is no choice, and a triple would be one
 
 # Troubles that only a picture has, each found on real pictures that may not be shown (#163): the kind of trouble, and no sheet. They are
 # for the reader of pictures (reader/tests/made_pictures.rs), and are in no table of the sheets that SolidCraft opens.
@@ -150,6 +157,14 @@ PICTURES = {
                   "dpi": [130, 150, 200], **PAINTED, "arrows": "fill", "watermark": (0.24, 0.32)},
     "worn-heads": {"about": "a clean picture of the screen on which one of the two arrow heads of each size is worn to a lump", "picture": "screen",
                    "dpi": [130, 150, 200], **PAINTED, "arrows": "fill", "worn": True},
+    # Pictures in colours whose lines all have one width (#361): only their form and their colour tell the sizes from the edges.
+    "coloured-sizes": {"about": "a clean picture of the screen: thin black edges, and sizes in one colour, all lines of one width", **COLOURED,
+                       "ink_sizes": [(0, 0.7, 0), (0, 0.2, 0.9), (0.85, 0, 0), (0.7, 0, 0.7)]},
+    "coloured-edges": {"about": "the same the other way round: the edges have a colour, and the sizes are black", **COLOURED,
+                       "ink": [(0, 0.2, 0.9), (0.8, 0, 0), (0, 0.6, 0.6)]},
+    "one-colour": {"about": "all lines of one width and of one colour: only their form tells them apart", **COLOURED, "same": "coloured-sizes",
+                   **dict.fromkeys(("ink", "ink_hidden", "ink_centre", "ink_sizes"), "blue")},
+    "red-stamp": {"about": "thin black edges, blue sizes, and a red stamp pressed over a view", **COLOURED, "ink_sizes": "blue", "pressed": True},
     "zero-edge-seen": {"about": "a clean picture of the screen of a sheet as in zero-edge", "picture": "screen", "dpi": [130, 150, 200], **PAINTED, "zero_edge": ["low", "low", "high"]},
 }
 ALL = {**STYLES, **PICTURES}
@@ -165,6 +180,7 @@ def looks(style, luck):
     said = {**BASE, **ALL[style]}
     # A colour, a triple, is no range; and all is taken in one order, so that a new entry at the end changes nothing before it.
     look = {name: luck.take(said[name]) for name in said if name not in ("about", "same")}
+    look |= {name: NAMED[n] for name, n in look.items() if isinstance(n, str) and n in NAMED}
     look["thin"] = max(0.35, look["thick"] * look["thin_share"])
     # The rules of drawing ask for room for the number between two lines.
     look["step"] = max(look["step"], 1.9 * look["size"])

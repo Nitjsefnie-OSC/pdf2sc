@@ -32,6 +32,7 @@ mod depth;
 mod doubt;
 mod doubt_plain;
 mod drawn;
+mod drawn_flat;
 mod drawn_numbers;
 mod drawn_words;
 mod dual;
@@ -87,12 +88,14 @@ mod note_places;
 mod note_units;
 mod notes;
 mod odd;
+mod of_sheet;
 mod one_side;
 mod order;
 mod other_words;
 mod own;
 mod own_line;
 mod pairs;
+mod parted;
 mod parts;
 mod pattern;
 mod phrases;
@@ -122,6 +125,7 @@ mod sound;
 mod speaks;
 mod square;
 mod stack;
+mod stated;
 mod statement;
 mod stepped;
 mod steps;
@@ -174,6 +178,7 @@ pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use assembly::{Sign, are_several};
 pub use doubt::{Doubt, Taken, Word};
+pub use drawn_flat::FlatRound;
 pub use facts::{
     About as FactAbout, Asked, Fact, GeneralSaid, PartsSaid, Projection, ScaleSaid, SheetFacts,
     SheetsSaid, Sure, UnitKind, UnitSaid, sheet_facts, unit_that_fits,
@@ -187,6 +192,7 @@ pub use main_unit::Sign as MainSign;
 pub use meaning::{Meaning, meaning};
 pub use no_sizes::NoSizes;
 pub use odd::Odd;
+pub use of_sheet::counts_sheets;
 pub use read::{places_of, sizes_of, ties_of};
 pub use read_texts::{statements_of, texts_of};
 pub use reading::About;
@@ -315,12 +321,8 @@ pub struct Left {
     /// This very text was taken, or is asked, as the general tolerance or as a field of the title block. Another text with the
     /// same letters is not.
     pub used: bool,
-}
-
-impl Left {
-    pub fn middle(&self) -> Point {
-        [0, 1].map(|k| self.corners.iter().map(|p| p[k]).sum::<f64>() / 4.0)
-    }
+    /// The lines of the title block go around it.
+    pub lined: bool,
 }
 
 /// One size of the sheet in both units, as it is written there.
@@ -390,6 +392,9 @@ pub struct Sizes {
     pub way: f64,
     pub frames: Vec<InFrame>,
     pub joined: Vec<[Point; 4]>,
+    /// The rings a little flatter than round that were taken as circles and that no size proves, and the middles of those that are none.
+    pub flat: Vec<FlatRound>,
+    pub(crate) ovals: Vec<Point>,
     /// The table that some of the sizes are from.
     pub holes: Option<Holes>,
 }

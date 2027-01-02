@@ -4,19 +4,19 @@
   "plain-usual": {
    "number": -1,
    "is": "marked",
-   "issue": "#581",
-   "why": "CADCraft's usual sheet: filled arrows, a layout at 2:1. Its dashes are strokes of their own, so the hole in the view from above is not seen as hidden"
+   "issue": "#640",
+   "why": "CADCraft's usual sheet: filled arrows, a layout at 2:1. Its hidden lines are seen; two extension lines that run into the view to the middle of the hole are still asked about"
   },
   "plain-tick": {
    "number": -1,
    "is": "marked",
-   "issue": "#581",
+   "issue": "#640",
    "why": "thick slashes, each drawn as two filled triangles: its sizes are read, and the marks are those of plain-usual"
   },
   "plain-open-90": {
    "number": -1,
    "is": "marked",
-   "issue": "#581",
+   "issue": "#640",
    "why": "open arrows of 90 degrees: its sizes are read, and the marks are those of plain-usual"
   },
   "plain-origin": {
@@ -33,9 +33,9 @@
   },
   "plain-one-pen": {
    "number": -1,
-   "is": "no part",
+   "is": "marked",
    "issue": "#582",
-   "why": "one width for all lines, and the line of the diameter runs through the hole"
+   "why": "one width for all lines: the lines of the sizes, the middle lines and the dashes are told from the edges, and a part from them is always one to check"
   },
   "plain-stroke": {
    "number": -1,

@@ -130,7 +130,7 @@ def attempt(part, look, words, paper, scale, name):
     at = placed(names, reach, look["space"], look["angle"])
     whole = around(*(moved(reach[n], *at[n]) for n in names))
     title = Title(look, fields(part, look, scale, luck), s.width)
-    some = [luck.pick((wording.NOTES if look["by_hand"] else NOTES)[i::2]) for i in range(int(luck.between(0, 2.99)))]
+    some = [luck.pick((wording.NOTES if look["by_hand"] else NOTES)[i::2]) for i in range(int(luck.between(0, 2.99)))] + list(part.notes)
     changes = wording.was(sorted(c for n in names for c in views[n].changes()), look, luck)
     lines = note_lines(look, some, changes)[1]
     low = MARGIN + (title.high + lines if title.form == "strip" else max(title.high, lines)) + 10

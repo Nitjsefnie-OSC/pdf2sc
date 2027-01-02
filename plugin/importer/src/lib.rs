@@ -79,6 +79,8 @@ mod formula;
 mod guessed_unit_tests;
 mod guesses;
 #[cfg(test)]
+mod heard_tests;
+#[cfg(test)]
 mod hole_edges_chance_tests;
 #[cfg(test)]
 mod hole_edges_tests;
@@ -94,6 +96,7 @@ mod kept;
 #[cfg(test)]
 mod let_pass_tests;
 mod levels;
+mod looked;
 mod looks;
 mod mark;
 mod measured;

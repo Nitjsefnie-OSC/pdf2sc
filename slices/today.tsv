@@ -32,6 +32,7 @@ plugin/importer/src/hollow.rs	12
 plugin/importer/src/kept.rs	12
 plugin/importer/src/levels.rs	road
 plugin/importer/src/lib.rs	road
+plugin/importer/src/looked.rs	12
 plugin/importer/src/looks.rs	road
 plugin/importer/src/mark.rs	12
 plugin/importer/src/measured.rs	12
@@ -138,6 +139,7 @@ plugin/src/build/harmless.rs	10
 plugin/src/build/hatched.rs	5
 plugin/src/build/heads.rs	5
 plugin/src/build/heaps.rs	5
+plugin/src/build/heard.rs	10
 plugin/src/build/hole_edges.rs	7
 plugin/src/build/hole_ends.rs	11
 plugin/src/build/hollows.rs	10b
@@ -164,6 +166,7 @@ plugin/src/build/levels/squares.rs	10b
 plugin/src/build/look.rs	11
 plugin/src/build/look_ask.rs	11
 plugin/src/build/look_bend.rs	11
+plugin/src/build/look_chain.rs	11
 plugin/src/build/look_curve.rs	11
 plugin/src/build/look_hidden.rs	11
 plugin/src/build/look_middle.rs	11
@@ -173,6 +176,7 @@ plugin/src/build/look_thread.rs	11
 plugin/src/build/looked.rs	11
 plugin/src/build/lost.rs	11
 plugin/src/build/meets.rs	5
+plugin/src/build/middle_line.rs	10
 plugin/src/build/mod.rs	road
 plugin/src/build/mouth_cuts.rs	10
 plugin/src/build/mouths.rs	10
@@ -184,8 +188,10 @@ plugin/src/build/not_to_scale.rs	8
 plugin/src/build/noted_turns.rs	10
 plugin/src/build/num.rs	road
 plugin/src/build/of_a_size.rs	5
+plugin/src/build/off_line.rs	11
 plugin/src/build/one_plate.rs	9
 plugin/src/build/one_width.rs	5
+plugin/src/build/open_notes.rs	10b
 plugin/src/build/open_windows.rs	10b
 plugin/src/build/other_scale.rs	8
 plugin/src/build/outer.rs	5
@@ -445,6 +451,7 @@ reader/src/sizes/note_places.rs	4
 reader/src/sizes/note_units.rs	4
 reader/src/sizes/notes.rs	3
 reader/src/sizes/odd.rs	4
+reader/src/sizes/of_sheet.rs	4
 reader/src/sizes/one_side.rs	4
 reader/src/sizes/order.rs	4
 reader/src/sizes/other_words.rs	4
@@ -561,6 +568,7 @@ reader/tests/lines.rs	1
 reader/tests/long_texts.rs	1
 reader/tests/lost_on_pictures.rs	1
 reader/tests/made_pictures.rs	1
+reader/tests/marks_by_place.rs	4
 reader/tests/no_scale.rs	2
 reader/tests/no_sizes.rs	4
 reader/tests/one_pen.rs	5

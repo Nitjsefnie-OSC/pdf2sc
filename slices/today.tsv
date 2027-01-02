@@ -525,6 +525,7 @@ reader/src/sizes/zero_meant.rs	7
 reader/src/sizes/zero_rows.rs	7
 reader/src/sizes/zones.rs	3
 reader/src/stairs.rs	1
+reader/src/strokes.rs	5
 reader/src/unpack.rs	1
 reader/src/upright.rs	1
 reader/src/views_alone.rs	5
@@ -573,6 +574,9 @@ reader/tests/sheet_signs.rs	3
 reader/tests/sight.rs	1
 reader/tests/size_table.rs	4
 reader/tests/slanted_leaders.rs	6
+reader/tests/strokes.rs	5
+reader/tests/strokes_beside.rs	5
+reader/tests/strokes_left.rs	5
 reader/tests/symbol_hidden.rs	5
 reader/tests/symbol_pictures.rs	5
 reader/tests/texts.rs	3

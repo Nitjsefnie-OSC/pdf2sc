@@ -340,7 +340,8 @@ fn one_way(
             report.typed = typed;
             let made = made.and_then(|tried| {
                 let now = look.before.and_then(|_| without().sketches);
-                if !look.counts(now.as_ref(), &tried.picked) {
+                let is_left_out = look.apart && tried.guesses.plate.is_some();
+                if is_left_out || !look.counts(now.as_ref(), &tried.picked) {
                     return Err(Why::new(OTHER_VIEWS));
                 }
                 let with = built(&tried, Some(name), &|more| whole(more, None), host)?;

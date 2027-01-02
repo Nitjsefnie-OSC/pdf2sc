@@ -91,6 +91,7 @@ fn sketched(bytes: Vec<u8>, dots: Option<f32>) -> Vec<[f64; 2]> {
     let mut host = StandIn::new(&built_from(crate::tests::sheet()).solid);
     let Opened { design, report } = open(bytes, name, MODEL, &mut host).expect("opened");
     let design: Value = serde_json::from_str(&design).expect("a design");
+    println!("{report}");
     let title = design["name"].as_str().expect("a name");
     assert!(title.starts_with(NO_PART), "{title}: {report}");
     let features = design["features"].as_array().expect("features").iter();

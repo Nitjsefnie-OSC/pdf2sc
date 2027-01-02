@@ -83,13 +83,33 @@ fn a_shape_with_sizes_on_it_is_a_view_however_wide_it_is() {
     let mut titled = framed.clone();
     titled.solid.extend(title_block());
     for sheet in [none, framed, titled] {
-        let mut file = sheet.file();
+        let file = sheet.file();
         assert_eq!(sketched(&file), [[222.0, 130.0]]);
         asked(&file, "only one view");
-        let n = size(&mut file, "length", 8.0, &[], None);
-        set(&mut file["dimensions"][n], json!({"name": "thickness"}));
-        built(&file, "a plate of");
     }
+    // A flat plate is built from a file that has its outline and no frame.
+    let mut file = plate().file();
+    let n = size(&mut file, "length", 8.0, &[], None);
+    set(&mut file["dimensions"][n], json!({"name": "thickness"}));
+    built(&file, "a flat plate of");
+}
+
+/// The lines that lead to a size close nothing: they stand at the place of a hole, or of a view in the frame, and give the shape
+/// around it no place there.
+#[test]
+fn the_lines_that_lead_to_a_size_are_no_places_of_a_shape() {
+    let mut sheet = plate();
+    sheet.solid.push([340.0, 444.0, 340.0, 735.0]);
+    assert_eq!(sketched(&sheet.file()), [[222.0, 130.0]]);
+    sheet.solid = [&frame()[..], &box_of(300.0, 300.0, 700.0, 500.0)[..]].concat();
+    sheet.solid.push([300.0, 504.0, 300.0, 545.0]);
+    sheet.solid.push([700.0, 504.0, 700.0, 545.0]);
+    sheet.arcs.clear();
+    sheet.sizes = vec![
+        across(80.0, 300.0, 700.0, 540.0),
+        across(233.2, 12.0, 1178.0, 835.0),
+    ];
+    asked(&sheet.file(), WIDE);
 }
 
 /// Each end can have its place by another size, and a round end by its radius.

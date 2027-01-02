@@ -44,10 +44,22 @@ fn is_view(h: &Heap, sizes: &[Given]) -> bool {
     let Some(closed) = closed_shapes(&[&all]) else {
         return false;
     };
-    let around = |b: &Bounds| (0..4).all(|k| near(b[k], h.bounds[k], TOUCH));
-    let (outer, inner): (Vec<Bounds>, Vec<Bounds>) = closed.whole.into_iter().partition(around);
-    let shapes = Shapes::new(h, &inner);
-    !outer.is_empty() && shapes.is_measured(h.bounds, sizes) && shapes.are_tied(sizes)
+    // The lines of a size that hang on it can reach beyond it.
+    let holds = |own: &Bounds, b: &Bounds| {
+        (0..2).all(|k| own[k] - TOUCH < b[k] && b[k + 2] < own[k + 2] + TOUCH)
+    };
+    let around = |own: &&Bounds| closed.whole.iter().all(|b| holds(own, b));
+    let Some(outer) = closed.whole.iter().find(around).copied() else {
+        return false;
+    };
+    let inner: Vec<Bounds> = closed
+        .whole
+        .iter()
+        .filter(|b| **b != outer)
+        .copied()
+        .collect();
+    let shapes = Shapes::new(&closed.edges, &inner);
+    shapes.is_measured(outer, sizes) && shapes.are_tied(sizes)
 }
 
 /// One shape of several: its places along x and along y where a size can have a mark, and its arcs.
@@ -66,7 +78,8 @@ impl Shape {
 struct Shapes(Vec<Shape>);
 
 impl Shapes {
-    fn new(h: &Heap, inner: &[Bounds]) -> Self {
+    /// `edges`: without the lines that close nothing, such as those that lead to a size, which are at the place of something else.
+    fn new(edges: &Group, inner: &[Bounds]) -> Self {
         let whose = |b: Bounds| {
             let holds = |own: &Bounds| {
                 (0..2).all(|k| own[k] - TOUCH < b[k] && b[k + 2] < own[k + 2] + TOUCH)
@@ -83,10 +96,10 @@ impl Shapes {
                 places.extend(spots.iter().map(|p| p[k]));
             }
         };
-        for l in &h.lines {
+        for l in &edges.lines {
             add(whose(bounds(&[l.0, l.1])), &[l.0, l.1]);
         }
-        let arcs: Vec<(usize, Arc)> = h
+        let arcs: Vec<(usize, Arc)> = edges
             .arcs
             .iter()
             .map(|c| (whose(bounds(&c.extremes())), *c))

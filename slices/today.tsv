@@ -573,6 +573,7 @@ reader/tests/second_reader.rs	2
 reader/tests/sheet_signs.rs	3
 reader/tests/sight.rs	1
 reader/tests/size_table.rs	4
+reader/tests/slanted_leaders.rs	6
 reader/tests/strokes.rs	5
 reader/tests/strokes_beside.rs	5
 reader/tests/strokes_left.rs	5

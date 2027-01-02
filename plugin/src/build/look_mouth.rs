@@ -28,16 +28,13 @@ fn ways(line: &Line) -> [(P, P); 2] {
 fn mouth(at: P, along: P, wall: &Line, hidden: &[Line]) -> f64 {
     let across = |p: P| (dot(from(at, p), along)).abs() < NEAR;
     let on = |f: &Line, p: P| dist(f.0, p) + dist(p, f.1) < dist(f.0, f.1) + NEAR;
-    // The floor of a counterbore or the rim of a cone. Most walls end at a face, and there is neither.
-    let floor = |f: &&Line| across(f.0) && across(f.1) && on(f, at);
-    super::work::mouth_lines(hidden.len());
-    let floors: Vec<&Line> = hidden.iter().filter(floor).collect();
-    if floors.is_empty() {
-        return 0.0;
-    }
+    let floors = || {
+        super::work::mouth_lines(hidden.len());
+        hidden.iter().filter(|f| across(f.0) && across(f.1))
+    };
     // The wall of the hole ends inside of the floor, and the wall of the mouth at its end: the mouth is the wider one.
-    let inside = |f: &Line| dist(f.0, at) > NEAR && dist(f.1, at) > NEAR;
-    let on_floor = |p: P| floors.iter().any(|f| inside(f) && on(f, p));
+    let inside = |f: &Line| on(f, at) && dist(f.0, at) > NEAR && dist(f.1, at) > NEAR;
+    let on_floor = |p: P| floors().any(|f| inside(f) && on(f, p));
     // How far back a line runs that begins here, and whether it runs as the wall does, only the other way.
     let back = |begin: P, end: P| {
         let far = -dot(from(begin, end), along);
@@ -56,19 +53,19 @@ fn mouth(at: P, along: P, wall: &Line, hidden: &[Line]) -> f64 {
         hidden.iter().filter(|l| *l != wall).flat_map(ways)
     };
     // Where the other wall of the hole ends at the same rim, with a cone of its own.
-    let partner = {
+    let partner = || {
         let other = all().filter(|(begin, end)| {
             let (far, as_the_wall) = back(*end, *begin);
             as_the_wall && far > NEAR && across(*begin) && dist(*begin, at) > NEAR
         });
-        let with_rim = other.filter(|(begin, _)| floors.iter().any(|f| on(f, *begin)));
+        let with_rim = other.filter(|(begin, _)| floors().any(|f| on(f, at) && on(f, *begin)));
         let mut places = with_rim.map(|(begin, _)| begin);
         places.find(|q| all().any(|side| opens(*q, at, side)))
     };
     let mut far: f64 = 0.0;
     for (begin, end) in all() {
         let (reach, as_the_wall) = back(begin, end);
-        let cone = || partner.is_some_and(|q| opens(at, q, (begin, end)));
+        let cone = || partner().is_some_and(|q| opens(at, q, (begin, end)));
         let bore = as_the_wall && dist(begin, at) > NEAR && on_floor(begin);
         if bore || cone() {
             far = far.max(reach);

@@ -28,6 +28,8 @@ pub struct Way {
     pub end: End,
     /// The colors of the sheet said which lines are edges.
     pub by_color: bool,
+    /// No part, and strokes of the page were put together to dashed lines (reader/src/strokes.rs).
+    pub joined: bool,
     /// The views, when there is no part.
     pub sketches: Option<Sketches>,
 }

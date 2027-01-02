@@ -1,7 +1,8 @@
 //! What stands around a row of strokes, and says that it is no dashed line: an edge at a gap, a letter in it, an arrow head, a word.
 //! Provenance: original code; plane geometry. The first rule is that for pictures (#565).
 
-use super::{BESIDE, Joined, Strokes, TOUCH, is_along, is_near, middle};
+use super::left::is_within;
+use super::{ABOUT, BESIDE, Joined, Strokes, TOUCH, WIDEST, is_along, is_near, middle};
 use crate::one_pen::{AT, Line, cross, dot, minus, off, way_of};
 use crate::pen::Pen;
 use crate::scan::CAPITAL_HIGH;
@@ -13,6 +14,8 @@ use std::f64::consts::TAU;
 const IN_GAP: f64 = 0.5 * CAPITAL_HIGH;
 /// Heights of a text above the line that it stands on: a line between these runs through it.
 const IN_TEXT: [f64; 2] = [0.05, 0.7];
+/// The sine of the least angle at which a line comes to a row and does not run beside it.
+const ASLANT: f64 = 0.1;
 
 fn ends_of(arc: &Arc) -> [Point; 2] {
     [arc.from, arc.from + arc.sweep].map(|turn| {
@@ -49,6 +52,41 @@ impl Strokes<'_> {
                 .zip(&self.known)
                 .any(|(line, known)| !known && by_line(line))
             && !self.has_letters(middle(gap))
+    }
+
+    /// Whether lines end at two places of this gap, as the walls of two holes end at their floors: then the strokes on both sides are two
+    /// lines, and between them is the part. Such a line aims at the gap and stops at most one gap before it, for its own pattern can run
+    /// out there. It counts in any pen, and also when it is known as a stroke of another row. One that goes on behind the gap does not.
+    /// At one place alone a line ends at a line that goes on, where that has a gap by chance.
+    pub fn is_ended(&self, gap: Line) -> bool {
+        let (long, way) = (distance(gap[0], gap[1]), way_of(gap));
+        let beside = |p: Point| cross(way, minus(p, gap[0]));
+        let place = |(line, pen): &(Line, Option<Pen>)| {
+            let [near, far] = if beside(line[0]).abs() < beside(line[1]).abs() {
+                *line
+            } else {
+                [line[1], line[0]]
+            };
+            let (left, side) = (beside(near), beside(far).signum());
+            let across = cross(way, way_of(*line)).abs();
+            if across < ASLANT || left * side < -AT || !is_within(left.abs() / across, long) {
+                return None;
+            }
+            // Where it meets the row.
+            let ahead = minus(near, far).map(|v| v * left / (beside(far) - left));
+            let at = dot(minus([0, 1].map(|k| near[k] + ahead[k]), gap[0]), way);
+            let goes_on = |(other, its): &(Line, Option<Pen>)| {
+                let is_behind = |p: &Point| beside(*p) * side < -AT && distance(*p, near) < WIDEST;
+                its == pen && other.iter().any(is_behind) && is_along(*other, *line, ABOUT)
+            };
+            let is_here = (-AT..long + AT).contains(&at);
+            (is_here && !self.page.lines.iter().any(goes_on)).then_some(at)
+        };
+        let places = self.page.lines.iter().filter_map(place);
+        let ends = places.fold([f64::MAX, f64::MIN], |[low, high], at| {
+            [low.min(at), high.max(at)]
+        });
+        ends[1] - ends[0] > AT
     }
 
     /// Whether a line lies along this gap, and in it.

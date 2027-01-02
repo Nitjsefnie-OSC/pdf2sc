@@ -24,6 +24,7 @@ import flat  # noqa: E402
 import shop  # noqa: E402
 from asked import STOP, asks, names_what_it_lacks, no_plate_with_a_step  # noqa: E402
 from assumed import assumes  # noqa: E402
+from beside_strokes import no_floor_goes_on  # noqa: E402
 from bevel import has_its_bevel  # noqa: E402
 from both_units import both_units  # noqa: E402
 from by_edges import BY_EDGES, says_its_projection  # noqa: E402
@@ -385,7 +386,8 @@ def main(package, scratch, cli="solidcraft-cli"):
     jobs += [lambda host, folder, test=test: test(host, folder, MEASURE) for test in more]
     jobs += [lambda host, folder: saved_sizes(host), lambda host, folder: the_unit_is_chosen(host, plates)]
     jobs += [lambda host, folder: from_pictures(host, plates)]
-    jobs += [lambda host, folder, how=(own, anywhere): no_hole_through_its_floor(host, folder, MEASURE, LIST, *how) for own in (False, True) for anywhere in (False, True)]
+    ways = [(test, own, anywhere) for test in (no_hole_through_its_floor, no_floor_goes_on) for own in (False, True) for anywhere in (False, True)]
+    jobs += [lambda host, folder, test=test, how=how: test(host, folder, MEASURE, LIST, *how) for test, *how in ways]
     package = pathlib.Path(package).resolve()
     side_by_side([Importer(cli, package, scratch / f"host-{i}") for i in range(AT_ONCE)], scratch, jobs)
     print(f"{len(jobs)} tests, all as they should be", flush=True)

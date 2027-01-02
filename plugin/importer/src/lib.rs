@@ -189,6 +189,8 @@ mod some_views_tests;
 mod stands;
 #[cfg(test)]
 mod stands_tests;
+#[cfg(test)]
+mod strokes_apart_tests;
 mod surfaces;
 #[cfg(test)]
 mod tapped_tests;
@@ -371,6 +373,7 @@ fn one_way(
         opened,
         end,
         by_color: page.by_color,
+        joined: end != End::Part && page.joins_strokes(),
         sketches: more.sketches,
     })
 }

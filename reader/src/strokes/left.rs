@@ -11,7 +11,8 @@ use crate::shapes::distance;
 /// A line that is too short for two dashes can be one stroke, so many times as long as a dash at most.
 const ALONE: f64 = 1.5;
 
-fn is_within(far: f64, gap: f64) -> bool {
+/// Whether this is one gap away at most.
+pub fn is_within(far: f64, gap: f64) -> bool {
     far < gap || is_even(far, gap)
 }
 
@@ -53,7 +54,10 @@ impl Strokes<'_> {
         if hidden.is_empty() {
             return false;
         }
-        let runs: Vec<&[usize]> = chains.iter().flat_map(|chain| self.runs(chain)).collect();
+        // Short floors side by side are no long and short strokes of one line.
+        let is_one = |a: &usize, b: &usize| !self.is_ended(self.gap(&[*a, *b]));
+        let lines = chains.iter().flat_map(|chain| chain.chunk_by(is_one));
+        let runs: Vec<&[usize]> = lines.flat_map(|line| self.runs(line)).collect();
         let mut pens = by_pen(&hidden).into_iter();
         runs.iter().any(|run| self.goes_on_like(run, &hidden))
             || pens.any(|pen| self.stands_at(&pen, &hidden, &runs))

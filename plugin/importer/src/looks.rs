@@ -2,9 +2,9 @@
 //! Provenance: original code; moved out of lib.rs.
 
 use crate::compare::Host;
-use crate::opened::{Again, by_one_pen, seen};
+use crate::opened::{Again, by_one_pen, seen, strokes_apart};
 use crate::second::{End, Look};
-use crate::{Opened, Want, one_pen, one_way, sha256};
+use crate::{Opened, Then, Want, one_pen, one_way, sha256};
 use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::Refusal;
 
@@ -40,19 +40,38 @@ pub fn open(
             return Ok(second.opened);
         }
     }
+    // No part from a PDF whose strokes were put together to dashed lines: once more as it is drawn, without them. So no part is lost by
+    // what was made of the strokes (#581).
+    let again = drawing.as_ref();
+    let again = again.filter(|_| first.joined && want.then == Then::Model);
+    if let Some(Ok(apart)) = again.map(strokes_apart) {
+        let second = one_way(apart, &sha256, Look::default(), name, want, host).ok();
+        if let Some(second) = second.filter(|way| way.end == End::Part) {
+            return Ok(second.opened);
+        }
+    }
     // No part from a PDF: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part
     // is marked. When the second look fails, the report of the first one stands.
     let Some(drawing) = drawing.filter(|_| end != End::Part && one_pen::may(&want)) else {
         return Ok(first.opened);
     };
-    let Ok(Some((again, taken))) = by_one_pen(&drawing) else {
-        return Ok(first.opened);
-    };
-    let look = Look {
-        taken,
-        before: None,
-    };
-    let second = one_way(again, &sha256, look, name, want, host).ok();
-    let second = second.filter(|way| way.end == End::Part);
-    Ok(second.unwrap_or(first).opened)
+    for apart in [false, true] {
+        let Ok(Some((again, taken))) = by_one_pen(&drawing, apart) else {
+            break;
+        };
+        let look = Look {
+            taken,
+            before: None,
+        };
+        let Ok(second) = one_way(again, &sha256, look, name, want, host) else {
+            break;
+        };
+        if second.end == End::Part {
+            return Ok(second.opened);
+        }
+        if !second.joined {
+            break;
+        }
+    }
+    Ok(first.opened)
 }

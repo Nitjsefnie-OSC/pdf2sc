@@ -1,6 +1,7 @@
 //! Dashed lines and centre lines that a PDF holds as single strokes, with no dash pattern (#581): what repeats along one straight line,
 //! in one pen, is one line. The two rules are those for pictures (#565): a gap where another line begins, ends or runs through is a gap
-//! of the part, and on a sheet with two pens the heavy one draws outline. What is not proven stays as it is.
+//! of the part, and on a sheet with two pens the heavy one draws outline. So is a gap at which the walls of two holes end, in any pen.
+//! What is not proven stays as it is.
 //! Provenance: original code; plane geometry, and the usual forms of hidden lines, centre lines and centre marks.
 
 mod around;
@@ -73,6 +74,7 @@ struct Gap {
     is_open: bool,
     is_filled: bool,
     is_cut: bool,
+    is_ended: bool,
 }
 
 /// The page, and the lines on it that can be dashes.
@@ -160,7 +162,9 @@ impl<'a> Strokes<'a> {
         let is_straight = strokes.iter().all(|e| is_along(stroke(e), row, BESIDE));
         // A centre line can have an extension line along it. In the gaps of a hidden line there is nothing.
         let is_filled = dash == "dash" && gaps.iter().any(|gap| gap.is_filled);
-        (is_straight && !is_filled && !self.has_heads(row)).then(|| Joined {
+        // The marks of two holes side by side: the cross of a mark is no dash.
+        let is_marks = dash == "dash" && strokes.iter().any(|e| self.is_cross(stroke(e)));
+        (is_straight && !is_filled && !is_marks && !self.has_heads(row)).then(|| Joined {
             line: row,
             strokes: strokes.iter().map(|e| self.which[e / 2]).collect(),
             dash,
@@ -194,9 +198,11 @@ impl<'a> Strokes<'a> {
         }
         let gap = |two: &[usize]| {
             let line = [self.end(two[0] ^ 1), self.end(two[1])];
+            let is_ended = self.is_ended(line);
             Gap {
                 wide: distance(line[0], line[1]),
-                is_open: self.is_open(line, self.pen(two[0])),
+                is_ended,
+                is_open: !is_ended && self.is_open(line, self.pen(two[0])),
                 is_filled: self.is_filled(line),
                 is_cut: self.lines().any(|l| crosses(l, line)),
             }
@@ -219,8 +225,9 @@ impl<'a> Strokes<'a> {
                 from = to.max(from + 1);
                 continue;
             };
-            let before = gaps[begin..first].iter().rev().take_while(is_same).count();
-            let behind = gaps[last..].iter().take_while(is_same).count();
+            let goes_on = |gap: &&Gap| is_same(gap) && !gap.is_ended;
+            let before = gaps[begin..first].iter().rev().take_while(goes_on).count();
+            let behind = gaps[last..].iter().take_while(goes_on).count();
             let whole = self.found(chain, &gaps, [first - before, last + behind]);
             let whole = whole.filter(|(_, [a, b])| *a <= first && last <= *b);
             let (line, [_, last]) = whole.unwrap_or((line, [first, last]));
@@ -238,10 +245,15 @@ fn is_near(p: Point, q: Point) -> bool {
 }
 
 impl Page {
+    /// Whether strokes are put together on this page.
+    pub fn joins_strokes(&self) -> bool {
+        !self.joined_strokes().is_empty()
+    }
+
     /// The dashed lines and centre lines whose strokes are lines of their own. A page of a PDF alone: on a picture they are joined
     /// where the ink is (scan/pens.rs).
     pub(crate) fn joined_strokes(&self) -> Vec<Joined> {
-        let is_pdf = self.quality.is_none() && !self.scanned;
+        let is_pdf = self.quality.is_none() && !self.scanned && !self.strokes_apart;
         let few = self.lines.len() + self.arcs.len() <= MOST;
         let Some(heavy) = self.width_of_edges().filter(|_| is_pdf && few) else {
             return Vec::new();

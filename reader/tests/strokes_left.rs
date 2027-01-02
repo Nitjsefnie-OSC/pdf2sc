@@ -3,43 +3,12 @@
 
 mod common;
 
-use common::strokes::{path, thin};
+use common::strokes::{MM, fitted, path, running, thin};
 
-const MM: f64 = 72.0 / 25.4;
 /// The faces of a block 20 mm thick, and the middle of its hole.
 const LOW: f64 = 150.0;
 const HIGH: f64 = LOW + 20.0 * MM;
 const MIDDLE: f64 = 200.0;
-/// A dash and a gap, as Autodesk Fusion writes them.
-const DASH: f64 = 6.8;
-const GAP: f64 = 3.4;
-
-/// A line between two places with a pattern that began so far before it, each dash a line of its own.
-fn running([a, b]: [[f64; 2]; 2], start: f64) -> String {
-    let long = (b[0] - a[0]).hypot(b[1] - a[1]);
-    let at = |t: f64| [0, 1].map(|k| a[k] + (b[k] - a[k]) * t / long);
-    let dashes = (0..).map(|i| f64::from(i) * (DASH + GAP) - start);
-    let dashes = dashes.take_while(|from| *from < long);
-    let dashes = dashes.map(|from| [from.max(0.0), (from + DASH).min(long)]);
-    let dashes = dashes.filter(|[from, to]| to - from > 0.01);
-    dashes.map(|ends| path(&ends.map(at))).collect()
-}
-
-/// The same with a first and a last dash that fit the line, so that both touch what it ends at. Short ones are two strokes or one.
-fn fitted([a, b]: [[f64; 2]; 2], _: f64) -> String {
-    let long = (b[0] - a[0]).hypot(b[1] - a[1]);
-    let at = |t: f64| [0, 1].map(|k| a[k] + (b[k] - a[k]) * t / long);
-    if long < 10.0 {
-        return path(&[a, b]);
-    }
-    let inner = ((long - 2.0 * DASH - GAP) / (DASH + GAP)).round().max(0.0);
-    let first = (long - inner * (DASH + GAP) - GAP) / 2.0;
-    let inner = (0..inner as u32).map(|i| first + GAP + f64::from(i) * (DASH + GAP));
-    let mut all: Vec<[f64; 2]> = inner.map(|from| [from, from + DASH]).collect();
-    all.extend([[0.0, first], [long - first, long]]);
-    all.iter().map(|ends| path(&ends.map(at))).collect()
-}
-
 /// A hole so wide and so deep from above, in mm, with a flat floor. `starts`: how far before its walls and its floor the pattern began.
 fn hole(
     draw: fn([[f64; 2]; 2], f64) -> String,

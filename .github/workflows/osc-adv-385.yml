@@ -21,14 +21,17 @@ jobs:
           - {name: only the test, ref: "${{ inputs.red_ref }}"}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run: {working-directory: plugin}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ matrix.ref }}
           persist-credentials: false
       - run: git rev-parse HEAD
-      - run: cargo test --locked --lib --test wide_view --test bores --test left_over --test sketches --test on_the_frame --test flat --test flat_said --no-fail-fast
+      - run: cargo test --locked -p pdf2sc-importer --lib wide_view -- --nocapture
+        if: ${{ !cancelled() }}
       - if: ${{ !cancelled() }}
+        working-directory: plugin
+        run: cargo test --locked --lib --test wide_view --test bores --test left_over --test sketches --test on_the_frame --test flat --test flat_said --no-fail-fast
+      - if: ${{ !cancelled() }}
+        working-directory: plugin
         run: cargo clippy --locked --all-targets -- -D warnings
